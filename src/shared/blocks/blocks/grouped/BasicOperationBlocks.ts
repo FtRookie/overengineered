@@ -1,7 +1,7 @@
 import { RunService } from "@rbxts/services";
 import { Colors } from "engine/shared/Colors";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
-import { CalculatableBlockLogic } from "shared/blockLogic/BlockLogic";
+import { BlockLogic, CalculatableBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockLogicValueResults } from "shared/blockLogic/BlockLogicValueStorage";
 import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
@@ -394,7 +394,57 @@ const constants = {
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
 
+class IntegratorLogic extends BlockLogic<typeof defs.num1_num> {
+	constructor(args: BlockLogicArgs) {
+		super(defs.num1_num, args);
+		let integral = 0;
+		this.onEnable(() => {
+			integral = 0;
+			this.output.result.set("number", 0);
+		});
+		this.onAlwaysInputs(({ value }, { dt }) => {
+			if (dt > 0) integral += value * dt;
+			this.output.result.set("number", integral);
+		});
+	}
+}
+
+class DifferentiatorLogic extends BlockLogic<typeof defs.num1_num> {
+	constructor(args: BlockLogicArgs) {
+		super(defs.num1_num, args);
+		let previousValue: number | undefined;
+		let previousTick: number | undefined;
+		this.onEnable(() => {
+			previousValue = undefined;
+			previousTick = undefined;
+			this.output.result.set("number", 0);
+		});
+		this.onAlwaysInputs(({ value }, { dt, tick }) => {
+			// Seed the first sample (and samples after missing inputs) without a spike.
+			const derivative =
+				previousValue !== undefined && previousTick === tick - 1 && dt > 0 ? (value - previousValue) / dt : 0;
+			previousValue = value;
+			previousTick = tick;
+			this.output.result.set("number", derivative);
+		});
+	}
+}
+
 const maths = {
+	integrator: {
+		displayName: "Integrator",
+		description: "Accumulates Value × elapsed seconds each logic tick. Starts at zero when simulation starts.",
+		modelSource: autoModel("GenericLogicBlockPrefab", "∫", categories.math),
+		search: { aliases: ["integral", "integrate"] },
+		logic: { definition: defs.num1_num, ctor: IntegratorLogic },
+	},
+	differentiator: {
+		displayName: "Differentiator",
+		description: "Returns the change in Value per second between logic ticks. The first sample returns zero.",
+		modelSource: autoModel("GenericLogicBlockPrefab", "d/dt", categories.math),
+		search: { aliases: ["derivative", "differentiate"] },
+		logic: { definition: defs.num1_num, ctor: DifferentiatorLogic },
+	},
 	negate: {
 		displayName: "Negate",
 		description: "Converts negative numbers to positive and vice versa",
