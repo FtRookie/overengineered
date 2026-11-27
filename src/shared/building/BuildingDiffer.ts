@@ -13,6 +13,7 @@ type AddedChange = {
 		readonly id: BlockId;
 		readonly uuid: DiffBlock["uuid"];
 		readonly location: CFrame;
+		readonly scale?: Vector3;
 	};
 };
 

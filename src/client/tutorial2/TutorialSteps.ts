@@ -1,0 +1,257 @@
+import { RunService } from "@rbxts/services";
+import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
+import { BuildingDiffer } from "client/tutorial2/BuildingDiffer";
+import { TutorialTimeline } from "client/tutorial2/TutorialTimeline";
+import { Objects } from "engine/shared/fixes/Objects";
+import { BlockConfig } from "shared/blockLogic/BlockConfig";
+import { BlocksSerializer } from "shared/building/BlocksSerializer";
+import type { MainScreenLayout } from "client/gui/MainScreenLayout";
+import type { PopupController } from "client/gui/PopupController";
+import type { BuildingMode } from "client/modes/build/BuildingMode";
+import type { EditToolMode } from "client/tools/EditTool";
+import type { ToolBase } from "client/tools/ToolBase";
+import type { ToolController } from "client/tools/ToolController";
+import type { BuildingDiffChange } from "client/tutorial2/BuildingDiffer";
+import type { TutorialStarter } from "client/tutorial2/TutorialStarter";
+import type { Component } from "engine/shared/component/Component";
+import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
+import type { LatestSerializedBlock, LatestSerializedBlocks } from "shared/building/BlocksSerializer";
+import type { BuildingDiffChange as ChangeListEntry } from "shared/building/BuildingDiffer";
+
+type Tools = BuildingMode["tools"];
+
+/** The first tutorial system's recorded changes, by name */
+export type TutorialRecording<K extends string> = {
+	readonly saveVersion: number;
+	readonly diffs: { readonly [k in K]: readonly ChangeListEntry[] };
+};
+
+export type TutorialStep<K extends string> =
+	// a message to read, then Next; Skip counts as Next
+	| { readonly kind: "message"; readonly text: string; readonly hints?: readonly string[] }
+	// done once the plot matches what a recorded change asks for; Skip sends what is still missing
+	| {
+			readonly kind: "goal";
+			readonly diff: K;
+			readonly tools: (tools: Tools) => readonly ToolBase[];
+			readonly text: string;
+			readonly hints: readonly string[];
+			readonly modes?: readonly EditToolMode[];
+	  }
+	// placing what a recorded change adds; deprecated 1xN blocks in it are placed as their base block, then stretched
+	// to their full size in a step of their own
+	| { readonly kind: "build"; readonly diff: K; readonly text: string; readonly hints: readonly string[] };
+
+export namespace TutorialSteps {
+	export function message<K extends string>(text: string, hints?: readonly string[]): TutorialStep<K> {
+		return { kind: "message", text, hints };
+	}
+	export function goal<K extends string>(
+		diff: K,
+		tools: (tools: Tools) => readonly ToolBase[],
+		text: string,
+		hints: readonly string[],
+		modes?: readonly EditToolMode[],
+	): TutorialStep<K> {
+		return { kind: "goal", diff, tools, text, hints, modes };
+	}
+	export function build<K extends string>(diff: K, text: string, hints: readonly string[]): TutorialStep<K> {
+		return { kind: "build", diff, text, hints };
+	}
+
+	const changeOf = <K extends string>(recording: TutorialRecording<K>, name: K) =>
+		BuildingDiffer.fromChangeList(recording.diffs[name], recording.saveVersion);
+
+	/** Sets the steps up on {@link tutorial} and starts it */
+	export function start<K extends string>(
+		tutorial: TutorialStarter,
+		title: string,
+		recording: TutorialRecording<K>,
+		steps: readonly TutorialStep<K>[],
+	): void {
+		tutorial.$onInjectAuto(
+			(
+				toolController: ToolController,
+				buildingMode: BuildingMode,
+				popupController: PopupController,
+				blockList: BlockList,
+				mainScreen: MainScreenLayout,
+			) => {
+				const gui = tutorial.controller.gui;
+				const plot = tutorial.plot;
+				const runner = tutorial.runner;
+				const tools = buildingMode.tools;
+
+				// popups go over the tutorial's own screen
+				const confirm = (title: string, action: () => void) => {
+					const popup = popupController.showPopup(
+						new ConfirmPopup(title, "This way you will learn this lesson worse!", action, () => {}),
+					);
+					popup.instance.DisplayOrder = gui.instance.DisplayOrder + 1;
+				};
+
+				gui.progress.setTitle(title);
+				gui.progress.setStopAction((stop) => confirm("Are you sure you want to skip the tutorial?", stop));
+				gui.progress.enableSkip();
+				gui.progress.setSkipAction((skip) => {
+					if (RunService.IsStudio()) return skip();
+					confirm("Are you sure you want to skip this step?", skip);
+				});
+
+				// the plot as each step leaves it, replayed in the order the steps are set up, which is the order they
+				// run in
+				const timeline = new TutorialTimeline();
+
+				const useTools = (scope: Component, enabled: readonly ToolBase[], modes?: readonly EditToolMode[]) => {
+					toolController.enabledTools.enableOnly(...enabled);
+					scope.onDestroy(() => toolController.enabledTools.disableAll());
+					if (!modes) return;
+
+					tools.editTool.enabledModes.enableOnly(...modes);
+					scope.onDestroy(() => tools.editTool.enabledModes.enableAll());
+				};
+				const say = (scope: Component, text: string, hints: readonly string[] = []) => {
+					// at the right margin, beside the selection buttons rather than over them
+					const box = gui.createText().withPositionAround(mainScreen.right.instance, "left").withText(text);
+					for (const hint of hints) {
+						if (hint === "") continue;
+						box.withText(`• ${hint}`);
+					}
+
+					return scope.parent(box);
+				};
+
+				const message = (text: string, hints?: readonly string[]) => {
+					let pressed = false;
+					runner.add({
+						begin: (scope) => {
+							pressed = false;
+							say(scope, text, hints).withNext(() => (pressed = true));
+						},
+						done: () => pressed,
+						skip: () => (pressed = true),
+					});
+				};
+				const ask = (
+					change: BuildingDiffChange,
+					enabled: readonly ToolBase[],
+					text: string,
+					hints: readonly string[],
+					modes?: readonly EditToolMode[],
+				) => {
+					const requests = plot.requests(timeline.apply(change));
+					runner.add({
+						begin: (scope) => {
+							useTools(scope, enabled, modes);
+							say(scope, text, hints);
+							for (const request of requests) request.begin(scope);
+						},
+						done: () => requests.all((request) => request.done()),
+						skip: () => {
+							for (const request of requests) request.skip();
+						},
+					});
+				};
+				const build = (change: BuildingDiffChange, text: string, hints: readonly string[]) => {
+					// a stretched block starts in its corner nearest the build so far, so it is placed against it
+					const { place, stretch } = BuildingDiffer.splitScaled(change, blockList, timeline.centre());
+					ask(place, [tools.buildTool], text, hints);
+					if (!stretch) return;
+
+					ask(
+						stretch,
+						[tools.editTool],
+						"Now stretch them to fill their outlines.",
+						[
+							"Select the edit tool",
+							`Press "Single Selection" on the right`,
+							"Select one of the highlighted blocks",
+							`Press "Scale" on the bottom`,
+							"Drag the arrows on its far sides until it fills the outline",
+							"Do the same for every highlighted block",
+						],
+						["Scale"],
+					);
+				};
+
+				for (const step of steps) {
+					if (step.kind === "message") {
+						message(step.text, step.hints);
+					} else if (step.kind === "goal") {
+						ask(changeOf(recording, step.diff), step.tools(tools), step.text, step.hints, step.modes);
+					} else {
+						build(changeOf(recording, step.diff), step.text, step.hints);
+					}
+				}
+
+				tutorial.start();
+			},
+		);
+	}
+
+	type ControlConfig = {
+		readonly key?: string;
+		readonly keys?: readonly { readonly key: string }[];
+	};
+	// every control key in `config` that `keys` names, replaced by what it maps to
+	const rebind = (config: PlacedBlockConfig, keys: Readonly<Record<string, string>>): PlacedBlockConfig => {
+		const ret: Record<string, PlacedBlockConfig[string]> = {};
+		for (const [name, input] of pairs(config)) {
+			const control = input.controlConfig as ControlConfig | undefined;
+			if (!control) {
+				ret[name] = input;
+				continue;
+			}
+
+			const rebound: ControlConfig = {
+				...control,
+				key: control.key !== undefined ? (keys[control.key] ?? control.key) : undefined,
+				keys: control.keys?.map((k) => ({ ...k, key: keys[k.key] ?? k.key })),
+			};
+			ret[name] = { ...input, controlConfig: rebound as never };
+		}
+
+		return ret;
+	};
+
+	/**
+	 * The build as the last of {@link steps} leaves it, plot-relative; `keys` renames the control keys the recording
+	 * binds
+	 */
+	export function finished<K extends string>(
+		recording: TutorialRecording<K>,
+		steps: readonly TutorialStep<K>[],
+		blockList: BlockList,
+		keys?: Readonly<Record<string, string>>,
+	): readonly LatestSerializedBlock[] {
+		const timeline = new TutorialTimeline();
+		for (const step of steps) {
+			if (step.kind === "message") continue;
+			timeline.apply(changeOf(recording, step.diff));
+		}
+
+		const states = timeline.states();
+		// the save migrations expect whole configs, so only the blocks go through them
+		const recorded = states.map((state) => ({
+			id: state.id,
+			uuid: state.uuid,
+			location: state.location,
+			scale: state.scale === Vector3.one ? undefined : state.scale,
+		}));
+		const upgraded = BlocksSerializer.upgradeSave(
+			{ version: recording.saveVersion, blocks: recorded } as never,
+			blockList,
+		) as LatestSerializedBlocks;
+
+		// a step records only the keys it asks for, merged onto the current defaults the way its Skip sends them
+		const configs = states.mapToMap((state) => $tuple(state.uuid, state.config));
+		return upgraded.blocks.map((block) => {
+			const config = configs.get(block.uuid);
+			const input = blockList.blocks[block.id]?.logic?.definition.input;
+			if (!input || !config) return block;
+
+			const whole = Objects.deepCombine(BlockConfig.addDefaults({}, input), config as PlacedBlockConfig);
+			return { ...block, config: keys ? rebind(whole, keys) : whole };
+		});
+	}
+}

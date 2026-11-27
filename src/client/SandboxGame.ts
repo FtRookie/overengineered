@@ -290,7 +290,8 @@ export namespace SandboxGame {
 
 			Tutorial2ServiceInitializer.initialize(builder, {
 				tutorials: [PlaneTutorial],
-				tutorialToRunWhenNoSlots: PlaneTutorial,
+				tutorialToRunWhenNoSlots: undefined,
+				finishedBuildWhenNoSlots: PlaneTutorial,
 			});
 		}
 
