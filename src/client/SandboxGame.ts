@@ -44,6 +44,7 @@ import { PlayModeController } from "client/modes/PlayModeController";
 import { PlayerDataStorage } from "client/PlayerDataStorage";
 import { AsteroidFieldController } from "client/space/AsteroidFieldController";
 import { TerrainController } from "client/terrain/TerrainController";
+import { AgentClientCommands } from "client/test/AgentClientCommands";
 import { Theme } from "client/Theme";
 import { ThemeAutoSetter } from "client/ThemeAutoSetter";
 import { ToolController } from "client/tools/ToolController";
@@ -60,6 +61,7 @@ import { BlockDamageController } from "engine/shared/BlockDamageController";
 import { ReadonlyPlot } from "shared/building/ReadonlyPlot";
 import { SharedPlots } from "shared/building/SharedPlots";
 import { Colors } from "shared/Colors";
+import { AgentMode } from "shared/debug/AgentMode";
 import { DestructibleInstanceController } from "shared/environment/DestructibleInstanceController";
 import { EnvironmentRotationController } from "shared/environment/EnvironmentRotationController";
 import { MapLoadingConfigurator } from "shared/MapLoadingConfigurator";
@@ -294,6 +296,9 @@ export namespace SandboxGame {
 				finishedBuildWhenNoSlots: PlaneTutorial,
 			});
 		}
+
+		// the server half is `AgentCommands`
+		if (AgentMode) builder.services.registerService(AgentClientCommands);
 
 		// if (RunService.IsStudio() && Players.LocalPlayer.Name === "hyprlandd") {
 		// 	builder.enabled.Connect((di, host) => {

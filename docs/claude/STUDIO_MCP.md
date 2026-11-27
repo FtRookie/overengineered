@@ -19,7 +19,10 @@ node scripts/studio-mcp.js studios                     # every window and what i
 node scripts/studio-mcp.js luau server  < probe.luau   # Luau from stdin or a file; every return value printed, one per line
 node scripts/studio-mcp.js luau client:Player1 file.luau
 node scripts/studio-mcp.js console server               # console output of that window
-node scripts/studio-mcp.js play | stop                  # solo playtest in the edit window
+node scripts/studio-mcp.js play | stop                  # solo playtest in the edit window, as an agent session
+node scripts/studio-mcp.js agent <command> ['<json>']   # the game's server half (below)
+node scripts/studio-mcp.js client <command> ['<json>'] [client target]  # its client half
+node scripts/studio-mcp.js plan <plan.json> [--out results.json]
 node scripts/studio-mcp.js tool <name> '<json>' [target]
 ```
 
@@ -30,8 +33,42 @@ node scripts/studio-mcp.js tool <name> '<json>' [target]
   back through `tostring`, arrays as lists. A Luau error prints `ERROR: <message>` and exits 1.
 - Keep scripts in files in the scratchpad and fill parameters with `sed` (`%UUID%` → value) rather than escaping Luau
   into shell strings.
-- Do not use operators-ts's `studio-mcp.js play`/`scenario`: they stamp an `AgentSession` value into the edit copy of
-  Workspace, which is meaningless here.
+- Don't run operators-ts's own `studio-mcp.js` against this place: this repo's script is the one that matches its
+  agent halves.
+
+## Agent sessions: the game's own commands
+
+Modelled on operators-ts. `play` stamps `AgentSession` with `os.time()` on the edit copy of Workspace just before the
+playtest starts, and `stop` removes it; `AgentMode` (`src/shared/debug/AgentMode.ts`) is true only in a Studio session
+carrying a stamp under two minutes old. The owner's own playtests stay ordinary, and `lune/structure.json` strips the
+attribute on save so it never reaches `game/`.
+
+In an agent session the game registers two halves that run named commands in the game's own VM, with its real
+services. Each is a sandboxed folder holding a `BindableFunction` `Call` (`src/shared/debug/AgentCalls.ts`): the
+console's thread lacks some capabilities and may only invoke what sits in a sandboxed container. Reach for them before
+writing a temporary `zz` LocalScript.
+
+| Half | Where | Commands |
+|---|---|---|
+| server, `AgentCommands` (`src/server/test/`) | `ServerStorage.AgentCommands` | `state` (players, modes, block counts), `config {uuid, player?}` (the server's copy), `slots [player]`, `mode {mode, player?}`, `log [filter]` |
+| client, `AgentClientCommands` (`src/client/test/`) | `LocalPlayer.AgentClient` | `state`, `ride` (what Run does; works under touch emulation), `build`, `inputType "Desktop"` (the game's own `InputController`), `config uuid` (the owner's cache), `slots`, `tutorials`, `runTutorial name`, `placeFinished name`, `log [filter]` |
+
+```bash
+node scripts/studio-mcp.js play
+node scripts/studio-mcp.js client ride
+node scripts/studio-mcp.js agent config '{"uuid":"<block uuid>"}'
+node scripts/studio-mcp.js client log '"Error"'
+node scripts/studio-mcp.js stop
+```
+
+- The argument is one JSON value; a string needs its quotes inside the shell quotes. `help` lists a half's commands.
+- A command that fails prints `ERROR: <reason>` and exits 1 (Run disabled, no such block, unknown command, not an agent
+  session).
+- A plan runs steps in one process and writes every reply to a results file: `["play"]`, `["sleep", ms]`,
+  `["agent" | "client", command, arg?]`, `[mcpTool, args, target?]`, `["stop"]`. A failed step skips the rest, except a
+  final `["stop"]`, which always runs.
+- To add a command, add an entry to the half's command list; it receives the decoded argument, a throw becomes its
+  error, and its return value comes back as JSON.
 
 ## How the console relates to the game
 

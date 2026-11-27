@@ -24,9 +24,11 @@ import { ServerEffectCreator } from "server/ServerEffectCreator";
 import { ServerPlayersController } from "server/ServerPlayersController";
 import { BanInvoker } from "server/services/BanInvoker";
 import { SpreadingFireController } from "server/SpreadingFireController";
+import { AgentCommands } from "server/test/AgentCommands";
 import { UsernameGuiController } from "server/UsernameGuiController";
 import { SharedPlots } from "shared/building/SharedPlots";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { AgentMode } from "shared/debug/AgentMode";
 import { DonationController } from "shared/Donations";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { CreateSandboxBlocks } from "shared/SandboxBlocks";
@@ -116,5 +118,8 @@ export namespace SandboxGame {
 		builder.services.registerService(AnnouncementController);
 		builder.services.registerService(CommandController);
 		builder.services.registerService(BadgeController);
+
+		// the client half is `AgentClientCommands`
+		if (AgentMode) builder.services.registerService(AgentCommands);
 	}
 }

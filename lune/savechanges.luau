@@ -92,9 +92,19 @@ end
 type InstanceProps = shared.InstanceProps
 type Manifest = shared.Manifest;
 
-local function saveProps(instance: Instance, filePath: string, depth: number)
+local function stripAttributes(instance: Instance, names: { string }?)
+	for _, name in names or {} do
+		if instance:GetAttribute(name) ~= nil then
+			debugLog(`Not saving attribute {name} of {instance.Name}`, 1)
+			instance:SetAttribute(name, nil)
+		end
+	end
+end
+
+local function saveProps(instance: Instance, filePath: string, depth: number, strip: { string }?)
 	local clone = instance:Clone();
 	clone:ClearAllChildren()
+	stripAttributes(clone, strip)
 	saveInstanceToFile(clone, filePath, depth + 1)
 	clone:Destroy()
 end
@@ -136,7 +146,7 @@ local function processNode(name: string, node: InstanceProps, parentInstance: ro
 			processFoldered(childInstance, depth)
 
 			if node.kind.props then
-				saveProps(childInstance, node.kind.props, depth)
+				saveProps(childInstance, node.kind.props, depth, node.stripAttributes)
 			end
 			return
 		end
@@ -145,7 +155,12 @@ local function processNode(name: string, node: InstanceProps, parentInstance: ro
 	if node.path then
 		-- if has both path and children, save only properties
 		if node.children then
-			saveProps(childInstance, node.path, depth)
+			saveProps(childInstance, node.path, depth, node.stripAttributes)
+		elseif node.stripAttributes then
+			local clone = childInstance:Clone()
+			stripAttributes(clone, node.stripAttributes)
+			saveInstanceToFile(clone, node.path, depth + 1)
+			clone:Destroy()
 		else
 			saveInstanceToFile(childInstance, node.path, depth + 1)
 		end
