@@ -561,8 +561,8 @@ const definitionSlider = {
 		},
 		text: {
 			displayName: "Slider Text",
-			tooltip: "Shown over the track; wire the Value output here to show the value.",
-			types: BlockConfigDefinitions.any,
+			tooltip: "Shown over the track.",
+			types: BlockConfigDefinitions.string,
 		},
 		textColor: {
 			displayName: "Text Color",
