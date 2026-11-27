@@ -185,6 +185,8 @@ const start = (tutorial: TutorialStarter, _firstTime: boolean) => {
 				"It's time to place the servos.\nThese are used to precisely rotate something to an angle.\nWe're going to control many things using these.",
 				[
 					"Select the build tool",
+					"Press the mirror button at the top right",
+					`Turn on "X"`,
 					`Select "Movement"`,
 					`Select "Motor"`,
 					`Select "Servo"`,
@@ -195,7 +197,7 @@ const start = (tutorial: TutorialStarter, _firstTime: boolean) => {
 				"removeExtraServo",
 				[tools.deleteTool],
 				"Oh, what's that? Seems that we placed an extra servo!\nLet's remove it.",
-				["Select the delete tool", "Remove the highlighted block"],
+				[`Turn off "X" in the mirror menu`, "Select the delete tool", "Remove the highlighted block"],
 			);
 			// the elevators and the tail fin were each two 1x2 wings side by side, 4x4 studs together: one wing panel
 			// stretched both ways covers each pair, keeping the first wing's uuid and rotation
