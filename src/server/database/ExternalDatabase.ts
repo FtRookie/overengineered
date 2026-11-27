@@ -420,6 +420,10 @@ const uploadInChunks = (
 	return { ok: true, zstd };
 };
 
+// a session holding stand-in data must never push it upstream, whatever token it was given
+let forcedReadOnly = false;
+const liveWriteToken = () => (forcedReadOnly ? undefined : writeToken.get());
+
 // print, not $log: log macros are off by default
 if (RunService.IsStudio()) {
 	task.spawn(() => {
@@ -462,6 +466,14 @@ export namespace ExternalDatabase {
 		return Objects.deepEquals(loads(before), loads(after)) ? { blob, characters: json.size() } : undefined;
 	};
 
+	/** Refuses every write for the rest of the session, token or not. */
+	export const forceReadOnly = () => {
+		forcedReadOnly = true;
+		warn(
+			"[ExternalDatabase] Forced READ-ONLY: this session holds placeholder saves, so nothing is written upstream.",
+		);
+	};
+
 	/** Reachable and writable: reads work without a token, so a tokenless server would load slots and drop every save. */
 	export const isAvailable = () => status.healthy && (RunService.IsStudio() || writeToken.get() !== undefined);
 
@@ -500,7 +512,7 @@ export namespace ExternalDatabase {
 	export const SetPlayer = (UID: number, data: PlayerDatabaseData): ExternalWrite => {
 		if (isDown()) return { ok: false, error: downError() };
 
-		const token = writeToken.get();
+		const token = liveWriteToken();
 		if (!token) return { ok: false, error: "No write token was found" };
 
 		try {
@@ -563,7 +575,7 @@ export namespace ExternalDatabase {
 	): ExternalRead<PlayerBlockLimits> => {
 		if (isDown()) return { ok: false, error: downError() };
 
-		const token = writeToken.get();
+		const token = liveWriteToken();
 		if (!token) return { ok: false, error: "No write token was found" };
 
 		try {
@@ -651,7 +663,7 @@ export namespace ExternalDatabase {
 	export const SaveSlot = (UID: number, slot: ExternalSlot): ExternalWrite => {
 		if (isDown()) return { ok: false, error: downError() };
 
-		const token = writeToken.get();
+		const token = liveWriteToken();
 		if (!token) return { ok: false, error: "No write token was found" };
 
 		const { zstd } = negotiated();
@@ -704,7 +716,7 @@ export namespace ExternalDatabase {
 	export const MigratePlayer = (fromPlayer: number, toPlayer: number): MigrationResponse => {
 		if (isDown()) return migrationFailed;
 
-		const token = writeToken.get();
+		const token = liveWriteToken();
 		if (!token) return migrationFailed;
 
 		print(`Migrating saves from ${fromPlayer} to ${toPlayer}`);

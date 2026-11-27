@@ -10,6 +10,7 @@ import { AvatarReskinController } from "server/AvatarReskinController";
 import { BadgeController } from "server/BadgeController";
 import { ServerBlockLogicController } from "server/blocks/ServerBlockLogicController";
 import { CommandController } from "server/CommandController";
+import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { PlayerDatabase } from "server/database/PlayerDatabase";
 import { SlotDatabase } from "server/database/SlotDatabase";
 import { ServerDestructibleController } from "server/environment/ServerDestructibleController";
@@ -44,13 +45,14 @@ export namespace SandboxGame {
 			(require(awm) as { SandboxGame: { init: (builder: GameHostBuilder) => void } }).SandboxGame.init(builder);
 		} else if (game.PlaceId === 0 && usePlaceHolderSaves) {
 			// if local file
+			ExternalDatabase.forceReadOnly();
 			builder.services
 				.registerSingletonClass(PlayerDatabase) //
 				.withArgs([
 					new InMemoryDatabaseBackend(() => ({
 						slots: [
 							{
-								blocks: 1,
+								blocks: 0,
 								color: "fafafa",
 								index: -2,
 								name: "sus",
