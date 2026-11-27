@@ -361,29 +361,6 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			const control = new TextButtonControl(this.backTemplate(), activated);
 			this.list.add(control);
 
-			// back leads to a target outside the category shown
-			let leads = false;
-			for (const targetBlock of targets ?? []) {
-				const targetCategory = this.blockList.blocks[targetBlock]?.category;
-				if (!targetCategory) continue;
-
-				if (targetCategory.size() < selectedCategory.size()) {
-					leads = true;
-					break;
-				}
-
-				for (let i = 0; i < targetCategory.size(); i++) {
-					if (!selectedCategory[i]) break;
-
-					if (selectedCategory[i] !== targetCategory[i]) {
-						leads = true;
-						break;
-					}
-				}
-				if (leads) break;
-			}
-			dimUnless(control, leads);
-
 			control.instance.LayoutOrder = idx++;
 			return control;
 		};
