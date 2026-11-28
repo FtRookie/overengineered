@@ -37,6 +37,13 @@ without one the game publishes nothing and takes commands by push alone, as befo
 - **Game events** queue and go out every 10s in batches (`KafkaController`); the shutdown event and a last
   flush get one attempt inside `BindToClose`, which they share with the saves. Identical errors merge into
   one `game.error` event with a count.
+- **Chat** — every player message in every `TextChannel` (general, team, whispers, private servers included)
+  goes to `game.chat`. `TextChannel.ShouldDeliverCallback` is the only server-side hook, so `KafkaController`
+  sets it on each channel as it appears; it runs once per recipient, so a message is reported once by its
+  `MessageId`, and it always returns `true`, leaving delivery unchanged. Two consequences: a channel takes one
+  callback, so any other code setting it overrides this one (or is overridden); and the docs call
+  `TextChatMessage.Text` filtered, while DevForum reports say the server's callback sees it unfiltered — check
+  a live server before relying on either.
 - **`npm run publish`** reports each deploy to `game.publish` with `KAFKA_PUBLISH_TOKEN`.
 
 The topics and their schemas live in the client's `Classes/Topics.ts`. `game.bug_report` and
@@ -229,7 +236,7 @@ The watermark tracks the newest command **received**, not executed — otherwise
 |---|---|
 | `src/server/CommandController.ts` | `SERVERS` roster (announce, debounce, expiry), `COMMAND` subscribe with retry, the 1s Kafka poll and the push fallback, dispatch + dedupe + ack cache, ack to Kafka then `POST /ack` |
 | `src/server/kafka/Kafka.ts` | Kafka client calls: URL and `KAFKATOKEN` (Studio: `.studioconfig.json`), the event queue and batched flush, merged error reports, `readSince` for the command poll |
-| `src/server/kafka/KafkaController.ts` | The 10s flush, `server_stats` every minute, donations, malformed-remote kicks, `ScriptContext.Error`, the shutdown event |
+| `src/server/kafka/KafkaController.ts` | The 10s flush, `server_stats` every minute, donations, malformed-remote kicks, `ScriptContext.Error`, chat via `ShouldDeliverCallback`, the shutdown event |
 | `src/shared/remotes/MalformedRemote.ts` | The one "Network error at …" kick, firing `kicked` so it reaches `game.malformed_remote` |
 | `src/server/AnnouncementController.ts` | Renders announcements to players, countdown text, replay to late joiners. Display only — it no longer decides anything |
 | `src/shared/Remotes.ts` | `AnnouncementPayload` — `ttl` (replay window) and `countdown` (render the time remaining) |
