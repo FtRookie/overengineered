@@ -1,14 +1,23 @@
-import { Players } from "@rbxts/services";
+import { Players, Workspace } from "@rbxts/services";
+import { AlertPopup } from "client/gui/popup/AlertPopup";
+import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
+import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
+import { Ponder } from "client/ponders/Ponder";
 import { InputController } from "engine/client/InputController";
 import { HostedService } from "engine/shared/di/HostedService";
+import { Objects } from "engine/shared/fixes/Objects";
+import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { BlockManager } from "shared/building/BlockManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
+import type { PopupController } from "client/gui/PopupController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { PlayModeController } from "client/modes/PlayModeController";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { TutorialService } from "client/tutorial2/TutorialService";
+import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
+import type { PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRemotes";
 
 /**
  * The agent's client half, in `AgentMode` only: what the client alone holds (input type, the Run button, its block
@@ -22,11 +31,20 @@ export class AgentClientCommands extends HostedService {
 		@inject playModes: PlayModeController,
 		@inject playerData: PlayerDataStorage,
 		@inject tutorials: TutorialService,
+		@inject blockList: BlockList,
+		@inject popupController: PopupController,
+		@inject slotRemotes: PlayerDataStorageRemotesSlots,
 	) {
 		super();
 
 		const log = AgentCalls.recordLog(this);
 		const plot = () => buildingMode.targetPlot.get();
+		const blockNamed = (uuid: string) => {
+			const block = plot().tryGetBlock(uuid as BlockUuid);
+			if (!block) throw `no block '${uuid}' on the player's plot`;
+
+			return block;
+		};
 		const tutorialNamed = (name: string) => {
 			const tutorial = tutorials.allTutorials.find((t) => t.name === name);
 			if (!tutorial) throw `no tutorial '${name}': ${tutorials.allTutorials.map((t) => t.name).join(", ")}`;
@@ -56,9 +74,20 @@ export class AgentClientCommands extends HostedService {
 				return InputController.inputType.get();
 			},
 			// the owner's cache, seeded from the slot-load reply and the owner's edits; the server's copy is `config` there
-			config: (uuid: string) => {
-				const block = plot().tryGetBlock(uuid as BlockUuid);
-				if (!block) throw `no block '${uuid}' on the player's plot`;
+			config: (uuid: string) => BlockManager.manager.config.get(blockNamed(uuid)) ?? "none",
+			// what the config tool sends, with the given inputs merged over the current config as the tutorial does
+			configure: (arg: { readonly uuid: string; readonly config: PlacedBlockConfig }) => {
+				const block = blockNamed(arg.uuid);
+				const current = BlockConfig.addDefaults(
+					BlockManager.manager.config.get(block) ?? {},
+					blockList.blocks[BlockManager.manager.id.get(block)]!.logic!.definition.input,
+				);
+				const cfg = Objects.deepCombine(current, arg.config);
+				const response = buildingMode.building.updateConfigOperation.execute({
+					plot: plot(),
+					configs: [{ block, cfg }],
+				});
+				if (!response.success) throw response.message;
 
 				return BlockManager.manager.config.get(block) ?? "none";
 			},
@@ -68,9 +97,121 @@ export class AgentClientCommands extends HostedService {
 				tutorials.run(tutorialNamed(name));
 				return "started";
 			},
+			// what a placing tool sends, through the client's own place operation (it caches the placed configs);
+			// `at` is in studs from the plot's origin
+			place: (
+				blocks: readonly {
+					readonly id: string;
+					readonly at: readonly [number, number, number];
+					readonly config?: PlacedBlockConfig;
+				}[],
+			) => {
+				const target = plot();
+				const response = buildingMode.building.placeOperation.execute({
+					plot: target,
+					blocks: blocks.map((b) => ({
+						id: b.id as BlockId,
+						location: target.origin.mul(new CFrame(b.at[0], b.at[1], b.at[2])),
+						color: { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
+						material: Enum.Material.Plastic,
+						config: b.config,
+						uuid: undefined,
+						scale: undefined,
+					})),
+				});
+				if (!response.success) throw response.message;
+
+				return response.models.map((m) => m.Name);
+			},
 			placeFinished: (name: string) => {
 				tutorials.placeFinished(tutorialNamed(name));
 				return plot().getBlocks().size();
+			},
+			// the Export popup for the current build, with an export that only fails, to look at the layout
+			showExport: () => {
+				popupController.showPopup(
+					new ExportSlotPopup("current", () => ({ success: false, message: "agent preview" })),
+				);
+				return "shown";
+			},
+			// a settings write that changes nothing, as dragging a window or re-submitting a setting does
+			rewriteSettings: () => {
+				const sprintSpeed = playerData.config.get().character.sprintSpeed;
+				playerData.sendPlayerConfig({ character: { sprintSpeed } });
+				return sprintSpeed;
+			},
+			// what the block menu's ponder button does
+			ponder: (id: string) => {
+				const block = blockList.blocks[id];
+				if (!block) throw `no block '${id}'`;
+				if (!Ponder.open(block, blockList, popupController)) throw `block '${id}' has no ponder`;
+				return "opened";
+			},
+			// a ponder whose builder throws, as a broken ponder definition does: what it leaves behind
+			ponderFailing: () => {
+				const [ok, err] = pcall(() =>
+					Ponder.openBuilt(
+						() => {
+							throw "agent: failing ponder";
+						},
+						blockList,
+						popupController,
+					),
+				);
+				return {
+					threw: !ok && tostring(err).find("agent: failing ponder")[0] !== undefined,
+					cameraType: tostring(Workspace.CurrentCamera!.CameraType),
+					fieldOfView: Workspace.CurrentCamera!.FieldOfView,
+					boxLeft: Workspace.FindFirstChild("PonderBox", true) !== undefined,
+					popups: popupController.getShown().size(),
+				};
+			},
+			// exports the plot and imports it back through the same call the import popup ends in, after its prompts
+			importCurrent: () => {
+				const exported = playerData.exportPlayerSlot({
+					mode: "static",
+					creatorId: tostring(Players.LocalPlayer.UserId),
+					slotIndex: "current",
+					whitelist: [],
+					blacklist: [],
+					isPublic: false,
+					expiration: "5m",
+				});
+				if (!exported.success) throw exported.message;
+
+				const validated = slotRemotes.importSlotValidate.send({ payloadString: exported.data });
+				if (!validated.success) throw validated.message;
+
+				const result = playerData.importPlayerSlot({
+					reqId: validated.reqId,
+					options: { skipInvalidBlocks: true },
+				});
+				if (!result.success) throw result.message;
+
+				const blocks = plot().getBlocks();
+				return {
+					loadedSlot: playerData.loadedSlot.get() ?? "none",
+					blocks: blocks.size(),
+					configsSeeded: blocks.filter((b) => BlockManager.manager.config.get(b) !== undefined).size(),
+				};
+			},
+			// what the build mode's update log action opens
+			showUpdateLogs: () => {
+				popupController.showPopup(new UpdateLogsPopup());
+				return "shown";
+			},
+			showAlert: (text: string) => {
+				popupController.showPopup(new AlertPopup(text, undefined, 0));
+				return "shown";
+			},
+			// hides the last opened popup the way its own close does
+			closeTopPopup: () => {
+				const shown = popupController.getShown();
+				const top = shown[shown.size() - 1];
+				if (!top) throw "no popup is open";
+
+				top.hideThenDestroy();
+				return top.instance.Name;
 			},
 			log: (filter?: string) => log(filter),
 		});

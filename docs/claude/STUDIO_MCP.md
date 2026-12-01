@@ -50,8 +50,8 @@ writing a temporary `zz` LocalScript.
 
 | Half | Where | Commands |
 |---|---|---|
-| server, `AgentCommands` (`src/server/test/`) | `ServerStorage.AgentCommands` | `state` (players, modes, block counts), `config {uuid, player?}` (the server's copy), `slots [player]`, `mode {mode, player?}`, `log [filter]` |
-| client, `AgentClientCommands` (`src/client/test/`) | `LocalPlayer.AgentClient` | `state`, `ride` (what Run does; works under touch emulation), `build`, `inputType "Desktop"` (the game's own `InputController`), `config uuid` (the owner's cache), `slots`, `tutorials`, `runTutorial name`, `placeFinished name`, `log [filter]` |
+| server, `AgentCommands` (`src/server/test/`) | `ServerStorage.AgentCommands` | `state` (players, modes, block counts), `config {uuid, player?}` (the server's copy), `slots [player]`, `mode {mode, player?}`, `placeUnchecked {id, at:[[x,y,z]...], player?}` (places as a slot load does, without the place remote's checks: a stand-in for a grandfathered save over today's limits), `log [filter]` |
+| client, `AgentClientCommands` (`src/client/test/`) | `LocalPlayer.AgentClient` | `state`, `ride` (what Run does; works under touch emulation), `build`, `inputType "Desktop"` (the game's own `InputController`), `config uuid` (the owner's cache), `configure {uuid, config}` (what the config tool sends, with the given inputs merged over the block's current config), `slots`, `place [{id, at:[x,y,z], config?}]` (through the client's own place operation, which caches the placed configs as a tool does; `at` is studs from the plot origin), `tutorials`, `runTutorial name`, `placeFinished name`, `showExport` (the Export popup with an export that only fails, for layout and focus tests), `importCurrent` (exports the plot and imports it back through `PlayerDataStorage.importPlayerSlot`), `ponder blockId`, `ponderFailing` (a Ponder whose builder throws; reports what it left behind), `showAlert text`, `showUpdateLogs`, `closeTopPopup`, `rewriteSettings` (a settings write that changes nothing), `log [filter]` |
 
 ```bash
 node scripts/studio-mcp.js play
@@ -69,6 +69,9 @@ node scripts/studio-mcp.js stop
   final `["stop"]`, which always runs.
 - To add a command, add an entry to the half's command list; it receives the decoded argument, a throw becomes its
   error, and its return value comes back as JSON.
+
+Rigging and testing a new block asset this way: "Creating a block from a new asset, over MCP" in
+[BLOCKS.md](BLOCKS.md).
 
 ## How the console relates to the game
 
@@ -116,7 +119,15 @@ node scripts/studio-mcp.js stop
 - **Input sent before the client has loaded is dropped.** Wait until the GUI exists (`PlayerGui.Popups`) before pressing
   a key, or the press does nothing and the next screenshot misleads.
 - **Setting the input type from the console does nothing to the game.** The console's `require` returns its own
-  `InputController`. Set it from a temporary `LocalScript` (the `zz*` pattern above) that watches an attribute.
+  `InputController`. Use `studio-mcp.js client inputType`, or a temporary `LocalScript` (the `zz*` pattern above).
+- **Simulated keys switch the game to Desktop.** `user_keyboard_input` is keyboard input, so the game's input type
+  follows it, even for the `Button*` codes (which do not press the selected GUI object either). Read anything
+  input-type dependent before pressing a key, or set the type back with `client inputType`. Arrow keys and Return do
+  move and press the gamepad selection (`GuiService.SelectedObject`).
+- **Under the device simulator, mouse clicks arrive as touch** whatever the game's input type, so clicking a top-bar
+  button does nothing there. Open what a test needs with an agent command (`client showExport`) instead.
+- **Only `warn`/`print` reach the log.** `$log` and `$warn` go through the game's logger, which filters them out of
+  `client log`; a temporary probe uses Roblox's `warn`.
 
 ## Spotting a hang
 
@@ -138,7 +149,8 @@ names it. If every subscriber returns promptly that way, the loop is in the disp
 A block's config is not an attribute on its model. It lives in `BlockConfigStore`, which is authoritative on the
 server and, on the owner's client, a cache seeded only from the slot-load reply and the owner's own edits. A console
 script can update neither copy the way the game reads it, and loading a slot to seed it writes to the database when a
-write token is set. What works:
+write token is set. In an agent session, `studio-mcp.js client configure '{"uuid":…,"config":{"input":{"type":…,"config":…}}}'`
+updates both in build mode, as the config tool does. Without one:
 
 1. Place the block in build mode with `building_place` and no `config`.
 2. Send the config as the config tool does: `building_updatecfg:InvokeServer({ plot, configs = {{ block, scfg = json }} })`.
@@ -168,6 +180,22 @@ the slider's `targetPos`) have it enabled by default, with a `startValue` of its
 - **Starting a Server & Clients session:** the test controls are at the top left of the edit window (mode dropdown,
   player count, play button). The server answers within seconds; the clients take about a minute to load and only
   then appear in `studios` (the server lists no players until they join).
+
+## Closed tests of save code
+
+A temporary `out/server/zz*.server.luau` Script can build its own `SlotDatabase` on an in-memory backend and fake player
+rows, with `ExternalDatabase`'s calls swapped for fakes, and reproduce a save race without touching real data. Remove the
+file from `out/` once the playtest has started.
+
+- **A fake `SlotDatabase` keeps running its drain loop forever.** Once the real `ExternalDatabase` calls are restored, it
+  pushes whatever is left in its outbox to the live backend. Clear every fake's `pendingSync` before restoring, and use
+  negative player ids, which no Roblox account has.
+- **Swap `AdminCommands.register` for a no-op while constructing one**: a second registration of `migrate` throws.
+- **Studio writes go to the live database.** For a test that loads or saves through the real remotes, pick a slot index
+  far above every slot (900) and load it alone first: it must come back empty. A slot can hold a build upstream without
+  being in the player's slot list (index 0 does), so "not listed" is not "empty".
+- **Test a reported problem before raising it.** A code reading of GUI behaviour can be wrong (a Shift+G finding that
+  `user_keyboard_input` disproved in one press); `screen_capture` and `video_capture` show what the player sees.
 
 ## Remotes worth knowing
 

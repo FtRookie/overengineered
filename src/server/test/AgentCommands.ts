@@ -4,6 +4,7 @@ import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
+import type { ServerPlayersController } from "server/ServerPlayersController";
 import type { SharedPlots } from "shared/building/SharedPlots";
 
 /**
@@ -13,7 +14,12 @@ import type { SharedPlots } from "shared/building/SharedPlots";
  */
 @injectable
 export class AgentCommands extends HostedService {
-	constructor(@inject plots: SharedPlots, @inject playModes: PlayModeController, @inject players: PlayerDatabase) {
+	constructor(
+		@inject plots: SharedPlots,
+		@inject playModes: PlayModeController,
+		@inject players: PlayerDatabase,
+		@inject controllers: ServerPlayersController,
+	) {
 		super();
 
 		const log = AgentCalls.recordLog(this);
@@ -43,6 +49,32 @@ export class AgentCommands extends HostedService {
 				return BlockConfigStore.get(block) ?? "none";
 			},
 			slots: (name?: string) => players.get(playerNamed(name).UserId).slots ?? [],
+			// places as a slot load does, without the place remote's checks: a stand-in for a grandfathered save over
+			// today's limits; `at` is in studs from the plot's origin
+			placeUnchecked: (arg: {
+				readonly id: string;
+				readonly at: readonly (readonly [number, number, number])[];
+				readonly player?: string;
+			}) => {
+				const userId = playerNamed(arg.player).UserId;
+				const plot = controllers.controllers.get(userId)?.plotController.blocks;
+				if (!plot) throw `no plot controller for ${userId}`;
+
+				const response = plot.multiPlaceOperation.execute(
+					arg.at.map(([x, y, z]) => ({
+						id: arg.id as BlockId,
+						location: plot.origin.mul(new CFrame(x, y, z)),
+						color: { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
+						material: Enum.Material.Plastic,
+						config: undefined,
+						uuid: undefined,
+						scale: undefined,
+					})),
+				);
+				if (!response.success) throw response.message;
+
+				return plot.getBlocks().size();
+			},
 			mode: (arg: { readonly mode: PlayModes; readonly player?: string }) =>
 				playModes.changeModeForPlayer(playerNamed(arg.player), { mode: arg.mode }),
 			log: (filter?: string) => log(filter),
