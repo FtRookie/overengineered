@@ -76,7 +76,7 @@ export namespace SharedBuilding {
 
 				if (child.IsA("Attachment") && origChild.IsA("Attachment")) {
 					child.Position = origChild.Position.mul(
-						(origChild.Parent! as BasePart).CFrame.Rotation.mul(scale).Abs(),
+						(origChild.Parent! as BasePart).CFrame.Rotation.Inverse().mul(scale).Abs(),
 					);
 				} else if (child.IsA("BasePart") && origChild.IsA("BasePart")) {
 					child.Size = origChild.Size.mul(origChild.CFrame.Rotation.Inverse().mul(scale).Abs());
