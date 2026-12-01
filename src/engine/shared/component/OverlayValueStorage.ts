@@ -20,7 +20,8 @@ class OrderedMap<T extends defined> {
 		}
 	}
 
-	set(key: ValueOverlayKey, value: T, index?: number) {
+	/** @returns the position the value was stored at, for {@link delete} */
+	set(key: ValueOverlayKey, value: T, index?: number): number {
 		key = index ?? key;
 		if (!typeIs(key, "number")) {
 			key = this.minIndex;
@@ -34,11 +35,21 @@ class OrderedMap<T extends defined> {
 		}
 
 		this.valuesMapOrdered.set(key, value);
+		return key;
+	}
+
+	/** Removes `value` from `position`, unless another value has since been stored there */
+	delete(position: number, value: T) {
+		if (this.valuesMapOrdered.get(position) !== value) return;
+
+		this.valuesMapOrdered.delete(position);
+		this.valuesOrder.remove(this.valuesOrder.indexOf(position));
 	}
 }
 
 interface Effect<T> {
 	readonly key: ValueOverlayKey;
+	position: number;
 	func?: <K extends T>(value: K) => T | undefined;
 }
 
@@ -198,12 +209,22 @@ export class OverlayValueStorage<T> implements ComponentTypes.DestroyableCompone
 		key ??= "mainkey#_$1";
 
 		const existing = this.effects.get(key);
-		if (existing !== undefined) {
+		if (func === undefined) {
+			const eh = this.eventHandlers.get(key);
+			eh?.k1?.Disconnect();
+			eh?.k2?.Disconnect();
+			this.eventHandlers.delete(key);
+
+			if (existing) {
+				this.effects.delete(key);
+				this.effectsOrdered.delete(existing.position, existing);
+			}
+		} else if (existing !== undefined) {
 			existing.func = func;
-		} else if (func !== undefined) {
-			const val: Effect<T> = { func, key };
+		} else {
+			const val: Effect<T> = { func, key, position: 0 };
 			this.effects.set(key, val);
-			this.effectsOrdered.set(key, val, index);
+			val.position = this.effectsOrdered.set(key, val, index);
 		}
 
 		this.update();

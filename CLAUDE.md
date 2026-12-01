@@ -67,6 +67,14 @@ them for you.
 - **A compile error anywhere stops `out/` updating everywhere.** The watcher reports it only in its terminal, so
   every test and Studio sync silently runs old code. `wait-for-out.js` and `dev-errors.js` (the `verify` skill, which
   reads `.dev.log`) show it; never run `rbxtsc` yourself.
+- **Every yield is a point where other code runs, and remote handlers run concurrently.** HTTP, DataStore calls,
+  `task.wait`, and `BuildingPlot` place/delete (which wait between blocks) all yield. While a server handler is yielded,
+  the same player's other requests, the autosave and drain loops, and the other `BindToClose` functions can run, and
+  nothing serializes them per player. A read-check-write that spans a yield has to hold a `KeyedLock`
+  (`engine/shared/fixes/Lock.ts`, not re-entrant) or re-check after the yield. An "in progress" flag must be set before
+  the first yield and cleared in `finally`. The client often updates its own state before the server answers (a new slot
+  is listed immediately), so the server receives requests for things it has not recorded yet. Make the flaw happen
+  in a closed test before fixing it.
 - **Ignore whether `WRITETOKEN` is set.** Its presence is no reason to pause, ask, or avoid a playtest — placing
   blocks, configuring, riding and loading slots in Studio all go ahead as normal.
 

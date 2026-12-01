@@ -794,27 +794,29 @@ export class EditTool extends ToolBase {
 			}
 		}
 
-		this.actionController.startCombineStack("Mirroring blocks");
+		this.actionController.combine("Mirroring blocks", () => {
+			const deleted = this.clientBuilding.deleteOperation.execute({ plot, blocks: selected });
+			if (!deleted.success) return;
 
-		const deleted = this.clientBuilding.deleteOperation.execute({ plot, blocks: selected });
-		if (deleted.success) {
 			task.wait();
 			const placed = this.clientBuilding.placeOperation.execute({ plot, blocks: mirrored });
+			if (!placed.success) return;
 
-			if (placed.success) {
-				for (const wire of outgoing) {
-					this.clientBuilding.logicConnectOperation.execute({
-						plot,
-						inputBlock: plot.getBlock(wire.inputBlock),
-						inputConnection: wire.inputConnection,
-						outputBlock: plot.getBlock(wire.outputBlock),
-						outputConnection: wire.outputConnection,
-					});
-				}
+			for (const wire of outgoing) {
+				// either end can be gone by now: these requests yield, and an undo can run meanwhile
+				const inputBlock = plot.tryGetBlock(wire.inputBlock);
+				const outputBlock = plot.tryGetBlock(wire.outputBlock);
+				if (!inputBlock || !outputBlock) continue;
+
+				this.clientBuilding.logicConnectOperation.execute({
+					plot,
+					inputBlock,
+					inputConnection: wire.inputConnection,
+					outputBlock,
+					outputConnection: wire.outputConnection,
+				});
 			}
-		}
-
-		this.actionController.endCombineStack();
+		});
 	}
 
 	supportsMirror() {

@@ -29,17 +29,15 @@ type RecalcOut = {
 const ROTATION_ALIGNMENT_DEGREES = 5; //
 const ROTATION_ALIGNMENT_COS = math.cos(math.rad(ROTATION_ALIGNMENT_DEGREES));
 
-// Constant apart from the filter, which is rewritten per call — AddToFilter appends, so a shared params
-// object has to have the list replaced rather than added to.
+// Constant apart from the filter, which is rewritten per call: ExcludeInstances is assigned a new array each
+// time, as the one read back is frozen and cannot be added to.
 //temp — same exclusions, but no collision-group restriction, to tell "nothing is there" from "filtered out"
 const dbgOverlapParams = new OverlapParams();
-dbgOverlapParams.FilterType = Enum.RaycastFilterType.Exclude;
 dbgOverlapParams.MaxParts = 12;
 
 const createModuleOverlapParams = () => {
 	const params = new OverlapParams();
 	params.CollisionGroup = "Blocks";
-	params.FilterType = Enum.RaycastFilterType.Exclude;
 	return params;
 };
 const collidedCollections = new Set<ModuleCollection>();
@@ -142,7 +140,7 @@ export class WeaponModule {
 
 		const params = (this.overlapParams ??= createModuleOverlapParams());
 		this.overlapPrimary = primary;
-		params.FilterDescendantsInstances = primary ? [this.instance, primary] : [this.instance];
+		params.ExcludeInstances = primary ? [this.instance, primary] : [this.instance];
 		return params;
 	}
 
@@ -198,7 +196,7 @@ export class WeaponModule {
 				const b = BlockManager.getBlockDataByPart(t);
 				if (b && !touchedIds.includes(b.id)) touchedIds.push(b.id);
 			}
-			dbgOverlapParams.FilterDescendantsInstances = params.FilterDescendantsInstances;
+			dbgOverlapParams.ExcludeInstances = params.ExcludeInstances;
 			const anything = Workspace.GetPartsInPart(marker.markerInstance, dbgOverlapParams).map(
 				(t) => `${t.Name}:${t.CollisionGroup}`,
 			);

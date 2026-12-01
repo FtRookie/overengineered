@@ -73,6 +73,13 @@ export class TutorialTimeline {
 		};
 	}
 
+	states(): readonly TutorialBlockState[] {
+		const ret: TutorialBlockState[] = [];
+		for (const [, state] of this.blocks) ret.push(state);
+
+		return ret;
+	}
+
 	centre(): Vector3 | undefined {
 		if (this.blocks.isEmpty()) return;
 

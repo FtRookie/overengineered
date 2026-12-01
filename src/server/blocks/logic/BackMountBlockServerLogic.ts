@@ -2,6 +2,9 @@ import { Players } from "@rbxts/services";
 import { EventHandler } from "engine/shared/event/EventHandler";
 import { t } from "engine/shared/t";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
+import { BlockConfig } from "shared/blockLogic/BlockConfig";
+import { BackMountBlock } from "shared/blocks/blocks/BackMountBlock";
+import { BlockManager } from "shared/building/BlockManager";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { BackMountBlockLogic, BackMountModel, BackMountState } from "shared/blocks/blocks/BackMountBlock";
 
@@ -44,17 +47,7 @@ export class BackMountBlockServerLogic extends ServerBlockLogic<typeof BackMount
 				mount.isPublic = arg.isPublic;
 				mount.connectToRootPart = arg.connectToRootPart;
 			} else {
-				mount = {
-					owner: invoker,
-					key: arg.key,
-					isPublic: arg.isPublic,
-					connectToRootPart: arg.connectToRootPart,
-				};
-				this.mounts.set(arg.block, mount);
-				arg.block.Destroying.Once(() => {
-					this.release(arg.block, mount!);
-					this.mounts.delete(arg.block);
-				});
+				mount = this.createMount(arg.block, invoker, arg);
 			}
 
 			return { success: true, value: this.stateOf(arg.block, mount) };
@@ -67,7 +60,12 @@ export class BackMountBlockServerLogic extends ServerBlockLogic<typeof BackMount
 			// ownership is decided below: a shared mount is worn by someone who does not own it
 			if (!this.isValidBlock(data.block, player, false)) return;
 
-			const mount = this.mounts.get(data.block);
+			// The owner's first-tick request is sent at once, while the state it follows is batched, so it can arrive
+			// first. Every field the mount needs is config-only, which the server already has.
+			let mount = this.mounts.get(data.block);
+			if (!mount && this.isValidBlock(data.block, player)) {
+				mount = this.createMount(data.block, player, this.configuredState(data.block));
+			}
 			if (!mount) return;
 
 			if (data.wear) this.tryWear(data.block, mount, player);
@@ -80,6 +78,39 @@ export class BackMountBlockServerLogic extends ServerBlockLogic<typeof BackMount
 		playModeController.playerModeChanged.Connect((player, mode) => {
 			if (mode !== "ride") this.releaseWornBy(player);
 		});
+	}
+
+	private createMount(
+		block: BackMountModel,
+		owner: Player,
+		state: Pick<BackMountState, "key" | "isPublic" | "connectToRootPart">,
+	): Mount {
+		const mount: Mount = {
+			owner,
+			key: state.key,
+			isPublic: state.isPublic,
+			connectToRootPart: state.connectToRootPart,
+		};
+		this.mounts.set(block, mount);
+		block.Destroying.Once(() => {
+			this.release(block, mount);
+			this.mounts.delete(block);
+		});
+
+		return mount;
+	}
+
+	private configuredState(block: BackMountModel): Pick<BackMountState, "key" | "isPublic" | "connectToRootPart"> {
+		const config = BlockConfig.addDefaults(
+			BlockManager.manager.config.get(block),
+			BackMountBlock.logic.definition.input,
+		);
+
+		return {
+			key: config.detachKey.config as KeyCode,
+			isPublic: config.shared.config as boolean,
+			connectToRootPart: config.connectToRootPart.config as boolean,
+		};
 	}
 
 	private stateOf(block: BackMountModel, mount: Mount): BackMountState {

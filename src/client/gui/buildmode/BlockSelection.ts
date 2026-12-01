@@ -290,6 +290,12 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			}),
 		);
 
+		// resolved once, apart from create(): a yield inside it would let another create() interleave with this one
+		task.spawn(() => {
+			this.adsAllowed = PolicyService.GetPolicyInfoForPlayerAsync(Players.LocalPlayer).AreAdsAllowed;
+			if (this.adsAllowed && !this.isDestroyed()) this.create(this.selectedCategory.get(), false);
+		});
+
 		this.event.subscribeObservable(this.highlightedBlocks, () => this.create(this.selectedCategory.get(), false));
 		this.event
 			.addObservable(playerData.data.fReadonlyCreateBased((d) => d.blocks))
@@ -360,29 +366,6 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 		const createBackButton = (activated: () => void) => {
 			const control = new TextButtonControl(this.backTemplate(), activated);
 			this.list.add(control);
-
-			// back leads to a target outside the category shown
-			let leads = false;
-			for (const targetBlock of targets ?? []) {
-				const targetCategory = this.blockList.blocks[targetBlock]?.category;
-				if (!targetCategory) continue;
-
-				if (targetCategory.size() < selectedCategory.size()) {
-					leads = true;
-					break;
-				}
-
-				for (let i = 0; i < targetCategory.size(); i++) {
-					if (!selectedCategory[i]) break;
-
-					if (selectedCategory[i] !== targetCategory[i]) {
-						leads = true;
-						break;
-					}
-				}
-				if (leads) break;
-			}
-			dimUnless(control, leads);
 
 			control.instance.LayoutOrder = idx++;
 			return control;
@@ -530,11 +513,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			let button: BlockControl;
 			if (unavailable && block.featured) {
 				// 13+ check
-				if (
-					!(this.adsAllowed ??= PolicyService.GetPolicyInfoForPlayerAsync(Players.LocalPlayer).AreAdsAllowed)
-				) {
-					return;
-				}
+				if (!this.adsAllowed) return;
 
 				button = createFeaturedBlockButton(block);
 			} else {

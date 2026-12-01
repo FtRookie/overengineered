@@ -45,7 +45,14 @@ const definitionText = {
 		},
 		text: {
 			displayName: "Text",
-			types: BlockConfigDefinitions.any,
+			types: {
+				...BlockConfigDefinitions.string,
+				...BlockConfigDefinitions.number,
+				...BlockConfigDefinitions.bool,
+				...BlockConfigDefinitions.byte,
+				...BlockConfigDefinitions.vector3,
+				...BlockConfigDefinitions.color,
+			},
 		},
 		fontSize: {
 			displayName: "Font Size",
@@ -229,7 +236,14 @@ const definitionButton = {
 		},
 		text: {
 			displayName: "Text",
-			types: BlockConfigDefinitions.any,
+			types: {
+				...BlockConfigDefinitions.string,
+				...BlockConfigDefinitions.number,
+				...BlockConfigDefinitions.bool,
+				...BlockConfigDefinitions.byte,
+				...BlockConfigDefinitions.vector3,
+				...BlockConfigDefinitions.color,
+			},
 		},
 		position: {
 			displayName: "Position",
@@ -561,8 +575,8 @@ const definitionSlider = {
 		},
 		text: {
 			displayName: "Slider Text",
-			tooltip: "Shown over the track; wire the Value output here to show the value.",
-			types: BlockConfigDefinitions.any,
+			tooltip: "Shown over the track.",
+			types: BlockConfigDefinitions.string,
 		},
 		textColor: {
 			displayName: "Text Color",
@@ -957,7 +971,9 @@ abstract class GuiLogic<T extends BlockLogicFullBothDefinitions, TGui extends Gu
 
 		const gui = create(`BlockGui${block.instance?.Name}`, screen.fullScreenScaled8);
 		this.gui = gui;
+		// also on destroy: a machine that fails to start is destroyed without ever being enabled, so never disabled
 		this.onDisable(() => gui.Destroy());
+		this.onDestroy(() => gui.Destroy());
 
 		// the definition is generic here, so each value arrives untyped and its setter knows what it is
 		for (const [key, set] of sharedSetters(gui, definition)) {
@@ -1698,6 +1714,7 @@ class GuiLineLogic extends BlockLogic<typeof definitionLine> {
 			Parent: screen.fullScreenScaled8,
 		});
 		this.onDisable(() => path.Destroy());
+		this.onDestroy(() => path.Destroy());
 
 		let points = pointsOf(definitionLine.input.points.types.vector3.config);
 		this.onkFirstInputs(["points"], (inputs) => {

@@ -6,10 +6,12 @@ import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { CustomRemotes } from "shared/Remotes";
 import { SlotsMeta } from "shared/SlotsMeta";
 import { spawnPositionsKeyed } from "shared/SpawnPositions";
+import type { ServerSlotRequestController } from "server/building/ServerSlotRequestController";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
 import type { PlayModeBase } from "server/modes/PlayModeBase";
 import type { MortalityController } from "server/MortalityController";
+import type { ServerPlotController } from "server/plots/ServerPlotController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
 import type { SpawnPosition } from "shared/SpawnPositions";
@@ -125,6 +127,9 @@ export class RideMode implements PlayModeBase {
 		const playerController = this.serverControllers.controllers.get(player.UserId);
 		const controller = playerController?.plotController;
 		if (!playerController || !controller) throw "what";
+		if (playerController.slotRequests.isRebuilding()) {
+			return { success: false, message: "Still loading a build, ride once it finishes" };
+		}
 
 		const blocksChildren = controller.blocks.getBlocks();
 
@@ -214,9 +219,20 @@ export class RideMode implements PlayModeBase {
 		return { success: true };
 	}
 	private rideStop(player: Player): Response {
-		const controller = this.serverControllers.controllers.get(player.UserId)?.plotController;
-		if (!controller) throw "what";
+		const playerController = this.serverControllers.controllers.get(player.UserId);
+		const controller = playerController?.plotController;
+		if (!playerController || !controller) throw "what";
 
+		const slotRequests = playerController.slotRequests;
+		return slotRequests.rebuild(SlotsMeta.lastRunSlotIndex, () =>
+			this.restorePlot(player, slotRequests, controller),
+		);
+	}
+	private restorePlot(
+		player: Player,
+		slotRequests: ServerSlotRequestController,
+		controller: ServerPlotController,
+	): Response {
 		this.mortality.disarm(player);
 
 		// Validate BEFORE wiping. Refusing to leave ride mode is recoverable; deleting the build is not.
@@ -226,6 +242,7 @@ export class RideMode implements PlayModeBase {
 			return { success: false, message: "The ride snapshot could not be read" };
 		}
 
+		slotRequests.startReplacing();
 		controller.blocks.deleteOperation.execute("all");
 		BlocksSerializer.deserializeFromObject(blocksToLoad, controller.blocks, this.blockList);
 		this.damage.releasePvp(player.UserId);

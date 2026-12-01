@@ -202,7 +202,6 @@ class Logic extends InstanceBlockLogic<typeof definition, AESARadarModel> {
 
 		// plot blocks only — terrain and map are not detectable
 		const params = new RaycastParams();
-		params.FilterType = Enum.RaycastFilterType.Include;
 		const ownBlocksFolder = this.instance.Parent;
 		const otherPlotBlocks: Instance[] = [];
 		for (const plot of SharedPlots.instance.plots) {
@@ -251,7 +250,7 @@ class Logic extends InstanceBlockLogic<typeof definition, AESARadarModel> {
 						filter.push(character);
 					}
 				}
-				params.FilterDescendantsInstances = filter;
+				params.IncludeInstances = filter;
 			}
 
 			const maxDistance = maxDistanceCache.tryGet() ?? 0;

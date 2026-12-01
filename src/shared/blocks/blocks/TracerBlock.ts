@@ -187,6 +187,7 @@ const update = ({
 	texture,
 	textureMode,
 }: UpdateData) => {
+	if (!PublicEffects.isShown("publicTracers", block)) return;
 	if (!received.has(block)) {
 		received.add(block);
 		block.Destroying.Connect(() => received.delete(block));

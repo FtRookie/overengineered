@@ -400,7 +400,6 @@ export class TutorialPlotController extends Component {
 			if (!target) return { success: false, message: "Invalid placement" };
 
 			claimed.add(target.uuid);
-			this.plot.hide(target.uuid);
 			blocks.push({
 				...request,
 				uuid: target.uuid,

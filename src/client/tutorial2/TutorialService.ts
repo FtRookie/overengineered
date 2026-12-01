@@ -1,7 +1,10 @@
 import { LoadingController } from "client/controller/LoadingController";
 import { TutorialStarter } from "client/tutorial2/TutorialStarter";
+import { InputController } from "engine/client/InputController";
 import { HostedService } from "engine/shared/di/HostedService";
+import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { CustomRemotes } from "shared/Remotes";
+import { SlotsMeta } from "shared/SlotsMeta";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
@@ -15,8 +18,22 @@ class TutorialService extends HostedService {
 	constructor(
 		readonly allTutorials: readonly TutorialDescription[],
 		@inject private readonly buildingMode: BuildingMode,
+		@inject private readonly blockList: BlockList,
+		@inject private readonly playerData: PlayerDataStorage,
 	) {
 		super();
+	}
+
+	// ride mode reads the layout of the slot last loaded, the Last run slot when none was
+	private giveTouchControls(tutorial: TutorialDescription): void {
+		if (!tutorial.touchControls) return;
+
+		const result = this.playerData.sendPlayerSlot({
+			index: SlotsMeta.lastRunSlotIndex,
+			touchControls: tutorial.touchControls,
+			save: false,
+		});
+		if (!result.success) $warn(result.message);
 	}
 
 	/** Yields while switching to build mode */
@@ -48,8 +65,27 @@ class TutorialService extends HostedService {
 			else CustomRemotes.tutorial.cancelled.send();
 		});
 
+		this.giveTouchControls(tutorial);
 		tutorial.start(starter, firstTime);
 		this.parent(starter);
+	}
+
+	/** Yields while switching to build mode, then places the build the tutorial ends with */
+	placeFinished(tutorial: TutorialDescription): void {
+		if (!tutorial.finished || this.running) return;
+
+		try {
+			LoadingController.run("Loading", () => CustomRemotes.modes.set.send({ mode: "build" }));
+		} catch {
+			// empty
+		}
+
+		const plot = this.buildingMode.targetPlot.get();
+		const blocks = tutorial
+			.finished(this.blockList, InputController.inputType.get())
+			.map((block) => BlocksSerializer.serializedBlockToPlaceRequest(block, plot.origin));
+		this.buildingMode.building.placeOperation.execute({ plot, blocks });
+		this.giveTouchControls(tutorial);
 	}
 }
 export type { TutorialService };
@@ -59,21 +95,29 @@ export namespace TutorialServiceInitializer {
 		readonly tutorials: readonly TutorialDescription[];
 		/** Tutorial to run when the player has no slots on join */
 		readonly tutorialToRunWhenNoSlots: TutorialDescription | undefined;
+		/** Tutorial whose finished build is placed, instead of running it, when the player has no slots on join */
+		readonly finishedBuildWhenNoSlots?: TutorialDescription;
 	};
 
 	export function initialize(host: GameHostBuilder, config: InitializeConfiguration): void {
 		host.services.registerService(TutorialService).withArgs([config.tutorials]);
 
-		const firstTutorial = config.tutorialToRunWhenNoSlots;
-		if (!firstTutorial) return;
+		const runTutorial = config.tutorialToRunWhenNoSlots;
+		const placeTutorial = config.finishedBuildWhenNoSlots;
+		if (!runTutorial && !placeTutorial) return;
 
 		host.enabled.Connect((di) => {
 			const playerData = di.resolve<PlayerDataStorage>();
 			const service = di.resolve<TutorialService>();
 			service.onEnable(() => {
-				if (asMap(playerData.slots.get()).any((k, s) => s.blocks !== 0)) return;
+				task.delay(0, () => {
+					// saves that failed to load read as no slots, which would look like a new player
+					if (!playerData.getDatabaseStatus().dataLoaded) return;
+					if (asMap(playerData.slots.get()).any((k, s) => s.blocks !== 0)) return;
 
-				task.delay(0, () => service.run(firstTutorial, true));
+					if (placeTutorial) service.placeFinished(placeTutorial);
+					else if (runTutorial) service.run(runTutorial, true);
+				});
 			});
 		});
 	}

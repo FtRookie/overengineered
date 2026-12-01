@@ -4,6 +4,7 @@ import { ObservableMap } from "engine/shared/event/ObservableMap";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Signal } from "engine/shared/event/Signal";
 import { Keys } from "engine/shared/fixes/Keys";
+import { Objects } from "engine/shared/fixes/Objects";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 
 type KeybindSubscription = {
@@ -165,6 +166,10 @@ class KeybindRegistration {
 		return this._keys.get();
 	}
 	setKeys(keys: readonly KeyCombination[]) {
+		// Every settings write passes the keys again, as new tables. Re-binding with the same keys would only unbind
+		// mid-press, and the release of a held key is then never delivered.
+		if (Objects.deepEquals(keys, this._keys.get())) return;
+
 		this._keys.set(keys);
 		this.register();
 	}

@@ -10,6 +10,7 @@ import { AvatarReskinController } from "server/AvatarReskinController";
 import { BadgeController } from "server/BadgeController";
 import { ServerBlockLogicController } from "server/blocks/ServerBlockLogicController";
 import { CommandController } from "server/CommandController";
+import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { PlayerDatabase } from "server/database/PlayerDatabase";
 import { SlotDatabase } from "server/database/SlotDatabase";
@@ -25,9 +26,11 @@ import { ServerEffectCreator } from "server/ServerEffectCreator";
 import { ServerPlayersController } from "server/ServerPlayersController";
 import { BanInvoker } from "server/services/BanInvoker";
 import { SpreadingFireController } from "server/SpreadingFireController";
+import { AgentCommands } from "server/test/AgentCommands";
 import { UsernameGuiController } from "server/UsernameGuiController";
 import { SharedPlots } from "shared/building/SharedPlots";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { AgentMode } from "shared/debug/AgentMode";
 import { DonationController } from "shared/Donations";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { CreateSandboxBlocks } from "shared/SandboxBlocks";
@@ -46,13 +49,14 @@ export namespace SandboxGame {
 			(require(awm) as { SandboxGame: { init: (builder: GameHostBuilder) => void } }).SandboxGame.init(builder);
 		} else if (game.PlaceId === 0 && usePlaceHolderSaves) {
 			// if local file
+			ExternalDatabase.forceReadOnly();
 			builder.services
 				.registerSingletonClass(PlayerDatabase) //
 				.withArgs([
 					new InMemoryDatabaseBackend(() => ({
 						slots: [
 							{
-								blocks: 1,
+								blocks: 0,
 								color: "fafafa",
 								index: -2,
 								name: "sus",
@@ -119,5 +123,8 @@ export namespace SandboxGame {
 		builder.services.registerService(CommandController);
 		builder.services.registerService(KafkaController);
 		builder.services.registerService(BadgeController);
+
+		// the client half is `AgentClientCommands`
+		if (AgentMode) builder.services.registerService(AgentCommands);
 	}
 }

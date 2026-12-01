@@ -30,6 +30,7 @@ import { BasicLogicGateBlocks } from "shared/blocks/blocks/grouped/BasicLogicGat
 import { BasicOperationBlocks } from "shared/blocks/blocks/grouped/BasicOperationBlocks";
 import { BuildingBlocks } from "shared/blocks/blocks/grouped/BuildingBlocks";
 import { ButtonBlocks } from "shared/blocks/blocks/grouped/ButtonBlocks";
+import { GearboxBlocks } from "shared/blocks/blocks/grouped/GearboxBlocks";
 import { GuiBlocks } from "shared/blocks/blocks/grouped/GuiBlocks";
 import { HingeBlocks } from "shared/blocks/blocks/grouped/HingeBlocks";
 import { LampBlocks } from "shared/blocks/blocks/grouped/LampBlocks";
@@ -165,6 +166,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 	const blocksArr: BlockBuilder[] = [
 		...BuildingBlocks,
 		...MechanicalBlocks,
+		...GearboxBlocks,
 		...BasicOperationBlocks,
 		...BasicLogicGateBlocks,
 		...WheelBlocks,

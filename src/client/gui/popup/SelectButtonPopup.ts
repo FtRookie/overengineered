@@ -1,4 +1,3 @@
-import { GuiService } from "@rbxts/services";
 import { TextButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
@@ -112,7 +111,7 @@ class _SelectButtonPopup<TAllowCustomString extends boolean> extends Control<Sel
 			cancelFunc();
 		});
 
-		this.event.onPrepareGamepad(() => (GuiService.SelectedObject = this.cancelButton.instance));
+		this.event.focusOnGamepad(this.cancelButton.instance);
 	}
 }
 

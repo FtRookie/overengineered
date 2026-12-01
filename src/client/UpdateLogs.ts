@@ -1,9 +1,19 @@
 import { ContentProvider } from "@rbxts/services";
 
-type PreProcess = { readonly Header: string; readonly Icon?: string; readonly Date: string; readonly Content: string };
+/** How a log stands out in the list. Halo: a pulsing yellow glow around it */
+export type UpdateLogEffect = "Halo";
+
+type PreProcess = {
+	readonly Header: string;
+	readonly Icon?: string;
+	readonly Effect?: UpdateLogEffect;
+	readonly Date: string;
+	readonly Content: string;
+};
 export type UpdateLog = {
 	readonly Header: string;
 	readonly Icon?: string;
+	readonly Effect?: UpdateLogEffect;
 	readonly Date: string;
 	readonly Content: readonly string[];
 };
@@ -22,6 +32,40 @@ const logs: PreProcess[] = [
 	// 	- Added Plasma [breech, barrel, muzzles, upgrader]
 	// 	`,
 	// },
+	{
+		Header: "Sharing Is Caring",
+		Date: "2026-12-01",
+		Icon: "114080805081537",
+		Effect: "Halo",
+		Content: `
+			- Added Save Import/Export, by ek
+			- ^^^^ Share a slot or your current build as a signed code
+			- ^^^^ Make it public or only for players you list, and block anyone you want
+			- ^^^^ Codes can expire after 5 minutes, 1 hour, 1 day, 7 days, 30 days, or never
+			- ^^^^ Static codes keep the build as it was, Reference codes follow the slot and stop working once it changes
+			- ^^^^ Codes are signed, so they can't be edited
+			- Import & Load at the end of the slot list loads an export onto your plot
+			- ^^^^ Unknown blocks are skipped, and builds that don't fit are moved onto your plot
+			- ^^^^ Shows a loading screen and clears undo history
+			- Various improvements to build saving
+			- ^^^^ Saving and riding are blocked until a build has finished loading
+			- Added Corner Gearbox: turns rotation by 90 degrees
+			- Fixed Gyroscope Disable X Y Z
+			- Fixed joints of scaled and rotated blocks being in the wrong place
+			- Fixed blocks placed with the Polygon tool not updating right away
+			- Text and Button blocks no longer accept a sound as their text
+			- Popups can be used with a controller
+			- Fixed other players' effects sometimes coming back after turning off a Public setting
+			- Fixed getting kicked when a laser is destroyed while in rode mode
+			- Fixed sprint getting stuck after changing a setting while holding Shift
+			- Fixed Back Mount sometimes not being worn when you ride
+			- Fixed the hotbar order breaking when switching modes while rearranging it
+			- Ponders show block settings from the first step
+			- Help button is now available in ride mode
+			- Tutorial for new players is skipped entirely for now
+			- Highlighted special update logs
+		`,
+	},
 	{
 		Header: "Blast Radius",
 		Date: "2026-11-26",
@@ -443,6 +487,7 @@ const logs: PreProcess[] = [
 		Header: "Memento Mori ", //"Brace for Impact",
 		Date: "2026-07-27",
 		Icon: "134857111376422", //"17024452245",
+		Effect: "Halo",
 		Content: `
 			- Added Mortality: take fire or impact damage and you die, opt-in in Settings, forced on with PvP
 			- Your limbs burn, and a destroyed limb is torn off and left dangling
@@ -459,6 +504,7 @@ const logs: PreProcess[] = [
 		Header: "New Day, New Horizons",
 		Date: "2026-07-26",
 		Icon: "81377035331970",
+		Effect: "Halo",
 		Content: `
 			- Added a Sound Mixer UI, controls volumes independantly
 			- Fixed players silently burning forever and igniting everyone on touch, even after visually burning out or dying
@@ -680,6 +726,7 @@ const logs: PreProcess[] = [
 	{
 		Header: "Flamin' Hot",
 		Icon: "89747760666734",
+		Effect: "Halo",
 		Date: "2026-06-02",
 		Content: `
 		- Heat damage is now cumulative! (builds up)

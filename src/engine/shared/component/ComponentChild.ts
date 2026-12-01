@@ -91,6 +91,10 @@ export class ComponentChild<T extends Component = Component>
 		prev?.destroy();
 		this._childSet.Fire(child);
 
+		if (child && this.parentInstance && ComponentInstance.isInstanceComponent(child)) {
+			ComponentInstance.setParentIfNeeded(child.instance, this.parentInstance);
+		}
+
 		if (child && this.child === child) {
 			child.onDestroy(() => {
 				if (this.child !== child) return;
@@ -100,10 +104,6 @@ export class ComponentChild<T extends Component = Component>
 			if (this.isEnabled()) {
 				child.enable();
 			}
-		}
-
-		if (child && this.parentInstance && ComponentInstance.isInstanceComponent(child)) {
-			ComponentInstance.setParentIfNeeded(child.instance, this.parentInstance);
 		}
 
 		if (child) {

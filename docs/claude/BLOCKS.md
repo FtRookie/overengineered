@@ -35,6 +35,89 @@ export const MyBlock = {
 } as const satisfies BlockBuilder;
 ```
 
+## Creating a block from a new asset, over MCP
+
+The worked example is the Corner Gearbox (`gearboxcorner`, `grouped/Gearboxes.ts`). The MCP commands are in
+[STUDIO_MCP.md](STUDIO_MCP.md).
+
+**Where the model comes from.** `BlockCreation` walks `Placeable` in the asset tree. A model's lowercased name is its
+block id, and its folder path is its build-menu category (`Mechanics/Gearboxes/GearboxCorner.rbxmx` →
+`gearboxcorner` in Mechanics › Gearboxes). A new folder is a new category with no other registration.
+
+**Editing it.** The asset sits in the edit place at `Workspace.Assets.Placeable.<path>`. Change it with
+`studio-mcp.js luau edit <script>` while no playtest runs, then save with
+`.claude/skills/run-overengineered/studio-save.ps1`; the watcher's `lune run savechanges` writes the `.rbxmx`. The
+script sometimes prints `could not take the focus` and saves nothing, so retry until it prints `saved:`, and confirm
+the change in the file. Tags are stored base64-encoded in the file, so a text search does not find them.
+
+**What `BlockAssertions` and `npm run checkassets` require:**
+
+- A `ColBox` Part as `PrimaryPart`: unrotated, 2×2×2 per grid cell, Anchored, Massless, CanCollide, Transparency 1,
+  CollisionGroup `ColBoxExclusive`, welded by a `WeldConstraint` to the block's fixed part.
+- Every part anchored in the file (ride mode unanchors them), `EnableFluidForces` off, colliding parts in
+  CollisionGroup `Blocks`, unions with `UsePartColor`, no Ball or Cylinder `Part` shapes (`UNSCALABLE` exempts one).
+- Complete welds inside the model, and no repeated part names on one level.
+
+**What scaling requires**, which no check enforces (`SharedBuilding.scale`):
+
+- Unique names among *all* siblings, attachments and constraints included. The scaler matches each copy to the
+  original by name, so a repeated name scales the first instance twice and the second not at all.
+- Unrotated parts, or parts turned in steps of 90°. Sizes and attachment positions are stretched along the part's own
+  axes, which only map onto the block's axes for those. An attachment's orientation is never changed.
+
+**Moving parts.** Join them with constraints between attachments (a hinge per rotating part, as in BearingShaft), and
+add a `NoCollisionConstraint` between parts of the block that touch, or they rub against each other once unanchored.
+Logic that adjusts the rig when a ride starts (BearingShaft banks its hinge's starting angle; the gearbox evens out its
+joints under uneven scale) goes in the block's logic constructor, since the model is rebuilt on every ride.
+
+**Weld regions.** A `WeldRegions` folder of Parts, which `BlockWeldInitializer` moves out of the model. Where a region
+overlaps a neighbouring block's region, `PlotWelder` welds that neighbour to the part named by the region's `target`
+attribute (without one, the first non-ColBox part). Use patches, not whole faces:
+
+- A moving face gets a patch the size of the moving part (Driveshaft and BearingShaft: 0.6×0.5, 0.1 thick, centred on
+  the face). A neighbour that overlaps regions targeting two parts that move against each other is welded to both and
+  locks the joint.
+- A fixed face gets a patch inset from the edges (1.5×1.5, 0.1 thick), so it cannot meet a region on the next face
+  along their shared edge.
+- A block with no folder gets automatic regions from `weldRegionsSource`.
+
+**Tags** (`TagUtils.allTags`), set per part with `CollectionService`, never on the model:
+
+| Tag | Effect |
+|---|---|
+| `STATIC_MATERIAL` | Painting leaves the part's material. For accent materials that survive a repaint: the servo's and motor's Metal connectors carry it, without `STATIC_COLOR` |
+| `STATIC_COLOR` | Painting leaves the part's colour |
+| `TRANSPARENT` | Material and transparency changes skip the part, and the build ghost keeps its transparency. Added automatically to every part with Transparency 1 |
+| `NONCOLLIDABLE` | The block collision toggle (`recollide`) leaves the part. Added automatically to every part with CanCollide off |
+| `ANCHORED` | The part stays anchored when ride mode unanchors the block |
+| `ImpactStrong` | Doubles block health in `ServerBlockDamageController`, read from the block's primary part |
+| `ImpactProof` | The part never takes impact damage |
+| `OBSTACLEPROOF` | Kill planes (`KillPlane.ts`) ignore the part, so touching one does not break its joints |
+| `LAVAPROOF` | Lava does not set the part alight; it still breaks off like on any kill plane |
+| `UNSCALABLE` | Exempts a Ball or Cylinder part from the scaling assertion |
+| `RADARVIEW` | Marks a radar's detection volume: radar sections skip it, and the radar warning receiver counts the ones touching it |
+| `Mirror_Reflective` | Lasers reflect off the part (Glass also does) |
+
+`fireproof` is defined but nothing reads it; 9 asset parts carry a capitalised `Fireproof`, which no TypeScript reads
+either.
+
+**Definition.** A block without logic is an entry in a grouped file (the key is the id; see [Block IDs](#block-ids-and-save-data)).
+A family of related blocks gets its own grouped file, a `BlockBuildersWithoutIdAndDefaults` list exported through
+`BlockCreation.arrayFromObject` (`TurnTables.ts`, `Gearboxes.ts`) and spread into `SandboxBlocks.ts`. A block with an
+`InstanceBlockLogic` model type needs `npm run genvalidators` so its model validator exists.
+
+**Testing in a ride**, from the client (`studio-mcp.js luau client`) in an agent playtest:
+
+- Place with `building_place:InvokeServer({ plot, blocks = {{ id, location, color = { color, alpha }, material,
+  scale?, collidable? }} })` and ride with `studio-mcp.js client ride`. `collidable = false` lets demo parts swing
+  through each other.
+- The owner's client simulates the machine, so it can drive a constraint directly (set a hinge to Motor) and read
+  `CurrentAngle`. `part:GetConnectedParts(false)` lists what a neighbour was welded to.
+- An Anchor block (`anchorblock`) on a fixed face holds a test rig in the air.
+- To film, pin the camera with `RunService:BindToRenderStep(name, Enum.RenderPriority.Last.Value + 10, …)`; the game's
+  camera overrides a one-off `CurrentCamera.CFrame` every frame. Record with the MCP `video_capture` tool.
+- Riding saves the plot into the "Last run" slot. Delete the test blocks with `building_delete` afterwards.
+
 ## Block logic class
 
 Blocks that access named model children (e.g. `VehicleSeat`, `GreenLED`) must use `InstanceBlockLogic<typeof definition, TModel>` where `TModel extends BlockModel` declares those children as typed fields. Do **not** use `BlockLogic` with `block.instance?.FindFirstChild(...)` — the optional chain hides a guaranteed crash when `instance` is undefined, and the cast to a concrete type discards the type safety.

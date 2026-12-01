@@ -1,6 +1,8 @@
+import { GuiService } from "@rbxts/services";
 import { InputHandler } from "engine/client/event/InputHandler";
 import { InputController } from "engine/client/InputController";
 import { Component } from "engine/shared/component/Component";
+import { ComponentInstance } from "engine/shared/component/ComponentInstance";
 import type { ComponentEvents } from "engine/shared/component/ComponentEvents";
 import type { EventHandler } from "engine/shared/event/EventHandler";
 
@@ -44,6 +46,15 @@ declare module "engine/shared/component/ComponentEvents" {
 		/** Register an event that fires on enable and input type change to Gamepad */
 		onPrepareGamepad(callback: (eventHandler: EventHandler, inputHandler: InputHandler) => void): void;
 
+		/** Select `target` for Gamepad navigation once it can be selected: when this instance is shown, when `target`
+		 * becomes interactable, and on switching to Gamepad, unless the selection is already inside this instance.
+		 * Selection is refused on a hidden or non-interactable `GuiObject`; a control shown on enable is still hidden
+		 * during that enable, so `onPrepareGamepad` cannot select in it. */
+		focusOnGamepad(target: GuiObject): void;
+
+		/** Run this component's {@link focusOnGamepad} again, for when what covered it closes */
+		refocusGamepad(): void;
+
 		/** Register an InputBegan event */
 		onInputBegin(callback: (input: InputObject) => void): void;
 
@@ -61,6 +72,8 @@ declare module "engine/shared/component/ComponentEvents" {
 }
 
 const getInputHandler = (component: Component) => component.getComponent(InputHandlerComponent).inputHandler;
+
+const gamepadFocus = new Map<Component, () => void>();
 
 export const ComponentEventsMacros: PropertyMacros<ComponentEvents> = {
 	onPrepare: (
@@ -86,6 +99,34 @@ export const ComponentEventsMacros: PropertyMacros<ComponentEvents> = {
 			if (inputType !== "Gamepad") return;
 			callback(selv.eventHandler, getInputHandler(selv.state));
 		});
+	},
+	focusOnGamepad: (selv, target): void => {
+		const component = selv.state;
+		if (!ComponentInstance.isInstanceComponent(component) || !component.instance.IsA("GuiObject")) {
+			throw "focusOnGamepad needs a GuiObject component";
+		}
+
+		const instance = component.instance;
+		const focus = () => {
+			if (InputController.inputType.get() !== "Gamepad") return;
+			if (!instance.Visible || !target.Interactable) return;
+
+			const selected = GuiService.SelectedObject;
+			if (selected && selected !== target && selected.IsDescendantOf(instance)) return;
+
+			GuiService.SelectedObject = target;
+		};
+
+		selv.subscribe(instance.GetPropertyChangedSignal("Visible"), focus);
+		selv.subscribe(target.GetPropertyChangedSignal("Interactable"), focus);
+		selv.onPrepare(focus);
+
+		gamepadFocus.set(component, focus);
+		component.onDestroy(() => gamepadFocus.delete(component));
+	},
+	refocusGamepad: (selv): void => {
+		if (!selv.state.isEnabled()) return;
+		gamepadFocus.get(selv.state)?.();
 	},
 
 	onInputBegin: (selv, callback: (input: InputObject) => void) => {

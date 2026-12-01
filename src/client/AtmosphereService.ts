@@ -451,7 +451,6 @@ export class AtmosphereService extends HostedService {
 
 		// ── Raycast params ────────────────────────────────────────────────
 		const rayParams = new RaycastParams();
-		rayParams.FilterType = Enum.RaycastFilterType.Exclude;
 		this.rayParams = rayParams;
 		this.rayParamsOne = [this.atmosphere];
 		this.rayParamsTwo = [this.atmosphere, this.atmosphere]; // second slot replaced per-frame
@@ -578,9 +577,9 @@ export class AtmosphereService extends HostedService {
 
 		if (camZoomDist <= 1.1) {
 			this.rayParamsTwo[1] = this.character;
-			this.rayParams.FilterDescendantsInstances = this.rayParamsTwo;
+			this.rayParams.ExcludeInstances = this.rayParamsTwo;
 		} else {
-			this.rayParams.FilterDescendantsInstances = this.rayParamsOne;
+			this.rayParams.ExcludeInstances = this.rayParamsOne;
 		}
 
 		const obstructed = Workspace.Raycast(camPos, sunDirV.mul(999), this.rayParams);

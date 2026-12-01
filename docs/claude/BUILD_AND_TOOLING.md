@@ -74,8 +74,9 @@ The `luau semantics` section pins the language facts the tripwires rest on: `0` 
 ### `tripwires` — Luau tripwires the compiler accepts
 
 `scripts/tripwires.js`, run alone with `npm run checktripwires`. Five tripwires from `CLAUDE.md` pass tsc, ESLint
-and rbxtsc without a diagnostic and go wrong only at runtime. This finds them with the TypeScript compiler API over
-the program `tsconfig.json` builds, scanning `src/` except `src/engine/transformer`, `*.d.ts` and `*.generated.ts`.
+and rbxtsc without a diagnostic and go wrong only at runtime, and a sixth rule keeps superseded engine API out of new
+work. This finds them with the TypeScript compiler API over the program `tsconfig.json` builds, scanning `src/` except
+`src/engine/transformer`, `*.d.ts` and `*.generated.ts`.
 
 | Rule | Flags |
 |---|---|
@@ -84,6 +85,7 @@ the program `tsconfig.json` builds, scanning `src/` except `src/engine/transform
 | `luatuple-or-undefined-return` | a function whose declared or inferred return type is a union of a `LuaTuple` with `undefined` or `void`. A caller that assigns the result gets a table even when `undefined` was returned, so its `undefined` check is dead. Not flagged: a function typed as `IterableFunction` — it ends a generic `for` by returning nil, and `for ... in` never packs what it returns. |
 | `as-hides-missing-key` | `{ … } as T` where `T` has a required key the literal does not declare; `satisfies` reports it. Not flagged: `as const`/`unknown`/`any`/`never`, targets that mention a type parameter, literals with a computed key TypeScript cannot name or a spread of unknown shape, keys whose type admits `undefined` (a missing key and a `nil` one read the same), methods, and `unique symbol` brands. |
 | `array-macro-index` | a callback to one of `Arrays.propmacro`'s own array macros (`count`, `all`, `any`, `flatmap`, `flatmapToSet`, `flatmapToMap`, `mapToSet`, `mapToMap`, `filterToSet`, `filterToMap`, `groupBy`) that names its second parameter. Those macros pass Lua's 1-based `ipairs` index; the TypeScript signature reads as 0-based. Matched by the resolved signature's declaration (on `ReadonlyArray` in that file), so a built-in `map`/`filter`/`find`/`forEach` (0-based, `_k - 1`) and a Map or Set receiver never match. Not flagged: a second parameter named with a leading `_`. |
+| `superseded-api` | a member the Creator Docs mark superseded, used on the type that declares it: `FilterType`, `FilterDescendantsInstances` and `AddToFilter` on `RaycastParams` and `OverlapParams` (use `ExcludeInstances` / `IncludeInstances`). Matched by the receiver's type, so a member of the same name on anything else never matches. The list is the `superseded` table in the script; add to it when the docs supersede another member. |
 
 The reserved-name table (`@roblox-ts/luau-ast`'s `globals`) and the LuaTuple test (the `_nominal_LuaTuple`
 symbol, as `MacroManager` resolves it) are loaded from the installed compiler, not copied.
@@ -313,3 +315,16 @@ A running watcher keeps the compiler it started with: restart `npm run dev` afte
 | `init.lua` in a folder | folder becomes `ModuleScript` |
 
 `lune run assemble` must be run once to generate `place.rbxl` before opening Studio. During development, `npm run dev` keeps the TypeScript compiler and Rojo server running together.
+
+**`game/` flows from Studio, not into it.** The asset watcher (`scripts/lunewatch.js`) watches `place.rbxl`, and each
+Studio save runs `lune run savechanges`, which writes Studio's instances out to `game/*.rbxmx`. A hand edit to an
+`.rbxmx` is overwritten by the next save unless the same change is also made in the open Studio, and the open Studio
+never sees it until the place is re-assembled. Rojo syncs `out/`, `include/`, the `@rbxts` packages and
+`.studioconfig.json`, never `game/`.
+
+**An `.rbxmx` must be in Lune's canonical form**: `assetcheck` requires each file to round-trip through
+`roblox.serializeModel` byte for byte, and Lune numbers referents in tree order. Make structural edits with Lune
+(deserialize, change, serialize), not by pasting XML; check with `npm run checkassets`.
+
+**`npm run checkplace` compares `place.rbxl` on disk with `out/`.** Rojo keeps the open Studio current but not the file,
+so it fails on every script changed since the last save: save the place, then re-run it.

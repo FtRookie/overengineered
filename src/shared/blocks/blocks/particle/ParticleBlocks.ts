@@ -121,6 +121,7 @@ namespace ParticleEmitter {
 	const applied = new Set<ParticleEmitterBlock>();
 
 	const updateParametersFunc = ({ properties, block, enabled, propertiesChanged }: UpdateData) => {
+		if (!PublicEffects.isShown("publicParticles", block)) return;
 		const emitter = block.Body.ParticleEmitter;
 		emitter.Enabled = enabled;
 
@@ -175,6 +176,7 @@ namespace ParticleEmitter {
 	const emitted = new Map<ParticleEmitterBlock, number>();
 
 	const emitState = ({ block, count }: EmitData) => {
+		if (!PublicEffects.isShown("publicParticles", block)) return;
 		const previous = emitted.get(block);
 		if (previous === undefined) {
 			// first payload for this block on this client: a joining player is caught up, not made to emit

@@ -62,10 +62,9 @@ export class LaserProjectile extends WeaponProjectile {
 			this.laserModel.push(pr);
 			pr.Color = color;
 		}
-		this.raycastParams.FilterType = Enum.RaycastFilterType.Exclude;
 		// exclude the block the beam fires from — at speed / with a wide beam the cast starts inside it
 		const originBlock = originPart.FindFirstAncestorWhichIsA("Model");
-		this.raycastParams.FilterDescendantsInstances = [
+		this.raycastParams.ExcludeInstances = [
 			projectileFolder,
 			originBlock ?? originPart,
 			...ProjectileHitboxes.all(),

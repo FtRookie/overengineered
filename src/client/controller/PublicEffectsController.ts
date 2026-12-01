@@ -13,8 +13,11 @@ export class PublicEffectsController extends HostedService {
 		const othersOnly = (block: BlockModel) => PublicEffects.ownerOf(block) !== localId;
 
 		let previous = playerData.config.get().replication;
+		for (const key of PublicEffects.keys) PublicEffects.setShown(key, previous[key]);
+
 		this.event.subscribeObservable(playerData.config, ({ replication }) => {
 			for (const key of PublicEffects.keys) {
+				PublicEffects.setShown(key, replication[key]);
 				if (previous[key] && !replication[key]) PublicEffects.stop(key, othersOnly);
 			}
 			previous = replication;

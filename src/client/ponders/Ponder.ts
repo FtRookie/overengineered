@@ -1,13 +1,11 @@
 import { GuiService, Lighting, ReplicatedStorage, RunService, UserInputService, Workspace } from "@rbxts/services";
 import { MultiBlockConfigControl } from "client/gui/BlockConfigControls";
-import { FloatingWindow } from "client/gui/FloatingWindow";
 import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { PonderAnimation } from "client/ponders/PonderAnimation";
 import { SceneRunner } from "client/scene/SceneRunner";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
-import { touchButtonsVisible } from "engine/client/Keybinds";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
@@ -19,6 +17,7 @@ import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { DayCycleController } from "client/controller/DayCycleController";
 import type { GameEnvironmentController } from "client/controller/GameEnvironmentController";
+import type { HideInterfaceController } from "client/gui/HideInterfaceController";
 import type { PopupController } from "client/gui/PopupController";
 import type { ToolController } from "client/tools/ToolController";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
@@ -450,7 +449,13 @@ export class Ponder extends Control<PonderDefinition> {
 	/** Builds a ponder with `build` and opens it as the only popup */
 	static openBuilt(build: BlockPonder, blockList: BlockList, popupController: PopupController): Ponder {
 		const ponder = new Ponder(blockList);
-		build(ponder.builder);
+		try {
+			build(ponder.builder);
+		} catch (err) {
+			// the constructor already took the camera and placed the box
+			ponder.destroy();
+			throw err;
+		}
 		popupController.showExclusivePopup(ponder, false);
 		return ponder;
 	}
@@ -579,8 +584,22 @@ export class Ponder extends Control<PonderDefinition> {
 		this.configPanel = configPanel.panel;
 		this.configList = configPanel.list;
 
+		// steps are added after construction, so the first run starts once the popup is shown; a popup is enabled
+		// before it is injected, and the first step can need the container (showConfig)
+		let started = false;
+		const start = () => {
+			if (started || !this.di || !this.isEnabled()) return;
+			started = true;
+			this.restart();
+		};
+
 		this.onInject((di) => {
 			this.di = di;
+
+			const hideInterface = di.resolve<HideInterfaceController>();
+			hideInterface.hud.and(this, false);
+			this.onDestroy(() => hideInterface.hud.and(this, undefined));
+
 			const dayCycle = di.resolve<DayCycleController>();
 			dayCycle.disable();
 			Lighting.ClockTime = 14;
@@ -604,19 +623,8 @@ export class Ponder extends Control<PonderDefinition> {
 			this.onDestroy(() => {
 				if (tool && tools.tools.has(tool) && !tools.selectedTool.get()) tools.selectedTool.set(tool);
 			});
-		});
 
-		const guis = [Interface.getInterface(), Interface.getUnscaled()];
-		const guisEnabled = guis.map((gui) => gui.Enabled);
-		const windowsVisible = FloatingWindow.interfaceVisible.get();
-		const touchVisible = touchButtonsVisible.get();
-		for (const gui of guis) gui.Enabled = false;
-		FloatingWindow.interfaceVisible.set(false);
-		touchButtonsVisible.set(false);
-		this.onDestroy(() => {
-			guis.forEach((gui, i) => (gui.Enabled = guisEnabled[i]));
-			FloatingWindow.interfaceVisible.set(windowsVisible);
-			touchButtonsVisible.set(touchVisible);
+			start();
 		});
 
 		const header = this.instance.Header;
@@ -632,13 +640,7 @@ export class Ponder extends Control<PonderDefinition> {
 		this.initBlockClicks();
 		this.initPhysicsPause();
 
-		// steps are added after construction, so the first run starts once the popup is shown
-		let started = false;
-		this.onEnable(() => {
-			if (started) return;
-			started = true;
-			this.restart();
-		});
+		this.onEnable(start);
 
 		const track = this.instance.Progress.Track;
 		this.initProgress(track);
@@ -789,8 +791,7 @@ export class Ponder extends Control<PonderDefinition> {
 	/** A click on a block in the scene shows its config, and a click on nothing hides it; a drag does neither */
 	private initBlockClicks() {
 		const params = new RaycastParams();
-		params.FilterType = Enum.RaycastFilterType.Include;
-		params.FilterDescendantsInstances = [this.world];
+		params.IncludeInstances = [this.world];
 
 		let pressedAt: Vector3 | undefined;
 		this.event.subscribe(this.instance.Overlay.InputBegan, (input) => {

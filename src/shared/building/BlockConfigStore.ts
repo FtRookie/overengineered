@@ -1,3 +1,4 @@
+import { ArgsSignal } from "engine/shared/event/Signal";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 
 /**
@@ -12,6 +13,10 @@ import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
  */
 export namespace BlockConfigStore {
 	const byFolder = new Map<Instance, Map<BlockUuid, PlacedBlockConfig>>();
+
+	const _changed = new ArgsSignal<[folder: Instance, uuid: BlockUuid | undefined]>();
+	/** A block's config was set (`uuid`), or a whole folder's was loaded (`undefined`) */
+	export const changed = _changed.asReadonly();
 
 	function folderOf(block: BlockModel): Instance | undefined {
 		return block.Parent;
@@ -34,10 +39,11 @@ export namespace BlockConfigStore {
 
 		if (value === undefined) {
 			unset(folder, uuid);
-			return;
+		} else {
+			byFolder.getOrSet(folder, () => new Map()).set(uuid, value);
 		}
 
-		byFolder.getOrSet(folder, () => new Map()).set(uuid, value);
+		_changed.Fire(folder, uuid);
 	}
 	/** Remove a single entry by folder+uuid — for when the block model itself is already destroyed */
 	export function unset(folder: Instance, uuid: BlockUuid): void {
@@ -57,10 +63,11 @@ export namespace BlockConfigStore {
 
 		if (inner.size() === 0) {
 			byFolder.delete(folder);
-			return;
+		} else {
+			byFolder.set(folder, inner);
 		}
 
-		byFolder.set(folder, inner);
+		_changed.Fire(folder, undefined);
 	}
 
 	/** Snapshot a folder's configs by uuid, for delivery to the owner client. */

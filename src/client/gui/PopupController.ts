@@ -87,6 +87,8 @@ export class PopupController extends HostedService {
 		this.isBlurred = OverlayValueStorage.bool();
 		{
 			const visible = (c: Popup) => c.control.visibilityComponent().visible.get();
+			// the last opened visible popup is the one on top, and the one gamepad focus belongs to
+			let top: Popup | undefined;
 			const updateVisibility = () => {
 				const children = this.children.children.get();
 				this._isShown.and(undefined, children.any(visible));
@@ -94,6 +96,13 @@ export class PopupController extends HostedService {
 					undefined,
 					children.any((c) => c.backdrop && visible(c)),
 				);
+
+				const shown = children.filter(visible);
+				const nextTop = shown[shown.size() - 1];
+				if (nextTop === top) return;
+
+				top = nextTop;
+				top?.control.event.refocusGamepad();
 			};
 
 			const eh = new EventHandler();
@@ -126,21 +135,23 @@ export class PopupController extends HostedService {
 		);
 	}
 
+	/** The open popups' controls, in the order they were opened */
+	getShown(): readonly InstanceComponent<GuiObject>[] {
+		return this.children.getAll().map((c) => c.control);
+	}
+
 	showPopup(control: InstanceComponent<GuiObject>): Popup {
 		return this.children.add(PopupController.justCreatePopup(control));
 	}
 
-	/** Shows `control` as the only popup: the others close now, and any opened while it is up close too */
+	/** Shows `control` as the only popup: the others close now. One opened later, such as an alert, shows over it */
 	showExclusivePopup(control: InstanceComponent<GuiObject>, backdrop = true): Popup {
 		const popup = this.children.add(new Popup(control, backdrop));
-		const closeOthers = () => {
-			for (const other of this.children.getAll()) {
-				if (other === popup || !other.control.isEnabled()) continue;
-				other.control.hideThenDestroy();
-			}
-		};
+		for (const other of this.children.getAll()) {
+			if (other === popup || !other.control.isEnabled()) continue;
+			other.control.hideThenDestroy();
+		}
 
-		popup.event.subscribeObservable(this.children.children, closeOthers, true);
 		return popup;
 	}
 

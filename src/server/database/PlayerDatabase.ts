@@ -1,6 +1,7 @@
 import { Players } from "@rbxts/services";
 import { Db } from "engine/server/Database";
 import { ArgsSignal } from "engine/shared/event/Signal";
+import { KeyedLock } from "engine/shared/fixes/Lock";
 import { Objects } from "engine/shared/fixes/Objects";
 import { t } from "engine/shared/t";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
@@ -67,6 +68,9 @@ export class PlayerDatabase {
 	/** A row that failed to load came back, already including what the rebuilders merged in. */
 	readonly recovered = this._recovered.asReadonly();
 	private readonly db;
+	private readonly mirrorLocks = new KeyedLock<number>();
+	/** The server is shutting down: an online player's write is pushed at once, as the periodic mirror stops */
+	private closing = false;
 
 	constructor(private readonly datastore: DatabaseBackend<PlayerDatabaseData, [id: number]>) {
 		this.db = new Db<PlayerDatabaseData, PlayerDatabaseData, [id: number]>(
@@ -103,6 +107,8 @@ export class PlayerDatabase {
 		game.BindToClose(() => {
 			// Bounded: the datastore flush shares this ~30s budget and must not be starved by a slow backend.
 			const deadline = os.clock() + 10;
+			// the quit saves run in another BindToClose at the same time and write rows after the copy below
+			this.closing = true;
 
 			for (const userId of [...this.dirty]) {
 				if (os.clock() > deadline) break;
@@ -136,20 +142,27 @@ export class PlayerDatabase {
 		if (!ok) $warn(`Could not mirror ${userId}'s row: ${err}`);
 	}
 
+	// one push per row at a time: two in flight can land out of order, and the older one would stay upstairs
 	private mirror(userId: number) {
+		this.mirrorLocks.execute(userId, () => this.mirrorNow(userId));
+	}
+	private mirrorNow(userId: number) {
 		if (!this.dirty.has(userId)) return;
 
 		// Before db.get(), which can re-load an evicted row: no point paying a GetAsync for a backend we know
 		// is down.
 		if (!ExternalDatabase.isAvailable()) return;
 
-		const result = ExternalDatabase.SetPlayer(userId, this.db.get([userId]));
-		if (!result.ok) {
-			$warn(`Could not mirror ${userId}'s row to the external database: ${result.error}`);
-			return;
-		}
-
+		// cleared before the row is read and pushed, both of which yield, so a write meanwhile marks it again
 		this.dirty.delete(userId);
+		let pushed = false;
+		try {
+			const result = ExternalDatabase.SetPlayer(userId, this.db.get([userId]));
+			pushed = result.ok;
+			if (!result.ok) $warn(`Could not mirror ${userId}'s row to the external database: ${result.error}`);
+		} finally {
+			if (!pushed) this.dirty.add(userId);
+		}
 	}
 
 	get(userId: number): PlayerDatabaseData {
@@ -169,6 +182,9 @@ export class PlayerDatabase {
 		if (this.notEmpty(raced)) return raced;
 
 		if (!external.ok) {
+			// a concurrent get() learned meanwhile that the row is new
+			if (this.resolved.has(userId)) return raced;
+
 			// We do NOT know this player is new — their row may be upstairs. Let them play, but refuse every
 			// write until we learn the truth: persisting this blank would destroy their slots and settings.
 			this.unresolved.add(userId);
@@ -301,6 +317,8 @@ export class PlayerDatabase {
 		if (!this.onlinePlayers.has(userId)) {
 			this.db.save([userId]);
 			this.mirror(userId);
+		} else if (this.closing) {
+			this.mirrorSafely(userId);
 		}
 	}
 }

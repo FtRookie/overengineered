@@ -226,12 +226,10 @@ const MAX_REPLICATED_POINTS = MAX_BEAM_COUNT + 2;
 
 const pointList = t.array(t.vector3);
 const updateDataType = t.interface({
-	// The children are checked, not asserted: `.as<LaserModel>()` is compile-time only, so any Model would pass
-	// and LaserBeams would throw reaching for its Ray and Dot.
-	block: t
-		.instanceTree("Model", { Ray: t.instance("BasePart"), Dot: t.instance("BasePart") })
-		.nominal("blockModel")
-		.as<LaserModel>(),
+	// `.as<LaserModel>()` is compile-time only, so the handler checks Ray and Dot itself. Not checked here: an update
+	// already on its way when the server destroys the laser (leaving ride mode, damage) arrives for a model without
+	// them, and a failed check here kicks the sender
+	block: t.instance("Model").nominal("blockModel").as<LaserModel>(),
 	// Bounded in the checker rather than in the handler: an oversized list would otherwise be broadcast to
 	// every client before anything looked at it.
 	points: t.custom(
@@ -262,8 +260,11 @@ const scratchOrigins: Vector3[] = [];
 const scratchEnds: Vector3[] = [];
 
 const update = ({ block, points, showDot, dotAt, dotDir, transparency, rayColor, dotColor }: UpdateData) => {
+	if (!PublicEffects.isShown("publicLasers", block)) return;
 	if (locallyDriven.has(block)) return;
 	if (!block.IsDescendantOf(Workspace)) return;
+	// LaserBeams reaches for both
+	if (!block.FindFirstChild("Ray")?.IsA("BasePart") || !block.FindFirstChild("Dot")?.IsA("BasePart")) return;
 
 	let beams = spectated.get(block);
 	if (!beams) {
@@ -329,15 +330,17 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 		}*/
 
 		locallyDriven.add(this.instance);
-		this.onDisable(() => {
+		// also on destroy: a machine that fails to start is destroyed without ever being enabled, so never disabled
+		const release = () => {
 			locallyDriven.delete(this.instance);
 			beams.destroy();
-		});
+		};
+		this.onDisable(release);
+		this.onDestroy(release);
 
 		const newParams = new RaycastParams();
-		newParams.FilterType = Enum.RaycastFilterType.Exclude;
 		const selfFilter: Instance[] = [this.instance];
-		newParams.FilterDescendantsInstances = selfFilter;
+		newParams.ExcludeInstances = selfFilter;
 		const segmentOrigins: Vector3[] = [];
 		const segmentEnds: Vector3[] = [];
 
@@ -402,7 +405,7 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 					// moveDisplay(db_normals[bounces], hitPos, undefined);
 					const reflected = reflect(hitPos.sub(origin).Unit, hit.Normal);
 					if (bounces === 0) {
-						newParams.FilterDescendantsInstances = emptyFilter;
+						newParams.ExcludeInstances = emptyFilter;
 						filterCleared = true;
 					}
 					origin = hitPos;
@@ -451,7 +454,7 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 
 			const pivot = this.instance.GetPivot();
 			if (filterCleared) {
-				newParams.FilterDescendantsInstances = selfFilter;
+				newParams.ExcludeInstances = selfFilter;
 				filterCleared = false;
 			}
 

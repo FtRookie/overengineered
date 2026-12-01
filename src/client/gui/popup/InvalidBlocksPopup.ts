@@ -64,6 +64,8 @@ export class InvalidBlocksPopup extends PartialControl<InvalidBlocksParts> {
 		);
 
 		this.populate(blockList);
+
+		this.event.focusOnGamepad(this.parts.CancelButton);
 	}
 
 	private populate(items: Record<string, number>) {

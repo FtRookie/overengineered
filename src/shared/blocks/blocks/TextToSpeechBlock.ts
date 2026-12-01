@@ -178,6 +178,7 @@ const ttsUpdate = ({ block, play, text, voiceId, speed, playbackSpeed, pitch, vo
 		return;
 	}
 	if (!block) return;
+	if (!PublicEffects.isShown("publicTTS", block)) return;
 
 	const state = ttsRegistry.getOrSet(block, () => ({}));
 

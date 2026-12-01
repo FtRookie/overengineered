@@ -1,4 +1,3 @@
-import { GuiService } from "@rbxts/services";
 import { SoundController } from "client/controller/SoundController";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
@@ -31,7 +30,7 @@ export class TextCopyPopup extends Control<TextCopyPopupDefinition> {
 			okFunc?.();
 			this.hideThenDestroy();
 		});
-		this.event.onPrepareGamepad(() => (GuiService.SelectedObject = okButton.instance));
+		this.event.focusOnGamepad(okButton.instance);
 
 		this.parent(new ButtonControl(gui.Heading.CloseButton, () => this.hideThenDestroy()));
 

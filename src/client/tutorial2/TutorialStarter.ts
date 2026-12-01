@@ -35,7 +35,17 @@ export class TutorialStarter extends Component {
 		});
 	}
 
+	/** Starts the steps once enabled, when every child (the plot controller with its plot and tools) is injected */
 	start() {
+		let started = false;
+		this.onEnable(() => {
+			if (started) return;
+			started = true;
+			this.startSteps();
+		});
+	}
+
+	private startSteps() {
 		const progress = this.controller.gui.progress;
 		this.event.subscribeObservable(
 			this.runner.current,

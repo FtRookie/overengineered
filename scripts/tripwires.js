@@ -33,7 +33,21 @@ const RULES = {
 	tupleOrUndefined: "luatuple-or-undefined-return",
 	asMissingKey: "as-hides-missing-key",
 	macroIndex: "array-macro-index",
+	superseded: "superseded-api",
 };
+
+// Engine members the Creator Docs mark superseded ("should be used for new work" names the replacement), by the
+// type that declares them. Only a use on that type is flagged, so an unrelated member of the same name is not.
+const superseded = new Map(
+	["RaycastParams", "OverlapParams"].map((type) => [
+		type,
+		new Map([
+			["FilterType", "ExcludeInstances / IncludeInstances"],
+			["FilterDescendantsInstances", "ExcludeInstances / IncludeInstances"],
+			["AddToFilter", "a new array assigned to ExcludeInstances / IncludeInstances"],
+		]),
+	]),
+);
 
 // Arrays.propmacro's own array macros iterate with ipairs and hand the callback that 1-based index, while roblox-ts's
 // built-in map/filter/find/forEach pass `_k - 1`. Only the ones with no built-in counterpart compile to the macro.
@@ -198,6 +212,32 @@ export function builtinFilter(xs: number[]) {
 }
 export function mapReceiver(m: ReadonlyMap<string, number>) {
 	return m.all((k, v) => v > 0);
+}
+`,
+	"superseded.ts": `
+export function oldRaycast(part: BasePart) {
+	const params = new RaycastParams();
+	params.FilterType = Enum.RaycastFilterType.Include; // expect ${RULES.superseded}
+	params.FilterDescendantsInstances = [part]; // expect ${RULES.superseded}
+	params.AddToFilter(part); // expect ${RULES.superseded}
+	return params;
+}
+export function oldOverlap(part: BasePart) {
+	const params = new OverlapParams();
+	params.FilterDescendantsInstances = [part]; // expect ${RULES.superseded}
+	return params.FilterType; // expect ${RULES.superseded}
+}
+export function newFilters(part: BasePart) {
+	const ray = new RaycastParams();
+	ray.IncludeInstances = [part];
+	ray.ExcludeInstances = [];
+	const overlap = new OverlapParams();
+	overlap.ExcludeInstances = [part];
+	return [ray, overlap];
+}
+export function sameNameElsewhere(other: { FilterType: string; AddToFilter(): void }) {
+	other.AddToFilter();
+	return other.FilterType;
 }
 `,
 };
@@ -404,8 +444,23 @@ function scan(program, sourceFiles) {
 		);
 	};
 
+	const checkSuperseded = (node) => {
+		const name = node.name.text;
+		const owners = constituents(checker.getTypeAtLocation(node.expression)).map((type) => type.symbol?.name);
+		const owner = owners.find((type) => superseded.get(type)?.has(name));
+		if (owners.some((type) => superseded.has(type))) checked[RULES.superseded]++;
+		if (!owner) return;
+
+		hit(
+			node.name,
+			RULES.superseded,
+			`\`${owner}.${name}\` is superseded and not for new work; use ${superseded.get(owner).get(name)}`,
+		);
+	};
+
 	const visit = (node) => {
 		if (ts.isCatchClause(node)) checkCatch(node);
+		else if (ts.isPropertyAccessExpression(node)) checkSuperseded(node);
 		else if (ts.isCallExpression(node)) checkMacroIndex(node);
 		else if (ts.isBinaryExpression(node) && equalityOperators.has(node.operatorToken.kind)) checkComparison(node);
 		else if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) checkAssertion(node);

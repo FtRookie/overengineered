@@ -4,6 +4,7 @@ import { FloatingWindow } from "client/gui/FloatingWindow";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Interface } from "engine/client/gui/Interface";
 import { touchButtonsVisible } from "engine/client/Keybinds";
+import { OverlayValueStorage } from "engine/shared/component/OverlayValueStorage";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -11,13 +12,33 @@ import type { SharedPlots } from "shared/building/SharedPlots";
 
 @injectable
 export class HideInterfaceController extends HostedService {
+	/** The player's own hide toggle */
 	readonly visible = new ObservableValue(true);
+	/**
+	 * Whether the HUD (main screens, floating windows, touch buttons) shows: the player's toggle and every other
+	 * owner that hides it (an open Ponder) each hold a key, so one closing never undoes another's hide
+	 */
+	readonly hud = OverlayValueStorage.bool();
 
-	private readonly guis = [Interface.getUnscaled(), Interface.getInterface(), Interface.getPopupUI()] as const;
+	private readonly hudGuis = [Interface.getUnscaled(), Interface.getInterface()] as const;
 	private currentUnhideScreen?: ScreenGui;
 
 	constructor(@inject mainScreen: MainScreenLayout, @inject plots: SharedPlots) {
 		super();
+
+		this.hud.and("player", this.visible);
+		this.event.subscribeObservable(
+			this.hud,
+			(shown) => {
+				for (const ui of this.hudGuis) {
+					ui.Enabled = shown;
+				}
+
+				FloatingWindow.interfaceVisible.set(shown);
+				touchButtonsVisible.set(shown);
+			},
+			true,
+		);
 
 		this.event.subscribeObservable(this.visible, (visible) => {
 			if (visible) {
@@ -43,13 +64,8 @@ export class HideInterfaceController extends HostedService {
 		});
 
 		this.visible.subscribe((visible) => {
-			// hide screen guis
-			for (const ui of this.guis) {
-				ui.Enabled = visible;
-			}
-
-			FloatingWindow.interfaceVisible.set(visible);
-			touchButtonsVisible.set(visible);
+			// the popup layer is only ever hidden by the player: a Ponder lives in it
+			Interface.getPopupUI().Enabled = visible;
 
 			// Hide core gui (excluding backpack)
 			StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.All, visible);

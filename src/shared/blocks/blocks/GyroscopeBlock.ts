@@ -118,6 +118,15 @@ type GyroBlockModel = BlockModel & {
 
 type modes = keyof typeof definition.input.gyroMode.types.enum.elements;
 
+type Axis = "X" | "Y" | "Z";
+const axisOrder: readonly Axis[] = ["X", "Y", "Z"];
+/** Rotations whose X axis (an attachment's or a goal's primary axis) is the given block axis */
+const primaryAxisOn: { readonly [k in Axis]: CFrame } = {
+	X: CFrame.identity,
+	Y: CFrame.fromMatrix(Vector3.zero, Vector3.yAxis, Vector3.xAxis.mul(-1)),
+	Z: CFrame.fromMatrix(Vector3.zero, Vector3.zAxis, Vector3.yAxis),
+};
+
 export type { Logic as GyroscopeBlockLogic };
 @injectable
 class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
@@ -148,12 +157,34 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 		let cachedCFrame = magicCFrameOffset;
 
 		const CFrameToAngle = (cf: CFrame) => new Vector3(...cf.ToEulerAnglesXYZ()).apply((v) => math.deg(v));
-		const convertToEnabledAxis = (inp: Vector3) =>
-			new Vector3(updateX.get() ? inp.X : 0, updateY.get() ? inp.Y : 0, updateZ.get() ? inp.Z : 0);
 
-		const unpackVector = (inp: Vector3): [number, number, number] => [inp.X, inp.Y, inp.Z];
-		const transformToCFrame = (inp: Vector3) => CFrame.fromOrientation(...unpackVector(convertToEnabledAxis(inp)));
-		const convertToEnabledCframe = (inp: CFrame) => transformToCFrame(new Vector3(...inp.ToOrientation()));
+		// a disabled axis is left free through the partial align types; aligning all axes to a target that copies the
+		// current angle on it still damps it, as AlignOrientation drives the angular velocity
+		const fullAlignType = al.AlignType;
+		const attachmentPosition = attachment.Position;
+		let goalRotation = CFrame.identity;
+		let lastAlCFrame: CFrame | undefined;
+		const configureAxes = (x: boolean, y: boolean, z: boolean) => {
+			const on = axisOrder.filter((_, i) => [x, y, z][i]);
+			let attachmentRotation = CFrame.identity;
+			goalRotation = CFrame.identity;
+			al.AlignType = fullAlignType;
+
+			if (on.size() === 2) {
+				const off = axisOrder.find((a) => !on.includes(a))!;
+				al.AlignType = Enum.AlignType.PrimaryAxisParallel;
+				attachmentRotation = primaryAxisOn[off];
+				goalRotation = primaryAxisOn[off];
+			} else if (on.size() === 1) {
+				const i = axisOrder.indexOf(on[0]);
+				al.AlignType = Enum.AlignType.PrimaryAxisPerpendicular;
+				attachmentRotation = primaryAxisOn[axisOrder[(i + 1) % 3]];
+				goalRotation = primaryAxisOn[axisOrder[(i + 2) % 3]];
+			}
+
+			attachment.CFrame = new CFrame(attachmentPosition).mul(attachmentRotation);
+			lastAlCFrame = undefined;
+		};
 
 		const applyTargetAngle = (): Vector3 => {
 			const mode = gMode.get();
@@ -166,14 +197,14 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 
 			if (mode === "followCamera") {
 				//this is where the magic happens
-				cachedCFrame = convertToEnabledCframe(Workspace.CurrentCamera!.CFrame.mul(magicCFrameOffset));
+				cachedCFrame = Workspace.CurrentCamera!.CFrame.Rotation.mul(magicCFrameOffset);
 				return CFrameToAngle(cachedCFrame);
 			}
 
 			if (mode === "followCursor") {
 				const pos = attachment.Position;
 				const dir = cursor.getRay().Direction;
-				cachedCFrame = convertToEnabledCframe(CFrame.lookAt(pos, pos.add(dir)).mul(magicCFrameOffset));
+				cachedCFrame = CFrame.lookAt(pos, pos.add(dir)).Rotation.mul(magicCFrameOffset);
 				return CFrameToAngle(cachedCFrame);
 			}
 			return Vector3.zero;
@@ -181,7 +212,6 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 
 		let lastRingPosition: Vector3 | undefined;
 		let lastResAngle: Vector3 | undefined;
-		let lastAlCFrame: CFrame | undefined;
 
 		const updateLogic = () => {
 			//update ring position anyways
@@ -219,18 +249,24 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 			base.ApplyAngularImpulse(res);
 		};
 
+		this.onk(
+			["angleXEnabled", "angleYEnabled", "angleZEnabled"],
+			({ angleXEnabled, angleYEnabled, angleZEnabled }) =>
+				configureAxes(angleXEnabled, angleYEnabled, angleZEnabled),
+		);
+
 		this.event.subscribe(RunService.PostSimulation, () => {
 			updateLogic();
 			if (lastAlCFrame !== cachedCFrame) {
 				lastAlCFrame = cachedCFrame;
-				al.CFrame = cachedCFrame;
+				al.CFrame = cachedCFrame.mul(goalRotation);
 			}
 		});
 
-		this.on(({ responsiveness, torque, gyroMode, enabled }) => {
+		this.on(({ responsiveness, torque, gyroMode, enabled, angleXEnabled, angleYEnabled, angleZEnabled }) => {
 			// constraint parameters
 			al.Responsiveness = responsiveness;
-			al.Enabled = gyroMode !== "localAngle" && enabled;
+			al.Enabled = gyroMode !== "localAngle" && enabled && (angleXEnabled || angleYEnabled || angleZEnabled);
 			al.MaxTorque = torque;
 		});
 	}

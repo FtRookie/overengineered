@@ -339,6 +339,8 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 			const blur = di.resolve<BlurController>();
 			this.event.subscribeDestroyable(blur.blur.addChildOverlay(12));
 		});
+
+		this.event.focusOnGamepad(this.parts.CancelButton);
 	}
 
 	updateItems(items: Set<number>, container: Frame) {

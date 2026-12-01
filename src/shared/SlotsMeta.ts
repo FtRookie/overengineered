@@ -70,25 +70,20 @@ export namespace SlotsMeta {
 		return index === quitSlotIndex || index === autosaveSlotIndex;
 	}
 
-	export function indexOf(slots: readonly SlotMeta[], index: number): number | undefined {
+	/** @returns -1 when no slot has `index` */
+	export function indexOf(slots: readonly SlotMeta[], index: number): number {
 		return slots.findIndex((slot) => slot.index === index);
 	}
+	/** A special slot carries its special info whether or not it is in `slots` yet */
 	export function get(slots: readonly SlotMeta[], index: number): SlotMeta {
-		const idx = indexOf(slots, index);
-		if (idx === undefined) return defaultSlot(index);
+		const slot = slots.find((s) => s.index === index) ?? defaultSlot(index);
+		if (index < 0) return { ...slot, ...specialSlots[index] };
 
-		if (index < 0) {
-			return {
-				...(slots[idx] ?? defaultSlot(index)),
-				...specialSlots[index],
-			};
-		}
-
-		return slots[idx] ?? defaultSlot(index);
+		return slot;
 	}
 	export function set(slots: SlotMeta[], meta: SlotMeta) {
 		const idx = indexOf(slots, meta.index);
-		if (idx !== undefined) slots.remove(idx);
+		if (idx !== -1) slots.remove(idx);
 
 		slots.push(meta);
 	}

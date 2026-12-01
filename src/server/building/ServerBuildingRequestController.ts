@@ -1,10 +1,6 @@
-import { RunService } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
-import { PlayerRank } from "engine/shared/PlayerRank";
 import { errorResponse } from "engine/shared/Responses";
 import { PlacementValidation } from "server/building/PlacementValidation";
-import { BlockLimits } from "shared/blocks/BlockLimits";
-import { BuildingManager } from "shared/building/BuildingManager";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayerId } from "server/PlayerId";
 import type { BuildingPlot } from "shared/building/BuildingPlot";
@@ -65,67 +61,14 @@ export class ServerBuildingRequestController extends Component {
 		bplot: BuildingPlot,
 		blocks: readonly PlaceBlockRequest[],
 	): MultiBuildResponse {
-		for (const block of blocks) {
-			const b = this.blockList.blocks[block.id];
-			if (!b) return errorResponse("Unknown block id");
-
-			const validationError = PlacementValidation.validatePlace(block);
-			if (validationError !== undefined) return errorResponse(validationError);
-
-			if (b.devOnly && !RunService.IsStudio() && !PlayerRank.isDevById(this.playerId)) {
-				return errorResponse(`Unknown block id ${b.id}`);
-			}
-
-			if (
-				!BuildingManager.serverBlockCanBePlacedAt(
-					plot,
-					b,
-					block.location,
-					block.scale ?? Vector3.one,
-					this.playerId,
-				)
-			) {
-				return errorResponse("Can't be placed here");
-			}
-
-			// if block with the same uuid already exists
-			if (block.uuid !== undefined && bplot.tryGetBlock(block.uuid)) {
-				return errorResponse("Invalid block placement data");
-			}
-		}
-
-		// Counted by family, not by id: two members of one family in the same batch draw from the same pool,
-		// so counting them separately would let a batch place twice the family's limit. Every id is known to
-		// be registered by the loop above. A grant raises one id rather than its family, so the member kept per
-		// family to resolve the limit against is the one with the lowest.
-		const limits = this.database.get(this.playerId).blocks;
-		const counts = new Map<string, number>();
-		const member = new Map<string, Block>();
-		for (const { id } of blocks) {
-			const regblock = this.blockList.blocks[id]!;
-			const family = BlockLimits.familyOf(regblock);
-
-			counts.set(family, (counts.get(family) ?? 0) + BlockLimits.costOf(regblock));
-			const kept = member.get(family);
-			if (!kept || BlockLimits.limitOf(regblock, limits) < BlockLimits.limitOf(kept, limits)) {
-				member.set(family, regblock);
-			}
-		}
-
-		const onPlot = bplot.getBlocks();
-
-		for (const [family, count] of counts) {
-			const regblock = member.get(family)!;
-			const limit = BlockLimits.limitOf(regblock, limits);
-			const placed = BlockLimits.countPlaced(onPlot, this.blockList, family);
-
-			// limit <= 1 rather than === 1: a private server lifts ordinary limits, but not a unique or granted block.
-			if (placed + count > limit && (game.PrivateServerOwnerId === 0 || limit <= 1)) {
-				return errorResponse(
-					`Type limit exceeded for ${regblock.id}.${limit > 1 ? " Maybe you should play on a private server?" : ""}`,
-				);
-			}
-		}
+		const refused = PlacementValidation.validatePlaceBatch(blocks, {
+			blockList: this.blockList,
+			playerId: this.playerId,
+			limits: this.database.get(this.playerId).blocks,
+			plot,
+			joining: bplot,
+		});
+		if (refused !== undefined) return errorResponse(refused);
 
 		return bplot.multiPlaceOperation.execute(blocks);
 	}

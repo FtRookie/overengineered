@@ -101,22 +101,28 @@ let exportPriToken: string | undefined;
 let exportPriTokenResolved = false;
 const getGamePrivateKey = (): string | undefined => {
 	if (exportPriTokenResolved) return exportPriToken;
-	exportPriTokenResolved = true;
 
 	// IsStudio, not PlaceId === 0: Studio on a PUBLISHED place has a real PlaceId and no ConfigService TOKEN.
 	if (RunService.IsStudio()) {
-		exportPriToken = studioConfig.get().privatesavetoken;
-		if (exportPriToken) return exportPriToken;
+		const token = studioConfig.get().privatesavetoken;
+		if (token) {
+			exportPriToken = token;
+			exportPriTokenResolved = true;
+			return token;
+		}
 		warn("StudioConfig private key not found");
 	}
 
+	let token: string | undefined;
 	try {
-		exportPriToken = ConfigService.GetConfigAsync().GetValue("PRIVATESAVETOKEN") as string | undefined;
-		exportPriToken = exportPriToken === "" ? undefined : exportPriToken; // "" is truthy in Luau
+		token = ConfigService.GetConfigAsync().GetValue("PRIVATESAVETOKEN") as string | undefined;
 	} catch (err) {
 		error(`Could not read the write token: ${err}`);
 	}
 
+	// set only after the yield, so a second caller during it reads the config too rather than an unset key
+	exportPriToken = token === "" ? undefined : token; // "" is truthy in Luau
+	exportPriTokenResolved = true;
 	return exportPriToken;
 };
 
@@ -124,9 +130,9 @@ let exportPubToken: string | undefined;
 let exportPubTokenResolved = false;
 const getGamePublicKey = (): string | undefined => {
 	if (exportPubTokenResolved) return exportPubToken;
-	exportPubTokenResolved = true;
 
 	const privateKey = getGamePrivateKey();
+	exportPubTokenResolved = true;
 	if (privateKey?.size() !== 64) return undefined;
 
 	// Public key derived from private key

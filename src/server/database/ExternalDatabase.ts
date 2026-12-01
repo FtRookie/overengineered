@@ -14,11 +14,14 @@ type ErrType =
 	| "HTTP" //
 	| "OUT_OF_INDEX"
 	| "NOT_FOUND"
-	| "INCORRECT_TOKEN";
+	| "INCORRECT_TOKEN"
+	| "CONFLICT";
 type ExternalError = {
 	error: string;
 	err_type: ErrType;
 };
+// hash: of the row as now stored, for the next write's ifUnchanged; absent from a backend that does not check writes
+type ExternalWritten = { status: string; hash?: string };
 type SlotKeys = [ownerID: number, slotID: number];
 
 type BuiltBodies = { readonly ok: true; readonly bodies: string[] } | { readonly ok: false; readonly oversize: number };
@@ -29,8 +32,21 @@ export type ExternalRead<T> =
 	| { readonly ok: false; readonly error: string };
 
 export type ExternalWrite =
-	| { readonly ok: true; readonly zstd?: boolean } // zstd: SaveSlot sent the save as Zstd
-	| { readonly ok: false; readonly error: string };
+	// zstd: SaveSlot sent the save as Zstd. hash: of the row as now stored, for the next write's ifUnchanged
+	| { readonly ok: true; readonly zstd?: boolean; readonly hash?: string }
+	// conflict: refused for ifUnchanged, the row having changed since it was read; the backend is up
+	| { readonly ok: false; readonly error: string; readonly conflict?: true };
+
+const writeAnswer = (body: string, zstd: boolean): ExternalWrite => {
+	const answer = JSON.deserialize<ExternalError | ExternalWritten>(body);
+	if ("error" in answer) {
+		return answer.err_type === "CONFLICT"
+			? { ok: false, error: answer.error, conflict: true }
+			: { ok: false, error: answer.error };
+	}
+
+	return { ok: true, zstd, hash: typeIs(answer.hash, "string") ? answer.hash : undefined };
+};
 export type ExternalSlot = {
 	index: number;
 	blocks: BlocksSerializer.JsonSerializedBlocks;
@@ -373,6 +389,8 @@ const uploadInChunks = (
 		return { ok: false, error: "This build cannot be split small enough to send" };
 	}
 
+	// the last part's answer is the commit's
+	let written: ExternalWrite = { ok: false, error: "Nothing was sent" };
 	for (const body of bodies) {
 		const response = request({
 			Method: "POST",
@@ -388,12 +406,16 @@ const uploadInChunks = (
 
 		markUp();
 
-		const answer = JSON.deserialize<ExternalError | { status: string }>(response.Body);
-		if ("error" in answer) return { ok: false, error: answer.error };
+		written = writeAnswer(response.Body, zstd);
+		if (!written.ok) return written;
 	}
 
-	return { ok: true, zstd };
+	return written;
 };
+
+// a session holding stand-in data must never push it upstream, whatever token it was given
+let forcedReadOnly = false;
+const liveWriteToken = () => (forcedReadOnly ? undefined : writeToken.get());
 
 // print, not $log: log macros are off by default
 if (RunService.IsStudio()) {
@@ -410,6 +432,9 @@ export namespace ExternalDatabase {
 		const offered = negotiated();
 		return offered.zstd && offered.ifUnchanged;
 	};
+
+	/** Refuses a write with ifUnchanged to a row changed since it was read, and returns each written row's hash */
+	export const checksWrites = () => negotiated().ifUnchanged;
 
 	/** For ExternalSlot.ifUnchanged, of ExternalSave.text: the backend hashes the row it serves the same way. */
 	export const hashOf = (text: string): string => {
@@ -435,6 +460,14 @@ export namespace ExternalDatabase {
 		// deep, not by serialized text: table key order is not kept, so equal saves serialize differently
 		const loads = (save: ExternalSave) => BlocksSerializer.objectToJson(save.blocks);
 		return Objects.deepEquals(loads(before), loads(after)) ? { blob, characters: json.size() } : undefined;
+	};
+
+	/** Refuses every write for the rest of the session, token or not. */
+	export const forceReadOnly = () => {
+		forcedReadOnly = true;
+		warn(
+			"[ExternalDatabase] Forced READ-ONLY: this session holds placeholder saves, so nothing is written upstream.",
+		);
 	};
 
 	/** Reachable and writable: reads work without a token, so a tokenless server would load slots and drop every save. */
@@ -475,7 +508,7 @@ export namespace ExternalDatabase {
 	export const SetPlayer = (UID: number, data: PlayerDatabaseData): ExternalWrite => {
 		if (isDown()) return { ok: false, error: downError() };
 
-		const token = writeToken.get();
+		const token = liveWriteToken();
 		if (!token) return { ok: false, error: "No write token was found" };
 
 		try {
@@ -538,7 +571,7 @@ export namespace ExternalDatabase {
 	): ExternalRead<PlayerBlockLimits> => {
 		if (isDown()) return { ok: false, error: downError() };
 
-		const token = writeToken.get();
+		const token = liveWriteToken();
 		if (!token) return { ok: false, error: "No write token was found" };
 
 		try {
@@ -626,12 +659,14 @@ export namespace ExternalDatabase {
 	export const SaveSlot = (UID: number, slot: ExternalSlot): ExternalWrite => {
 		if (isDown()) return { ok: false, error: downError() };
 
-		const token = writeToken.get();
+		const token = liveWriteToken();
 		if (!token) return { ok: false, error: "No write token was found" };
 
-		const { zstd } = negotiated();
+		const { zstd, ifUnchanged } = negotiated();
 		if (isDown()) return { ok: false, error: downError() }; // negotiating can be what found it down
 		if (slot.zstdOnly && !zstd) return { ok: false, error: "The database does not take Zstd" };
+		// sent only where offered; a backend that does not check would ignore it at best
+		if (!ifUnchanged) slot = { ...slot, ifUnchanged: undefined };
 
 		try {
 			// { version, blocks }, the shape the stored rows hold, or that as Zstd; parseData reads both
@@ -664,11 +699,7 @@ export namespace ExternalDatabase {
 			}
 
 			markUp();
-
-			const answer = JSON.deserialize<ExternalError | { status: string }>(response.Body);
-			if ("error" in answer) return { ok: false, error: answer.error };
-
-			return { ok: true, zstd };
+			return writeAnswer(response.Body, zstd);
 		} catch (err) {
 			markDown(tostring(err));
 			return { ok: false, error: tostring(err) };
@@ -679,7 +710,7 @@ export namespace ExternalDatabase {
 	export const MigratePlayer = (fromPlayer: number, toPlayer: number): MigrationResponse => {
 		if (isDown()) return migrationFailed;
 
-		const token = writeToken.get();
+		const token = liveWriteToken();
 		if (!token) return migrationFailed;
 
 		print(`Migrating saves from ${fromPlayer} to ${toPlayer}`);

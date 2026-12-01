@@ -36,11 +36,11 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Instances } from "engine/shared/fixes/Instances";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { SharedPlot } from "shared/building/SharedPlot";
 import { SharedRagdoll } from "shared/SharedRagdoll";
 import { spawnPositions } from "shared/SpawnPositions";
-import type { HelpController } from "client/controller/HelpController";
 import type { MirrorEditorControlDefinition } from "client/gui/buildmode/MirrorEditorControl";
 import type { SwitchControlDefinition } from "client/gui/controls/SwitchControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -108,15 +108,8 @@ export class BuildingModeScene extends Scene {
 		@inject mainScreen: MainScreenLayout,
 		@inject theme: Theme,
 		@inject windowPositions: WindowPositionController,
-		@inject help: HelpController,
 	) {
 		super();
-
-		const helpButton = this.parent(mainScreen.top.main.addButton("Help", { iconId: 98943721557973 }))
-			.themeButton(theme, "buttonNormal")
-			.addButtonAction(() => help.show())
-			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
-		helpButton.instance.LayoutOrder = 1;
 
 		this.parent(mainScreen.top.main.addButton("Save", { iconId: 15266766613 }))
 			.themeButton(theme, "buttonNormal")
@@ -358,13 +351,9 @@ export class BuildingMode extends PlayMode {
 		});
 
 		this.targetPlot = new ObservableValue<SharedPlot>(plot);
-		this.targetPlot.subscribePrev((plot, prev) => {
-			const index = plotRaycastParams.FilterDescendantsInstances.indexOf(prev.instance);
-			if (index !== -1) {
-				plotRaycastParams.FilterDescendantsInstances.remove(index);
-			}
-
-			plotRaycastParams.AddToFilter(plot.instance);
+		// replaced, not edited: the array read back from IncludeInstances is frozen
+		this.targetPlot.subscribe((plot) => {
+			plotRaycastParams.IncludeInstances = [plot.instance];
 		}, true);
 		this.mirrorVisualizer = this.parent(new MirrorVisualizer(this.targetPlot, this.mirrorMode));
 
@@ -385,13 +374,23 @@ export class BuildingMode extends PlayMode {
 			}
 		});
 
-		const sl2 = plot.instance.WaitForChild("Blocks").ChildAdded.Connect((child) => {
+		const blocksFolder = plot.instance.WaitForChild("Blocks");
+		const sl2 = blocksFolder.ChildAdded.Connect((child) => {
 			if (!this.isEnabled()) return;
 			if (!BlockManager.isBlockModel(child)) return;
 			BlockCreation.runImmediateFrom(child, blockList);
 		});
-		// a block's config reaches this client only with the load reply, after its model replicated and ran without it
-		this.event.subscribe(playerData.slotLoaded, () => {
+		// a block's config does not replicate with its model: it reaches this client later (the place or load reply, a
+		// config edit), after the model already ran immediate without it
+		this.event.subscribe(BlockConfigStore.changed, (folder, uuid) => {
+			if (folder !== blocksFolder) return;
+
+			if (uuid !== undefined) {
+				const block = plot.tryGetBlock(uuid);
+				if (block) BlockCreation.runImmediateFrom(block, blockList);
+				return;
+			}
+
 			for (const block of plot.getBlocks()) {
 				BlockCreation.runImmediateFrom(block, blockList);
 			}
@@ -483,8 +482,7 @@ export class BuildingMode extends PlayMode {
 		const tplot = this.targetPlot.get();
 		if (centered) {
 			const params = new RaycastParams();
-			params.FilterType = Enum.RaycastFilterType.Include;
-			params.AddToFilter(tplot.instance);
+			params.IncludeInstances = [tplot.instance];
 
 			const height = SharedPlot.heightLimit;
 			const center = tplot.getCenter().mul(CFrame.Angles(0, math.pi / 2, 0)); // 90 deg offset because plots are rotated
