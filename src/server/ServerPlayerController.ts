@@ -81,13 +81,30 @@ export class ServerPlayerController extends Component {
 		// touching anything. Manual Save still works, because that one is asked for.
 		const autosavesEnabled = !RunService.IsStudio();
 
+		// Otherwise the build is lastRun's copy. While a mode switch runs the recorded mode is stale: ride start has
+		// already moved the blocks to the spawn point, and it writes lastRun before moving them
+		const plotIsTheBuild = () =>
+			!playModeController.isSwitching(playerId) &&
+			playModeController.getPlayerModeById(playerId) === "build" &&
+			blocks.getBlocks().size() !== 0;
+
 		const savePlot = () => {
-			const save = playModeController.getPlayerModeById(playerId) === "build" && blocks.getBlocks().size() !== 0;
+			// a half-built plot is copied from where it is being built from; an import has no such slot
+			const halfBuilt = slotRequests.halfBuilt();
+			if (halfBuilt) {
+				if (halfBuilt.from === undefined) return;
+
+				slots.setBlocksFromAnotherSlot(playerId, SlotsMeta.quitSlotIndex, halfBuilt.from);
+				return;
+			}
+
+			const save = plotIsTheBuild();
+			const layoutFrom = slotRequests.getLoadedIndex();
 
 			const written = save
 				? slots.setBlocks(playerId, SlotsMeta.quitSlotIndex, BlocksSerializer.serializeToObject(blocks))
 				: slots.setBlocksFromAnotherSlot(playerId, SlotsMeta.quitSlotIndex, SlotsMeta.lastRunSlotIndex);
-			if (written.ok) slotRequests.copyLayoutTo(SlotsMeta.quitSlotIndex);
+			if (written.ok) slotRequests.copyLayoutTo(SlotsMeta.quitSlotIndex, layoutFrom);
 		};
 		if (autosavesEnabled) {
 			this.onDestroy(savePlot);
@@ -95,13 +112,15 @@ export class ServerPlayerController extends Component {
 
 		const autosave = () => {
 			if (!autosavesEnabled) return;
+			if (slotRequests.halfBuilt()) return; // the next one, 5 minutes later, sees the whole build
 			$log(`Saving ${player.Name} plot to autosave...`);
 
-			const save = playModeController.getPlayerModeById(playerId) === "build" && blocks.getBlocks().size() !== 0;
+			const save = plotIsTheBuild();
+			const layoutFrom = slotRequests.getLoadedIndex();
 			const written = save
 				? slots.setBlocks(playerId, SlotsMeta.autosaveSlotIndex, BlocksSerializer.serializeToObject(blocks))
 				: slots.setBlocksFromAnotherSlot(playerId, SlotsMeta.autosaveSlotIndex, SlotsMeta.lastRunSlotIndex);
-			if (written.ok) slotRequests.copyLayoutTo(SlotsMeta.autosaveSlotIndex);
+			if (written.ok) slotRequests.copyLayoutTo(SlotsMeta.autosaveSlotIndex, layoutFrom);
 
 			CustomRemotes.updateSaves.send(player, playerData.get(player.UserId).slots ?? []);
 		};

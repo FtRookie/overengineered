@@ -87,7 +87,16 @@ export class PlayerDataStorage {
 				Objects.deepEquals,
 			);
 
-		CustomRemotes.updateSaves.invoked.Connect((slots) => this._data.set({ ...this._data.get(), slots }));
+		CustomRemotes.updateSaves.invoked.Connect((slots) => {
+			// a lock toggled here reaches the server only on the next flush, so this push still carries the old one
+			let merged = slots;
+			for (const [index, { locked }] of this.pendingLocks) {
+				if (!merged.any((s) => s.index === index)) continue;
+				merged = SlotsMeta.withSlot(merged, index, { locked });
+			}
+
+			this._data.set({ ...this._data.get(), slots: merged });
+		});
 		CustomRemotes.updateBlockLimits.invoked.Connect((blocks) => this._data.set({ ...this._data.get(), blocks }));
 		CustomRemotes.achievements.update.invoked.Connect((data) => {
 			this._data.set({ ...this._data.get(), achievements: { ...this._data.get().achievements, ...data } });
@@ -149,7 +158,11 @@ export class PlayerDataStorage {
 			if (locked === before) continue;
 
 			const response = this.slotRemotes.save.send({ index, save: false, locked });
-			if (response.success) continue;
+			if (response.success) {
+				// a slots push that arrived during the request replaced the local value with the old one
+				if (!this.pendingLocks.has(index)) this.setLocalLock(index, locked);
+				continue;
+			}
 
 			$err(response.message);
 			const newer = this.pendingLocks.get(index);
@@ -251,6 +264,24 @@ export class PlayerDataStorage {
 		if (!response.success) return { available: false, dataLoaded: false };
 
 		return { available: response.available, dataLoaded: response.dataLoaded };
+	}
+
+	/** Runs a validated import, which replaces the plot like a slot load; history is kept when it fails */
+	importPlayerSlot(req: PlayerImportSlotExecuteRequest) {
+		$log("Importing a build");
+
+		return LoadingController.run("Importing build", () => {
+			const response = this.slotRemotes.importSlotExecute.send(req);
+			if (!response.success) return response;
+
+			this._slotLoading.Fire();
+			const plot = SharedPlots.instance.tryGetPlotByOwnerID(Players.LocalPlayer.UserId);
+			if (plot) BlockConfigStore.load(plot.instance.WaitForChild("Blocks"), response.configs ?? {});
+			// the server forgets the slot the plot came from too
+			this.loadedSlot.set(undefined);
+
+			return response;
+		});
 	}
 
 	loadPlayerSlotHistory(index: number) {

@@ -16,8 +16,6 @@ import { Observables } from "engine/shared/event/Observables";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { PlayerRank } from "engine/shared/PlayerRank";
-import { BlockConfigStore } from "shared/building/BlockConfigStore";
-import { SharedPlots } from "shared/building/SharedPlots";
 import { Colors } from "shared/Colors";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { Serializer } from "shared/Serializer";
@@ -449,9 +447,6 @@ class ImportSaveItem extends Control<GuiButton> {
 				const handleImportString = (payloadString: string) => {
 					saveImportController.importSlot(payloadString).then((response) => {
 						if (response && response.success) {
-							const plot = SharedPlots.instance.tryGetPlotByOwnerID(Players.LocalPlayer.UserId);
-							if (plot)
-								BlockConfigStore.load(plot.instance.WaitForChild("Blocks"), response.configs ?? {});
 							popup.destroy();
 							return;
 						}

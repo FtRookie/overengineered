@@ -3,6 +3,7 @@ import { Component } from "engine/shared/component/Component";
 import { BB } from "engine/shared/fixes/BB";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { t } from "engine/shared/t";
+import { PlacementValidation } from "server/building/PlacementValidation";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
@@ -66,12 +67,22 @@ export interface SlotHistoryLoader {
 
 // Store a list of active requests, mapped to and 1 per player
 const pendingImportRequests = new Map<Player, ImportRequest>();
-Players.PlayerRemoving.Connect((plr) => pendingImportRequests.delete(plr));
+// numbered when a validation starts: it yields, and only the newest may store its request
+const importValidations = new Map<Player, number>();
+Players.PlayerRemoving.Connect((plr) => {
+	pendingImportRequests.delete(plr);
+	importValidations.delete(plr);
+});
 
 @injectable
 export class ServerSlotRequestController extends Component {
 	/** The slot the plot's build came from, set by a load or a save like the client's `loadedSlot` */
 	private loadedIndex?: number;
+	/**
+	 * Set while a load, an import or a ride stop replaces the plot's blocks. Placing and deleting yield between
+	 * blocks, so a serialize meanwhile captures part of a build. `from` is the slot it is being rebuilt from
+	 */
+	private rebuilding?: { readonly from: number | undefined; replacing: boolean };
 
 	private readonly rateLimits = new Map<string, { count: number; windowStart: number }>();
 
@@ -96,7 +107,11 @@ export class ServerSlotRequestController extends Component {
 
 			slotRemotes.loadHistory.subscribe((p, arg) => loader.loadSlotHistory(this, arg));
 			slotRemotes.loadFromHistory.subscribe((p, arg) => {
-				const response = loader.loadSlotFromHistory(this, arg);
+				// the loader is not in this repo, so the plot counts as half-built for the whole call
+				const response = this.rebuild(undefined, () => {
+					this.startReplacing();
+					return loader.loadSlotFromHistory(this, arg);
+				});
 				if (response.success && !response.isEmpty) this.loadedIndex = undefined;
 
 				return response;
@@ -104,7 +119,7 @@ export class ServerSlotRequestController extends Component {
 		});
 
 		slotRemotes.load.subscribe((p, arg) => {
-			const response = this.loadSlot(arg);
+			const response = this.rebuild(arg.index, () => this.loadSlot(arg));
 			if (response.success && !response.isEmpty) this.loadedIndex = arg.index;
 
 			return response;
@@ -142,8 +157,35 @@ export class ServerSlotRequestController extends Component {
 			if (!t.typeCheck(args, importSlotExecuteRequest, result)) {
 				return { success: false, message: result.toString() };
 			}
-			return this.importSlotExecute(p, args);
+			return this.rebuild(undefined, () => this.importSlotExecute(p, args));
 		});
+	}
+
+	/** Runs `func`, which reads `from` and then replaces the plot's blocks; refused while another one runs */
+	rebuild<T extends Response>(from: number | undefined, func: () => T): T | ErrorResponse {
+		if (this.rebuilding) return { success: false, message: "Still loading the previous build" };
+
+		const rebuilding = { from, replacing: false };
+		this.rebuilding = rebuilding;
+		try {
+			return func();
+		} finally {
+			if (this.rebuilding === rebuilding) this.rebuilding = undefined;
+		}
+	}
+	/** Called by {@link rebuild}'s function right before its first change to the plot */
+	startReplacing() {
+		if (this.rebuilding) this.rebuilding.replacing = true;
+	}
+	/**
+	 * While the plot is half-built: `{ from }`, the slot it is being rebuilt from (undefined for an import), for
+	 * a save that has to happen anyway to copy instead. Undefined when the plot can be serialized
+	 */
+	halfBuilt(): { readonly from: number | undefined } | undefined {
+		return this.rebuilding?.replacing ? this.rebuilding : undefined;
+	}
+	isRebuilding(): boolean {
+		return this.rebuilding !== undefined;
 	}
 
 	private isRateLimited(key: string, limit: number, window: number) {
@@ -181,8 +223,11 @@ export class ServerSlotRequestController extends Component {
 			const created = this.slots.setBlocks(this.playerId, request.index, undefined);
 			if (!created.ok) return { success: false, message: created.error };
 
-			output = { blocks: 0 };
+			// 0 for a real create; a create skipped for a save that listed the slot meanwhile reports that save's
+			output = { blocks: SlotsMeta.get(this.players.get(this.playerId).slots ?? [], request.index).blocks };
 		} else if (request.save) {
+			if (this.rebuilding) return { success: false, message: "Still loading a build, save once it finishes" };
+
 			const blocks = BlocksSerializer.serializeToObject(this.blocks);
 
 			const written = this.slots.setBlocks(this.playerId, request.index, blocks);
@@ -198,6 +243,9 @@ export class ServerSlotRequestController extends Component {
 		}
 
 		this.slots.updateMeta(this.playerId, request.index, (meta) => {
+			// the write above put the slot in, so its absence is a delete that landed during the write's yield
+			if (!meta.any((s) => s.index === request.index)) return meta;
+
 			const get = SlotsMeta.get(meta, request.index);
 			return SlotsMeta.withSlot(meta, request.index, {
 				name: request.name ?? get.name,
@@ -215,9 +263,12 @@ export class ServerSlotRequestController extends Component {
 			externalError,
 		};
 	}
+	/** The slot the plot's build came from; read before a save yields, as a load meanwhile changes it */
+	getLoadedIndex(): number | undefined {
+		return this.loadedIndex;
+	}
 	/** Gives `index`, a slot the plot's build was just copied into, the touch button layout of the slot it came from */
-	copyLayoutTo(index: number) {
-		const from = this.loadedIndex;
+	copyLayoutTo(index: number, from = this.loadedIndex) {
 		if (from === undefined || from === index) return;
 
 		this.slots.updateMeta(this.playerId, index, (meta) =>
@@ -260,6 +311,7 @@ export class ServerSlotRequestController extends Component {
 
 		const blocks = resolved.value;
 		if (blocks === undefined || blocks.blocks.size() === 0) {
+			this.startReplacing();
 			this.blocks.deleteOperation.execute("all");
 			return { success: true, isEmpty: true, configs: {} };
 		}
@@ -273,6 +325,7 @@ export class ServerSlotRequestController extends Component {
 
 		$log(`Loading ${userid}'s slot ${index}`);
 
+		this.startReplacing();
 		this.blocks.deleteOperation.execute("all");
 		const dblocks = BlocksSerializer.deserializeFromObject(blocks, this.blocks, this.blockList);
 		$log(`Loaded ${userid} slot ${index} in ${os.clock() - start}`);
@@ -301,6 +354,9 @@ export class ServerSlotRequestController extends Component {
 		player: Player,
 		args: PlayerImportSlotValidateRequest,
 	): PlayerImportSlotValidateResponse {
+		const validation = (importValidations.get(player) ?? 0) + 1;
+		importValidations.set(player, validation);
+
 		try {
 			$log("Server validating import slot..");
 			const decodeResult = DatabaseLoader.string2packet(args.payloadString);
@@ -330,6 +386,9 @@ export class ServerSlotRequestController extends Component {
 
 			const blockResult = this.databaseLoader.getBlocksForPacket(payload);
 			if (!blockResult.success) return { success: false, message: blockResult.error };
+			if (importValidations.get(player) !== validation) {
+				return { success: false, message: "Superseded by a newer import" };
+			}
 
 			// Compute issues
 			const wouldOverwrite = playerPlot.getBlocks().size() > 0;
@@ -465,16 +524,29 @@ export class ServerSlotRequestController extends Component {
 				return { success: false, message: "Player is not in build mode" };
 			}
 
+			// The code's blocks came from someone else's plot: the importer gets only what they could place
+			// themselves, judged before the wipe so a refused import keeps their build
+			const refused = PlacementValidation.validatePlaceBatch(deserializedData, {
+				blockList: this.blockList,
+				playerId: this.playerId,
+				limits: this.players.get(this.playerId).blocks,
+				plot: playerPlot,
+				joining: undefined,
+			});
+			if (refused !== undefined) return { success: false, message: `This build can't be imported: ${refused}` };
+
+			// before the first yield: deleting and placing wait between blocks
+			pendingImportRequests.delete(player);
+
+			this.startReplacing();
 			this.blocks.deleteOperation.execute("all");
+			this.loadedIndex = undefined;
 			const placeResponse = this.blocks.multiPlaceOperation.execute(deserializedData);
 			if (!placeResponse.success) {
 				error(`Could not place blocks: ${placeResponse.message}`);
 			}
 
 			const configs = BlockConfigStore.snapshot(this.blocks.instance);
-
-			// Clean up request
-			pendingImportRequests.delete(player);
 
 			return { success: true, configs, wasShifted };
 		} catch (err) {

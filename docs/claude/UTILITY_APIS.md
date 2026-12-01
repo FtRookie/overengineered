@@ -134,6 +134,8 @@ Input subscriptions on `ComponentEvents` that are set up on enable and again whe
 - `ComponentEvents#onPrepareDesktop(callback: (eventHandler: EventHandler, inputHandler: InputHandler) => void): void`
 - `ComponentEvents#onPrepareTouch(callback: (eventHandler: EventHandler, inputHandler: InputHandler) => void): void`
 - `ComponentEvents#onPrepareGamepad(callback: (eventHandler: EventHandler, inputHandler: InputHandler) => void): void`
+- `ComponentEvents#focusOnGamepad(target: GuiObject): void`
+- `ComponentEvents#refocusGamepad(): void`
 - `ComponentEvents#onInputBegin(callback: (input: InputObject) => void): void`
 - `ComponentEvents#onInputEnd(callback: (input: InputObject) => void): void`
 - `ComponentEvents#onKeyDown(key: KeyCode, callback: (input: InputObject) => void): void`
@@ -744,10 +746,13 @@ Every `Enum.KeyCode` by name, type guards for keyboard, gamepad and D-pad key na
 
 ### `engine/shared/fixes/Lock.ts`
 
-A mutex whose `execute` yields until no other call holds it, then runs the function.
+A mutex whose `execute` yields until no other call holds it, then runs the function. `KeyedLock` keeps one per key (a slot, a player), dropping each once nothing holds or waits for it. Neither is re-entrant: a function that calls `execute` again for a key it already holds waits forever.
 
 - `class Lock`
 - `Lock#execute<T>(func: () => T): T`
+- `class KeyedLock<K extends defined>`
+- `KeyedLock#execute<T>(key: K, func: () => T): T`
+- `KeyedLock#isIdle(): boolean`
 
 ### `engine/shared/fixes/MathUtils.ts`
 

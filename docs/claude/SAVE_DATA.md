@@ -23,6 +23,30 @@ The **external database** (`src/server/database/ExternalDatabase.ts`, a Bun/SQLi
 |---|---|
 | `WRITETOKEN` | empty = read-only. A token is a live write path to **production** — and a Studio session autosaves and snapshots on exit, so it writes without anyone pressing Save. It also lands inside anything `rojo build` produces (`lune run assemble`, the publish path, ignores JSON and is safe) |
 | `DB_BASEURL` | empty = production; point at `npm run dbrelay` (`scripts/dbrelay.js`) if your link cannot pull real saves |
+| `PRIVATESAVETOKEN` | the Ed25519 key that signs and verifies save export codes: 64 hex characters (32 bytes). Studio reads it from here; **live servers read the experience's ConfigService value `PRIVATESAVETOKEN`**, so both must hold the same key for codes to move between them. Changing it invalidates every exported code |
+
+A change to `.env` reaches Studio only once `.studioconfig.json` is regenerated: `node scripts/studioconfig.js` does it
+when the dev watcher has not.
+
+## Concurrent writes
+
+Every read-check-write of a slot spans HTTP yields, so it holds a lock (`KeyedLock`, `engine/shared/fixes/Lock.ts`):
+per slot in `SlotDatabase` (saves, deletes, the drain, the load backfill, the compressor), per player around the storage
+cap check, and per player around `PlayerDatabase`'s mirror push.
+
+- **Checked writes across servers.** A write sends `ifUnchanged`, the SHA-256 (base64) of the slot's row as this server
+  last read or wrote it (`SlotDatabase.upstreamHashes`); the backend refuses with `err_type: "CONFLICT"` if the row
+  changed and otherwise returns the new hash. A refused write goes to the outbox and is settled at once by the drain's
+  `savedAt` rule. Sent only when `/capabilities` offers `ifUnchanged`; a failed read before a first write sends a hash
+  that matches nothing. The game's `hashOf` and the backend's `digest("base64")` match byte for byte (measured).
+- **The backend repos.** `anywaymachines/overengineered-database-selfhost` (upstream; the conditional write is on its
+  `main`) and the FtRookie fork (Zstd, chunks, the bot API), checked out beside this repo. Shared code is kept identical
+  between them so a merge sees the same lines.
+- **While a load, import or ride stop rebuilds the plot** (`ServerSlotRequestController.rebuild`), a manual save, a ride
+  start and another load are refused, autosave skips, and the save on leaving copies the slot being loaded.
+- **An import is placed only after `PlacementValidation.validatePlaceBatch`** (ids, values, `devOnly`, bounds, family
+  limits and grants, for the importing player), as the place remote does. A slot load deliberately is not: grandfathered
+  saves depend on blocks over today's limits.
 
 ## Save Data & Config Versioning
 

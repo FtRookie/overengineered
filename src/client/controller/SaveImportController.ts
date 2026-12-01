@@ -5,6 +5,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { Signal } from "engine/shared/event/Signal";
 import { Colors } from "shared/Colors";
 import type { PopupController } from "client/gui/PopupController";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRemotes";
 
 function getKeyCount(obj: object) {
@@ -21,6 +22,7 @@ export class SaveImportController extends HostedService {
 		@inject readonly popupController: PopupController,
 		@inject readonly slotRemotes: PlayerDataStorageRemotesSlots,
 		@inject readonly blockList: BlockList,
+		@inject private readonly playerData: PlayerDataStorage,
 	) {
 		super();
 	}
@@ -51,7 +53,7 @@ export class SaveImportController extends HostedService {
 		}
 
 		// Phase 3: Execute
-		const result = this.slotRemotes.importSlotExecute.send({
+		const result = this.playerData.importPlayerSlot({
 			reqId: validate.reqId,
 			options: {
 				skipInvalidBlocks,
