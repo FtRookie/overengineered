@@ -74,6 +74,10 @@ See `src/server/blocks/logic/TracerBlockServerLogic.ts` for a canonical two-tier
 - Never index an enum or lookup table with a loosely-typed field. `Enum.Whatever[payload.field]` yields `nil` for an unknown name, and assigning `nil` to an Enum property raises.
 - `t.any.as<T>()` is a **compile-time cast with no runtime effect** — it validates nothing. Neither does `.as<>()` on any other checker.
 - Constraints spanning two fields (a buffer whose length must match a `size` field) cannot be expressed in the type; check them at the top of the handler and return.
+- **Don't require a block's children in the type** (`t.instanceTree("Model", { Ray: … })`). An update already on its
+  way when the server destroys the block (leaving ride mode, damage) arrives for a model whose children are gone, and a
+  failed check kicks the sender. Check for `t.instance("Model")` and test the children in the receiving callback, as
+  `LaserBlock` now does; that kicked players with "Network error at laser_update".
 
 The codebase carries exactly one deliberate `t.any` (`RadioTransmitterBlock`'s `value`): whether the value is
 valid depends on the payload's `valueType` field, which no single-field type can state. It is sound only because
