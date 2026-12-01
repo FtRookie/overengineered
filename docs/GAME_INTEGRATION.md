@@ -32,8 +32,9 @@ without one the game publishes nothing and takes commands by push alone, as befo
 - **Commands** are polled from `bot.command` every second, because the bot gives servers 3s to acknowledge.
   Kafka decides what runs while it can be reached. A pushed command is held and run only if the next poll
   fails, and dropped after 10s by local receipt time, so no clocks are compared.
-- **Acknowledgements** go to `game.command_execution` right away, with `kind` and `roster`. If the client does
-  not take one, it goes to `POST /ack/:id` as before.
+- **Acknowledgements** go to `game.command_execution` right away, with `kind` and `roster`, and to
+  `POST /ack/:id` as well. The bot keys acknowledgements by jobId, so one arriving both ways counts once, and a
+  bot that does not read Kafka yet still gets them.
 - **Game events** queue and go out every 10s in batches (`KafkaController`); the shutdown event and a last
   flush get one attempt inside `BindToClose`, which they share with the saves. Identical errors merge into
   one `game.error` event with a count.
@@ -194,13 +195,16 @@ drop entries unheard for three intervals.
 
 ## 4. Delivery guarantees
 
-MessagingService is explicitly best-effort. Three mechanisms compensate, in order of cost:
+MessagingService is explicitly best-effort. Four mechanisms compensate, in order of cost:
 
 1. **Kafka poll** — every second the game asks the Kafka client for `bot.command` after the newest `at` it
-   holds (see §1, Kafka). **The first successful poll only seeds the watermark** — a server that just started
-   must not execute a restart issued before it existed. It replaced the bot's 30s `GET /commands` poll.
+   holds (see §1, Kafka), never further back than 10 minutes. **The first successful poll only seeds the
+   watermark** — a server that just started must not execute a restart issued before it existed.
 2. **Push** — ~1s; runs a command only while Kafka cannot be reached (or has no token).
-3. **Reissue** — at the half-way mark the bot compares acknowledgements against the union of reported rosters
+3. **Catch-up poll** — every 30s, while Kafka cannot be reached or has no token, the game asks the bot's
+   `GET /commands?since=<newest issuedAt it holds>`. Anything the push dropped arrives late rather than never,
+   and it reads the bot's own log, so it works with Kafka down. The two polls share one watermark and seeding.
+4. **Reissue** — at the half-way mark the bot compares acknowledgements against the union of reported rosters
    and re-pushes **the same envelope** once if short.
 
 Two properties make reissue safe and useful:
@@ -234,7 +238,7 @@ The watermark tracks the newest command **received**, not executed — otherwise
 
 | File | Role |
 |---|---|
-| `src/server/CommandController.ts` | `SERVERS` roster (announce, debounce, expiry), `COMMAND` subscribe with retry, the 1s Kafka poll and the push fallback, dispatch + dedupe + ack cache, ack to Kafka then `POST /ack` |
+| `src/server/CommandController.ts` | `SERVERS` roster (announce, debounce, expiry), `COMMAND` subscribe with retry, the 1s Kafka poll, the push fallback and the 30s catch-up poll while Kafka is out, dispatch + dedupe + ack cache, ack to Kafka and `POST /ack` |
 | `src/server/kafka/Kafka.ts` | Kafka client calls: URL and `KAFKATOKEN` (Studio: `.studioconfig.json`), the event queue and batched flush, merged error reports, `readSince` for the command poll |
 | `src/server/kafka/KafkaController.ts` | The 10s flush, `server_stats` every minute, donations, malformed-remote kicks, `ScriptContext.Error`, chat via `ShouldDeliverCallback`, the shutdown event |
 | `src/shared/remotes/MalformedRemote.ts` | The one "Network error at …" kick, firing `kicked` so it reaches `game.malformed_remote` |

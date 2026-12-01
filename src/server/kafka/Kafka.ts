@@ -1,7 +1,7 @@
 import { ConfigService, HttpService, RunService } from "@rbxts/services";
 import { JSON } from "engine/shared/fixes/Json";
+import { Strings } from "engine/shared/fixes/String.propmacro";
 import { Lazy } from "engine/shared/Lazy";
-import { clipBytes } from "server/kafka/ClipBytes";
 import { studioConfig } from "server/StudioConfig";
 
 /** oe-bun-kafka-client behind the same host as the database; nginx strips the /kafka prefix */
@@ -24,11 +24,9 @@ export type KafkaEnvelope = {
 
 export type ErrorSource = "script" | "datastore" | "save";
 
-const nonEmpty = (value: string | undefined) => (value === "" ? undefined : value); // "" is truthy in Luau
-
 const baseUrl = new Lazy((): string => {
 	// Studio only, so a stray value can never redirect a live server
-	const override = RunService.IsStudio() ? nonEmpty(studioConfig.get().kafkaurl) : undefined;
+	const override = RunService.IsStudio() ? Strings.nonEmpty(studioConfig.get().kafkaurl) : undefined;
 	if (override === undefined) return PRODUCTION_URL;
 
 	warn(`[Kafka] Talking to ${override} instead of production.`);
@@ -37,11 +35,11 @@ const baseUrl = new Lazy((): string => {
 
 // cached even when missing: GetConfigAsync yields, and re-reading it per request stalls
 const token = new Lazy((): string | undefined => {
-	if (RunService.IsStudio()) return nonEmpty(studioConfig.get().kafkatoken);
+	if (RunService.IsStudio()) return Strings.nonEmpty(studioConfig.get().kafkatoken);
 
 	let value: string | undefined;
 	try {
-		value = nonEmpty(ConfigService.GetConfigAsync().GetValue("KAFKATOKEN") as string | undefined);
+		value = Strings.nonEmpty(ConfigService.GetConfigAsync().GetValue("KAFKATOKEN") as string | undefined);
 	} catch (err) {
 		$err(`Could not read the Kafka token: ${err}`);
 	}
@@ -115,8 +113,8 @@ const takeErrors = () => {
 export namespace Kafka {
 	export const enabled = () => token.get() !== undefined;
 
-	/** For free text in event data, which the topic schemas cap */
-	export const truncate = clipBytes;
+	/** At most `max` bytes, cut on a character boundary; bytes never undercount the client's UTF-16 length */
+	export const truncate = (text: string, max: number) => text.sub(1, Strings.utf8SafeEnd(text, max));
 
 	/** Whether the last request reached the client. False before the first one */
 	export const isReachable = () => reachable;
@@ -148,8 +146,8 @@ export namespace Kafka {
 
 		errors.set(key, {
 			source,
-			message: clipBytes(message, MAX_MESSAGE),
-			stack: stack === undefined ? undefined : clipBytes(stack, MAX_STACK),
+			message: truncate(message, MAX_MESSAGE),
+			stack: stack === undefined ? undefined : truncate(stack, MAX_STACK),
 			count: 1,
 		});
 	}

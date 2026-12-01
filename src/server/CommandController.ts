@@ -36,8 +36,9 @@ const MAX_HANDLED = 200; // Max size of the Command ID dedupe array
 
 // Kafka is where commands come from; the bot's acknowledgement window is 3s, so the poll has to be well under it
 const KAFKA_POLL_INTERVAL = 1;
+const BOT_POLL_INTERVAL = 30; // Catch-up for whatever the push dropped while Kafka cannot be reached
 const PUSH_FALLBACK_AGE = 10; // Seconds a pushed command waits to be run in case Kafka cannot be reached
-const KAFKA_SEED_WINDOW_MS = 10 * 60 * 1000; // The first poll only learns where the log is, from this far back
+const KAFKA_SEED_WINDOW_MS = 10 * 60 * 1000; // How far back a Kafka poll reads at most; the first only seeds
 
 /**
  * Response code to a command the server received
@@ -231,6 +232,11 @@ export class CommandController extends HostedService {
 
 		this.event.loop(ANNOUNCE_INTERVAL, () => this.announceSelf());
 		this.event.loop(KAFKA_POLL_INTERVAL, () => this.pollKafka());
+		this.event.loop(BOT_POLL_INTERVAL, () => {
+			// ignore while Kafka is polled: it already holds every command the bot does
+			if (Kafka.enabled() && Kafka.isReachable()) return;
+			this.pollBot();
+		});
 	}
 
 	private subscribeCommands() {
@@ -369,6 +375,7 @@ export class CommandController extends HostedService {
 		}
 	}
 
+	/** Both paths: a bot that does not read Kafka still gets it, and the bot keys acks by jobId, so two count once */
 	private acknowledge(id: string, result: CommandResult) {
 		const acknowledged = Kafka.publishNow("game.command_execution", {
 			commandId: id,
@@ -377,12 +384,11 @@ export class CommandController extends HostedService {
 			kind: serverType(),
 			roster: this.liveRoster(),
 		});
-		if (acknowledged) return;
 
-		// Kafka did not take it, so straight to the bot
 		const token = getBotToken();
 		if (token === undefined) {
-			warn("[CommandController] No BOTTOKEN: commands run but are never acknowledged to the bot.");
+			if (!acknowledged)
+				warn("[CommandController] No BOTTOKEN: commands run but are never acknowledged to the bot.");
 			return;
 		}
 
@@ -403,6 +409,39 @@ export class CommandController extends HostedService {
 		if (!ok) $warn(`Command acknowledgement failed: ${err}`);
 	}
 
+	private pollBot() {
+		const token = getBotToken();
+		if (token === undefined) return;
+
+		const [ok, result] = pcall(() =>
+			HttpService.RequestAsync({
+				Url: `${BOT_URL}/commands?since=${this.watermark}`,
+				Method: "GET",
+				Headers: { Authorization: `Bearer ${token}` },
+			}),
+		);
+		if (!ok) return;
+
+		const response = result as RequestAsyncResponse;
+		if (!response.Success) return;
+
+		const [decodeOk, commands] = pcall(() => JSON.deserialize<unknown>(response.Body));
+		if (!decodeOk || !t.typeCheck(commands, t.unknownArray)) return;
+
+		for (const command of commands) {
+			if (!t.typeCheck(command, commandEnvelope)) continue;
+
+			if (this.seeded) {
+				this.execute(command);
+				continue;
+			}
+
+			this.watermark = math.max(this.watermark, command.issuedAt);
+		}
+
+		this.seeded = true;
+	}
+
 	/** Kafka decides what runs while it can be reached; the push only fills in while it cannot */
 	private receivePush(command: CommandEnvelope) {
 		if (!Kafka.enabled() || !Kafka.isReachable()) {
@@ -416,8 +455,11 @@ export class CommandController extends HostedService {
 	private pollKafka() {
 		if (!Kafka.enabled()) return;
 
-		// the first poll only seeds: a server that just started must not run a restart issued before it existed
-		const since = this.seeded ? this.watermark : DateTime.now().UnixTimestampMillis - KAFKA_SEED_WINDOW_MS;
+		// the first poll only seeds: a server that just started must not run a restart issued before it existed.
+		// Floored at the window: a bot poll can seed with no commands, leaving a watermark of 0 that would read
+		// the whole retention
+		const floor = DateTime.now().UnixTimestampMillis - KAFKA_SEED_WINDOW_MS;
+		const since = this.seeded ? math.max(this.watermark, floor) : floor;
 		const messages = Kafka.readSince("bot.command", since);
 		if (!messages) {
 			this.runPushedFallback();

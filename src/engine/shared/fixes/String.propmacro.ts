@@ -203,4 +203,17 @@ export namespace Strings {
 		const grouped = (digits as string).reverse().gsub("%d%d%d", "%0,")[0].reverse();
 		return `${sign}${grouped.sub(1, 1) === "," ? grouped.sub(2) : grouped}${rest}`;
 	}
+
+	/** End byte for `sub(1, end)`, at most `at`, that never cuts a multi-byte character; `sub` counts bytes */
+	export function utf8SafeEnd(s: string, at: number): number {
+		if (at >= s.size()) return s.size();
+
+		const start = utf8.offset(s, 0, at + 1);
+		return start === undefined ? at : start - 1;
+	}
+
+	/** `""` as undefined, for a config value where empty means unset; `""` is truthy in Luau */
+	export function nonEmpty(value: string | undefined): string | undefined {
+		return value === "" ? undefined : value;
+	}
 }

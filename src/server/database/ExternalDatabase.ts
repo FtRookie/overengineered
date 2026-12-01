@@ -1,6 +1,7 @@
 import { ConfigService, HttpService, Players, RunService } from "@rbxts/services";
 import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
+import { Strings } from "engine/shared/fixes/String.propmacro";
 import { Lazy } from "engine/shared/Lazy";
 import { ZstdSave } from "server/database/ZstdSave";
 import { Kafka } from "server/kafka/Kafka";
@@ -81,11 +82,9 @@ const capabilities = {
 	ifUnchanged: false,
 };
 
-const nonEmpty = (value: string | undefined) => (value === "" ? undefined : value); // "" is truthy in Luau
-
 const baseUrl = new Lazy((): string => {
 	// Studio only, so a stray value can never redirect a live server
-	const override = RunService.IsStudio() ? nonEmpty(studioConfig.get().baseurl) : undefined;
+	const override = RunService.IsStudio() ? Strings.nonEmpty(studioConfig.get().baseurl) : undefined;
 	if (override === undefined) return PRODUCTION_URL;
 
 	// a bare host fails the same way a downed backend does, so reject it by name
@@ -107,7 +106,7 @@ const baseUrl = new Lazy((): string => {
 const writeToken = new Lazy((): string | undefined => {
 	// not PlaceId === 0: Studio on a published place has a real PlaceId and no ConfigService TOKEN
 	if (RunService.IsStudio()) {
-		const token = nonEmpty(studioConfig.get().writetoken);
+		const token = Strings.nonEmpty(studioConfig.get().writetoken);
 
 		// warn, not $log: log macros are off by default
 		warn(
@@ -122,7 +121,7 @@ const writeToken = new Lazy((): string | undefined => {
 
 	let token: string | undefined;
 	try {
-		token = nonEmpty(ConfigService.GetConfigAsync().GetValue("TOKEN") as string | undefined);
+		token = Strings.nonEmpty(ConfigService.GetConfigAsync().GetValue("TOKEN") as string | undefined);
 	} catch (err) {
 		$err(`Could not read the write token: ${err}`);
 	}
@@ -295,14 +294,6 @@ const readPageError = (body: string): string | undefined => {
 	}
 };
 
-// sub() counts bytes; never end inside a multi-byte character
-const utf8SafeEnd = (s: string, at: number): number => {
-	if (at >= s.size()) return s.size();
-
-	const start = utf8.offset(s, 0, at + 1);
-	return start === undefined ? at : start - 1;
-};
-
 const buildUploadBodies = (
 	UID: number,
 	slot: ExternalSlot,
@@ -315,7 +306,7 @@ const buildUploadBodies = (
 	const ends: number[] = [];
 	let at = 1;
 	while (at <= payload.size()) {
-		let stop = utf8SafeEnd(payload, at + chunk - 1);
+		let stop = Strings.utf8SafeEnd(payload, at + chunk - 1);
 
 		// chunk shorter than one character: take the whole character so `at` advances
 		if (stop < at) {
