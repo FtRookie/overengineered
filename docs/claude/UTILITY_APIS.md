@@ -816,7 +816,7 @@ Per-axis `apply`, `with` and smallest/largest-axis methods on `Vector3`, and `ap
 
 ### `engine/shared/fixes/String.propmacro.ts`
 
-`contains`, `startsWith`, `trim` and full-Unicode case conversion on strings, plus `Strings` formatters for values, numbers, durations and large numbers, a `30m`/`1d`/`1w2d` duration parser, and rich-text sanitising.
+`contains`, `startsWith`, `trim` and full-Unicode case conversion on strings, plus `Strings` formatters for values, numbers, durations and large numbers, a `30m`/`1d`/`1w2d` duration parser, rich-text sanitising, a byte cut that never splits a UTF-8 character, and `""` as unset for config values.
 
 - `Strings.pretty(value: unknown): string`
 - `Strings.prettyNumber(value: number, step: number | undefined): string`
@@ -827,6 +827,8 @@ Per-axis `apply`, `with` and smallest/largest-axis methods on `Vector3`, and `ap
 - `Strings.prettyKMT(num: number): string`
 - `Strings.prettyKMB(num: number): string`
 - `Strings.commaSeparated(num: number): string`
+- `Strings.utf8SafeEnd(s: string, at: number): number`
+- `Strings.nonEmpty(value: string | undefined): string | undefined`
 - `String#contains(search: string): boolean`
 - `String#startsWith(search: string): boolean`
 - `String#trim(): string`

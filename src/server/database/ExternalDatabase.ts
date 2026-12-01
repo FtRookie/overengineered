@@ -1,8 +1,11 @@
-import { ConfigService, HttpService, Players, RunService, ServerScriptService } from "@rbxts/services";
+import { ConfigService, HttpService, Players, RunService } from "@rbxts/services";
 import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
+import { Strings } from "engine/shared/fixes/String.propmacro";
 import { Lazy } from "engine/shared/Lazy";
 import { ZstdSave } from "server/database/ZstdSave";
+import { Kafka } from "server/kafka/Kafka";
+import { studioConfig } from "server/StudioConfig";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import type { PlayerBlockLimits, PlayerDatabaseData } from "server/database/PlayerDatabase";
 import type { LatestSerializedBlocks } from "shared/building/BlocksSerializer";
@@ -20,13 +23,6 @@ type ExternalError = {
 // hash: of the row as now stored, for the next write's ifUnchanged; absent from a backend that does not check writes
 type ExternalWritten = { status: string; hash?: string };
 type SlotKeys = [ownerID: number, slotID: number];
-
-// generated from .env, which Roblox cannot read; absent means read-only against production
-type StudioConfig = {
-	readonly writetoken?: string;
-	readonly baseurl?: string;
-	readonly privatesavetoken?: string;
-};
 
 type BuiltBodies = { readonly ok: true; readonly bodies: string[] } | { readonly ok: false; readonly oversize: number };
 
@@ -102,24 +98,9 @@ const capabilities = {
 	ifUnchanged: false,
 };
 
-const nonEmpty = (value: string | undefined) => (value === "" ? undefined : value); // "" is truthy in Luau
-
-export const studioConfig = new Lazy((): StudioConfig => {
-	const module = ServerScriptService.FindFirstChild("studioconfig");
-	// a place assembled without Rojo has an empty Folder of this name
-	if (module && !module.IsA("ModuleScript")) {
-		$warn(
-			`studioconfig is a ${module.ClassName}, not a ModuleScript, so this session is read-only against production`,
-		);
-		return {};
-	}
-
-	return module ? (require(module) as StudioConfig) : {};
-});
-
 const baseUrl = new Lazy((): string => {
 	// Studio only, so a stray value can never redirect a live server
-	const override = RunService.IsStudio() ? nonEmpty(studioConfig.get().baseurl) : undefined;
+	const override = RunService.IsStudio() ? Strings.nonEmpty(studioConfig.get().baseurl) : undefined;
 	if (override === undefined) return PRODUCTION_URL;
 
 	// a bare host fails the same way a downed backend does, so reject it by name
@@ -141,7 +122,7 @@ const baseUrl = new Lazy((): string => {
 const writeToken = new Lazy((): string | undefined => {
 	// not PlaceId === 0: Studio on a published place has a real PlaceId and no ConfigService TOKEN
 	if (RunService.IsStudio()) {
-		const token = nonEmpty(studioConfig.get().writetoken);
+		const token = Strings.nonEmpty(studioConfig.get().writetoken);
 
 		// warn, not $log: log macros are off by default
 		warn(
@@ -156,7 +137,7 @@ const writeToken = new Lazy((): string | undefined => {
 
 	let token: string | undefined;
 	try {
-		token = nonEmpty(ConfigService.GetConfigAsync().GetValue("TOKEN") as string | undefined);
+		token = Strings.nonEmpty(ConfigService.GetConfigAsync().GetValue("TOKEN") as string | undefined);
 	} catch (err) {
 		$err(`Could not read the write token: ${err}`);
 	}
@@ -196,6 +177,7 @@ const markDown = (reason: string) => {
 	status.downUntil = os.clock() + Outage.cooldown;
 
 	warn(`[ExternalDatabase] ${reason}`);
+	Kafka.reportError("save", reason);
 };
 const markUp = () => {
 	status.healthy = true;
@@ -328,14 +310,6 @@ const readPageError = (body: string): string | undefined => {
 	}
 };
 
-// sub() counts bytes; never end inside a multi-byte character
-const utf8SafeEnd = (s: string, at: number): number => {
-	if (at >= s.size()) return s.size();
-
-	const start = utf8.offset(s, 0, at + 1);
-	return start === undefined ? at : start - 1;
-};
-
 const buildUploadBodies = (
 	UID: number,
 	slot: ExternalSlot,
@@ -348,7 +322,7 @@ const buildUploadBodies = (
 	const ends: number[] = [];
 	let at = 1;
 	while (at <= payload.size()) {
-		let stop = utf8SafeEnd(payload, at + chunk - 1);
+		let stop = Strings.utf8SafeEnd(payload, at + chunk - 1);
 
 		// chunk shorter than one character: take the whole character so `at` advances
 		if (stop < at) {

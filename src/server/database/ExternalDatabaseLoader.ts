@@ -1,7 +1,7 @@
 import { Sha256 } from "@rbxts/crypto";
 import { ConfigService, HttpService, RunService } from "@rbxts/services";
 import { JSON } from "engine/shared/fixes/Json";
-import { studioConfig } from "server/database/ExternalDatabase";
+import { studioConfig } from "server/StudioConfig";
 import { BlocksSerializer, Filter } from "shared/building/BlocksSerializer";
 import Base85 from "shared/utils/Base85";
 import Cryptography from "shared/utils/rbx-cryptography";
@@ -391,7 +391,9 @@ export class DatabaseLoader {
 		blocks: BuildingPlot,
 		owner: Player,
 		args: PlayerExportSlotRequest,
-	): { success: true; packetString: string } | { success: false; error: ExportError | string } {
+	):
+		| { success: true; packetString: string; contentHash: string; blockCount: number }
+		| { success: false; error: ExportError | string } {
 		// Validate creatorId matches the owner
 		if (args.creatorId !== tostring(owner.UserId)) {
 			return { success: false, error: "Creator ID mismatch" };
@@ -458,7 +460,12 @@ export class DatabaseLoader {
 			return { success: false, error: "Failed to confirm: " + checkResp.error };
 		}
 
-		return { success: true, packetString: DatabaseLoader.packet2string(payload) };
+		return {
+			success: true,
+			packetString: DatabaseLoader.packet2string(payload),
+			contentHash,
+			blockCount: blockData.blocks.size(),
+		};
 	}
 
 	static checkPacket(
