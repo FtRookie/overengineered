@@ -136,7 +136,9 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			Name: `ColorCorrectionCamera_${block.instance}`,
 			Parent: Lighting,
 		});
+		// also on destroy: a machine that fails to start is destroyed without ever being enabled, so never disabled
 		this.onDisable(() => effect.Destroy());
+		this.onDestroy(() => effect.Destroy());
 
 		this.onk(["fov"], ({ fov }) => (camera.FieldOfView = fov));
 		this.onk(["brightness"], ({ brightness }) => (effect.Brightness = brightness));

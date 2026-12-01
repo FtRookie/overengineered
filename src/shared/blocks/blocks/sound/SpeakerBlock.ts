@@ -191,6 +191,7 @@ PublicEffects.register("publicSpeakers", (shouldStop) => {
 
 const update = ({ block, play, sound, loop, progress, volume }: UpdateType) => {
 	if (!block) return;
+	if (!PublicEffects.isShown("publicSpeakers", block)) return;
 	const instance = getSound(block);
 
 	instance.Looped = (play ?? false) && (loop ?? false);
