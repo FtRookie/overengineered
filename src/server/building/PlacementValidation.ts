@@ -1,6 +1,13 @@
+import { RunService } from "@rbxts/services";
 import { Objects } from "engine/shared/fixes/Objects";
+import { PlayerRank } from "engine/shared/PlayerRank";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BuildingManager } from "shared/building/BuildingManager";
+import type { PlayerBlockLimits } from "server/database/PlayerDatabase";
+import type { PlayerId } from "server/PlayerId";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
+import type { BuildingPlot } from "shared/building/BuildingPlot";
+import type { SharedPlot } from "shared/building/SharedPlot";
 
 /**
  * Server-side value checks for client-supplied building requests. roblox-ts types are compile-time only,
@@ -69,6 +76,83 @@ export namespace PlacementValidation {
 			checkConfig(block.config)
 		);
 	}
+	export type BatchContext = {
+		readonly blockList: BlockList;
+		readonly playerId: PlayerId;
+		readonly limits: PlayerBlockLimits | undefined;
+		readonly plot: SharedPlot;
+		/** The plot the blocks join: its blocks count toward the limits and its uuids may not repeat. Undefined when
+		 *  the blocks replace everything on it, as an import does */
+		readonly joining: BuildingPlot | undefined;
+	};
+
+	/**
+	 * Everything a player may place, checked for a whole batch at once: each block's values, devOnly, the plot
+	 * bounds and uuids, then the family limits with the player's grants. The place remote and an import both go
+	 * through it, so a build shared as a code carries nothing the importer could not place themselves. A slot load
+	 * does not: grandfathered saves depend on blocks over today's limits
+	 */
+	export function validatePlaceBatch(
+		blocks: readonly PlaceBlockRequest[],
+		context: BatchContext,
+	): string | undefined {
+		const { blockList, playerId, limits, plot, joining } = context;
+		for (const block of blocks) {
+			const b = blockList.blocks[block.id];
+			if (!b) return "Unknown block id";
+
+			const validationError = validatePlace(block);
+			if (validationError !== undefined) return validationError;
+
+			if (b.devOnly && !RunService.IsStudio() && !PlayerRank.isDevById(playerId)) {
+				return `Unknown block id ${b.id}`;
+			}
+
+			if (
+				!BuildingManager.serverBlockCanBePlacedAt(plot, b, block.location, block.scale ?? Vector3.one, playerId)
+			) {
+				return "Can't be placed here";
+			}
+
+			// if block with the same uuid already exists
+			if (block.uuid !== undefined && joining?.tryGetBlock(block.uuid)) {
+				return "Invalid block placement data";
+			}
+		}
+
+		// Counted by family, not by id: two members of one family in the same batch draw from the same pool,
+		// so counting them separately would let a batch place twice the family's limit. Every id is known to
+		// be registered by the loop above. A grant raises one id rather than its family, so the member kept per
+		// family to resolve the limit against is the one with the lowest.
+		const counts = new Map<string, number>();
+		const member = new Map<string, Block>();
+		for (const { id } of blocks) {
+			const regblock = blockList.blocks[id]!;
+			const family = BlockLimits.familyOf(regblock);
+
+			counts.set(family, (counts.get(family) ?? 0) + BlockLimits.costOf(regblock));
+			const kept = member.get(family);
+			if (!kept || BlockLimits.limitOf(regblock, limits) < BlockLimits.limitOf(kept, limits)) {
+				member.set(family, regblock);
+			}
+		}
+
+		const onPlot = joining?.getBlocks() ?? [];
+
+		for (const [family, count] of counts) {
+			const regblock = member.get(family)!;
+			const limit = BlockLimits.limitOf(regblock, limits);
+			const placed = BlockLimits.countPlaced(onPlot, blockList, family);
+
+			// limit <= 1 rather than === 1: a private server lifts ordinary limits, but not a unique or granted block.
+			if (placed + count > limit && (game.PrivateServerOwnerId === 0 || limit <= 1)) {
+				return `Type limit exceeded for ${regblock.id}.${limit > 1 ? " Maybe you should play on a private server?" : ""}`;
+			}
+		}
+
+		return undefined;
+	}
+
 	export function validatePaint({ color, material }: PaintBlocksRequest): string | undefined {
 		return checkMaterial(material) ?? checkColor(color);
 	}
