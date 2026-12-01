@@ -290,6 +290,12 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			}),
 		);
 
+		// resolved once, apart from create(): a yield inside it would let another create() interleave with this one
+		task.spawn(() => {
+			this.adsAllowed = PolicyService.GetPolicyInfoForPlayerAsync(Players.LocalPlayer).AreAdsAllowed;
+			if (this.adsAllowed && !this.isDestroyed()) this.create(this.selectedCategory.get(), false);
+		});
+
 		this.event.subscribeObservable(this.highlightedBlocks, () => this.create(this.selectedCategory.get(), false));
 		this.event
 			.addObservable(playerData.data.fReadonlyCreateBased((d) => d.blocks))
@@ -507,11 +513,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			let button: BlockControl;
 			if (unavailable && block.featured) {
 				// 13+ check
-				if (
-					!(this.adsAllowed ??= PolicyService.GetPolicyInfoForPlayerAsync(Players.LocalPlayer).AreAdsAllowed)
-				) {
-					return;
-				}
+				if (!this.adsAllowed) return;
 
 				button = createFeaturedBlockButton(block);
 			} else {

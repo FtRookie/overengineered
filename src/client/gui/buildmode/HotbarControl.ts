@@ -250,6 +250,19 @@ export class HotbarControl extends InstanceComponent<HotbarControlDefinition> {
 			toolController.moveTool(d.tool, d.target);
 		});
 
+		// a release while disabled is never seen, and a rebuild destroys the dragged button: drop the drag and its preview
+		const cancel = () => {
+			if (!drag) return;
+			drag = undefined;
+
+			toolController.tools.get().forEach((tool, i) => {
+				const button = toolButtons.get(tool);
+				if (button) button.instance.LayoutOrder = i + 1;
+			});
+		};
+		this.onDisable(cancel);
+		this.event.subscribeObservable(toolController.tools, cancel);
+
 		return (tool, button) => {
 			button.hold = button.parent(new HoldPress(button.instance, hotbarHoldTime, () => start(tool, button)));
 		};

@@ -408,7 +408,6 @@ export class TutorialPlotController extends Component {
 			});
 		}
 
-		for (const uuid of claimed) this.plot.hide(uuid);
 		return { success: true, arg: { ...arg, blocks } };
 	}
 }

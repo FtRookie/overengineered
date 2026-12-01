@@ -110,9 +110,11 @@ export namespace TutorialServiceInitializer {
 			const playerData = di.resolve<PlayerDataStorage>();
 			const service = di.resolve<TutorialService>();
 			service.onEnable(() => {
-				if (asMap(playerData.slots.get()).any((k, s) => s.blocks !== 0)) return;
-
 				task.delay(0, () => {
+					// saves that failed to load read as no slots, which would look like a new player
+					if (!playerData.getDatabaseStatus().dataLoaded) return;
+					if (asMap(playerData.slots.get()).any((k, s) => s.blocks !== 0)) return;
+
 					if (placeTutorial) service.placeFinished(placeTutorial);
 					else if (runTutorial) service.run(runTutorial, true);
 				});
