@@ -58,10 +58,9 @@ projectileFolder.Parent = Workspace;
 // Shared params for the continuous-collision sweep: ignore all projectiles (incl. the caster) and every
 // cosmetic hitbox, so a shot passes through an accessory to the body behind it instead of stopping dead.
 const projectileRaycastParams = new RaycastParams();
-projectileRaycastParams.FilterType = Enum.RaycastFilterType.Exclude;
 
 const refreshProjectileFilter = () => {
-	projectileRaycastParams.FilterDescendantsInstances = [projectileFolder, ...ProjectileHitboxes.all()];
+	projectileRaycastParams.ExcludeInstances = [projectileFolder, ...ProjectileHitboxes.all()];
 };
 refreshProjectileFilter();
 ProjectileHitboxes.changed.Connect(refreshProjectileFilter);

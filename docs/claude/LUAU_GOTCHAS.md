@@ -95,6 +95,20 @@ callbacks that names its index (`array-macro-index`); name it `_i` to say it is 
 
 Use `PostSimulation` for physics-driven logic and `PreRender` for visual/rendering updates (client-only). `PreRender` is preferred for anything that changes part appearance (Color, Transparency, CFrame overrides).
 
+## Raycast and overlap filters
+
+Use `ExcludeInstances` / `IncludeInstances` on `RaycastParams` and `OverlapParams`. `FilterType`,
+`FilterDescendantsInstances` and `AddToFilter` are superseded (Creator Docs), and the `superseded-api` tripwire fails on
+them. Measured in Studio:
+
+- **The array read back is frozen.** `params.IncludeInstances?.push(x)` or `.remove(i)` throws "attempt to modify a
+  readonly table"; assign a new array instead (`params.IncludeInstances = [plot]`). The old
+  `FilterDescendantsInstances` returned a mutable *copy*, so editing it never changed the params either.
+- **`IncludeInstances` starts nil, and nil includes everything**; `{}` includes nothing. `?.push` on a fresh params object
+  is a silent no-op that leaves the cast hitting the whole world.
+- **Old and new filters both apply.** A leftover `AddToFilter` under the default `FilterType` (Exclude) excludes what
+  was meant to be included.
+
 ## TypeScript only
 
 **Write only TypeScript** — never write `.lua`/`.luau` directly. Let the compiler handle the translation. The Roblox Studio debugger will show compiled Luau, not TypeScript source.

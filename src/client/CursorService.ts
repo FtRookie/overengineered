@@ -28,7 +28,6 @@ const RAY_LENGTH = 1000;
 
 /** Include list, filled with the current plot by BuildingMode */
 export const plotRaycastParams = new RaycastParams();
-plotRaycastParams.FilterType = Enum.RaycastFilterType.Include;
 plotRaycastParams.CollisionGroup = "BlockRaycast";
 
 /** False while the ESC menu is open, the player is dead, or the cursor is over a visible GUI element */
