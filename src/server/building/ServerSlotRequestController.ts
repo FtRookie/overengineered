@@ -6,6 +6,7 @@ import { t } from "engine/shared/t";
 import { PlacementValidation } from "server/building/PlacementValidation";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
+import { SaveShareEvents } from "server/kafka/SaveShareEvents";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { SharedBuilding } from "shared/building/SharedBuilding";
@@ -14,6 +15,7 @@ import { SlotsMeta } from "shared/SlotsMeta";
 import type { ExternalRead } from "server/database/ExternalDatabase";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
+import type { ImportedCode } from "server/kafka/SaveShareEvents";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { PlayerId } from "server/PlayerId";
 import type { LatestSerializedBlocks } from "shared/building/BlocksSerializer";
@@ -30,6 +32,7 @@ interface ImportRequest {
 		wouldOverwrite: boolean;
 	};
 	expiresAt: number;
+	code: ImportedCode;
 }
 
 const adminOverwrites = (player: Player, index: number) =>
@@ -342,8 +345,10 @@ export class ServerSlotRequestController extends Component {
 		$log(`Encoding packet for ${player.UserId}'s slot ${args.slotIndex}`);
 		try {
 			const encodeResult = this.databaseLoader.encodePacket(this.blocks, player, args);
-			if (encodeResult.success) return { success: true, data: encodeResult.packetString };
-			else return { success: false, message: encodeResult.error };
+			if (!encodeResult.success) return { success: false, message: encodeResult.error };
+
+			SaveShareEvents.exported(player, args, encodeResult, this.loadedIndex);
+			return { success: true, data: encodeResult.packetString };
 		} catch (err) {
 			$warn(`Error while encoding packet: ${err}`);
 			return { success: false, message: tostring(err) };
@@ -357,35 +362,43 @@ export class ServerSlotRequestController extends Component {
 		const validation = (importValidations.get(player) ?? 0) + 1;
 		importValidations.set(player, validation);
 
+		// the code's own fields only once its signature checks out: before that they are whatever the sender wrote
+		let code: ImportedCode | undefined;
+		const refuse = (message: string) => {
+			SaveShareEvents.imported(player, { stage: "validate", outcome: "refused", reason: message, ...code });
+			return { success: false as const, message };
+		};
+
 		try {
 			$log("Server validating import slot..");
 			const decodeResult = DatabaseLoader.string2packet(args.payloadString);
 			if (!decodeResult.success) {
 				$warn("String is not valid packet");
-				return { success: false, message: "String is not valid packet" };
+				return refuse("String is not valid packet");
 			}
 
 			const checkResult = DatabaseLoader.checkPacket(decodeResult.data);
 			if (!checkResult.success) {
 				$warn("Packet check error:", checkResult.error);
-				return { success: false, message: checkResult.error };
+				return refuse(checkResult.error);
 			}
 			const payload = checkResult.payload;
+			code = SaveShareEvents.readCode(payload.creatorId, payload.body.mode, payload.body.contentHash);
 
 			const accessResult = DatabaseLoader.packetCheckAccess(player, payload);
 			if (!accessResult.success) {
 				$warn("Packet access error:", accessResult.reason);
-				return { success: false, message: accessResult.reason };
+				return refuse(accessResult.reason);
 			}
 
 			const playerPlot = SharedPlots.instance.tryGetPlotByOwnerID(player.UserId)!;
 
 			$log("Loading " + payload.body.mode + " for player " + player.DisplayName);
 			const ownerId = tonumber(payload.creatorId);
-			if (!ownerId || ownerId < 1) return { success: false, message: "Invalid creatorId" };
+			if (!ownerId || ownerId < 1) return refuse("Invalid creatorId");
 
 			const blockResult = this.databaseLoader.getBlocksForPacket(payload);
-			if (!blockResult.success) return { success: false, message: blockResult.error };
+			if (!blockResult.success) return refuse(blockResult.error);
 			if (importValidations.get(player) !== validation) {
 				return { success: false, message: "Superseded by a newer import" };
 			}
@@ -411,6 +424,7 @@ export class ServerSlotRequestController extends Component {
 					wouldOverwrite,
 				},
 				expiresAt: os.clock() + 120, // 120 second TTL
+				code,
 			};
 
 			// this also overwrites/removes any existing ones
@@ -426,19 +440,25 @@ export class ServerSlotRequestController extends Component {
 			};
 		} catch (err) {
 			$warn("Error while validating import slot:", err);
-			return { success: false, message: tostring(err) };
+			return refuse(tostring(err));
 		}
 	}
 
 	private importSlotExecute(player: Player, args: PlayerImportSlotExecuteRequest): PlayerImportSlotExecuteResponse {
+		let code: ImportedCode | undefined;
+		const fail = (message: string) => {
+			SaveShareEvents.imported(player, { stage: "execute", outcome: "failed", reason: message, ...code });
+			return { success: false as const, message };
+		};
+
 		try {
 			const req = pendingImportRequests.get(player);
-			if (!req || req.reqId !== args.reqId)
-				return { success: false, message: "Invalid or expired import request" };
+			if (!req || req.reqId !== args.reqId) return fail("Invalid or expired import request");
+			code = req.code;
 			// reject/delete if expired
 			if (req.expiresAt < os.clock()) {
 				pendingImportRequests.delete(player);
-				return { success: false, message: "Import request expired" };
+				return fail("Import request expired");
 			}
 
 			const playerPlot = SharedPlots.instance.tryGetPlotByOwnerID(player.UserId)!;
@@ -461,7 +481,7 @@ export class ServerSlotRequestController extends Component {
 				}
 				return { ...b, config };
 			});
-			if (blocks.size() === 0) return { success: false, message: "Blocks is empty" };
+			if (blocks.size() === 0) return fail("Blocks is empty");
 
 			// Calculate bounds and shift if needed
 			const bbs = blocks.mapFiltered((b) => {
@@ -472,7 +492,7 @@ export class ServerSlotRequestController extends Component {
 					.withCenter(playerPlot.origin.ToWorldSpace(b.location))
 					.withSize((s) => s.mul(b.scale ?? Vector3.one));
 			});
-			if (!bbs || bbs.size() === 0) return { success: false, message: "Failed to calculate bounding box" };
+			if (!bbs || bbs.size() === 0) return fail("Failed to calculate bounding box");
 			const blocksBB = BB.fromBBs(bbs, playerPlot.bounds.center);
 
 			const getInBoundsShift = (build: BB, plot: BB, plotOrigin: CFrame): Vector3 | undefined => {
@@ -508,7 +528,7 @@ export class ServerSlotRequestController extends Component {
 			let wasShifted = false;
 			const shift = getInBoundsShift(blocksBB, playerPlot.bounds, playerPlot.origin);
 			if (!shift) {
-				return { success: false, message: "Build does not fit in plot" };
+				return fail("Build does not fit in plot");
 			}
 
 			if (shift.Magnitude > 0) {
@@ -521,7 +541,7 @@ export class ServerSlotRequestController extends Component {
 			);
 
 			if (this.playModeController.getPlayerMode(player) !== "build") {
-				return { success: false, message: "Player is not in build mode" };
+				return fail("Player is not in build mode");
 			}
 
 			// The code's blocks came from someone else's plot: the importer gets only what they could place
@@ -533,7 +553,7 @@ export class ServerSlotRequestController extends Component {
 				plot: playerPlot,
 				joining: undefined,
 			});
-			if (refused !== undefined) return { success: false, message: `This build can't be imported: ${refused}` };
+			if (refused !== undefined) return fail(`This build can't be imported: ${refused}`);
 
 			// before the first yield: deleting and placing wait between blocks
 			pendingImportRequests.delete(player);
@@ -548,10 +568,22 @@ export class ServerSlotRequestController extends Component {
 
 			const configs = BlockConfigStore.snapshot(this.blocks.instance);
 
+			let invalidBlocks = 0;
+			for (const [, count] of pairs(req.issues.invalidBlocks)) invalidBlocks += count;
+			SaveShareEvents.imported(player, {
+				stage: "execute",
+				outcome: "imported",
+				...code,
+				blockCount: blocks.size(),
+				invalidBlocks,
+				skippedInvalid: args.options.skipInvalidBlocks,
+				overwrote: req.issues.wouldOverwrite,
+				shifted: wasShifted,
+			});
 			return { success: true, configs, wasShifted };
 		} catch (err) {
 			$warn("Error while executing import slot:", err);
-			return { success: false, message: tostring(err) };
+			return fail(tostring(err));
 		}
 	}
 }

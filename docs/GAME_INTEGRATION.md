@@ -38,6 +38,13 @@ without one the game publishes nothing and takes commands by push alone, as befo
 - **Game events** queue and go out every 10s in batches (`KafkaController`); the shutdown event and a last
   flush get one attempt inside `BindToClose`, which they share with the saves. Identical errors merge into
   one `game.error` event with a count.
+- **Save sharing** (`SaveShareEvents`, see `docs/SAVE_EXPORT.md`) — never the code itself: it can carry a whole
+  build, and anyone holding a public one can import it. `game.save_export` carries the slot (for "Export Build",
+  the slot the plot was loaded from, with `currentBuild`), the access lists and the `contentHash`.
+  `game.save_import` reports every attempt, refused at validation or carried out, with the same `contentHash`,
+  so an import links to its export. The lists keep only entries the import's string comparison can match, then
+  only real accounts (`UserService:GetUserInfosByUserIdsAsync`, on Roblox's side); `listsChecked` is false when
+  that lookup failed, e.g. past its 250 results a minute.
 - **Chat** — every player message in every `TextChannel` (general, team, whispers, private servers included)
   goes to `game.chat`. `TextChannel.ShouldDeliverCallback` is the only server-side hook, so `KafkaController`
   sets it on each channel as it appears; it runs once per recipient, so a message is reported once by its
@@ -241,6 +248,7 @@ The watermark tracks the newest command **received**, not executed — otherwise
 | `src/server/CommandController.ts` | `SERVERS` roster (announce, debounce, expiry), `COMMAND` subscribe with retry, the 1s Kafka poll, the push fallback and the 30s catch-up poll while Kafka is out, dispatch + dedupe + ack cache, ack to Kafka and `POST /ack` |
 | `src/server/kafka/Kafka.ts` | Kafka client calls: URL and `KAFKATOKEN` (Studio: `.studioconfig.json`), the event queue and batched flush, merged error reports, `readSince` for the command poll |
 | `src/server/kafka/KafkaController.ts` | The 10s flush, `server_stats` every minute, donations, malformed-remote kicks, `ScriptContext.Error`, chat via `ShouldDeliverCallback`, the shutdown event |
+| `src/server/kafka/SaveShareEvents.ts` | `game.save_export` and `game.save_import`, called from `ServerSlotRequestController`; the access-list checks |
 | `src/shared/remotes/MalformedRemote.ts` | The one "Network error at …" kick, firing `kicked` so it reaches `game.malformed_remote` |
 | `src/server/AnnouncementController.ts` | Renders announcements to players, countdown text, replay to late joiners. Display only — it no longer decides anything |
 | `src/shared/Remotes.ts` | `AnnouncementPayload` — `ttl` (replay window) and `countdown` (render the time remaining) |
