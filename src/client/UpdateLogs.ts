@@ -35,15 +35,15 @@ const logs: PreProcess[] = [
 	{
 		Header: "Sharing Is Caring",
 		Date: "2026-12-01",
-		Icon: "114080805081537",
+		Icon: "91270053911856",
 		Effect: "Halo",
 		Content: `
 			- Added Save Import/Export, by ek
 			- ^^^^ Share a slot or your current build as a signed code
 			- ^^^^ Make it public or only for players you list, and block anyone you want
 			- ^^^^ Codes can expire after 5 minutes, 1 hour, 1 day, 7 days, 30 days, or never
-			- ^^^^ Static codes keep the build as it was, Reference codes follow the slot and stop working once it changes
-			- ^^^^ Codes are signed, so they can't be edited
+			- ^^^^ Static codes keep the build as it was, Reference codes follow the slot and stop working once resaved
+			- ^^^^ Codes are signed by the server, so you cannot edit them
 			- Import & Load at the end of the slot list loads an export onto your plot
 			- ^^^^ Unknown blocks are skipped, and builds that don't fit are moved onto your plot
 			- ^^^^ Shows a loading screen and clears undo history
