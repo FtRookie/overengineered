@@ -1,4 +1,5 @@
 import { Players, Workspace } from "@rbxts/services";
+import { ExportCodeParts } from "client/controller/SaveImportController";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
@@ -193,6 +194,60 @@ export class AgentClientCommands extends HostedService {
 					loadedSlot: playerData.loadedSlot.get() ?? "none",
 					blocks: blocks.size(),
 					configsSeeded: blocks.filter((b) => BlockManager.manager.config.get(b) !== undefined).size(),
+				};
+			},
+			// a slot's static code through ExportCodeParts: whether each part fits a TextBox, the parts reassemble in any
+			// order, and the server takes the reassembled code
+			exportParts: (slotIndex: number) => {
+				const exported = playerData.exportPlayerSlot({
+					mode: "static",
+					creatorId: tostring(Players.LocalPlayer.UserId),
+					slotIndex,
+					whitelist: [],
+					blacklist: [],
+					isPublic: false,
+					expiration: "5m",
+				});
+				if (!exported.success) throw exported.message;
+
+				const code = exported.data;
+				const parts = ExportCodeParts.split(code);
+				const box = new Instance("TextBox");
+				const fits = parts.map((part) => pcall(() => (box.Text = part))[0]);
+				box.Destroy();
+
+				// pasted in order, then in reverse, through the collector the import box uses
+				const collect = (order: readonly string[]) => {
+					const collector = new ExportCodeParts.Collector();
+					const steps: (string | number)[] = [];
+					let joined: string | undefined;
+					for (const text of order) {
+						const part = ExportCodeParts.parse(text);
+						if (!part) throw "a part did not parse";
+
+						const added = collector.add(part);
+						if ("missing" in added) steps.push(`missing ${added.missing}`);
+						else {
+							steps.push("complete");
+							joined = added.code;
+						}
+					}
+					return { steps, joined };
+				};
+				const inOrder = collect(parts);
+				const reversed = collect(parts.map((_, i) => parts[parts.size() - 1 - i]));
+				const joined = inOrder.joined ?? "";
+				const validated = slotRemotes.importSlotValidate.send({ payloadString: joined });
+
+				return {
+					codeLength: code.size(),
+					partLengths: parts.map((p) => p.size()),
+					partsFitTextBox: fits,
+					stepsInOrder: inOrder.steps,
+					stepsReversed: reversed.steps,
+					rejoinedEqualsCode: joined === code && reversed.joined === code,
+					wholeCodeNotAPart: ExportCodeParts.parse(code) === undefined,
+					serverValidates: validated.success ? true : validated.message,
 				};
 			},
 			// what the build mode's update log action opens

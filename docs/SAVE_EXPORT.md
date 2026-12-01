@@ -16,7 +16,6 @@ The **build** is the thing *on* the plot, and the **slot** is the *save of that 
 - **Export (from slot)**: Located when selecting a slot, exports the chosen slot as a string.
   - **Reference mode**: Exports a reference to the slot on the external database. It becomes invalid if anything changes. Only works for slots that have been synced to the external database.
   - **Static mode**: Exports the actual block data (compressed) inside the payload. Independent of the database; the build is frozen at export time.
-- **Export (from current build)**: Located in the header of the slot list ("Export Build"), exports the player's current plot as a static payload (always static mode, no database reference).
 - **Import**: Located at the end of the slot list ("Import & Load"), accepts a string and loads it accordingly into the player's current plot.
   - Validates signature, checksum, expiration, and access control.
   - Handles invalid/missing blocks (prompts user to confirm or cancel).

@@ -1,5 +1,6 @@
 import { Players } from "@rbxts/services";
 import { LoadingController } from "client/controller/LoadingController";
+import { ExportCodeParts } from "client/controller/SaveImportController";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
@@ -456,18 +457,56 @@ class ImportSaveItem extends Control<GuiButton> {
 					});
 				};
 
-				this.addButtonAction(() => {
-					this.parent(
-						popupController.showPopup(
-							new TextPopup(
-								"Insert string",
-								undefined,
-								(text) => handleImportString(text.trim()),
-								() => {}, // cancel
-							),
-						),
+				// a code too long for one box arrives in parts; a cancel drops what was collected
+				const collector = new ExportCodeParts.Collector();
+				const ask = (title: string, hint: string) => {
+					const input = new TextPopup(
+						title,
+						hint,
+						(text) => receive(text.trim()),
+						() => collector.reset(),
 					);
-				});
+
+					// shows which part was pasted as soon as its header is in the box
+					const box = input.instance.Content.Frame.ScrollingFrame.TextBox;
+					input.event.subscribe(box.GetPropertyChangedSignal("Text"), () => {
+						const part = ExportCodeParts.header(box.Text);
+						input.instance.Heading.TitleLabel.Text = part ? `PART ${part.index}/${part.total}` : title;
+					});
+
+					return this.parent(popupController.showPopup(input));
+				};
+				const receive = (text: string) => {
+					if (ExportCodeParts.isSpliced(text)) {
+						collector.reset();
+						popupController.showPopup(
+							new AlertPopup(
+								"Paste one part at a time: a text box can't hold a whole long code. Press Import & Load and paste part 1, then each next part when asked.",
+							),
+						);
+						return;
+					}
+
+					const part = ExportCodeParts.parse(text);
+					if (!part) {
+						collector.reset();
+						handleImportString(text);
+						return;
+					}
+
+					const added = collector.add(part);
+					if ("missing" in added) {
+						return ask(
+							`PART ${added.received} OF ${part.total} ADDED`,
+							`Paste part ${added.missing} of ${part.total}`,
+						);
+					}
+					handleImportString(added.code);
+				};
+
+				this.addButtonAction(() =>
+					ask("Insert code", "Paste the code. A code in parts: paste part 1, you'll be asked for the rest"),
+				);
 			},
 		);
 	}
@@ -669,7 +708,6 @@ template.Visible = false;
 type SlotsPopupParts = {
 	readonly CloseButton: TextButton;
 	readonly SizeLabel: TextLabel;
-	readonly ExportBuildButton: GuiButton;
 	readonly SearchTextBox: TextBox;
 
 	readonly Bottom: SaveBottomDefinition;
@@ -710,13 +748,6 @@ export class SavePopup extends PartialControl<SlotsPopupParts> {
 
 				this.parent(new Control(this.parts.CloseButton)) //
 					.addButtonAction(() => this.hideThenDestroy());
-				this.parent(new Control(this.parts.ExportBuildButton)) //
-					.addButtonAction(() => {
-						const doExport = (data: PlayerExportSlotRequest) => {
-							return playerData.exportPlayerSlot(data);
-						};
-						popupController.showPopup(new ExportSlotPopup("current", doExport));
-					});
 
 				const slots = this.parent(new SaveSlots(this.parts.SlotList, playerData));
 				this.parent(new SaveBottom(this.parts.Bottom, slots.current));

@@ -1,4 +1,5 @@
 import { Players, UserService } from "@rbxts/services";
+import { ExportCodeParts } from "client/controller/SaveImportController";
 import { ConfigControlSwitch } from "client/gui/configControls/ConfigControlSwitch";
 import { ToggleControl } from "client/gui/controls/ToggleControl";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
@@ -408,12 +409,23 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 			expiration: this.expirationObv.get(),
 		});
 		if (result.success) {
-			popupController.showPopup(
-				new TextCopyPopup(
-					result.data,
-					`Share this code to let others import your ${this.slotIdx === "current" ? "build" : "slot"}.`,
-				),
-			);
+			const share = `Share this code to let others import your ${this.slotIdx === "current" ? "build" : "slot"}.`;
+			const parts = ExportCodeParts.split(result.data);
+			// each part's OK opens the next
+			const showPart = (i: number) => {
+				const last = i === parts.size() - 1;
+				popupController.showPopup(
+					parts.size() === 1
+						? new TextCopyPopup(parts[i], share)
+						: new TextCopyPopup(
+								parts[i],
+								`${share} It is too long for one text box, so it comes in ${parts.size()} parts: share each one. Whoever imports it pastes them one at a time into Import & Load.`,
+								`PART ${i + 1} OF ${parts.size()}`,
+								last ? undefined : () => showPart(i + 1),
+							),
+				);
+			};
+			showPart(0);
 		} else {
 			const showErr = (msg: string) => {
 				$warn(msg);

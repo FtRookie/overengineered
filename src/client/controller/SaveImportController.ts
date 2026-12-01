@@ -14,6 +14,85 @@ function getKeyCount(obj: object) {
 	return i;
 }
 
+/**
+ * A GuiObject's Text must be under 200,000 characters (Studio: "greater than or equal to max length (200000)"), the box
+ * a code is pasted into included, so a longer code is shown and pasted in parts, each headed `#index/total#`. A code is
+ * Base64, which has no `#`, so a whole code is never taken for a part; one that fits stays unchanged.
+ */
+export namespace ExportCodeParts {
+	const partLength = 190_000;
+
+	export function split(code: string): readonly string[] {
+		if (code.size() <= partLength) return [code];
+
+		const total = math.ceil(code.size() / partLength);
+		const parts: string[] = [];
+		for (let i = 1; i <= total; i++) {
+			parts.push(`#${i}/${total}#${code.sub((i - 1) * partLength + 1, i * partLength)}`);
+		}
+
+		return parts;
+	}
+
+	/** Parts pasted together into one box: a part header after the start. Such text can never fit, as a box holds one */
+	export function isSpliced(text: string): boolean {
+		return text.find("#%d+/%d+#", 2)[0] !== undefined;
+	}
+
+	/** The part header at the start of `text` (`#1/2#`), read from its first characters only, as it is being pasted */
+	export function header(text: string): { readonly index: number; readonly total: number } | undefined {
+		const [index, total] = text.sub(1, 16).match("^#(%d+)/(%d+)#");
+		const i = tonumber(index);
+		const n = tonumber(total);
+		if (i === undefined || n === undefined || i < 1 || i > n) return;
+
+		return { index: i, total: n };
+	}
+
+	export type Part = { readonly index: number; readonly total: number; readonly data: string };
+	export function parse(text: string): Part | undefined {
+		const [index, total, data] = text.match("^#(%d+)/(%d+)#(.*)$");
+		const i = tonumber(index);
+		const n = tonumber(total);
+		if (i === undefined || n === undefined || !typeIs(data, "string") || i < 1 || i > n) return;
+
+		return { index: i, total: n, data };
+	}
+
+	/** Collects the parts of one code as they are pasted, in any order; a part of a code with another total restarts it */
+	export class Collector {
+		private parts: (string | undefined)[] = [];
+		private total = 0;
+
+		/** @returns the whole code once every part is in, otherwise the first part still missing and how many are in */
+		add(part: Part): { readonly code: string } | { readonly missing: number; readonly received: number } {
+			if (part.total !== this.total) {
+				this.total = part.total;
+				this.parts = [];
+			}
+			this.parts[part.index - 1] = part.data;
+
+			let missing: number | undefined;
+			let received = 0;
+			for (let i = 0; i < this.total; i++) {
+				if (this.parts[i] === undefined) missing ??= i + 1;
+				else received++;
+			}
+			if (missing !== undefined) return { missing, received };
+
+			// every part is in: the loop above found none missing
+			const code = (this.parts as string[]).join("");
+			this.reset();
+			return { code };
+		}
+
+		reset() {
+			this.parts = [];
+			this.total = 0;
+		}
+	}
+}
+
 @injectable
 export class SaveImportController extends HostedService {
 	readonly importPopupClosed = new Signal();
