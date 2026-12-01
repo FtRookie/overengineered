@@ -1962,8 +1962,6 @@ export class PolygonTool extends ToolBase {
 
 		// placing yields, so the points are cleared before it rather than redrawn mid-request
 		this.hideEverything();
-		this.actionController.startCombineStack(`Place ${shape.displayName}`);
-
 		if (result?.warning) LogControl.instance.addLine(result.warning, Colors.yellow);
 
 		const maxLength = this.blockFor(shape).maxLength;
@@ -1971,11 +1969,11 @@ export class PolygonTool extends ToolBase {
 			LogControl.instance.addLine(`Stopped at the ${maxLength} stud limit`, Colors.yellow);
 		}
 
-		const blocks = this.shapeRequests(shape, pieces);
-		const response = this.building.placeOperation.execute({ plot, blocks });
-		processPlaceResponse(response);
-
-		this.actionController.endCombineStack();
+		this.actionController.combine(`Place ${shape.displayName}`, () => {
+			const blocks = this.shapeRequests(shape, pieces);
+			const response = this.building.placeOperation.execute({ plot, blocks });
+			processPlaceResponse(response);
+		});
 	}
 	placeTheShape(shape = this.finishedShape ?? this.shape.get()) {
 		const points = this.placedPoints.get();

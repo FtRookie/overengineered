@@ -106,12 +106,23 @@ export class ActionController extends Component {
 		this.redoHistory.clear();
 	}
 
-	startCombineStack(description?: string): void {
-		this.combineStack.push({ description, items: [] });
+	/** Runs `func`, recording the operations appended meanwhile as one undo step, closed even when `func` throws.
+	 * Operations go to the newest open combine: one started while `func` yields takes the operations appended after it,
+	 * `func`'s included, until it closes. Each removes its own entry rather than whichever is on top. */
+	combine<T>(description: string | undefined, func: () => T): T {
+		const stack = { description, items: [] as Operation[] };
+		this.combineStack.push(stack);
+
+		try {
+			return func();
+		} finally {
+			const index = this.combineStack.indexOf(stack);
+			if (index !== -1) this.combineStack.remove(index);
+			this.appendCombined(stack);
+		}
 	}
-	endCombineStack(): void {
-		const stack = this.combineStack.remove(this.combineStack.size() - 1);
-		if (!stack || stack.items.isEmpty()) return;
+	private appendCombined(stack: { readonly description: string | undefined; readonly items: Operation[] }): void {
+		if (stack.items.isEmpty()) return;
 
 		this.appendOperation({
 			description: stack.description ?? stack.items.map((c) => c.description).join(" + "),
