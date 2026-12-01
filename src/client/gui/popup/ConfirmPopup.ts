@@ -1,4 +1,3 @@
-import { GuiService } from "@rbxts/services";
 import { SoundController } from "client/controller/SoundController";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
@@ -48,6 +47,6 @@ export class ConfirmPopup extends PartialControl<ConfirmPopupParts> {
 			this.hideThenDestroy();
 		});
 
-		this.event.onPrepareGamepad(() => (GuiService.SelectedObject = this.cancelButton.instance));
+		this.event.focusOnGamepad(this.cancelButton.instance);
 	}
 }

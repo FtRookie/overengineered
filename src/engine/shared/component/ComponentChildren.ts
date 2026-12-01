@@ -57,6 +57,11 @@ export class ComponentChildren<T extends Component = Component>
 	add<TChild extends T>(child: TChild): TChild {
 		this._children.push(child);
 
+		if (this.parentInstance && ComponentInstance.isInstanceComponent(child)) {
+			ComponentInstance.setParentIfNeeded(child.instance, this.parentInstance);
+			ComponentInstance.setLayoutOrderIfNeeded(child.instance, this.parentInstance);
+		}
+
 		if (this.isEnabled()) {
 			child.enable();
 		}
@@ -65,11 +70,6 @@ export class ComponentChildren<T extends Component = Component>
 			if (this.clearing) return;
 			this.remove(child);
 		});
-
-		if (this.parentInstance && ComponentInstance.isInstanceComponent(child)) {
-			ComponentInstance.setParentIfNeeded(child.instance, this.parentInstance);
-			ComponentInstance.setLayoutOrderIfNeeded(child.instance, this.parentInstance);
-		}
 
 		this.tryProvideDIToChild(child);
 		return child;

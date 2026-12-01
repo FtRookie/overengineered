@@ -66,6 +66,10 @@ export class ComponentKeyedChildren<TKey extends defined, T extends Component = 
 
 		this._children.set(key, child);
 
+		if (this.parentInstance && ComponentInstance.isInstanceComponent(child)) {
+			ComponentInstance.setParentIfNeeded(child.instance, this.parentInstance);
+		}
+
 		if (this.isEnabled()) {
 			child.enable();
 		}
@@ -74,10 +78,6 @@ export class ComponentKeyedChildren<TKey extends defined, T extends Component = 
 			if (this.clearing) return;
 			this.remove(key);
 		});
-
-		if (this.parentInstance && ComponentInstance.isInstanceComponent(child)) {
-			ComponentInstance.setParentIfNeeded(child.instance, this.parentInstance);
-		}
 
 		this.tryProvideDIToChild(child);
 		return child;

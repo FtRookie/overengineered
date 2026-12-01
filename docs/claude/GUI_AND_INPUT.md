@@ -27,6 +27,12 @@ exports its reusable pieces (`Sidebar`, `Content`; `HelpIndex`, `HelpPages`), an
 and puts the pieces together in its own constructor or `$onInjectAuto`. A variant is another class built from the same
 parts (`HelpQuickStartPopup`), never a mode flag passed to an existing popup's constructor.
 
+**A popup names its gamepad default with `this.event.focusOnGamepad(button)`**, not by setting
+`GuiService.SelectedObject` in `onPrepareGamepad`. Roblox refuses to select a hidden or non-interactable object, and a
+popup is still hidden during the enable that shows it, so a selection made on enable is silently dropped. The hook
+selects once the popup is shown and the button is interactable (the Alert's OK unlocks after a delay), and again on
+switching to Gamepad, without taking the selection from another control inside the popup.
+
 ## Sizing wrapped text under the interface UIScale
 
 **A wrapped `TextLabel` with `AutomaticSize` comes out too tall under the interface `UIScale`.** The engine works out
@@ -47,6 +53,28 @@ same way.
 - **Names repeat.** Build and ride mode both add a `TopRight.Freecam`, and both the centre-of-mass and weld-lines
   buttons are named `CenterOfMass`. A lookup by name finds whichever comes first, so prefer the visible one, and give
   a new button a name of its own.
+
+## Visual effects
+
+Measured in Studio:
+
+- **`Rotation` turns a GuiObject about its own centre, not its `AnchorPoint`.** Rays fanned from a point are full-length
+  bars through it, not half bars anchored at one end. Rotating a parent rotates its children (`AbsoluteRotation`
+  follows), so one tween spins a whole group.
+- **The interface uses `ZIndexBehavior.Global`**: a child can draw behind its parent's siblings by `ZIndex`.
+- **`UIShadow` exists** (blur, spread, inset, colour, under a `UICorner`'s shape) and Lune's reflection knows it, so it
+  can be authored in `Interface.rbxmx`. An inset shadow glows inward, which a clipping `ScrollingFrame` cannot cut off;
+  an outer one is clipped at the list's sides. Several `UIStroke`s can stack on one object, ordered by their `ZIndex`.
+- **Each popup is its own `ScreenGui`** under `PlayerGui.Popups`, so disabling the popup layer does not hide one.
+- **A looping effect is a `TweenService` tween** (`GuiAnimator.tween`) with `RepeatCount -1` and `Reverses`: it runs in
+  the engine and dies with its instance. Fade from the template's own value (`base + delta`), not to a fixed one, so the
+  strength stays where it was authored.
+- **A Creator Store decal id is not its image id.** `InsertService:LoadAsset(id)` in Edit gives the decal whose
+  `Texture` is the image. A third-party image may still fail to load (`ContentProvider:PreloadAsync` reports
+  `AssetFetchStatus.Failure`); upload one under the game's owner instead.
+
+**Update log effects** (`UpdateLogs.ts`): a log's `Effect` (`"Halo"`) picks a template under `LogList` named after the
+effect, which `UpdateLogGui` animates. A new effect is a new template beside `LogTemplate` plus one more option.
 
 ## Block config controls
 

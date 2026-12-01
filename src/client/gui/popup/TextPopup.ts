@@ -1,4 +1,3 @@
-import { GuiService } from "@rbxts/services";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
@@ -42,6 +41,6 @@ export class TextPopup extends Control<TextPopupDefinition> {
 			this.hide();
 		});
 
-		this.event.onPrepareGamepad(() => (GuiService.SelectedObject = gui.Content.Frame.ScrollingFrame.TextBox));
+		this.event.focusOnGamepad(gui.Content.Frame.ScrollingFrame.TextBox);
 	}
 }
