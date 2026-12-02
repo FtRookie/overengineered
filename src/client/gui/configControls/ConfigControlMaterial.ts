@@ -4,24 +4,25 @@ import { ConfigControlBase } from "client/gui/configControls/ConfigControlBase";
 import { MaterialChooser } from "client/gui/MaterialChooser";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
-import { Materials } from "engine/shared/data/Materials";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { SubmittableValue } from "engine/shared/event/SubmittableValue";
 import type { ConfigControlBaseDefinition } from "client/gui/configControls/ConfigControlBase";
 import type { MaterialChooserDefinition } from "client/gui/MaterialChooser";
 import type { PopupController } from "client/gui/PopupController";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 
 class MaterialControl extends Control<ConfigControlMaterialDefinition["Control"]> {
 	readonly value;
 
-	constructor(gui: ConfigControlMaterialDefinition["Control"], defaultMaterial: Enum.Material) {
+	constructor(gui: ConfigControlMaterialDefinition["Control"], defaultMaterial: GameMaterialId) {
 		super(gui);
 
-		const v = new SubmittableValue(new ObservableValue<Enum.Material>(defaultMaterial));
+		const v = new SubmittableValue(new ObservableValue<GameMaterialId>(defaultMaterial));
 		this.value = v.asHalfReadonly();
 
 		const preview = (gui.Preview, v.value);
-		v.value.subscribe((m) => (gui.Preview.ImageLabel.Image = Materials.getMaterialTextureAssetId(m)), true);
+		v.value.subscribe((m) => (gui.Preview.ImageLabel.Image = GameMaterials.get(m).texture), true);
 
 		this.$onInjectAuto((popupController: PopupController) => {
 			const scale = (Anim.findScreen(gui)?.FindFirstChild("UIScale") as UIScale | undefined)?.Scale ?? 1;
@@ -99,8 +100,8 @@ export type ConfigControlMaterialDefinition = ConfigControlBaseDefinition & {
 		readonly UnsetControl: GuiButton;
 	};
 };
-export class ConfigControlMaterial extends ConfigControlBase<ConfigControlMaterialDefinition, Enum.Material> {
-	constructor(gui: ConfigControlMaterialDefinition, name: string, defaultMaterial: Enum.Material) {
+export class ConfigControlMaterial extends ConfigControlBase<ConfigControlMaterialDefinition, GameMaterialId> {
+	constructor(gui: ConfigControlMaterialDefinition, name: string, defaultMaterial: GameMaterialId) {
 		super(gui, name);
 
 		const control = this.parent(new MaterialControl(gui.Control, defaultMaterial));

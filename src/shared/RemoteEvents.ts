@@ -11,7 +11,8 @@ import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
 import type { BlastHit } from "shared/BlastImpulse";
 
 /**
- * Size and flammability are read off the block server-side, never sent.
+ * Size and flammability are read off the block server-side. An input wired to logic has no value on the block, only
+ * a wire, so for those alone the server takes `live`, clamped to the limits the config slider has.
  *
  * `epicenter` and `affected` come from the sender because the server sees a client-owned block through
  * replication, which lags — its own view of where the TNT was, and of what stood near it, is behind whatever
@@ -23,6 +24,8 @@ export type ExplodeArgs = {
 	readonly affected: readonly BlastHit[];
 	/** Where a shaped charge's cone points, by the sender's live orientation; ignored for a block without a cone */
 	readonly direction?: Vector3;
+	/** What the sender's logic holds for these inputs when it went off; used only for the ones that are wired */
+	readonly live: { readonly radius: number; readonly pressure: number; readonly flammable: boolean };
 	/**
 	 * `Workspace:GetServerTimeNow()` when the snapshot was taken, on the clock both peers share.
 	 *

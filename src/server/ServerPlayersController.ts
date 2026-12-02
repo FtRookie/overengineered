@@ -105,6 +105,10 @@ export class ServerPlayersController extends HostedService {
 
 				const cresult = initPlayerLock.execute((): Response<{ controller: ServerPlayerController }> => {
 					if (controllers.getAll().has(player.UserId)) {
+						Kafka.reportSystemKick(
+							player.UserId,
+							"joined while already having a controller on this server",
+						);
 						task.spawn(() => player.Kick("hi  i like your hair"));
 						controllers.remove(player.UserId);
 
@@ -131,11 +135,16 @@ export class ServerPlayersController extends HostedService {
 							.groupBy((c) => c.ownerId.get() ?? -1)
 							.filter((k, c) => k !== -1 && c.size() > 1);
 						for (const [id] of duplicates) {
+							Kafka.reportSystemKick(id, "owned more than one plot");
 							Players.GetPlayerByUserId(id)?.Kick();
 						}
 
 						plot = sharedPlots.plots.find((p) => p.ownerId.get() === undefined);
 						if (!plot) {
+							Kafka.reportError(
+								"script",
+								"No free plot for a joining player: kicking everyone on the server",
+							);
 							task.spawn(() => {
 								while (true as boolean) {
 									task.wait();
@@ -171,6 +180,7 @@ export class ServerPlayersController extends HostedService {
 					// after the row loads, so this applies to it rather than racing it; reaches the client as an update
 					task.spawn(() => this.pullPendingChanges(player.UserId));
 					Kafka.publish("game.join_leave", { userId: player.UserId, joined: true });
+					Kafka.startSession(player.UserId);
 
 					return {
 						success: true,
@@ -202,6 +212,7 @@ export class ServerPlayersController extends HostedService {
 
 						const data = err;
 						if (!data.reason.contains("bye bye")) {
+							Kafka.reportSystemKick(player.UserId, `banned in their player row: ${data.reason}`);
 							player.Kick(
 								`You are ${data.until ? "" : "permanently "}banned!\n${data.reason}${data.until && `\n${secondsToText(data.until)}`}`,
 							);
@@ -221,6 +232,7 @@ export class ServerPlayersController extends HostedService {
 						msg = "The server is currently unavailable, try again later.";
 					}
 
+					Kafka.reportSystemKick(player.UserId, `could not load their data: ${msg}`);
 					player.Kick(msg);
 					return { success: false, message: msg };
 				}
@@ -265,7 +277,11 @@ export class ServerPlayersController extends HostedService {
 			PlayerWatcher.onQuit((player) => {
 				// ignore a player turned away at init, whose join was never reported
 				if (this.controllers.get(player.UserId) !== undefined) {
-					Kafka.publish("game.join_leave", { userId: player.UserId, joined: false });
+					Kafka.publish("game.join_leave", {
+						userId: player.UserId,
+						joined: false,
+						session: Kafka.takeSession(player.UserId),
+					});
 				}
 				controllers.remove(player.UserId);
 			}),

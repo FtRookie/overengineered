@@ -2,10 +2,11 @@ import { MarketplaceService, Players } from "@rbxts/services";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Colors } from "engine/shared/Colors";
-import { Materials } from "engine/shared/data/Materials";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { SubmittableValue } from "engine/shared/event/SubmittableValue";
 import { Marketplace } from "engine/shared/Marketplace";
 import { BuildingManager } from "shared/building/BuildingManager";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 
 class MaterialButton extends ButtonControl {
@@ -70,19 +71,19 @@ export class MaterialChooser extends Control<MaterialChooserDefinition> {
 
 	constructor(
 		gui: MaterialChooserDefinition,
-		value?: SubmittableValue<Enum.Material>,
+		value?: SubmittableValue<GameMaterialId>,
 		color?: ReadonlyObservableValue<Color4>,
 		search?: ReadonlyObservableValue<string>,
 	) {
 		super(gui);
 
-		value ??= SubmittableValue.from<Enum.Material>(Enum.Material.Plastic);
+		value ??= SubmittableValue.from<GameMaterialId>(GameMaterials.plastic);
 		this.value = value.asHalfReadonly();
 
 		this.event.subscribeObservable(
 			value.value,
 			(material) => {
-				gui.Left.Preview.Image = Materials.getMaterialTextureAssetId(material);
+				gui.Left.Preview.Image = GameMaterials.get(material).texture;
 				if (color) {
 					MaterialChooser.setColorOfPreview(color.get(), gui.Left.Preview);
 				}
@@ -107,16 +108,14 @@ export class MaterialChooser extends Control<MaterialChooserDefinition> {
 
 		const items: (ImageButton & { readonly TextLabel: TextLabel })[] = [];
 		const template = this.asTemplate(gui.Right.ScrollingFrame.MaterialTemplate, true);
-		for (const [i, material] of ipairs(
-			BuildingManager.AllowedMaterials.clone().sort((r, l) => r.Value < l.Value),
-		)) {
+		for (const [i, material] of ipairs(BuildingManager.AllowedMaterials.clone().sort((r, l) => r < l))) {
 			const instance = template();
 			instance.LayoutOrder = i;
 			instance.Parent = gui.Right.ScrollingFrame;
 
-			instance.TextLabel.Text = Materials.getMaterialDisplayName(material).upper();
+			instance.TextLabel.Text = GameMaterials.get(material).displayName.upper();
 			instance.BackgroundColor3 = Colors.white;
-			instance.Image = Materials.getMaterialTextureAssetId(material);
+			instance.Image = GameMaterials.get(material).texture;
 			items.push(instance);
 
 			// gamepasses disabled as this is uploaded as another game

@@ -10,6 +10,8 @@
 //   node scripts/studio-mcp.js client <command> ['<json arg>'] [client target]  its client half, AgentClientCommands
 //   node scripts/studio-mcp.js plan <plan.json> [--out results.json]  a list of steps, results written after each
 //   node scripts/studio-mcp.js tool <name> ['<json>'] [target]  any MCP tool, studio_id and datamodel_type filled in
+//   node scripts/studio-mcp.js ui list|mark ['<query>'] [target]  on-screen buttons and boxes, numbered, with click points;
+//                                 mark also tags them on screen for a screenshot. ui click <n | '<query>'>, ui unmark
 //
 // A target is `edit`, `server`, `client` (the only client) or `client:<PlayerName>`, or a raw studio id.
 // A plan is a JSON list of steps: ["agent" | "client", command, arg?], ["play"], ["stop"], ["sleep", ms] or
@@ -137,6 +139,222 @@ async function stop(client) {
 	return { ok: true, values: [textOf(res)] };
 }
 
+// On-screen GUI found by what it shows rather than by path: names repeat (the settings sidebar holds 16 `Wrapper`s), so
+// a path can name the wrong instance or none. Click points come from AbsolutePosition, which is the space
+// user_mouse_input clicks in (measured: no GuiInset correction, even for an IgnoreGuiInset ScreenGui, whose top bar
+// buttons sit at negative y). Screenshots are in physical pixels, display scaling times larger, so a point read off a
+// screenshot is not a click point.
+//
+// query: { text?, name?, class?, minSize?: [w, h], maxSize?: [w, h], all?, covered? } — text and name match a
+// case-insensitive substring; without `all`, only buttons and text boxes are listed, and without `covered`, not one
+// that another button lies over (the topmost at its centre takes the click)
+const uiFind = (query) => `
+local query = game:GetService("HttpService"):JSONDecode([==[${JSON.stringify(query ?? {})}]==])
+local player = game:GetService("Players").LocalPlayer
+local gui = player:WaitForChild("PlayerGui")
+local viewport = workspace.CurrentCamera.ViewportSize
+local inset = game:GetService("GuiService"):GetGuiInset()
+
+local function contains(haystack, needle)
+	return needle == nil or string.find(string.lower(haystack), string.lower(needle), 1, true) ~= nil
+end
+-- visible all the way up, its ScreenGui on, and the centre inside every clipping ancestor and the screen
+local function onScreen(o, center)
+	if o.AbsoluteSize.X < 2 or o.AbsoluteSize.Y < 2 then return false end
+	if center.X < 0 or center.X > viewport.X or center.Y < -inset.Y or center.Y > viewport.Y - inset.Y then return false end
+	local node = o
+	while node and node ~= gui do
+		if node:IsA("GuiObject") then
+			if not node.Visible then return false end
+			if node ~= o and (node.ClipsDescendants or node:IsA("ScrollingFrame")) then
+				local p, s = node.AbsolutePosition, node.AbsoluteSize
+				if center.X < p.X or center.X > p.X + s.X or center.Y < p.Y or center.Y > p.Y + s.Y then return false end
+			end
+		elseif node:IsA("LayerCollector") and not node.Enabled then
+			return false
+		end
+		node = node.Parent
+	end
+	return node == gui
+end
+-- another button or box drawn over the centre takes the click, as a collapsed dropdown's options lie under it
+local function covered(o, center)
+	for _, hit in gui:GetGuiObjectsAtPosition(center.X, center.Y) do
+		if hit:FindFirstAncestor("AgentMarks") then continue end
+		if hit == o or hit:IsDescendantOf(o) or o:IsDescendantOf(hit) then return false end
+		if hit:IsA("GuiButton") or hit:IsA("TextBox") then return true end
+	end
+	return false
+end
+-- the path from PlayerGui, with [n] after a name its siblings share, so it names one instance
+local function pathOf(o)
+	local parts = {}
+	local node = o
+	while node and node ~= gui do
+		local name = node.Name
+		local parent = node.Parent
+		if parent then
+			local same, index = 0, 0
+			for _, sibling in parent:GetChildren() do
+				if sibling.Name == name then
+					same += 1
+					if sibling == node then index = same end
+				end
+			end
+			if same > 1 then name ..= "[" .. index .. "]" end
+		end
+		table.insert(parts, 1, name)
+		node = parent
+	end
+	return table.concat(parts, ".")
+end
+local function textOf(o)
+	if o:IsA("TextButton") or o:IsA("TextBox") or o:IsA("TextLabel") then
+		local t = o.Text
+		if t == "" and o:IsA("TextBox") then t = "(" .. o.PlaceholderText .. ")" end
+		if t ~= "" then return t end
+	end
+	-- a button whose caption is a child label
+	for _, d in o:GetDescendants() do
+		if d:IsA("TextLabel") and d.Visible and d.Text ~= "" then return d.Text end
+	end
+	return ""
+end
+
+local found = {}
+for _, o in gui:GetDescendants() do
+	if not o:IsA("GuiObject") or o:FindFirstAncestor("AgentMarks") then continue end
+	if not query.all and not (o:IsA("GuiButton") or o:IsA("TextBox")) then continue end
+	if query.class and not o:IsA(query.class) then continue end
+
+	local center = o.AbsolutePosition + o.AbsoluteSize / 2
+	if not onScreen(o, center) then continue end
+	if not query.all and not query.covered and covered(o, center) then continue end
+
+	local size = o.AbsoluteSize
+	if query.minSize and (size.X < query.minSize[1] or size.Y < query.minSize[2]) then continue end
+	if query.maxSize and (size.X > query.maxSize[1] or size.Y > query.maxSize[2]) then continue end
+
+	local text = string.gsub(string.gsub(textOf(o), "<[^>]+>", ""), "%s+", " ")
+	if not contains(text, query.text) or not contains(o.Name, query.name) then continue end
+
+	table.insert(found, {
+		class = o.ClassName,
+		text = string.sub(text, 1, 60),
+		size = string.format("%dx%d", size.X, size.Y),
+		x = math.floor(center.X + 0.5),
+		y = math.floor(center.Y + 0.5),
+		path = pathOf(o),
+		instance = o,
+	})
+end
+-- reading order: top to bottom, then left to right
+table.sort(found, function(a, b)
+	if math.abs(a.y - b.y) > 8 then return a.y < b.y end
+	return a.x < b.x
+end)
+for i, f in found do f.n = i end
+`;
+
+// numbered tags over every match, in their own ScreenGui above everything; IgnoreGuiInset off puts its Position space
+// on AbsolutePosition's. The click points are kept on the player for `ui click <n>`
+const uiMarkCode = (query) => `${uiFind(query)}
+local old = gui:FindFirstChild("AgentMarks")
+if old then old:Destroy() end
+local layer = Instance.new("ScreenGui")
+layer.Name = "AgentMarks"
+layer.DisplayOrder = 1000000
+layer.IgnoreGuiInset = false
+layer.ResetOnSpawn = false
+local points = {}
+for _, f in found do
+	local o = f.instance
+	local box = Instance.new("Frame")
+	box.BackgroundTransparency = 1
+	box.Position = UDim2.fromOffset(o.AbsolutePosition.X, o.AbsolutePosition.Y)
+	box.Size = UDim2.fromOffset(o.AbsoluteSize.X, o.AbsoluteSize.Y)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255, 220, 0)
+	stroke.Thickness = 2
+	stroke.Parent = box
+	local tag = Instance.new("TextLabel")
+	tag.Size = UDim2.fromOffset(22, 16)
+	tag.BackgroundColor3 = Color3.fromRGB(255, 220, 0)
+	tag.TextColor3 = Color3.new(0, 0, 0)
+	tag.Font = Enum.Font.GothamBold
+	tag.TextSize = 13
+	tag.Text = tostring(f.n)
+	tag.Parent = box
+	box.Parent = layer
+	points[f.n] = { f.x, f.y }
+end
+layer.Parent = gui
+player:SetAttribute("AgentMarks", game:GetService("HttpService"):JSONEncode(points))
+for _, f in found do f.instance = nil end
+return found`;
+
+const uiListCode = (query) => `${uiFind(query)}
+for _, f in found do f.instance = nil end
+return found`;
+
+const uiUnmarkCode = `
+local player = game:GetService("Players").LocalPlayer
+local layer = player.PlayerGui:FindFirstChild("AgentMarks")
+if layer then layer:Destroy() end
+player:SetAttribute("AgentMarks", nil)
+return "unmarked"`;
+
+const uiMarkedPoint = (n) => `
+local marks = game:GetService("Players").LocalPlayer:GetAttribute("AgentMarks")
+if not marks then error("nothing is marked: run 'ui mark' first") end
+local point = game:GetService("HttpService"):JSONDecode(marks)[${n}]
+if not point then error("no mark ${n}") end
+return point`;
+
+const printUi = (reply) => {
+	if (!reply.ok) return report(reply);
+	const found = reply.values[0] ?? [];
+	if (found.length === 0) console.log("nothing on screen matches");
+	for (const f of found)
+		console.log(
+			`${String(f.n).padStart(3)}  (${f.x}, ${f.y})  ${f.size.padEnd(9)} ${f.class.padEnd(11)} ${JSON.stringify(f.text)}  ${f.path}`,
+		);
+};
+
+async function ui(client, [action, arg, target]) {
+	const where = await resolve(client, target ?? "client");
+	if (action === "list") return printUi(await luau(client, where, uiListCode(arg ? JSON.parse(arg) : {})));
+	if (action === "mark") return printUi(await luau(client, where, uiMarkCode(arg ? JSON.parse(arg) : {})));
+	if (action === "unmark") return report(await luau(client, where, uiUnmarkCode));
+	if (action !== "click") throw new Error("ui: list | mark | unmark | click <n | query json>");
+
+	// a number is a mark from the last 'ui mark'; anything else is a query whose first match is clicked
+	let point;
+	if (/^\d+$/.test(arg ?? "")) {
+		const reply = await luau(client, where, uiMarkedPoint(Number(arg)));
+		if (!reply.ok) return report(reply);
+		point = reply.values[0];
+	} else {
+		const reply = await luau(client, where, uiListCode(JSON.parse(arg ?? "{}")));
+		if (!reply.ok) return report(reply);
+		const first = reply.values[0]?.[0];
+		if (!first) return report({ ok: false, error: "nothing on screen matches" });
+		point = [first.x, first.y];
+		console.log(`clicking ${JSON.stringify(first.text)} ${first.path}`);
+	}
+
+	const res = await client.call("user_mouse_input", {
+		studio_id: where.studio_id,
+		datamodel_type: "Client",
+		actions: [
+			{ action: "moveTo", x: point[0], y: point[1] },
+			{ action: "mouseButtonClick", mouse_button: "left" },
+		],
+	});
+	if (failed(res)) return report({ ok: false, error: reasonOf(res) });
+	console.log(`clicked (${point[0]}, ${point[1]})`);
+}
+
 async function bridge(client, side, name, arg, target) {
 	const half = halves[side];
 	return luau(client, await resolve(client, target ?? half.datamodel), bridgeCode(half, name, arg));
@@ -148,7 +366,8 @@ function report(reply) {
 		process.exitCode = 1;
 		return;
 	}
-	for (const value of reply.values) console.log(typeof value === "string" ? value : JSON.stringify(value, undefined, 2));
+	for (const value of reply.values)
+		console.log(typeof value === "string" ? value : JSON.stringify(value, undefined, 2));
 }
 
 function print(res) {
@@ -197,7 +416,12 @@ async function runPlan(client, steps, out) {
 			reply = failed(res) ? { ok: false, error: reasonOf(res) } : { ok: true, values: [textOf(res)] };
 		}
 
-		console.log(`### ${step.slice(0, 3).map((s) => (typeof s === "string" ? s : JSON.stringify(s))).join(" ")}  (${Date.now() - started} ms)`);
+		console.log(
+			`### ${step
+				.slice(0, 3)
+				.map((s) => (typeof s === "string" ? s : JSON.stringify(s)))
+				.join(" ")}  (${Date.now() - started} ms)`,
+		);
 		report(reply);
 		results.push({ step, reply });
 		fs.writeFileSync(out, JSON.stringify(results, undefined, 2));
@@ -206,7 +430,7 @@ async function runPlan(client, steps, out) {
 	console.log(`results: ${out}`);
 }
 
-const commands = ["studios", "luau", "console", "play", "stop", "agent", "client", "plan", "tool"];
+const commands = ["studios", "luau", "console", "play", "stop", "agent", "client", "plan", "tool", "ui"];
 
 async function main() {
 	if (!commands.includes(command)) {
@@ -214,7 +438,7 @@ async function main() {
 			fs
 				.readFileSync(__filename, "utf8")
 				.split("\n")
-				.slice(4, 17)
+				.slice(4, 19)
 				.join("\n")
 				.replace(/^\/\/ ?/gm, ""),
 		);
@@ -248,6 +472,8 @@ async function main() {
 			const args = rest[1] ? JSON.parse(rest[1]) : {};
 			const where = rest[2] ? await resolve(client, rest[2]) : {};
 			print(await client.call(rest[0], { ...where, ...args }));
+		} else if (command === "ui") {
+			await ui(client, rest);
 		}
 	} catch (err) {
 		console.error(`studio-mcp: ${err.message}`);

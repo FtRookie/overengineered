@@ -8,11 +8,18 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { PlayerRank } from "engine/shared/PlayerRank";
 
-type FakePlayer = {
+export type FakePlayer = {
 	readonly UserId: number;
 	readonly DisplayName: string;
 	readonly Name: string;
 };
+
+/** Stand-in players listed in Studio, where a solo playtest has nobody else to pick */
+export const studioFakePlayers: readonly FakePlayer[] = [
+	{ DisplayName: "Amongus3", Name: "Sus3", UserId: 123 },
+	{ DisplayName: "Amongus4", Name: "Sus4", UserId: 124 },
+	{ DisplayName: "Amongus5", Name: "Sus5", UserId: 125 },
+];
 
 type PlayerContainerDefinition = Frame & {
 	readonly TextButton: TextButton & {
@@ -95,12 +102,7 @@ export class PlayerSelectorColumnControl extends Control<PlayerSelectorColumnCon
 		}
 
 		if (RunService.IsStudio()) {
-			const pl: FakePlayer[] = [
-				{ DisplayName: "Amongus3", Name: "Sus3", UserId: 123 },
-				{ DisplayName: "Amongus4", Name: "Sus4", UserId: 124 },
-				{ DisplayName: "Amongus5", Name: "Sus5", UserId: 125 },
-			];
-			for (const player of pl) {
+			for (const player of studioFakePlayers) {
 				this.addPlayer(player);
 			}
 		}

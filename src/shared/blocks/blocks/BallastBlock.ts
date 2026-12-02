@@ -1,3 +1,4 @@
+import { GameMaterials } from "engine/shared/data/Materials";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockManager } from "shared/building/BlockManager";
@@ -61,9 +62,9 @@ class Logic extends InstanceBlockLogic<typeof definition, BallastModel> {
 
 		this.on(({ density }) => {
 			const currentPhysProp = this.instance.Part.CurrentPhysicalProperties;
-			const materialPhysProp = new PhysicalProperties(this.instance.Part.Material);
+			const material = GameMaterials.get(GameMaterials.of(this.instance.Part.Material));
 			const physProp = new PhysicalProperties(
-				materialPhysProp.Density + density * scale,
+				material.physics.density + density * scale,
 				currentPhysProp.Friction,
 				currentPhysProp.Elasticity,
 				currentPhysProp.FrictionWeight,

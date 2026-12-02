@@ -95,6 +95,8 @@ export namespace BlockWeldInitializer {
 
 			setColliderProperties(part);
 		}
+		// PlotWelder keeps the borders of these when the block is scaled up, but leaves a hand-made folder's alone
+		parent.SetAttribute("automatic", true);
 
 		$log(`Adding automatic weld region to ${model.Name}`);
 	}

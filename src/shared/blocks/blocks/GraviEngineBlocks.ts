@@ -1,4 +1,5 @@
 import { RunService } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { EventHandler } from "engine/shared/event/EventHandler";
 import { Instances } from "engine/shared/fixes/Instances";
 import { t } from "engine/shared/t";
@@ -210,7 +211,7 @@ class Logic extends InstanceBlockLogic<typeof definition, EngineModel> {
 
 		// The strength depends on the material
 		const material = BlockManager.manager.material.get(this.instance);
-		multiplier *= math.max(1, new PhysicalProperties(material).Density / 2);
+		multiplier *= math.max(1, GameMaterials.get(material).physics.density / 2);
 
 		// Max power
 		this.maxPower = this.basePower * multiplier;

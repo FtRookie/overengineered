@@ -31,6 +31,14 @@ type CustomRemoteEvent<TArg> = CustomRemoteEventBase<TArg, TArg>;
 
 type RemoteName = string | Instances[CreatableRemoteEvents | CreatableRemoteFunctions];
 
+export namespace RemoteTraffic {
+	/**
+	 * @server Every call a client makes to any remote below, before its handler runs, with the remote's name and the
+	 * argument exactly as sent: untrusted, unchecked by any type yet
+	 */
+	export const received = new ArgsSignal<[player: Player, remote: string, arg: unknown]>();
+}
+
 abstract class PERemoteEvent<TEvent extends Instance> {
 	protected readonly event: TEvent;
 
@@ -76,6 +84,7 @@ export class C2SRemoteEvent<TArg = undefined> extends PERemoteEvent<CustomRemote
 
 		if (RunService.IsServer()) {
 			this.event.OnServerEvent.Connect((player, arg) => {
+				RemoteTraffic.received.Fire(player, this.event.Name, arg);
 				try {
 					this.invoked.Fire(player, arg);
 				} catch (err) {
@@ -313,6 +322,7 @@ export class C2S2CRemoteFunction<TArg = undefined, TResp extends Response = Resp
 
 		if (RunService.IsServer()) {
 			this.event.OnServerInvoke = (player, arg) => {
+				RemoteTraffic.received.Fire(player, this.event.Name, arg);
 				if (!this.invoked) {
 					return { success: false, message: `Event ${name} was not subscribed to` };
 				}
@@ -395,7 +405,9 @@ export class C2CRemoteEvent<TArg = undefined> extends PERemoteEvent<
 		super(name, eventType);
 
 		if (RunService.IsServer()) {
-			this.event.OnServerEvent.Connect((sender, { arg, players }) => {
+			this.event.OnServerEvent.Connect((sender, payload) => {
+				RemoteTraffic.received.Fire(sender, this.event.Name, payload);
+				const { arg, players } = payload;
 				for (const player of players) {
 					if (player === sender) continue;
 					this.event.FireClient(player, arg);
@@ -440,6 +452,7 @@ export class A2SRemoteEvent<TArg = undefined> extends PERemoteEvent<CustomRemote
 
 		if (RunService.IsServer()) {
 			this.event.OnServerEvent.Connect((player, arg) => {
+				RemoteTraffic.received.Fire(player, this.event.Name, arg);
 				this._invoked.Fire(player, arg);
 			});
 		}
@@ -472,6 +485,7 @@ export class A2OCRemoteEvent<TArg = undefined> extends PERemoteEvent<
 
 		if (RunService.IsServer()) {
 			this.event.OnServerEvent.Connect((sender, payload) => {
+				RemoteTraffic.received.Fire(sender, this.event.Name, payload);
 				if (!typeIs(payload, "table")) return; // to allow deconstruction
 				const { arg, target } = payload;
 				if (!typeIs(target, "Instance") || !target.IsA("Player")) return; // bad args cause errors

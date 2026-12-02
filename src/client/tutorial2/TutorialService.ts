@@ -24,6 +24,10 @@ class TutorialService extends HostedService {
 		super();
 	}
 
+	isRunning(): boolean {
+		return this.running !== undefined;
+	}
+
 	// ride mode reads the layout of the slot last loaded, the Last run slot when none was
 	private giveTouchControls(tutorial: TutorialDescription): void {
 		if (!tutorial.touchControls) return;
@@ -67,6 +71,14 @@ class TutorialService extends HostedService {
 
 		this.giveTouchControls(tutorial);
 		tutorial.start(starter, firstTime);
+		starter.event.subscribeObservable(
+			starter.runner.current,
+			(step) => {
+				const total = starter.runner.count();
+				CustomRemotes.tutorial.progress.send({ tutorial: tutorial.name, step, total, firstTime });
+			},
+			true,
+		);
 		this.parent(starter);
 	}
 

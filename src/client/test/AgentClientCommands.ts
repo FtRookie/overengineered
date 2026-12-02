@@ -1,17 +1,26 @@
 import { Players, Workspace } from "@rbxts/services";
 import { ExportCodeParts } from "client/controller/SaveImportController";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
+import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
+import { PlayerReportPopup } from "client/gui/popup/PlayerReportPopup";
+import { ReportSubmitPopup } from "client/gui/popup/ReportSubmitPopup";
+import { SurveyPopup } from "client/gui/popup/SurveyPopup";
+import { TextCopyPopup } from "client/gui/popup/TextCopyPopup";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { Ponder } from "client/ponders/Ponder";
 import { InputController } from "engine/client/InputController";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
+import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { BlockManager } from "shared/building/BlockManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
+import Cryptography from "shared/utils/rbx-cryptography";
+import type { SaveImportController } from "client/controller/SaveImportController";
 import type { PopupController } from "client/gui/PopupController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { PlayModeController } from "client/modes/PlayModeController";
@@ -35,6 +44,7 @@ export class AgentClientCommands extends HostedService {
 		@inject blockList: BlockList,
 		@inject popupController: PopupController,
 		@inject slotRemotes: PlayerDataStorageRemotesSlots,
+		@inject saveImports: SaveImportController,
 	) {
 		super();
 
@@ -114,7 +124,7 @@ export class AgentClientCommands extends HostedService {
 						id: b.id as BlockId,
 						location: target.origin.mul(new CFrame(b.at[0], b.at[1], b.at[2])),
 						color: { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
-						material: Enum.Material.Plastic,
+						material: GameMaterials.plastic,
 						config: b.config,
 						uuid: undefined,
 						scale: undefined,
@@ -133,6 +143,16 @@ export class AgentClientCommands extends HostedService {
 				popupController.showPopup(
 					new ExportSlotPopup("current", () => ({ success: false, message: "agent preview" })),
 				);
+				return "shown";
+			},
+			// a pasted code through the controller Import & Load ends in, popups and all; returns before any prompt
+			importCode: (code: string) => {
+				saveImports.importSlot(code);
+				return "started";
+			},
+			// the copy popup an export code is shown in, holding `text`
+			showCopy: (text: string) => {
+				popupController.showPopup(new TextCopyPopup(text, "agent preview"));
 				return "shown";
 			},
 			// a settings write that changes nothing, as dragging a window or re-submitting a setting does
@@ -250,6 +270,56 @@ export class AgentClientCommands extends HostedService {
 					serverValidates: validated.success ? true : validated.message,
 				};
 			},
+			// a slot's reference code (it names the stored slot rather than carrying the blocks) through the server's
+			// validation; `damageSignature` swaps the code's signature for text that is not Base64
+			importReference: (arg: { readonly slotIndex: number; readonly damageSignature?: boolean }) => {
+				const exported = playerData.exportPlayerSlot({
+					mode: "reference",
+					creatorId: tostring(Players.LocalPlayer.UserId),
+					slotIndex: arg.slotIndex,
+					whitelist: [],
+					blacklist: [],
+					isPublic: false,
+					expiration: "5m",
+				});
+				if (!exported.success) throw exported.message;
+
+				let code = exported.data;
+				if (arg.damageSignature) {
+					const base64 = Cryptography.Utilities.Base64;
+					const packet = JSON.deserialize<{ signature: string }>(
+						buffer.tostring(base64.Decode(buffer.fromstring(code))),
+					);
+					packet.signature = "not base64!";
+					code = buffer.tostring(base64.Encode(buffer.fromstring(JSON.serialize(packet))));
+				}
+
+				const validated = slotRemotes.importSlotValidate.send({ payloadString: code });
+				return validated.success ? { validates: true, blocks: validated.issues } : validated.message;
+			},
+			// the survey popup the survey controller shows after a while of play, without the wait
+			showSurvey: () => {
+				popupController.showPopup(new SurveyPopup(popupController));
+				return "shown";
+			},
+			// the bug report popup Settings opens, or with `failing` the error report a failed config shows
+			showBugReport: (failing?: boolean) => {
+				popupController.showPopup(
+					failing
+						? new ReportSubmitPopup({ err: "agent: failing config" })
+						: new BugReportPopup(popupController),
+				);
+				return "shown";
+			},
+			// the player report popup, aimed at the local player since a solo playtest has nobody else; the server
+			// refuses a report on yourself, so sending shows that refusal
+			showPlayerReport: () => {
+				popupController.showPopup(new PlayerReportPopup(popupController, Players.LocalPlayer));
+				return "shown";
+			},
+			// a player report straight through the remote, as a modified client could send it
+			submitPlayerReport: (arg: { readonly targetId: number; readonly reason: string; readonly body: string }) =>
+				CustomRemotes.playerReport.submit.send(arg),
 			// what the build mode's update log action opens
 			showUpdateLogs: () => {
 				popupController.showPopup(new UpdateLogsPopup());

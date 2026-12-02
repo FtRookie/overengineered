@@ -19,6 +19,7 @@ import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { Element } from "engine/shared/Element";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Signal } from "engine/shared/event/Signal";
@@ -42,6 +43,7 @@ import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme } from "client/Theme";
 import type { KeybindDefinition } from "engine/client/Keybinds";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { SharedPlot } from "shared/building/SharedPlot";
@@ -1033,7 +1035,7 @@ const rotateKey = Keybinds.registerDefinition("polygon_rotate", ["Polygon Tool",
 /** A tool for creating triangles, lines and polygons */
 @injectable
 export class PolygonTool extends ToolBase {
-	readonly selectedMaterial = new ObservableValue<Enum.Material>(Enum.Material.Plastic);
+	readonly selectedMaterial = new ObservableValue<GameMaterialId>(GameMaterials.plastic);
 	readonly selectedColor = new ObservableValue<Color4>({ color: Colors.white, alpha: 1 });
 
 	readonly alignment = new ObservableValue<ShapeAlignment>("center");

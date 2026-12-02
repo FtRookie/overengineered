@@ -1,4 +1,5 @@
 import { TextChatService } from "@rbxts/services";
+import { ClientTelemetry } from "client/ClientTelemetry";
 import { HelpPopup } from "client/gui/HelpPopup";
 import { Keybinds } from "engine/client/Keybinds";
 import { HostedService } from "engine/shared/di/HostedService";
@@ -34,6 +35,7 @@ export class HelpController extends HostedService {
 	show() {
 		if (this.open && !this.open.isDestroyed()) return;
 
+		ClientTelemetry.featureUsed("help");
 		this.open = new HelpPopup();
 		this.popupController.showPopup(this.open);
 	}

@@ -6,6 +6,7 @@ import { t } from "engine/shared/t";
 import { PlacementValidation } from "server/building/PlacementValidation";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
+import { Kafka } from "server/kafka/Kafka";
 import { SaveShareEvents } from "server/kafka/SaveShareEvents";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
@@ -123,7 +124,10 @@ export class ServerSlotRequestController extends Component {
 
 		slotRemotes.load.subscribe((p, arg) => {
 			const response = this.rebuild(arg.index, () => this.loadSlot(arg));
-			if (response.success && !response.isEmpty) this.loadedIndex = arg.index;
+			if (response.success && !response.isEmpty) {
+				this.loadedIndex = arg.index;
+				Kafka.countInSession(this.playerId, "slotsLoaded");
+			}
 
 			return response;
 		});
@@ -200,7 +204,10 @@ export class ServerSlotRequestController extends Component {
 		}
 
 		entry.count++;
-		return entry.count > limit;
+		if (entry.count <= limit) return false;
+
+		Kafka.reportSuspicion(this.playerId, "rate_limited", `${key}: ${entry.count} in ${window}s, limit ${limit}`);
+		return true;
 	}
 
 	private saveSlot(player: Player, request: PlayerSaveSlotRequest): SaveSlotResponse {
@@ -374,7 +381,9 @@ export class ServerSlotRequestController extends Component {
 			const decodeResult = DatabaseLoader.string2packet(args.payloadString);
 			if (!decodeResult.success) {
 				$warn("String is not valid packet");
-				return refuse("String is not valid packet");
+				return refuse(
+					"That code isn't complete. Copy the whole code again: tapping or clicking it selects all of it.",
+				);
 			}
 
 			const checkResult = DatabaseLoader.checkPacket(decodeResult.data);

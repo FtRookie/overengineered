@@ -9,7 +9,7 @@ import { Component } from "engine/shared/component/Component";
 import { InstanceComponent } from "engine/shared/component/InstanceComponent";
 import { Transforms } from "engine/shared/component/Transforms";
 import { TransformService } from "engine/shared/component/TransformService";
-import { Materials } from "engine/shared/data/Materials";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { SubmittableValue } from "engine/shared/event/SubmittableValue";
 import { Color4 } from "shared/Color4";
@@ -17,6 +17,7 @@ import { Colors } from "shared/Colors";
 import type { Color4ChooserDefinition } from "client/gui/Color4Chooser";
 import type { MaterialChooserDefinition } from "client/gui/MaterialChooser";
 import type { TextButtonDefinition } from "engine/client/gui/Button";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { ObservableValue } from "engine/shared/event/ObservableValue";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 
@@ -126,7 +127,7 @@ export type MaterialWindowDefinition = GuiObject & {
 class MaterialWindow extends ResizableWindow<MaterialWindowDefinition> {
 	constructor(
 		gui: MaterialWindowDefinition,
-		value: SubmittableValue<Enum.Material>,
+		value: SubmittableValue<GameMaterialId>,
 		color: ReadonlyObservableValue<Color4>,
 	) {
 		super(gui, 100, 504);
@@ -164,7 +165,7 @@ export class MaterialColorEditControl extends InstanceComponent<MaterialColorEdi
 			};
 		}>().Floating;
 
-		const materialv = SubmittableValue.from<Enum.Material>(Enum.Material.Plastic);
+		const materialv = SubmittableValue.from<GameMaterialId>(GameMaterials.plastic);
 		this.materialv = materialv.asHalfReadonly();
 
 		const colorv = SubmittableValue.from<Color4>({ color: Color3.fromRGB(255, 255, 255), alpha: 1 });
@@ -174,9 +175,9 @@ export class MaterialColorEditControl extends InstanceComponent<MaterialColorEdi
 		this.event.subscribeObservable(
 			materialv.value,
 			(value) => {
-				this.instance.Material.Pipette.Image = Materials.getMaterialTextureAssetId(value);
+				this.instance.Material.Pipette.Image = GameMaterials.get(value).texture;
 				MaterialChooser.setColorOfPreview(colorv.get(), this.instance.Material.Pipette);
-				materialbtn.text.set(Materials.getMaterialDisplayName(value).upper());
+				materialbtn.text.set(GameMaterials.get(value).displayName.upper());
 			},
 			true,
 		);
@@ -264,7 +265,7 @@ export class MaterialColorEditControl extends InstanceComponent<MaterialColorEdi
 		);
 	}
 
-	autoSubscribe(material: ObservableValue<Enum.Material>, color: ObservableValue<Color4>) {
+	autoSubscribe(material: ObservableValue<GameMaterialId>, color: ObservableValue<Color4>) {
 		this.event.subscribeObservable(material, (m) => this.materialv.set(m), true, true);
 		this.event.subscribe(this.materialv.submitted, (v) => material.set(v));
 

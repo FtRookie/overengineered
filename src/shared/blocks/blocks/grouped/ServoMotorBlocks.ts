@@ -1,4 +1,5 @@
 import { TweenService } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { Objects } from "engine/shared/fixes/Objects";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic as InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
@@ -292,12 +293,24 @@ class Logic extends InstanceBlockLogic<typeof servoDefinition, ServoMotorModel> 
 
 		let infiniteTorque = false;
 
+		const material = GameMaterials.get(BlockManager.manager.material.get(this.instance));
+		const painted = material.physics;
 		this.instance.GetDescendants().forEach((desc) => {
 			if (!desc.IsA("BasePart")) return;
 
-			const materialPhysProp = new PhysicalProperties(desc.Material);
-			const newPhysProp = new PhysicalProperties(materialPhysProp.Density, materialPhysProp.Friction, 0);
-			desc.CustomPhysicalProperties = newPhysProp;
+			if (desc.Material === material.engine) {
+				desc.CustomPhysicalProperties = new PhysicalProperties(
+					painted.density,
+					painted.friction,
+					0,
+					painted.frictionWeight,
+					painted.elasticityWeight,
+				);
+				return;
+			}
+
+			const own = new PhysicalProperties(desc.Material);
+			desc.CustomPhysicalProperties = new PhysicalProperties(own.Density, own.Friction, 0);
 		});
 
 		this.onkFirstInputs(["cframe"], ({ cframe }) => {

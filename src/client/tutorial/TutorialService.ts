@@ -21,6 +21,10 @@ class TutorialsService extends HostedService {
 		super();
 	}
 
+	isRunning(): boolean {
+		return this.runningTutorial !== undefined;
+	}
+
 	/** Run the provided tutorial. Yields until the tutorial end. */
 	run(tutorial: TutorialDescriber, config?: { readonly allowClosing: boolean }): void {
 		if (this.runningTutorial) {

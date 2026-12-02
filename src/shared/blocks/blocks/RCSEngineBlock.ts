@@ -1,4 +1,5 @@
 import { Workspace } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { ConfigSequences } from "shared/blockLogic/ConfigSequences";
 import { BlockCreation } from "shared/blocks/BlockCreation";
@@ -135,7 +136,7 @@ class Logic extends InstanceBlockLogic<typeof definition, RCSEngineModel> {
 		const scale = blockScale.X * blockScale.Y * blockScale.Z;
 
 		const material = BlockManager.manager.material.get(this.instance);
-		const multiplier = math.max(1, math.round(new PhysicalProperties(material).Density / 2)) * scale;
+		const multiplier = math.max(1, math.round(GameMaterials.get(material).physics.density / 2)) * scale;
 
 		// Max power
 		this.maxPower = basePower * multiplier;

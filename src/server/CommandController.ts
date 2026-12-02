@@ -8,6 +8,7 @@ import { AdminCommands } from "server/BanAdminExploiter";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { Kafka } from "server/kafka/Kafka";
 import type { AnnouncementController } from "server/AnnouncementController";
+import type { KafkaController } from "server/kafka/KafkaController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
 import type { ServerRosterEntry } from "shared/Remotes";
 
@@ -92,15 +93,21 @@ const grantArgs = t.interface({
 });
 const refreshPlayerArgs = t.interface({ userId: t.number });
 
-// region is optional: servers started before it was added announce without one
-const rosterAnnounce = t.interface({ jobId: t.string, players: t.number, region: t.string.orUndefined() });
+// all but jobId and players are optional: servers started before they were added announce without them
+const rosterAnnounce = t.interface({
+	jobId: t.string,
+	players: t.number,
+	region: t.string.orUndefined(),
+	pingMs: t.number.orUndefined(),
+	highLoad: t.boolean.orUndefined(),
+});
 type RosterAnnounce = t.Infer<typeof rosterAnnounce>;
 
 /**
  * IATA code of the airport nearest this server's datacenter, empty in Studio or while unknown. Read per call, since
  * it is filled in at startup. Not in the installed roblox-ts typings yet
  */
-const serverRegion = () => (game as DataModel & { readonly ServerRegion: string }).ServerRegion;
+export const serverRegion = () => (game as DataModel & { readonly ServerRegion: string }).ServerRegion;
 
 /** Runs `run` only once the args match `vtype`, failing the command with the validator's own message. */
 const withArgs =
@@ -120,10 +127,16 @@ const serverType = (): ServerKind => {
 
 @injectable
 export class CommandController extends HostedService {
-	/** `jobId` to receipt `time` and the player count it announced, received stamped so no clock desync */
+	/** `jobId` to receipt `time` and what it announced, received stamped so no clock desync */
 	private readonly roster = new Map<
 		string,
-		{ readonly lastSeen: number; readonly players: number; readonly region: string }
+		{
+			readonly lastSeen: number;
+			readonly players: number;
+			readonly region: string;
+			readonly pingMs?: number;
+			readonly highLoad: boolean;
+		}
 	>();
 	/** Stores acknowledgements per command uuid in case of a command re-issue */
 	private readonly handled = new Map<string, CommandResult>();
@@ -143,6 +156,7 @@ export class CommandController extends HostedService {
 		@inject announcements: AnnouncementController,
 		@inject playersController: ServerPlayersController,
 		@inject blockList: BlockList,
+		@inject private readonly kafka: KafkaController,
 	) {
 		super();
 
@@ -166,7 +180,12 @@ export class CommandController extends HostedService {
 				return { outcome: "Success", response: `Shown to ${Players.GetPlayers().size()} player(s)` };
 			}),
 
-			ping: () => ({ outcome: "Success", response: `${Players.GetPlayers().size()} player(s)` }),
+			ping: () => {
+				const health = this.kafka.health();
+				const ping = health.pingMsMedian === undefined ? "" : ` · ${math.round(health.pingMsMedian)} ms`;
+				const load = health.highLoad ? " · HIGH LOAD" : "";
+				return { outcome: "Success", response: `${Players.GetPlayers().size()} player(s)${ping}${load}` };
+			},
 
 			players: () => ({
 				outcome: "Success",
@@ -273,7 +292,13 @@ export class CommandController extends HostedService {
 				if (!decodeOk || !t.typeCheck(peer, rosterAnnounce) || peer.jobId === game.JobId) return;
 
 				const isNew = !this.roster.has(peer.jobId);
-				this.roster.set(peer.jobId, { lastSeen: time(), players: peer.players, region: peer.region ?? "" });
+				this.roster.set(peer.jobId, {
+					lastSeen: time(),
+					players: peer.players,
+					region: peer.region ?? "",
+					pingMs: peer.pingMs,
+					highLoad: peer.highLoad ?? false,
+				});
 				if (isNew) this.queueAnnounce();
 			}),
 		);
@@ -285,11 +310,14 @@ export class CommandController extends HostedService {
 
 	private announceSelf() {
 		if (!this.commandsAlive) return;
-		// a peer announces only its job id, player count and region, so no server ever learns another's kind
+		// a peer announces only its job id, player count, region and load, so no server ever learns another's kind
+		const health = this.kafka.health();
 		const payload: RosterAnnounce = {
 			jobId: game.JobId,
 			players: Players.GetPlayers().size(),
 			region: serverRegion(),
+			pingMs: health.pingMsMedian,
+			highLoad: health.highLoad,
 		};
 		pcall(() => MessagingService.PublishAsync(ROSTER_TOPIC, JSON.serialize(payload)));
 	}
@@ -319,18 +347,26 @@ export class CommandController extends HostedService {
 	/** Drops peers that have gone quiet past the TTL and returns the survivors, this server first. */
 	private liveRosterEntries(): ServerRosterEntry[] {
 		const now = time();
+		const health = this.kafka.health();
 		const alive: ServerRosterEntry[] = [
-			{ jobId: game.JobId, secondsAgo: 0, players: Players.GetPlayers().size(), region: serverRegion() },
+			{
+				jobId: game.JobId,
+				secondsAgo: 0,
+				players: Players.GetPlayers().size(),
+				region: serverRegion(),
+				pingMs: health.pingMsMedian,
+				highLoad: health.highLoad,
+			},
 		];
 
-		for (const [jobId, { lastSeen, players, region }] of this.roster) {
+		for (const [jobId, { lastSeen, players, region, pingMs, highLoad }] of this.roster) {
 			if (now - lastSeen > ROSTER_TTL) {
 				this.roster.delete(jobId);
 				continue;
 			}
 
 			// sent as an age: time() is each server's own uptime, so a raw lastSeen would mean nothing to the client
-			alive.push({ jobId, secondsAgo: now - lastSeen, players, region });
+			alive.push({ jobId, secondsAgo: now - lastSeen, players, region, pingMs, highLoad });
 		}
 
 		return alive;

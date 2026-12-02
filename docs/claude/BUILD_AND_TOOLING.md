@@ -7,13 +7,15 @@ Headless checks, Studio tests, running compiled game code from the console, and 
 ## Checks that run without Studio
 
 `npm run check` runs seven checks: `assetcheck`, `updatelogs`, `testsave` and `unit` under Lune, then
-`tripwires`, `utility-index` and `comment-history` under Node. `npm run publish` runs it first, then `placecheck`,
-so any failure blocks a publish.
+`tripwires`, `utility-index` and `comment-history` under Node. `npm run publish` (`scripts/publish.js`) refuses
+cheapest first, so the usual mistake surfaces in a second: an unknown option, no `PUBLISH_KEY`, no `place.rbxl`, or a
+place older than `out/` (not saved in Studio since the code changed), then `placecheck` (~1s), then `npm run check`
+(~10s), then the upload. Any failure blocks the publish.
 
 ### `placecheck` — what a publish would upload
 
 `npm run publish` uploads `place.rbxl` exactly as it is on disk, which is whatever Studio last saved, not a build of
-the repo. `scripts/publish.js` only refuses a place older than `out/`. `tests/placecheck.luau` (`npm run checkplace`)
+the repo. The script's own guard only refuses a place older than `out/`. `tests/placecheck.luau` (`npm run checkplace`)
 opens the place and refuses it when:
 
 - **a script differs from `out/`, or a compiled script is missing.** With Rojo disconnected, the place holds only

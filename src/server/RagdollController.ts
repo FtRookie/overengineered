@@ -2,7 +2,7 @@ import { Debris } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { PlayerWatcher } from "engine/shared/PlayerWatcher";
 import { ReplicatedAssets } from "shared/ReplicatedAssets";
-import { SharedRagdoll } from "shared/SharedRagdoll";
+import { CharacterJoints, SharedRagdoll } from "shared/SharedRagdoll";
 import { PartUtils } from "shared/utils/PartUtils";
 
 namespace RagdollModule {
@@ -209,10 +209,12 @@ namespace RagdollModule {
 	}
 
 	export function toggleJoints(character: Model, toggle: boolean) {
-		for (const [, joint] of pairs(character.GetDescendants())) {
-			if (!joint.IsA("Motor6D")) continue;
+		for (const joint of CharacterJoints.all(character)) {
 			// A dismembered limb's joint stays disabled — re-enabling it would re-attach a limb that was blown off.
 			if (toggle && joint.GetAttribute("Dismembered") === true) continue;
+			// an upgraded rig's limbs hang from the engine's own sockets, and its Root has none: turned off, it would
+			// drop the body from the root part, which createJoints' RootHinge holds on a Motor6D rig
+			if (joint.IsA("AnimationConstraint") && !CharacterJoints.socketOf(character, joint)) continue;
 			joint.Enabled = toggle;
 		}
 	}

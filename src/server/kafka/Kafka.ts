@@ -22,7 +22,7 @@ export type KafkaEnvelope = {
 	readonly data: unknown;
 };
 
-export type ErrorSource = "script" | "datastore" | "save";
+export type ErrorSource = "script" | "datastore" | "save" | "client";
 
 const baseUrl = new Lazy((): string => {
 	// Studio only, so a stray value can never redirect a live server
@@ -53,8 +53,38 @@ const token = new Lazy((): string | undefined => {
 const queue: KafkaEnvelope[] = [];
 /** Identical errors between two flushes, merged into one event with a count */
 const errors = new Map<string, { source: ErrorSource; message: string; stack?: string; count: number }>();
+/** Suspicion signals between two flushes, one event per player and rule with a count and the latest details */
+const suspicions = new Map<string, { userId: number; kind: string; details?: string; count: number }>();
 let flushing = false;
 let reachable = false;
+/** Messages lost since the last `takeHealth`: past the queue's cap, or refused by the client */
+let dropped = 0;
+/** Counts by group and key between two `server_stats` events, such as which block limits players hit */
+const tallies = new Map<string, Map<string, number>>();
+/** Keys a group may hold, so a client cannot grow one without bound; block ids are the largest real group */
+const MAX_TALLY_KEYS = 500;
+
+/** One player's time on this server, summarized in their leave event; times are `os.clock()` */
+type Session = {
+	readonly started: number;
+	readonly counts: Map<string, number>;
+	readonly modeSeconds: Map<string, number>;
+	mode?: string;
+	modeSince: number;
+};
+const sessions = new Map<number, Session>();
+
+/**
+ * `map` as a plain table, or undefined when it is empty: HttpService.JSONEncode, which `JSON.serialize` ends in,
+ * writes an empty table as `[]`, which an object schema refuses
+ */
+const plainOrUndefined = <V>(map: ReadonlyMap<string, V>, keyOf = (key: string) => key) => {
+	if (map.size() === 0) return undefined;
+
+	const plain: { [key in string]: V } = {};
+	for (const [key, value] of map) plain[keyOf(key)] = value;
+	return plain;
+};
 
 const envelope = (topic: string, data: unknown, eventId?: string): KafkaEnvelope => ({
 	eventId: eventId ?? HttpService.GenerateGUID(false),
@@ -89,6 +119,7 @@ const send = (messages: readonly KafkaEnvelope[]): "accepted" | "dropped" | "ret
 	// a refused token or a malformed body fails the same way on every retry
 	if (!response.Success) {
 		warn(`[Kafka] ${response.StatusCode}, dropping ${messages.size()} message(s): ${response.Body.sub(1, 300)}`);
+		dropped += messages.size();
 		return "dropped";
 	}
 
@@ -98,16 +129,22 @@ const send = (messages: readonly KafkaEnvelope[]): "accepted" | "dropped" | "ret
 	const rejected = ok ? body.rejected : undefined;
 	if (rejected && !rejected.isEmpty()) {
 		warn(`[Kafka] ${rejected.size()} message(s) rejected, first: ${rejected[0].error}`);
+		dropped += rejected.size();
 		return rejected.size() === messages.size() ? "dropped" : "accepted";
 	}
 	return "accepted";
 };
 
-const takeErrors = () => {
+const takeMerged = () => {
 	for (const [, { source, message, stack, count }] of errors) {
 		Kafka.publish("game.error", { source, message, stack, count });
 	}
 	errors.clear();
+
+	for (const [, { userId, kind, details, count }] of suspicions) {
+		Kafka.publish("game.anticheat", { userId, kind, details, count });
+	}
+	suspicions.clear();
 };
 
 export namespace Kafka {
@@ -124,7 +161,106 @@ export namespace Kafka {
 		if (!enabled()) return;
 
 		queue.push(envelope(topic, data, eventId));
-		if (queue.size() > MAX_QUEUED) queue.shift();
+		if (queue.size() > MAX_QUEUED) {
+			queue.shift();
+			dropped++;
+		}
+	}
+
+	/** Starts the record a player's leave event summarizes */
+	export function startSession(userId: number) {
+		const now = os.clock();
+		sessions.set(userId, { started: now, counts: new Map(), modeSeconds: new Map(), modeSince: now });
+	}
+
+	/** Adds `amount` to `key` in the player's session record, if they have one */
+	export function countInSession(userId: number, key: string, amount = 1) {
+		const session = sessions.get(userId);
+		if (!session) return;
+
+		session.counts.set(key, (session.counts.get(key) ?? 0) + amount);
+	}
+
+	/** Closes the time spent in the previous play mode and opens `mode` */
+	export function setSessionMode(userId: number, mode: string | undefined) {
+		const session = sessions.get(userId);
+		if (!session) return;
+
+		const now = os.clock();
+		if (session.mode !== undefined) {
+			session.modeSeconds.set(
+				session.mode,
+				(session.modeSeconds.get(session.mode) ?? 0) + now - session.modeSince,
+			);
+		}
+		session.mode = mode;
+		session.modeSince = now;
+	}
+
+	/** The player's session summary, removing the record; undefined when none was started */
+	export function takeSession(userId: number) {
+		setSessionMode(userId, undefined);
+		const session = sessions.get(userId);
+		if (!session) return undefined;
+		sessions.delete(userId);
+
+		const minutes = (seconds: number) => math.round(seconds / 6) / 10;
+		const modeMinutes = new Map<string, number>();
+		for (const [mode, seconds] of session.modeSeconds) modeMinutes.set(mode, minutes(seconds));
+
+		return {
+			minutes: minutes(os.clock() - session.started),
+			modeMinutes: plainOrUndefined(modeMinutes),
+			counts: plainOrUndefined(session.counts),
+		};
+	}
+
+	/** A kick the game makes on its own, not a moderator or the anticheat: `reason` says which rule */
+	export function reportSystemKick(userId: number, reason: string) {
+		publish("game.player_kick", { userId, source: "system", privateReason: truncate(reason, 1000) });
+	}
+
+	/** Counts `key` in `group`, for the next `server_stats`; a group holds at most MAX_TALLY_KEYS keys */
+	export function tally(group: string, key: string) {
+		let counts = tallies.get(group);
+		if (!counts) tallies.set(group, (counts = new Map()));
+
+		const count = counts.get(key);
+		if (count !== undefined) counts.set(key, count + 1);
+		else if (counts.size() < MAX_TALLY_KEYS) counts.set(key, 1);
+	}
+
+	/** Every group's counts since the last call, as plain tables; undefined when nothing was counted */
+	export function takeTallies() {
+		if (tallies.size() === 0) return undefined;
+
+		const result: { [group in string]: { [key in string]: number } } = {};
+		for (const [group, counts] of tallies) result[group] = plainOrUndefined(counts, (key) => truncate(key, 64))!;
+		tallies.clear();
+		return result;
+	}
+
+	/** Messages waiting to be sent, and those lost since the last call */
+	export function takeHealth() {
+		const health = { queued: queue.size(), dropped };
+		dropped = 0;
+		return health;
+	}
+
+	/**
+	 * Sent with the next batch without the server, and with its time rounded down to the hour: a server's id and an
+	 * exact time would match its join and leave events and name the sender. For topics that take no server
+	 */
+	export function publishAnonymous(topic: string, data: unknown) {
+		if (!enabled()) return;
+
+		const hour = 60 * 60 * 1000;
+		const full = envelope(topic, data);
+		queue.push({ eventId: full.eventId, topic: full.topic, at: full.at - (full.at % hour), data: full.data });
+		if (queue.size() > MAX_QUEUED) {
+			queue.shift();
+			dropped++;
+		}
 	}
 
 	/** Sent right away, bypassing the queue. False when the client did not take it */
@@ -134,13 +270,13 @@ export namespace Kafka {
 	}
 
 	/** Counted rather than sent: the same error thrown every frame becomes one event per flush */
-	export function reportError(source: ErrorSource, message: string, stack?: string) {
+	export function reportError(source: ErrorSource, message: string, stack?: string, count = 1) {
 		if (!enabled()) return;
 
 		const key = `${source}\n${message}\n${stack ?? ""}`;
 		const existing = errors.get(key);
 		if (existing) {
-			existing.count++;
+			existing.count += count;
 			return;
 		}
 
@@ -148,6 +284,29 @@ export namespace Kafka {
 			source,
 			message: truncate(message, MAX_MESSAGE),
 			stack: stack === undefined ? undefined : truncate(stack, MAX_STACK),
+			count,
+		});
+	}
+
+	/**
+	 * A sign of a modified client, recorded and never acted on: `kind` names the rule, `details` what was measured
+	 * against it. Counted like errors, so a client repeating it every frame costs one event per flush
+	 */
+	export function reportSuspicion(userId: number, kind: string, details?: string) {
+		if (!enabled()) return;
+
+		const key = `${userId}\n${kind}`;
+		const existing = suspicions.get(key);
+		if (existing) {
+			existing.count++;
+			existing.details = details === undefined ? undefined : truncate(details, MAX_MESSAGE);
+			return;
+		}
+
+		suspicions.set(key, {
+			userId,
+			kind: truncate(kind, 100),
+			details: details === undefined ? undefined : truncate(details, MAX_MESSAGE),
 			count: 1,
 		});
 	}
@@ -162,7 +321,7 @@ export namespace Kafka {
 		if (flushing) return;
 		flushing = true;
 
-		takeErrors();
+		takeMerged();
 		while (!queue.isEmpty()) {
 			const batch: KafkaEnvelope[] = [];
 			while (batch.size() < BATCH_SIZE && !queue.isEmpty()) batch.push(queue.shift()!);

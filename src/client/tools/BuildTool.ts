@@ -21,6 +21,7 @@ import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { Transforms } from "engine/shared/component/Transforms";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { Element } from "engine/shared/Element";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { ArgsSignal } from "engine/shared/event/Signal";
@@ -42,6 +43,7 @@ import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { KeybindDefinition } from "engine/client/Keybinds";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
@@ -760,7 +762,7 @@ namespace MultiPlaceController {
 			protected readonly pressPosition: Vector3,
 			private readonly selectedBlock: Block,
 			private readonly selectedColor: Color4,
-			private readonly selectedMaterial: Enum.Material,
+			private readonly selectedMaterial: GameMaterialId,
 			private readonly mirrorModes: MirrorMode,
 			private readonly plot: SharedPlot,
 			private readonly blockRotation: CFrame,
@@ -942,7 +944,7 @@ namespace MultiPlaceController {
 			pressPosition: Vector3,
 			selectedBlock: Block,
 			selectedColor: Color4,
-			selectedMaterial: Enum.Material,
+			selectedMaterial: GameMaterialId,
 			mirrorModes: MirrorMode,
 			plot: SharedPlot,
 			blockRotation: CFrame,
@@ -998,7 +1000,7 @@ namespace MultiPlaceController {
 			pressPosition: Vector3,
 			selectedBlock: Block,
 			selectedColor: Color4,
-			selectedMaterial: Enum.Material,
+			selectedMaterial: GameMaterialId,
 			mirrorModes: MirrorMode,
 			plot: SharedPlot,
 			blockRotation: CFrame,
@@ -1132,7 +1134,7 @@ namespace MultiPlaceController {
 /** A tool for building in the world with blocks */
 @injectable
 export class BuildTool extends ToolBase {
-	readonly selectedMaterial = new ObservableValue<Enum.Material>(Enum.Material.Plastic);
+	readonly selectedMaterial = new ObservableValue<GameMaterialId>(GameMaterials.plastic);
 	readonly selectedColor = new ObservableValue<Color4>({ color: Color3.fromRGB(255, 255, 255), alpha: 1 });
 	readonly selectedBlock = new ObservableValue<Block | undefined>(undefined);
 	/** Fired on every eyedropper pick, even when the picked type is already selected — so the browser still

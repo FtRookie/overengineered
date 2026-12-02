@@ -1,11 +1,13 @@
 import { RunService } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
-import { Instances } from "engine/shared/fixes/Instances";
+import { CharacterJoints } from "shared/SharedRagdoll";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { Damageable, ServerBlockDamageController } from "server/ServerBlockDamageController";
 
 // Placeholder flesh profile
-const FLESH_MATERIAL = Enum.Material.Plastic;
+const FLESH_MATERIAL = GameMaterials.plastic;
 const LIMB_HEALTH = 100;
 /** Overkill past this tears the limb off outright rather than leaving it dangling on its socket. */
 const DETACH_OVERKILL = LIMB_HEALTH * 5;
@@ -26,7 +28,7 @@ class LimbDamageable implements Damageable {
 	size(): Vector3 {
 		return this.limb.Size;
 	}
-	material(): Enum.Material {
+	material(): GameMaterialId {
 		return FLESH_MATERIAL;
 	}
 	ownerId(): number | undefined {
@@ -39,28 +41,24 @@ class LimbDamageable implements Damageable {
 		return [this.limb];
 	}
 	break(): void {
-		// Dismember: disable the joint attaching this limb to its parent so it dangles from the
-		// BallSocketConstraint RagdollController pre-built for that joint. The "Dismembered" flag keeps
+		// Dismember: disable the joint attaching this limb to its parent so it dangles from that joint's
+		// BallSocketConstraint (CharacterJoints.socketOf). The "Dismembered" flag keeps
 		// RagdollModule.toggleJoints from re-attaching it when the character later ragdolls/recovers.
 		const character = this.limb.Parent;
-		if (!character) return;
+		if (!character?.IsA("Model")) return;
 
 		// Health already carries the overkill as a negative when break runs. A burn-down or an explosive
 		// shake-break lands just under zero (or above it), so only a genuinely oversized hit detaches.
 		const detach = -(this.damage.getHealth(this.limb) ?? 0) >= DETACH_OVERKILL;
 
-		for (const joint of character.GetDescendants()) {
-			if (!joint.IsA("Motor6D") || joint.Part1 !== this.limb) continue;
+		for (const joint of CharacterJoints.all(character)) {
+			if (CharacterJoints.limbOf(joint) !== this.limb) continue;
 
 			joint.SetAttribute("Dismembered", true);
 			joint.Enabled = false;
 
 			if (detach) {
-				const socket = Instances.findChild<BallSocketConstraint>(
-					character,
-					"ConstraintsFolder",
-					`${joint.Name} Socket`,
-				);
+				const socket = CharacterJoints.socketOf(character, joint);
 				if (socket) socket.Enabled = false;
 			}
 			return;
@@ -73,16 +71,12 @@ class LimbDamageable implements Damageable {
 
 /** Restore **dismembered** limbs to their normal state, does not fix destroyed limbs */
 function reattachLimbs(character: Model) {
-	for (const joint of character.GetDescendants()) {
-		if (!joint.IsA("Motor6D") || joint.GetAttribute("Dismembered") !== true) continue;
+	for (const joint of CharacterJoints.all(character)) {
+		if (joint.GetAttribute("Dismembered") !== true) continue;
 		joint.SetAttribute("Dismembered", undefined);
 		joint.Enabled = true;
 
-		const socket = Instances.findChild<BallSocketConstraint>(
-			character,
-			"ConstraintsFolder",
-			`${joint.Name} Socket`,
-		);
+		const socket = CharacterJoints.socketOf(character, joint);
 		if (socket) socket.Enabled = true;
 	}
 }

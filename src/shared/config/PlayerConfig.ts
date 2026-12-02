@@ -314,6 +314,10 @@ declare global {
 		readonly lastJoin?: number;
 		readonly lastSeenLog?: string;
 		readonly warnings?: number;
+		/** The update log header (as `lastSeenLog`) of the update the survey last asked about, answered or closed */
+		readonly survey?: string;
+		/** The place version the player last answered the survey on; written only by the server, which allows one */
+		readonly surveyedVersion?: number;
 	};
 
 	type PlayerConfigDefinition = typeof PlayerConfigDefinition;

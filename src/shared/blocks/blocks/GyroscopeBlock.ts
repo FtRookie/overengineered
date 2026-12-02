@@ -58,7 +58,15 @@ const definition = {
 			types: {
 				enum: {
 					config: "followCamera",
-					elementOrder: ["localAngle", "followAngle", "followCamera", "followCursor"],
+					elementOrder: [
+						"localAngle",
+						"followAngle",
+						"followCamera",
+						"followCursor",
+						"followAngleLegacy",
+						"followCameraLegacy",
+						"followCursorLegacy",
+					],
 					elements: {
 						localAngle: {
 							displayName: "Velocity Angle",
@@ -70,6 +78,21 @@ const definition = {
 						},
 						followCamera: { displayName: "Follow Camera", tooltip: "Follow player's camera angle." },
 						followCursor: { displayName: "Follow Cursor", tooltip: "Follow player's cursor." },
+						followAngleLegacy: {
+							displayName: "Follow Angle (Legacy)",
+							tooltip:
+								"Follow Angle as it worked before: every axis follows the target, whatever the Update Angle switches say.",
+						},
+						followCameraLegacy: {
+							displayName: "Follow Camera (Legacy)",
+							tooltip:
+								"Follow Camera as it worked before: an axis with Update Angle off is held at 0 instead of left free.",
+						},
+						followCursorLegacy: {
+							displayName: "Follow Cursor (Legacy)",
+							tooltip:
+								"Follow Cursor as it worked before: an axis with Update Angle off is held at 0 instead of left free.",
+						},
 					},
 				},
 			},
@@ -117,6 +140,18 @@ type GyroBlockModel = BlockModel & {
 };
 
 type modes = keyof typeof definition.input.gyroMode.types.enum.elements;
+type followModes = "followAngle" | "followCamera" | "followCursor";
+
+/**
+ * Modes that keep how gyros worked before turned-off axes were left free, and the target each follows: all three
+ * axes are aligned, Follow Angle ignores the Update Angle switches, and Follow Camera/Cursor zero a turned-off axis
+ * in the target's orientation. BlocksSerializer v40 moves saved gyros into them
+ */
+const legacyModes: { readonly [k in string]?: followModes } = {
+	followAngleLegacy: "followAngle",
+	followCameraLegacy: "followCamera",
+	followCursorLegacy: "followCursor",
+};
 
 type Axis = "X" | "Y" | "Z";
 const axisOrder: readonly Axis[] = ["X", "Y", "Z"];
@@ -188,23 +223,30 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 
 		const applyTargetAngle = (): Vector3 => {
 			const mode = gMode.get();
+			const legacy = legacyModes[mode] !== undefined;
+			const follows = legacyModes[mode] ?? mode;
+			const enabledAxesOnly = (cf: CFrame) => {
+				if (!legacy) return cf;
+				const [x, y, z] = cf.ToOrientation();
+				return CFrame.fromOrientation(updateX.get() ? x : 0, updateY.get() ? y : 0, updateZ.get() ? z : 0);
+			};
 
-			if (mode === "followAngle") {
+			if (follows === "followAngle") {
 				const tg = targetAngle.get().apply((v) => (math.isnan(v) ? 0 : math.rad(v)));
 				cachedCFrame = CFrame.fromOrientation(tg.X, tg.Y, tg.Z);
 				return targetAngle.get();
 			}
 
-			if (mode === "followCamera") {
+			if (follows === "followCamera") {
 				//this is where the magic happens
-				cachedCFrame = Workspace.CurrentCamera!.CFrame.Rotation.mul(magicCFrameOffset);
+				cachedCFrame = enabledAxesOnly(Workspace.CurrentCamera!.CFrame.Rotation.mul(magicCFrameOffset));
 				return CFrameToAngle(cachedCFrame);
 			}
 
-			if (mode === "followCursor") {
+			if (follows === "followCursor") {
 				const pos = attachment.Position;
 				const dir = cursor.getRay().Direction;
-				cachedCFrame = CFrame.lookAt(pos, pos.add(dir)).Rotation.mul(magicCFrameOffset);
+				cachedCFrame = enabledAxesOnly(CFrame.lookAt(pos, pos.add(dir)).Rotation.mul(magicCFrameOffset));
 				return CFrameToAngle(cachedCFrame);
 			}
 			return Vector3.zero;
@@ -252,7 +294,9 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 		this.onk(
 			["angleXEnabled", "angleYEnabled", "angleZEnabled"],
 			({ angleXEnabled, angleYEnabled, angleZEnabled }) =>
-				configureAxes(angleXEnabled, angleYEnabled, angleZEnabled),
+				legacyModes[gMode.get()] !== undefined
+					? configureAxes(true, true, true)
+					: configureAxes(angleXEnabled, angleYEnabled, angleZEnabled),
 		);
 
 		this.event.subscribe(RunService.PostSimulation, () => {
@@ -266,7 +310,10 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 		this.on(({ responsiveness, torque, gyroMode, enabled, angleXEnabled, angleYEnabled, angleZEnabled }) => {
 			// constraint parameters
 			al.Responsiveness = responsiveness;
-			al.Enabled = gyroMode !== "localAngle" && enabled && (angleXEnabled || angleYEnabled || angleZEnabled);
+			al.Enabled =
+				gyroMode !== "localAngle" &&
+				enabled &&
+				(legacyModes[gyroMode] !== undefined || angleXEnabled || angleYEnabled || angleZEnabled);
 			al.MaxTorque = torque;
 		});
 	}

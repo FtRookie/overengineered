@@ -2,6 +2,7 @@ import { Debris, Players, RunService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { t } from "engine/shared/t";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
+import { Kafka } from "server/kafka/Kafka";
 import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { blastConeOf } from "shared/BlastImpulse";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
@@ -73,6 +74,7 @@ const explodeType = t.strictInterface({
 	epicenter: t.vector3,
 	affected: t.array(t.strictInterface({ block: t.instance("Model"), distance: t.number })),
 	direction: t.vector3.orUndefined(),
+	live: t.strictInterface({ radius: t.number, pressure: t.number, flammable: t.boolean }),
 	at: t.number,
 });
 const explodeAtType = t.strictInterface({ position: t.vector3 });
@@ -285,7 +287,10 @@ export class UnreliableRemoteController extends HostedService {
 		// like, so this waits on telemetry showing real usage rather than an invented number.
 
 		// part-based blast (TNT): validated to belong to the firing player, then consumes its block
-		const explode = (player: Player | undefined, { part, epicenter, affected, direction, at }: ExplodeArgs) => {
+		const explode = (
+			player: Player | undefined,
+			{ part, epicenter, affected, direction, live, at }: ExplodeArgs,
+		) => {
 			if (!ServerBlockLogic.staticIsValidBlock(part, player, playModeController)) return;
 
 			// staticIsValidBlock proves ownership, not identity, so without this any owned block detonates
@@ -301,19 +306,30 @@ export class UnreliableRemoteController extends HostedService {
 			// in the workspace is not proof of being alive: a broken block's parts linger as debris
 			const brokenAt = blockDamageController.getBrokenAt(model);
 			if (brokenAt !== undefined && os.clock() - brokenAt > MAX_BROKEN_DETONATION_DELAY) {
-				print(`[blast] REFUSED: ${model.Name} broke ${string.format("%.1f", os.clock() - brokenAt)}s ago`);
+				const late = string.format("%.1f", os.clock() - brokenAt);
+				print(`[blast] REFUSED: ${model.Name} broke ${late}s ago`);
+				if (player) Kafka.reportSuspicion(player.UserId, "blast_after_break", `${late}s after it broke`);
 				return;
 			}
 
-			// read off the block, not the payload: the client names which block, never how big. addDefaults
-			// fills anything the save omitted from the block's own definition
+			// read off the block, not the payload: the client names which block, and how big only for an input wired
+			// to logic, whose config holds the wire instead of a value. addDefaults fills anything the save omitted
+			// from the block's own definition
 			const definition = block.logic?.definition.input;
 			if (!definition) return;
 			const config = BlockConfig.addDefaults(BlockManager.manager.config.get(model), definition);
-			const radius = config.radius?.config as number | undefined;
-			const pressure = config.pressure?.config as number | undefined;
-			const isFlammable = config.flammable?.config as boolean | undefined;
+			const valueOf = <T>(key: "radius" | "pressure" | "flammable", sent: T): T | undefined => {
+				const input = config[key];
+				if (!input) return undefined;
+
+				return input.type === "wire" ? sent : (input.config as T);
+			};
+			const radius = valueOf("radius", live.radius);
+			const pressure = valueOf("pressure", live.pressure);
+			const isFlammable = valueOf("flammable", live.flammable);
 			if (radius === undefined || pressure === undefined) return;
+			// NaN fails self-compare and slips past math.clamp
+			if (radius !== radius || pressure !== pressure) return;
 
 			const clampedRadius = math.clamp(radius, 0, TNT.maxRadius);
 
@@ -358,9 +374,11 @@ export class UnreliableRemoteController extends HostedService {
 			// characters, and the push on other clients
 			const selfOnly = off > drift;
 			if (selfOnly) {
-				print(
-					`[blast] UNTRUSTED epicenter: off ${string.format("%.2f", off)} over ${string.format("%.2f", drift)}, sender-only`,
-				);
+				const measured = `off ${string.format("%.2f", off)} over ${string.format("%.2f", drift)}`;
+				print(`[blast] UNTRUSTED epicenter: ${measured}, sender-only`);
+				const pingMs = string.format("%.0f", ping * 1000);
+				if (player)
+					Kafka.reportSuspicion(player.UserId, "blast_epicenter", `${measured} studs, ping ${pingMs}ms`);
 			}
 			model.SetAttribute(DETONATED, true);
 

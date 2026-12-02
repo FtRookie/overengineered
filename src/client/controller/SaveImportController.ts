@@ -1,3 +1,4 @@
+import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { InvalidBlocksPopup } from "client/gui/popup/InvalidBlocksPopup";
 import { LogControl } from "client/gui/static/LogControl";
@@ -111,6 +112,8 @@ export class SaveImportController extends HostedService {
 		const validate = this.slotRemotes.importSlotValidate.send({ payloadString });
 		if (!validate.success) {
 			LogControl.instance.addLine(`Import validation failed: ${validate.message}`, Colors.red);
+			// the log line alone goes unnoticed, and the import window gives no other sign that nothing happened
+			this.popupController.showPopup(new AlertPopup(validate.message));
 			return { success: false, message: validate.message };
 		}
 

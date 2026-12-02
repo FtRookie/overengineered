@@ -5,6 +5,7 @@ import { KeyedLock } from "engine/shared/fixes/Lock";
 import { AdminCommands } from "server/BanAdminExploiter";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { ZstdSave } from "server/database/ZstdSave";
+import { Kafka } from "server/kafka/Kafka";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { CustomRemotes } from "shared/Remotes";
@@ -661,7 +662,22 @@ export class SlotDatabase {
 	private writeExternal(userId: number, index: number, blocks: LatestSerializedBlocks): SlotWriteResult {
 		const encoded = encode(blocks);
 		const refused = this.checkStorage(userId, index, encoded);
-		if (refused !== undefined) return { ok: false, error: refused };
+		if (refused !== undefined) {
+			Kafka.publish("game.slot_op", {
+				userId,
+				slot: index,
+				op: "refused",
+				characters: encoded.characters,
+				bytes: encoded.stored,
+				error: refused,
+			});
+			return { ok: false, error: refused };
+		}
+
+		// each block id once per save: how many saved builds use it, whatever the number of copies
+		const ids = new Set<string>();
+		for (const block of blocks.blocks) ids.add(block.id);
+		for (const id of ids) Kafka.tally("savedBuildsUsing", id);
 
 		const ifUnchanged = this.expectedUpstream(userId, index);
 		const external = ExternalDatabase.SaveSlot(userId, {

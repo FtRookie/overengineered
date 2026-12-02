@@ -1,4 +1,5 @@
 import { Workspace } from "@rbxts/services";
+import { ClientTelemetry } from "client/ClientTelemetry";
 import { LoadingController } from "client/controller/LoadingController";
 import { MirrorVisualizer } from "client/controller/MirrorVisualizer";
 import { plotRaycastParams } from "client/CursorService";
@@ -263,7 +264,10 @@ export class BuildingMode extends PlayMode {
 		super();
 
 		this.openSavePopupAction.subscribe(() => popupController.showPopup(new SavePopup()));
-		this.openUpdateLogsAction.subscribe(() => popupController.showPopup(new UpdateLogsPopup()));
+		this.openUpdateLogsAction.subscribe(() => {
+			ClientTelemetry.featureUsed("update_log");
+			popupController.showPopup(new UpdateLogsPopup());
+		});
 
 		di = di.beginScope((di) => {
 			di.registerSingletonValue(this);

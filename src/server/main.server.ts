@@ -79,6 +79,7 @@ Players.PlayerAdded.Connect((plr) => {
 		game.CreatorId !== plr.UserId &&
 		game.PrivateServerOwnerId === 0
 	) {
+		Kafka.reportSystemKick(plr.UserId, `account ${plr.AccountAge} days old, under 10`);
 		plr.Kick("Your account is too young, due to security reasons you must wait 10 days before you can play.");
 	}
 });

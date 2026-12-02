@@ -3,8 +3,12 @@ import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockManager } from "shared/building/BlockManager";
+import { legacyWeldRegionsKey } from "shared/building/BlocksSerializer";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import type { BuildingPlot } from "shared/building/BuildingPlot";
+
+/** Folders under Placeable/Blocks holding plain geometric shapes; Block and Half Block sit in Blocks itself */
+const basicShapes: ReadonlySet<string> = new Set(["Balls", "Beams", "Cones", "Cylinders", "Trusses", "Wedges"]);
 
 /** {@link PlotWelder} that automatically subscribes to {@link BuildingPlot} block changing */
 @injectable
@@ -69,11 +73,50 @@ export class PlotWelder extends Component {
 		this.collidersParent.FindFirstChild(BlockManager.manager.uuid.get(block))?.Destroy();
 	}
 
-	private scaleWeldColliders(block: Model, originalModel: Model, scale: Vector3 | undefined) {
-		scale ??= Vector3.one;
+	/**
+	 * The faces of the block's ColBox around its pivot, when its regions keep their borders as it is scaled up: the
+	 * automatic face plates, and the hand-made regions of the basic shapes, which cover their faces the same way.
+	 * Other hand-made regions are left proportional: a patch there is often sized to one part of the block (a
+	 * wheel's hub), and grown to the face it would weld whatever touches the rest of it.
+	 */
+	static keptBorderFaces(block: Block): { readonly lo: Vector3; readonly hi: Vector3 } | undefined {
+		const automatic = block.weldRegions.GetAttribute("automatic") === true;
+		const [top, shape] = [block.category[0], block.category[1]];
+		const basicShape = top === "Blocks" && (shape === undefined || basicShapes.has(shape));
+		if (!automatic && !basicShape) return;
+
+		const colbox = block.model.PrimaryPart;
+		if (!colbox) return;
+
+		const center = block.model.GetPivot().ToObjectSpace(colbox.CFrame).Position;
+		const half = colbox.Size.div(2);
+		return { lo: center.sub(half), hi: center.add(half) };
+	}
+
+	/**
+	 * Where one edge of a region lands on a block scaled by `scale` along that axis: it keeps its distance to the
+	 * nearest of the block's faces `faceLo`/`faceHi`, so a plate on a face keeps its thickness, an inset patch its
+	 * border and a slab its overhang; only the face grows. Below scale 1 the distance shrinks with the block, where a
+	 * fixed border would not fit.
+	 */
+	static keptBorderEdge(at: number, faceLo: number, faceHi: number, scale: number): number {
+		const kept = math.min(scale, 1);
+		return math.abs(at - faceLo) <= math.abs(at - faceHi)
+			? faceLo * scale + (at - faceLo) * kept
+			: faceHi * scale + (at - faceHi) * kept;
+	}
+
+	/**
+	 * `colliders` is the block's copy of its regions; `placed` the block itself, whose saved data can ask for the
+	 * proportional regions it was built with (BlocksSerializer v40)
+	 */
+	private scaleWeldColliders(colliders: Model, originalModel: Model, placed: BlockModel, info: Block) {
+		const scale = BlockManager.manager.scale.get(placed) ?? Vector3.one;
 
 		const origModelCenter = originalModel.GetPivot();
-		const blockCenter = block.GetPivot();
+		const blockCenter = colliders.GetPivot();
+		const legacy = BlockManager.manager.customData.get(placed)?.[legacyWeldRegionsKey] === true;
+		const faces = legacy ? undefined : PlotWelder.keptBorderFaces(info);
 
 		const update = (instance: Instance, origInstance: Instance) => {
 			// assuming no duplicate instance names on a single layer
@@ -83,31 +126,76 @@ export class PlotWelder extends Component {
 				const child = instance.WaitForChild(name);
 
 				if (child.IsA("BasePart") && origChild.IsA("BasePart")) {
-					child.Size = origChild.Size.mul(origChild.CFrame.Rotation.Inverse().mul(scale).Abs());
-
 					const offset = origModelCenter.ToObjectSpace(origChild.CFrame);
-					child.Position = blockCenter.ToWorldSpace(new CFrame(offset.Position.mul(scale))).Position;
+					let size = origChild.Size.mul(origChild.CFrame.Rotation.Inverse().mul(scale).Abs());
+					let center = offset.Position.mul(scale);
+
+					if (faces) {
+						const sizes = [size.X, size.Y, size.Z];
+						const centers = [center.X, center.Y, center.Z];
+						const at = [offset.Position.X, offset.Position.Y, offset.Position.Z];
+						const lo = [faces.lo.X, faces.lo.Y, faces.lo.Z];
+						const hi = [faces.hi.X, faces.hi.Y, faces.hi.Z];
+						const scales = [scale.X, scale.Y, scale.Z];
+						const halves = [origChild.Size.X / 2, origChild.Size.Y / 2, origChild.Size.Z / 2];
+
+						// per local axis that points along one of the block's: a region tilted within its face (a wedge's
+						// slope, a cone's side) keeps its thickness too. A slanted axis grows only by the smallest stretch
+						// among the block axes it runs across: a rectangle cannot follow a face skewed by uneven scale, and
+						// anything more reaches outside the block (a 45° plate stretched 4x along one side pokes out 1.2
+						// studs) where it welds blocks that do not touch. The scale projected onto the region's axes, used
+						// above, also shrinks a 45° slant to nothing under a stretch across it
+						const axes = [
+							offset.Rotation.RightVector,
+							offset.Rotation.UpVector,
+							offset.Rotation.LookVector,
+						];
+						for (let j = 0; j < 3; j++) {
+							const direction = [axes[j].X, axes[j].Y, axes[j].Z];
+							const i = direction.findIndex((v) => math.abs(math.abs(v) - 1) < 1e-4);
+							if (i === -1) {
+								let stretch = math.huge;
+								for (let k = 0; k < 3; k++) {
+									if (math.abs(direction[k]) > 1e-4) stretch = math.min(stretch, scales[k]);
+								}
+								sizes[j] = halves[j] * 2 * stretch;
+								continue;
+							}
+
+							const low = PlotWelder.keptBorderEdge(at[i] - halves[j], lo[i], hi[i], scales[i]);
+							const high = PlotWelder.keptBorderEdge(at[i] + halves[j], lo[i], hi[i], scales[i]);
+							sizes[j] = high - low;
+							centers[i] = (low + high) / 2;
+						}
+
+						size = new Vector3(sizes[0], sizes[1], sizes[2]);
+						center = new Vector3(centers[0], centers[1], centers[2]);
+					}
+
+					child.Size = size;
+					child.Position = blockCenter.ToWorldSpace(new CFrame(center)).Position;
 				}
 
 				update(child, origChild);
 			}
 		};
 
-		update(block, originalModel);
+		update(colliders, originalModel);
 	}
 
 	weldOnPlot(block: BlockModel) {
 		const id = BlockManager.manager.id.get(block);
 		if (!id) return;
 
-		const originalCollider = this.blockList.blocks[id]?.weldRegions;
-		if (!originalCollider) return;
+		const info = this.blockList.blocks[id];
+		const originalCollider = info?.weldRegions;
+		if (!info || !originalCollider) return;
 
 		const collider = originalCollider.Clone();
 
 		collider.Name = BlockManager.manager.uuid.get(block);
 		collider.PivotTo(block.GetPivot());
-		this.scaleWeldColliders(collider, originalCollider, BlockManager.manager.scale.get(block));
+		this.scaleWeldColliders(collider, originalCollider, block, info);
 
 		collider.Parent = this.collidersParent;
 
@@ -180,11 +268,8 @@ export class PlotWelder extends Component {
 
 		this.unweldFromOtherBlocks(block);
 		child.PivotTo(newpivot);
-		this.scaleWeldColliders(
-			child,
-			this.blockList.blocks[BlockManager.manager.id.get(block)]!.weldRegions,
-			BlockManager.manager.scale.get(block),
-		);
+		const info = this.blockList.blocks[BlockManager.manager.id.get(block)]!;
+		this.scaleWeldColliders(child, info.weldRegions, block, info);
 
 		this.weld(child, block);
 	}

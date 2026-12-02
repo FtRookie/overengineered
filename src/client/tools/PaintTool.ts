@@ -7,12 +7,14 @@ import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BlockManager } from "shared/building/BlockManager";
 import type { ToggleControlDefinition } from "client/gui/controls/ToggleControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 
 namespace Scene {
 	@injectable
@@ -128,7 +130,7 @@ class Controller extends Component {
 
 @injectable
 export class PaintTool extends ToolBase {
-	readonly selectedMaterial = new ObservableValue<Enum.Material>(Enum.Material.Plastic);
+	readonly selectedMaterial = new ObservableValue<GameMaterialId>(GameMaterials.plastic);
 	readonly selectedColor = new ObservableValue<Color4>({ color: Color3.fromRGB(255, 255, 255), alpha: 1 });
 	readonly enableMaterial = new ObservableValue(true);
 	readonly enableColor = new ObservableValue(true);
@@ -156,7 +158,7 @@ export class PaintTool extends ToolBase {
 	}
 	paint(
 		blocks: readonly BlockModel[],
-		original?: ReadonlyMap<BlockModel, { readonly material: Enum.Material; readonly color: Color4 }>,
+		original?: ReadonlyMap<BlockModel, { readonly material: GameMaterialId; readonly color: Color4 }>,
 	) {
 		return this.clientBuilding.paintOperation.execute({
 			plot: this.targetPlot.get(),

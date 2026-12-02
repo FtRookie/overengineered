@@ -1,8 +1,9 @@
-import { Materials } from "engine/shared/data/Materials";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { Instances } from "engine/shared/fixes/Instances";
 import { BlockManager } from "shared/building/BlockManager";
 import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { ReadonlyPlot } from "shared/building/ReadonlyPlot";
@@ -99,41 +100,30 @@ export namespace SharedBuilding {
 	export function paint(
 		blocks: readonly BlockModel[],
 		color: Color4 | undefined,
-		material: Enum.Material | undefined,
+		material: GameMaterialId | undefined,
 		byBuild: boolean = false,
 	) {
 		// fix for blocks with parts that already have CustomPhysicalProperties set having different properties after placing vs after painting
 		byBuild = false;
 
+		const entry = material !== undefined ? GameMaterials.get(material) : undefined;
+		const glass = entry?.engine === Enum.Material.Glass;
+
 		for (const block of blocks) {
-			if (material) {
+			if (material && entry) {
 				BlockManager.manager.material.set(block, material);
-				PartUtils.switchDescendantsMaterial(block, material);
+				PartUtils.switchDescendantsMaterial(block, entry.engine);
 
 				// Make glass material transparent
-				if (material === Enum.Material.Glass) {
+				if (glass) {
 					PartUtils.switchDescendantsTransparency(block, 0.3);
 				} else if (!byBuild) {
 					PartUtils.switchDescendantsTransparency(block, 0);
 				}
 
-				// Custom physical properties
-				const customPhysProp = Materials.Properties[material.Name] ?? Materials.Properties.Default;
-
+				const physics = GameMaterials.physicalProperties(entry);
 				PartUtils.applyToAllDescendantsOfType("BasePart", block, (part) => {
-					if (!byBuild || !part.CustomPhysicalProperties) {
-						const currentPhysProp = !byBuild
-							? new PhysicalProperties(material!)
-							: part.CurrentPhysicalProperties;
-
-						part.CustomPhysicalProperties = new PhysicalProperties(
-							customPhysProp.Density ?? currentPhysProp.Density,
-							customPhysProp.Friction ?? currentPhysProp.Friction,
-							customPhysProp.Elasticity ?? currentPhysProp.Elasticity,
-							customPhysProp.FrictionWeight ?? currentPhysProp.FrictionWeight,
-							customPhysProp.ElasticityWeight ?? currentPhysProp.ElasticityWeight,
-						);
-					}
+					part.CustomPhysicalProperties = physics;
 				});
 			}
 
@@ -141,7 +131,7 @@ export namespace SharedBuilding {
 				BlockManager.manager.color.set(block, color);
 				PartUtils.switchDescendantsColor(block, color.color);
 
-				if (material === Enum.Material.Glass && color.alpha >= 0.99) {
+				if (glass && color.alpha >= 0.99) {
 					PartUtils.switchDescendantsTransparency(block, 0.3);
 				} else if (!byBuild) {
 					PartUtils.switchDescendantsTransparency(block, 1 - color.alpha);

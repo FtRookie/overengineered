@@ -122,10 +122,11 @@ abstract class TNTLogicBase<TDef extends typeof definition, TBlock extends Block
 
 		const mainPart = mainPartOf(this.instance);
 
-		// radius and pressure are read here only to size the local push; the server reads its own copy off the
-		// block, so what this client believes them to be cannot widen the blast
+		// read here to size the local push, and sent for the server to use only where they are wired to logic;
+		// a typed value the server reads off the block, so what this client believes it to be cannot widen the blast
 		const radius = this.initializeInputCache("radius");
 		const pressure = this.initializeInputCache("pressure");
+		const flammable = this.initializeInputCache("flammable");
 		const impact = this.initializeInputCache("impact");
 
 		// Reentrancy guard — Touched, Explode input, and `blockBroken` (self-destruct or
@@ -151,13 +152,18 @@ abstract class TNTLogicBase<TDef extends typeof definition, TBlock extends Block
 			// only the detonator's own character is shoved; other characters just take the blast damage
 			if (RunService.IsClient()) BlastImpulse.applyToCharacter(epicenter, blastRadius, blastPressure, cone);
 
-			// Size and flammability are not sent — the server reads them off the block's saved config, so a
-			// forged payload cannot ask for a bigger blast than the block is built for.
+			// the server reads size and flammability off the block's saved config, so a forged payload cannot ask
+			// for a bigger blast than the block is built for; `live` counts only for an input wired to logic
 			RemoteEvents.Explode.send({
 				part: mainPart,
 				epicenter,
 				affected,
 				direction: cone?.direction,
+				live: {
+					radius: blastRadius,
+					pressure: blastPressure,
+					flammable: (flammable.tryGet() as boolean | undefined) === true,
+				},
 				at: Workspace.GetServerTimeNow(),
 			});
 			this.disable();

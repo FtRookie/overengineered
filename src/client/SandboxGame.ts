@@ -1,6 +1,7 @@
 import { Players, Workspace } from "@rbxts/services";
 import { AtmosphereService } from "client/AtmosphereService";
 import { ClientEffectCreator } from "client/ClientEffectCreator";
+import { ClientTelemetry } from "client/ClientTelemetry";
 import { AchievementController } from "client/controller/AchievementController";
 import { AnnouncementController } from "client/controller/AnnouncementController";
 import { BeaconController } from "client/controller/BeaconController";
@@ -26,6 +27,7 @@ import { MusicController } from "client/controller/sound/MusicController";
 import { SoundMixer } from "client/controller/sound/SoundMixer";
 import { SpacialAudio } from "client/controller/sound/SpacialAudio";
 import { SoundController } from "client/controller/SoundController";
+import { SurveyController } from "client/controller/SurveyController";
 import { TouchButtonController } from "client/controller/TouchButtonController";
 import { UpdatePopupController } from "client/controller/UpdatePopupController";
 import { CursorService } from "client/CursorService";
@@ -41,6 +43,7 @@ import { PopupController } from "client/gui/PopupController";
 import { RainbowGuiController } from "client/gui/RainbowGuiController";
 import { LogControl } from "client/gui/static/LogControl";
 import { WindowPositionController } from "client/gui/WindowPositions";
+import { MaterialLookRenderer } from "client/MaterialLookRenderer";
 import { PlayModeController } from "client/modes/PlayModeController";
 import { PlayerDataStorage } from "client/PlayerDataStorage";
 import { AsteroidFieldController } from "client/space/AsteroidFieldController";
@@ -162,6 +165,9 @@ export namespace SandboxGame {
 			.registerService(SoundMixer) //
 			.autoInit();
 		builder.services.registerService(ObstaclesController);
+		builder.services
+			.registerService(MaterialLookRenderer) //
+			.autoInit();
 		ShowAdminGui.initializeIfAdminOrStudio(builder);
 
 		builder.services.registerService(DayCycleController);
@@ -180,6 +186,7 @@ export namespace SandboxGame {
 		builder.services.registerService(CursorService);
 		builder.services.registerService(BlockConnectionPulseController);
 		builder.services.registerService(FpsCounterController);
+		builder.services.registerService(ClientTelemetry);
 		builder.services.registerService(RainbowGuiController);
 		builder.services.registerService(BlurController);
 		builder.services.registerService(AtmosphereService);
@@ -189,6 +196,7 @@ export namespace SandboxGame {
 			.onInit((c) => c.enable());
 
 		builder.services.registerService(UpdatePopupController);
+		builder.services.registerService(SurveyController);
 		builder.services.registerService(HelpController);
 		ChatController.initializeAdminPrefix();
 		ChatController.initializeRejoinCommand();

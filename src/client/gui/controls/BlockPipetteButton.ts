@@ -3,6 +3,7 @@ import { castCursor } from "client/CursorService";
 import { HoveredPartHighlighter } from "client/tools/highlighters/HoveredPartHighlighter";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Interface } from "engine/client/gui/Interface";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { Element } from "engine/shared/Element";
 import { EventHandler } from "engine/shared/event/EventHandler";
 import { SlimFilter } from "engine/shared/event/SlimFilter";
@@ -12,6 +13,7 @@ import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { Colors } from "shared/Colors";
 import type { ButtonDefinition } from "engine/client/gui/Button";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 
 export class BlockPipetteButton extends ButtonControl {
 	readonly onStart = new SlimSignal();
@@ -86,12 +88,12 @@ export class BlockPipetteButton extends ButtonControl {
 		});
 	}
 
-	static forMaterial(gui: ButtonDefinition, clicked: (material: Enum.Material) => void) {
+	static forMaterial(gui: ButtonDefinition, clicked: (material: GameMaterialId) => void) {
 		const pipette = new BlockPipetteButton(gui);
 
-		const getMaterial = (part: BasePart | BlockModel) => {
+		const getMaterial = (part: BasePart | BlockModel): GameMaterialId => {
 			if (part.IsA("BasePart")) {
-				return part.Material;
+				return GameMaterials.of(part.Material);
 			}
 
 			return BlockManager.manager.material.get(part);

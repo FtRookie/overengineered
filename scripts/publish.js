@@ -1,9 +1,11 @@
 /* eslint-disable no-undef */
-// Uploads place.rbxl to Roblox. `npm run publish` runs the asset checks first; the guards below cover the
-// things those checks cannot see — a missing key, a missing place file, and a place file older than the
-// code it is supposed to contain, which is the quiet way to ship a build from last week.
+// Uploads place.rbxl to Roblox. Cheapest refusal first, so the usual mistake surfaces in a second, not after the
+// slow checks: the guards below (a mistyped option, a missing key or place file, and a place file older than the
+// code it should contain, which is what forgetting to save in Studio looks like), then placecheck (~1s), then
+// `npm run check` (~10s), then the upload.
 
 require("dotenv").config();
+const { spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const chalk = require("chalk");
@@ -15,6 +17,13 @@ const refuse = (message) => {
 	console.error(chalk.red(`publish: ${message}`));
 	process.exit(1);
 };
+
+// `npm run publish -- --no-announce --no-restart`: carried in the game.publish event the bot acts on
+const flags = { "--no-announce": "announce", "--no-restart": "restart" };
+const unknown = process.argv.slice(2).filter((arg) => !(arg in flags));
+if (unknown.length > 0) refuse(`unknown option ${unknown.join(" ")}; known: ${Object.keys(flags).join(" ")}`);
+const announce = !process.argv.includes("--no-announce");
+const restart = !process.argv.includes("--no-restart");
 
 if (!process.env.PUBLISH_KEY) {
 	refuse("PUBLISH_KEY is not set in .env — nothing to authenticate with.");
@@ -42,9 +51,19 @@ if (fs.existsSync(outPath)) {
 		const age = Math.round((outMtime - placeMtime) / 1000);
 		refuse(
 			`place.rbxl is ${age}s older than the compiled output in out/, so it does not contain the ` +
-				"current code. Run `npm run build && lune run assemble` first.",
+				"current code. Save the place in Studio with Rojo connected, or run `lune run assemble`.",
 		);
 	}
+}
+
+for (const [label, command] of [
+	["placecheck", "lune run tests/placecheck"],
+	["check", "npm run check"],
+]) {
+	console.log(chalk.gray(`publish: ${label}...`));
+	// shell, so npm resolves to npm.cmd on Windows
+	const result = spawnSync(command, { stdio: "inherit", shell: true });
+	if (result.status !== 0) refuse(`${label} failed, nothing was uploaded.`);
 }
 
 const PLACE_ID = 86822363308738;
@@ -52,9 +71,9 @@ const KAFKA_URL = process.env.KAFKA_BASEURL || "https://www.ftrookie.com/kafka";
 
 // After the upload, so a failure here is a warning: the place is already live and re-publishing changes nothing
 const reportToKafka = async (version) => {
-	if (!process.env.KAFKA_PUBLISH_TOKEN) return;
-
 	try {
+		if (!process.env.KAFKA_PUBLISH_TOKEN) throw "KAFKA_PUBLISH_TOKEN is not set in .env";
+
 		const response = await fetch(`${KAFKA_URL}/messages`, {
 			method: "POST",
 			headers: {
@@ -67,18 +86,30 @@ const reportToKafka = async (version) => {
 						eventId: crypto.randomUUID(),
 						topic: "game.publish",
 						at: Date.now(),
-						data: { version, placeId: PLACE_ID },
+						data: { version, placeId: PLACE_ID, announce, restart },
 					},
 				],
 			}),
+			signal: AbortSignal.timeout(15_000),
 		});
 		const body = await response.json().catch(() => ({}));
 		if (!response.ok || body.rejected?.length) {
 			throw `${response.status} ${body.error ?? body.rejected?.[0]?.error ?? ""}`;
 		}
-		console.log(`Reported version ${version} to game.publish`);
+		console.log(
+			`Reported version ${version} to game.publish: ${announce ? "announce" : "no announcement"}, ` +
+				`${restart ? "restart outdated servers" : "no restart"}`,
+		);
 	} catch (e) {
 		console.warn(chalk.yellow(`publish: could not report the version to Kafka: ${e}`));
+		// the bot still sees the publish by polling Roblox, but without this event it cannot know the flags
+		console.warn(
+			chalk.yellow(
+				"publish: the bot will pick this publish up within about 90s by polling Roblox, and will announce it " +
+					"and restart outdated servers" +
+					(announce && restart ? "." : ", whatever --no-announce / --no-restart asked for."),
+			),
+		);
 	}
 };
 

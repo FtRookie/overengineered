@@ -1,5 +1,6 @@
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
+import type { KafkaController } from "server/kafka/KafkaController";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { TracerBlockLogic } from "shared/blocks/blocks/TracerBlock";
 import type { SharedPlots } from "shared/building/SharedPlots";
@@ -11,13 +12,16 @@ export class TracerServerLogic extends ServerBlockLogic<TracerBlockLogic> {
 		@inject playModeController: PlayModeController,
 		@inject database: PlayerDatabase,
 		@inject plots: SharedPlots,
+		@inject kafka: KafkaController,
 	) {
 		super(logic, playModeController);
 
 		const events = logic.events;
-		// todo: once there is telemetry, log the asset id here — the id is player-typed and reaches every
-		// client that receives the broadcast, and nothing currently records what was sent
-		// $log(`[tracer] sent rbxassetid://${arg.texture}`)
+		// ahead of the visibility checks, so an image is recorded whoever it ends up reaching
+		events.update.addServerMiddleware((invoker, arg) => {
+			if (invoker) kafka.reportBlockContent(invoker, "tracerblock", "image", arg.texture);
+			return { success: true, value: arg };
+		});
 		events.update.addServerMiddleware((invoker, arg) => {
 			if (!invoker) return { success: true, value: arg };
 

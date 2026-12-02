@@ -1,3 +1,4 @@
+import { ClientTelemetry } from "client/ClientTelemetry";
 import { SettingsPopup } from "client/gui/popup/SettingsPopup";
 import { Scene } from "client/gui/Scene";
 import { Action } from "engine/client/Action";
@@ -24,7 +25,12 @@ export class MainScene extends Scene {
 			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 		helpButton.instance.LayoutOrder = 1;
 
-		this.openSettingsAction = this.parent(new Action(() => popupController.showPopup(new SettingsPopup())));
+		this.openSettingsAction = this.parent(
+			new Action(() => {
+				ClientTelemetry.featureUsed("settings");
+				popupController.showPopup(new SettingsPopup());
+			}),
+		);
 		this.parent(mainScreen.top.main.addButton("Settings", { iconId: 18626485941 })) //
 			.subscribeToAction(this.openSettingsAction)
 			.subscribeVisibilityFrom({ main_enabled: this.enabledState });

@@ -1,7 +1,9 @@
 import { Debris, ReplicatedStorage, Workspace } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { BlockManager } from "shared/building/BlockManager";
 import { EffectBase } from "shared/effects/EffectBase";
 import { Sound } from "shared/Sound";
+import type { MaterialSound } from "engine/shared/data/Materials";
 import type { EffectCreator } from "shared/effects/EffectBase";
 
 ReplicatedStorage.WaitForChild("Assets");
@@ -12,7 +14,7 @@ type Args = {
 };
 @injectable
 export class ImpactSoundEffect extends EffectBase<Args> {
-	private readonly materialSounds: { readonly [key: string]: Instance[] } = {
+	private readonly materialSounds: { readonly [k in MaterialSound]: Instance[] } = {
 		Default: ReplicatedStorage.Assets.Sounds.Impact.Materials.Metal.GetChildren(),
 
 		Metal: ReplicatedStorage.Assets.Sounds.Impact.Materials.Metal.GetChildren(),
@@ -31,7 +33,7 @@ export class ImpactSoundEffect extends EffectBase<Args> {
 		for (const part of blocks) {
 			if (!part.IsDescendantOf(Workspace)) continue;
 
-			const soundsFolder = this.materialSounds[part.Material.Name] ?? this.materialSounds["Default"];
+			const soundsFolder = this.materialSounds[GameMaterials.get(GameMaterials.of(part.Material)).sound];
 			const soundIndex = index ?? math.random(0, soundsFolder.size() - 1);
 			const sound = Sound.cloneRouted(soundsFolder[soundIndex] as Sound);
 

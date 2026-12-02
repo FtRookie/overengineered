@@ -464,6 +464,7 @@ Typed remote events and functions named by direction (`C2S`, `S2C`, `C2C`, `A2S`
 
 - `type CreatableRemoteEvents`
 - `type CreatableRemoteFunctions`
+- `const RemoteTraffic.received: ArgsSignal<[player: Player, remote: string, arg: unknown]>`
 - `class BidirectionalRemoteEvent<TArg = undefined>`
 - `readonly BidirectionalRemoteEvent#s2c: S2CRemoteEvent<TArg>`
 - `readonly BidirectionalRemoteEvent#c2s: C2SRemoteEvent<TArg>`

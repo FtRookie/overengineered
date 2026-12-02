@@ -23,8 +23,11 @@ export namespace ChatController {
 			if (message.TextSource) {
 				const player = Players.GetPlayerByUserId(message.TextSource.UserId);
 				if (!player) return;
-				props.Text = PlayerTitles.isChatBold(player) ? `<b>${message.Text}</b>` : message.Text;
 				props.PrefixText = PlayerTitles.getPrefixFor(player) + message.PrefixText;
+				// platform-integrated chat hides the text from code as "": setting it then would blank the message
+				if (message.Text === "") return props;
+
+				props.Text = PlayerTitles.isChatBold(player) ? `<b>${message.Text}</b>` : message.Text;
 
 				props.Text = props.Text.gsub("plane crazy", `<font transparency="0.6">plain lazy</font>`)[0];
 				props.Text = props.Text.gsub("mechanica ", `<font color="rgb(255,255,0)">mechanica 👑 </font>`)[0];

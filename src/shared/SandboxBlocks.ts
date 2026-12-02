@@ -22,6 +22,7 @@ import { DynamometerBlock } from "shared/blocks/blocks/DynamometerBlock";
 import { ExtinguisherBombBlock } from "shared/blocks/blocks/ExtinguisherBombBlock";
 import { FallbackBlock } from "shared/blocks/blocks/FallbackBlock";
 import { FireSensorBlock } from "shared/blocks/blocks/FireSensorBlock";
+import { FlightControllerBlock } from "shared/blocks/blocks/FlightControllerBlocks";
 import { FunctionBlock } from "shared/blocks/blocks/FunctionBlock";
 import { GPSSensorBlock } from "shared/blocks/blocks/GPSSensorBlock";
 import { GraviEngineBlocks } from "shared/blocks/blocks/GraviEngineBlocks";
@@ -79,6 +80,7 @@ import { PIDControllerBlock } from "shared/blocks/blocks/PIDControllerBlock";
 import { PingSensor } from "shared/blocks/blocks/PingSensor";
 import { PistonBlock } from "shared/blocks/blocks/PistonBlock";
 import { PointToScreenSpaceBlock } from "shared/blocks/blocks/PointToScreenSpaceBlock";
+import { PwmBlock } from "shared/blocks/blocks/PwmBlock";
 import { QueueMemoryBlock } from "shared/blocks/blocks/QueueMemoryBlock";
 import { RadarBlocks } from "shared/blocks/blocks/RadarSectionBlock";
 import { RadarWarningReceiver } from "shared/blocks/blocks/RadarWarningReceiver";
@@ -220,6 +222,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		FallbackBlock,
 		SingleImpulseBlock,
 		ImpulseGeneratorBlock,
+		PwmBlock,
 		ImpulseExtenderBlock,
 		CounterBlock,
 		TpsCounterBlock,
@@ -249,6 +252,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		...ButtonBlocks,
 		LinearEasingBlock,
 		ControllerBlock,
+		FlightControllerBlock,
 		AngleSensorBlock,
 		GPSSensorBlock,
 		FireSensorBlock,

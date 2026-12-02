@@ -332,3 +332,147 @@ export namespace Materials {
 		},
 	} as const;
 }
+
+export type MaterialThermal = NonNullable<MaterialEntry["thermalProperties"]>;
+export type MaterialSound = "Metal" | "Glass" | "Wood" | "WoodPlanks" | "Default";
+
+/** A block material's identity, in saves, attributes and remotes: `Enum.Material.Value` for a built-in material */
+export type GameMaterialId = number & { readonly ___nominal: "GameMaterialId" };
+
+/** Everything a block's material decides in gameplay */
+export type GameMaterial = {
+	readonly id: GameMaterialId;
+	readonly displayName: string;
+	/** Picker thumbnail, an `rbxassetid://` url or "" */
+	readonly texture: string;
+	/** What `BasePart.Material` is set to */
+	readonly engine: Enum.Material;
+	/** A tiled image drawn over the engine material on every face, by `MaterialLookRenderer` on each client */
+	readonly look?: {
+		readonly color: string;
+		readonly studsPerTile: number;
+	};
+	readonly physics: {
+		readonly density: number;
+		readonly friction: number;
+		readonly elasticity: number;
+		readonly frictionWeight: number;
+		readonly elasticityWeight: number;
+	};
+	/** Multiplies block health */
+	readonly strength: number;
+	/** As authored, without the defaults filled in: its readers fall back differently */
+	readonly thermal: MaterialThermal | undefined;
+	readonly sound: MaterialSound;
+};
+
+export namespace GameMaterials {
+	const sounds: { readonly [k in Enum.Material["Name"]]?: MaterialSound } = {
+		Metal: "Metal",
+		Glass: "Glass",
+		Wood: "Wood",
+		WoodPlanks: "WoodPlanks",
+	};
+
+	export const plastic = Enum.Material.Plastic.Value as GameMaterialId;
+
+	export function of(material: Enum.Material): GameMaterialId {
+		return material.Value as GameMaterialId;
+	}
+
+	/**
+	 * The game's own materials, numbered from 100001: Roblox's 45 materials use values up to 2311 (read 2026-12-02).
+	 * An id is save data, never renumbered or removed
+	 */
+	const custom: readonly GameMaterial[] = [
+		{
+			id: 100001 as GameMaterialId,
+			displayName: "Carbon Fiber",
+			texture: "rbxassetid://75006028148736",
+			engine: Enum.Material.SmoothPlastic,
+			// placeholder weave
+			look: {
+				color: "rbxassetid://75006028148736",
+				studsPerTile: 4,
+			},
+			// density is real CFRP in g/cm³, Roblox's unit; friction and bounce are Plastic's, the surface being epoxy
+			physics: { density: 1.6, friction: 0.3, elasticity: 0.5, frictionWeight: 1, elasticityWeight: 1 },
+			// health is density × (1 − elasticity) × strength: 1.6 × 0.5 × 9.6 ≈ 7.7, 1.3× Metal's 7.85 × 0.75
+			strength: 9.6,
+			thermal: {
+				heatGlow: false,
+				neonGlow: false,
+				conductivity: 0.04,
+				ignitionChance: 1 / 20000,
+				thermalResilience: 0.7,
+			},
+			sound: "Default",
+		},
+	];
+
+	// a plain id set, so the serializer can check ids where PhysicalProperties is unavailable
+	const ids: ReadonlySet<number> = new Set([
+		...Enum.Material.GetEnumItems().map((m) => m.Value),
+		...custom.map((m) => m.id),
+	]);
+	export function isKnown(id: unknown): id is GameMaterialId {
+		return typeIs(id, "number") && ids.has(id);
+	}
+
+	/** Roblox's materials a player can build or paint with, in `Enum.Material` order */
+	export const builtInPickable: readonly GameMaterialId[] = Enum.Material.GetEnumItems()
+		.except([Enum.Material.Water, Enum.Material.Air])
+		.map(of);
+	/** Every material a player can build or paint with: the built-in ones, then the game's own */
+	export const pickable: readonly GameMaterialId[] = [...builtInPickable, ...custom.map((m) => m.id)];
+
+	const builtIn = (material: Enum.Material): GameMaterial => {
+		const own = Materials.Properties[material.Name];
+		const engine = new PhysicalProperties(material);
+
+		return {
+			id: of(material),
+			displayName: Materials.getMaterialDisplayName(material),
+			texture: Materials.getMaterialTextureAssetId(material),
+			engine: material,
+			physics: {
+				density: own?.Density ?? engine.Density,
+				friction: own?.Friction ?? engine.Friction,
+				elasticity: own?.Elasticity ?? engine.Elasticity,
+				frictionWeight: own?.FrictionWeight ?? engine.FrictionWeight,
+				elasticityWeight: own?.ElasticityWeight ?? engine.ElasticityWeight,
+			},
+			strength: 1,
+			thermal: own?.thermalProperties,
+			sound: sounds[material.Name] ?? "Default",
+		};
+	};
+
+	// built on first use: PhysicalProperties does not exist where the module is loaded headlessly
+	let byId: ReadonlyMap<number, GameMaterial> | undefined;
+	function all(): ReadonlyMap<number, GameMaterial> {
+		if (byId) return byId;
+
+		const map = new Map<number, GameMaterial>();
+		for (const material of Enum.Material.GetEnumItems()) {
+			map.set(material.Value, builtIn(material));
+		}
+		for (const material of custom) {
+			map.set(material.id, material);
+		}
+
+		return (byId = map);
+	}
+
+	/** An unknown id is Plastic, what a block with no material has always loaded as */
+	export function get(id: GameMaterialId): GameMaterial {
+		const map = all();
+		return map.get(id) ?? map.get(plastic)!;
+	}
+
+	/** The material's physics as a part property, the five values `SharedBuilding.paint` has always set */
+	export function physicalProperties(material: GameMaterial): PhysicalProperties {
+		const p = material.physics;
+		return new PhysicalProperties(p.density, p.friction, p.elasticity, p.frictionWeight, p.elasticityWeight);
+	}
+}

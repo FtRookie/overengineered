@@ -81,6 +81,21 @@ attribute (without one, the first non-ColBox part). Use patches, not whole faces
   along their shared edge.
 - A block with no folder gets automatic regions from `weldRegionsSource`.
 
+**Scaling weld regions** (`PlotWelder.scaleWeldColliders`). For automatic regions (`BlockWeldInitializer` marks their
+model `automatic`) and the basic shapes (Block, Half Block, and `Blocks/` Balls, Beams, Cones, Cylinders, Trusses,
+Wedges), scaling up keeps each region's edges at their distance from the nearest face of the ColBox
+(`keptBorderEdge`): a face plate keeps its thickness, an inset patch its border, a slab its overhang, and only the face
+grows. It works per region axis that points along a block axis, so a plate tilted within its face (a wedge's slope)
+keeps its thickness; a slanted axis grows only by the smallest stretch among the block axes it crosses, because a
+rectangle cannot follow a face skewed by uneven scale and any more reaches outside the block. Below scale 1 everything
+shrinks with the block. Every other hand-made region scales proportionally: such a patch is often sized to one part
+(a wheel's hub) and, grown to the face, would weld whatever touches the rest of it.
+
+Saves from before v40 keep their welds: the upgrader marks every block whose scale is not 1,1,1 with
+`customData.legacyWeldRegions`, and `PlotWelder` scales a marked block's regions proportionally, as before. Measured on
+119 real slots (45,551 blocks, 114,257 welds): without the marker the new regions add 755 welds and drop 675; with it,
+none.
+
 **Tags** (`TagUtils.allTags`), set per part with `CollectionService`, never on the model:
 
 | Tag | Effect |

@@ -1,3 +1,4 @@
+import { GameMaterials } from "engine/shared/data/Materials";
 import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockWireManager } from "shared/blockLogic/BlockWireManager";
@@ -6,6 +7,7 @@ import { BlockManager } from "shared/building/BlockManager";
 import { Config } from "shared/config/Config";
 import { Serializer } from "shared/Serializer";
 import { VectorUtils } from "shared/utils/VectorUtils";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { BlockConfigPart, PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { BlockConfigRegistry } from "shared/building/BlockConfigRegistrySave";
@@ -44,7 +46,7 @@ interface SerializedBlockBase {
 }
 interface SerializedBlockV0 extends SerializedBlockBase {
 	readonly location: CFrame;
-	readonly material?: Enum.Material | undefined;
+	readonly material?: GameMaterialId | undefined;
 	readonly color?: Color3 | undefined;
 	readonly config?: V1.PlacedBlockConfig | undefined;
 }
@@ -74,13 +76,12 @@ export type LatestSerializedBlocks = SerializedBlocks<LatestSerializedBlock>;
 
 export namespace Filter {
 	const white = Color3.fromRGB(255, 255, 255);
-	const plastic = Enum.Material.Plastic;
 
 	export function deleteDefaultValues(block: Writable<ReplaceWith<LatestSerializedBlock, { config?: {} }>>) {
 		if (block.color?.color === white && block.color.alpha === 1) {
 			delete block.color;
 		}
-		if (block.material === plastic) {
+		if (block.material === GameMaterials.plastic) {
 			delete block.material;
 		}
 		if (block.config && Objects.size(block.config) === 0) {
@@ -1839,10 +1840,66 @@ const v39: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeo
 	},
 };
 
+/** customData key: the block's weld regions scale as they did before v40 (PlotWelder) */
+export const legacyWeldRegionsKey = "legacyWeldRegions";
+
+// gyroscope follow modes whose turned-off axes were aligned (Follow Angle) or held at 0 (Camera, Cursor) before they
+// were left free; Velocity Angle did not change
+const legacyGyroModes: { readonly [k in string]?: string } = {
+	followAngle: "followAngleLegacy",
+	followCamera: "followCameraLegacy",
+	followCursor: "followCursorLegacy",
+};
+const gyroAxisKeys = ["angleXEnabled", "angleYEnabled", "angleZEnabled"] as const;
+
+// v40 keeps two behaviours saved builds were made with:
+// - The borders of automatic and basic-shape weld regions now stay put when a block is scaled up, which changes which
+//   blocks touch. Scaled blocks already saved keep the regions, and so the welds, they were built with; at scale 1
+//   both give the same regions, so those are left alone.
+// - Gyroscopes now leave an axis with Update Angle off free. One saved with any switch off, or wired (it can turn off
+//   mid-ride), moves to the legacy version of its mode; with every switch on both behave the same.
+const v40: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeof v39> = {
+	version: 40,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV7>): SerializedBlocks<SerializedBlockV7> {
+		const keepWeldRegions = (block: SerializedBlockV7): SerializedBlockV7 => {
+			const scale = block.scale;
+			if (!scale || (scale.X === 1 && scale.Y === 1 && scale.Z === 1)) return block;
+
+			return { ...block, customData: { ...(block.customData ?? {}), [legacyWeldRegionsKey]: true } };
+		};
+		const keepGyroAxes = (block: SerializedBlockV7): SerializedBlockV7 => {
+			if (block.id !== "gyroscope") return block;
+
+			const config = block.config ?? {};
+			// a missing switch is its default, on
+			const allOn = gyroAxisKeys.every((k) => {
+				const value = config[k];
+				return value === undefined || (value.type === "bool" && value.config === true);
+			});
+			if (allOn) return block;
+
+			// a missing mode is its default, Follow Camera
+			const legacyMode = legacyGyroModes[(config.gyroMode?.config as string | undefined) ?? "followCamera"];
+			if (legacyMode === undefined) return block;
+
+			return {
+				...block,
+				config: { ...config, gyroMode: { type: "enum", config: legacyMode } as PlacedBlockConfig[string] },
+			};
+		};
+
+		return {
+			version: this.version,
+			blocks: prev.blocks.map((block) => keepGyroAxes(keepWeldRegions(block))),
+		};
+	},
+};
+
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
-	...([v38, v39] as const),
+	...([v38, v39, v40] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 
@@ -1888,7 +1945,7 @@ export namespace BlocksSerializer {
 
 				loc: Serializer.CFrameSerializer.serialize(block.location),
 				col: block.color && Serializer.Color4Serializer.serialize(block.color),
-				mat: block.material && Serializer.EnumMaterialSerializer.serialize(block.material),
+				mat: block.material && Serializer.MaterialSerializer.serialize(block.material),
 				scl: block.scale && JSON.serialize(block.scale),
 				wld: block.welds && JSON.serialize(block.welds),
 				cld: block.collidable,
@@ -1932,7 +1989,7 @@ export namespace BlocksSerializer {
 
 				location: Serializer.CFrameSerializer.deserialize(block.loc),
 				color: block.col ? Serializer.Color4Serializer.deserialize(block.col) : undefined,
-				material: block.mat ? Serializer.EnumMaterialSerializer.deserialize(block.mat) : undefined,
+				material: block.mat ? Serializer.MaterialSerializer.deserialize(block.mat) : undefined,
 				scale: block.scl ? JSON.deserialize(block.scl) : undefined,
 				welds: block.wld ? JSON.deserialize(block.wld) : undefined,
 				collidable: block.cld,
@@ -1978,7 +2035,7 @@ export namespace BlocksSerializer {
 			location: buildingCenter.ToWorldSpace(blockData.location),
 
 			color: blockData.color ?? { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
-			material: blockData.material ?? Enum.Material.Plastic,
+			material: blockData.material ?? GameMaterials.plastic,
 			config: blockData.config,
 			customData: blockData.customData,
 			uuid: blockData.uuid,

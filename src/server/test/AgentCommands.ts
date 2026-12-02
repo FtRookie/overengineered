@@ -1,10 +1,16 @@
-import { Players, ServerStorage } from "@rbxts/services";
+import { Players, ServerStorage, Stats, Workspace } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
+import { RemoteTraffic } from "engine/shared/event/PERemoteEvent";
+import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
+import { BlockManager } from "shared/building/BlockManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
+import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
+import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { SharedPlots } from "shared/building/SharedPlots";
 
 /**
@@ -19,6 +25,7 @@ export class AgentCommands extends HostedService {
 		@inject playModes: PlayModeController,
 		@inject players: PlayerDatabase,
 		@inject controllers: ServerPlayersController,
+		@inject damage: ServerBlockDamageController,
 	) {
 		super();
 
@@ -31,6 +38,72 @@ export class AgentCommands extends HostedService {
 
 			return player;
 		};
+
+		// what clients send and how the server keeps up, to choose thresholds before any of it is reported
+		const window = new Map<Player, Map<string, number>>();
+		const peakCalls = new Map<string, number>();
+		const peakLists = new Map<string, { readonly size: number; readonly sameId: number }>();
+		const ranges = new Map<string, { min: number; max: number; sum: number; samples: number }>();
+		const sample = (name: string, value: number) => {
+			const range = ranges.get(name);
+			if (!range) {
+				ranges.set(name, { min: value, max: value, sum: value, samples: 1 });
+				return;
+			}
+
+			range.min = math.min(range.min, value);
+			range.max = math.max(range.max, value);
+			range.sum += value;
+			range.samples++;
+		};
+		this.event.subscribe(RemoteTraffic.received, (player, remote, arg) => {
+			let calls = window.get(player);
+			if (!calls) window.set(player, (calls = new Map()));
+			const count = (calls.get(remote) ?? 0) + 1;
+			calls.set(remote, count);
+			peakCalls.set(remote, math.max(count, peakCalls.get(remote) ?? 0));
+
+			if (!typeIs(arg, "table")) return;
+			for (const [field, value] of pairs(arg)) {
+				if (!typeIs(value, "table")) continue;
+
+				const list = value as readonly unknown[];
+				const size = list.size();
+				if (size === 0) continue;
+
+				const ids = new Map<string, number>();
+				let sameId = 0;
+				for (const item of list) {
+					const id = typeIs(item, "table") ? (item as { readonly id?: unknown }).id : undefined;
+					if (!typeIs(id, "string")) continue;
+
+					const n = (ids.get(id) ?? 0) + 1;
+					ids.set(id, n);
+					sameId = math.max(sameId, n);
+				}
+
+				const key = `${remote}.${tostring(field)}`;
+				const peak = peakLists.get(key);
+				peakLists.set(key, {
+					size: math.max(size, peak?.size ?? 0),
+					sameId: math.max(sameId, peak?.sameId ?? 0),
+				});
+			}
+		});
+		this.event.loop(10, () => window.clear());
+		this.event.loop(1, () => {
+			sample("physicsFps", Workspace.GetRealPhysicsFPS());
+			sample("heartbeatMs", Stats.HeartbeatTime * 1000);
+			sample("physicsStepMs", Stats.PhysicsStepTime * 1000);
+			sample("movingPrimitives", Stats.MovingPrimitivesCount);
+			sample("contacts", Stats.ContactsCount);
+			sample("primitives", Stats.PrimitivesCount);
+			sample("instances", Stats.InstanceCount);
+			sample("receiveKbps", Stats.DataReceiveKbps);
+			sample("sendKbps", Stats.DataSendKbps);
+			sample("memoryMb", Stats.GetTotalMemoryUsageMb());
+			for (const player of Players.GetPlayers()) sample("pingMs", player.GetNetworkPing() * 1000);
+		});
 
 		const container = AgentCalls.create(this, "AgentCommands", {
 			state: () =>
@@ -49,11 +122,37 @@ export class AgentCommands extends HostedService {
 				return BlockConfigStore.get(block) ?? "none";
 			},
 			slots: (name?: string) => players.get(playerNamed(name).UserId).slots ?? [],
+			// every block in ride mode: its material, health and chance to catch fire. Health is computed on a block's first
+			// hit, so an untouched block gets it here, through the same private method
+			blockStats: () => {
+				const initHealth = (block: Instance) =>
+					(damage as unknown as { initHealth(block: Instance): number | undefined }).initHealth(block);
+				const stats: { readonly [k in string]: unknown }[] = [];
+				for (const block of Workspace.GetDescendants()) {
+					if (!block.IsA("Model") || BlockManager.manager.uuid.get(block as BlockModel) === undefined)
+						continue;
+
+					const health = damage.getHealth(block) ?? initHealth(block);
+					if (health === undefined) continue;
+
+					const material = BlockManager.manager.material.get(block as BlockModel);
+					stats.push({
+						id: BlockManager.manager.id.get(block as BlockModel),
+						material,
+						name: GameMaterials.get(material).displayName,
+						health,
+						ignitionChance: damage.getIgnitionChanceOf(block),
+					});
+				}
+				return stats;
+			},
 			// places as a slot load does, without the place remote's checks: a stand-in for a grandfathered save over
 			// today's limits; `at` is in studs from the plot's origin
 			placeUnchecked: (arg: {
 				readonly id: string;
 				readonly at: readonly (readonly [number, number, number])[];
+				readonly scale?: readonly [number, number, number];
+				readonly config?: PlacedBlockConfig;
 				readonly player?: string;
 			}) => {
 				const userId = playerNamed(arg.player).UserId;
@@ -65,18 +164,139 @@ export class AgentCommands extends HostedService {
 						id: arg.id as BlockId,
 						location: plot.origin.mul(new CFrame(x, y, z)),
 						color: { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
-						material: Enum.Material.Plastic,
-						config: undefined,
+						material: GameMaterials.plastic,
+						config: arg.config,
 						uuid: undefined,
-						scale: undefined,
+						scale: arg.scale && new Vector3(...arg.scale),
 					})),
 				);
 				if (!response.success) throw response.message;
 
 				return plot.getBlocks().size();
 			},
+			// through the load remote's own handler, as the client's Load button does
+			loadSlot: (arg: { readonly index: number; readonly player?: string }) => {
+				const player = playerNamed(arg.player);
+				const controller = controllers.controllers.get(player.UserId);
+				if (!controller) throw `no controller for ${player.UserId}`;
+
+				const response = controller.slotRequests.slotRemotes.load.execute(player, { index: arg.index });
+				if (!response.success) throw response.message;
+
+				return plots.getPlotComponentByOwnerID(player.UserId).getBlocks().size();
+			},
+			// another player's slot onto this player's plot, through the same private load the Load button ends in; the
+			// configs come back for the client half (`seedConfigs`), as the load reply seeds them
+			loadOtherSlot: (arg: { readonly userId: number; readonly index: number; readonly player?: string }) => {
+				const player = playerNamed(arg.player);
+				const controller = controllers.controllers.get(player.UserId);
+				if (!controller) throw `no controller for ${player.UserId}`;
+
+				// private on the controller: nothing in the game loads another player's slot onto a plot
+				const loader = controller.slotRequests as unknown as {
+					forceLoadSlot(userId: number, index: number): LoadSlotResponse;
+				};
+				const response = loader.forceLoadSlot(arg.userId, arg.index);
+				if (!response.success) throw response.message;
+
+				return {
+					blocks: plots.getPlotComponentByOwnerID(player.UserId).getBlocks().size(),
+					configs: response.configs,
+				};
+			},
+			// any player's slot straight from the external database, read only and placed nowhere: its version, a count
+			// of each block id, and the saved data of the blocks with `id` (paged by `offset`/`limit`)
+			slotInfo: (arg: {
+				readonly userId: number;
+				readonly index: number;
+				readonly id?: string;
+				readonly offset?: number;
+				readonly limit?: number;
+			}) => {
+				const save = ExternalDatabase.GetSave([arg.userId, arg.index]);
+				if (!save.ok) throw save.error;
+				if (!save.value) return "no such slot";
+
+				const counts: { [id in string]: number } = {};
+				for (const block of save.value.blocks.blocks) counts[block.id] = (counts[block.id] ?? 0) + 1;
+
+				const matching = save.value.blocks.blocks.filter((b) => b.id === arg.id);
+				const offset = arg.offset ?? 0;
+				const limit = arg.limit ?? 20;
+				return {
+					version: save.value.blocks.version,
+					total: save.value.blocks.blocks.size(),
+					counts,
+					matching: matching.size(),
+					blocks: matching.filter((_, i) => i >= offset && i < offset + limit),
+				};
+			},
+			// every weld PlotWelder made between two blocks, `uuid/part|uuid/part|enabled` with the lower uuid first, and
+			// each block's id and scale, to compare weld regions across versions
+			// paged, since a reply over ~100KB arrives cut short: `part` "blocks" lists `uuid id scale`, "welds" the pairs
+			welds: (arg: {
+				readonly part: "blocks" | "welds";
+				readonly offset: number;
+				readonly limit: number;
+				readonly player?: string;
+			}) => {
+				const plot = plots.getPlotComponentByOwnerID(playerNamed(arg.player).UserId);
+				const owner = new Map<Instance, BlockModel>();
+				const blocks: string[] = [];
+				for (const block of plot.getBlocks()) {
+					const uuid = BlockManager.manager.uuid.get(block);
+					const scale = BlockManager.manager.scale.get(block) ?? Vector3.one;
+					blocks.push(`${uuid} ${BlockManager.manager.id.get(block)} ${scale.X},${scale.Y},${scale.Z}`);
+					for (const part of block.GetDescendants()) owner.set(part, block);
+				}
+
+				const welds: string[] = [];
+				for (const block of plot.getBlocks()) {
+					for (const weld of block.GetDescendants()) {
+						if (!weld.IsA("WeldConstraint") || weld.Name !== "AutoWeld" || !weld.Part0 || !weld.Part1)
+							continue;
+
+						const a = owner.get(weld.Part0);
+						const b = owner.get(weld.Part1);
+						if (!a || !b || a === b) continue;
+
+						const ends = [
+							`${BlockManager.manager.uuid.get(a)}/${weld.Part0.Name}`,
+							`${BlockManager.manager.uuid.get(b)}/${weld.Part1.Name}`,
+						].sort();
+						welds.push(`${ends[0]}|${ends[1]}|${weld.Enabled ? 1 : 0}`);
+					}
+				}
+
+				const list = arg.part === "blocks" ? blocks : welds;
+				return {
+					total: list.size(),
+					items: list.filter((_, i) => i >= arg.offset && i < arg.offset + arg.limit),
+				};
+			},
 			mode: (arg: { readonly mode: PlayModes; readonly player?: string }) =>
 				playModes.changeModeForPlayer(playerNamed(arg.player), { mode: arg.mode }),
+			// since the server started or the last `reset`: per remote, the most calls one player made in 10 seconds;
+			// per `remote.field`, the longest list one call carried and the most entries in it sharing one `id`; and
+			// the range of each server metric, sampled every second (ping over every player)
+			traffic: (reset?: boolean) => {
+				const metrics: {
+					[name in string]: { readonly min: number; readonly max: number; readonly mean: number };
+				} = {};
+				for (const [name, r] of ranges) metrics[name] = { min: r.min, max: r.max, mean: r.sum / r.samples };
+				const calls: { [remote in string]: number } = {};
+				for (const [remote, n] of peakCalls) calls[remote] = n;
+				const lists: { [field in string]: { readonly size: number; readonly sameId: number } } = {};
+				for (const [field, peak] of peakLists) lists[field] = peak;
+
+				const result = { peakCalls: calls, peakLists: lists, metrics };
+				if (reset) {
+					peakCalls.clear();
+					peakLists.clear();
+					ranges.clear();
+				}
+				return result;
+			},
 			log: (filter?: string) => log(filter),
 		});
 		container.Parent = ServerStorage;

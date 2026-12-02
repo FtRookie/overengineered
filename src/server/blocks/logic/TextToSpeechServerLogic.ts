@@ -1,6 +1,7 @@
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
 import { TTSBlock } from "shared/blocks/blocks/TextToSpeechBlock";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
+import type { KafkaController } from "server/kafka/KafkaController";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { TTSBlockLogic } from "shared/blocks/blocks/TextToSpeechBlock";
 import type { SharedPlots } from "shared/building/SharedPlots";
@@ -12,6 +13,7 @@ export class TextToSpeechServerLogic extends ServerBlockLogic<typeof TTSBlockLog
 		@inject playModeController: PlayModeController,
 		@inject database: PlayerDatabase,
 		@inject plots: SharedPlots,
+		@inject kafka: KafkaController,
 	) {
 		super(logic, playModeController);
 
@@ -23,6 +25,8 @@ export class TextToSpeechServerLogic extends ServerBlockLogic<typeof TTSBlockLog
 				// Empty or too long
 				return "dontsend";
 			}
+			// ahead of the visibility check, so text is recorded whoever it ends up reaching
+			kafka.reportBlockContent(invoker, "texttospeech", "speech", arg.text);
 
 			if (!database.get(invoker.UserId)?.settings?.replication?.publicTTS) {
 				return "dontsend";

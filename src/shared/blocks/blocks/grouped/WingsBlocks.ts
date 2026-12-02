@@ -1,6 +1,8 @@
 import { RunService, Workspace } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockManager } from "shared/building/BlockManager";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { GameEnvironment } from "shared/data/GameEnvironment";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -101,7 +103,10 @@ class Logic extends InstanceBlockLogic<typeof definition, WingBlock> {
 			vectorForce.Attachment0 = attachment;
 
 			// Set up wing material properties
-			const density = math.max(0.7, new PhysicalProperties(this.instance.WingSurface.Material).Density / 2);
+			const density = math.max(
+				0.7,
+				GameMaterials.get(BlockManager.manager.material.get(this.instance)).physics.density / 2,
+			);
 			this.instance.WingSurface.CustomPhysicalProperties = new PhysicalProperties(density, 0.3, 0.5, 1, 1);
 
 			const wing = this.instance.WingSurface;

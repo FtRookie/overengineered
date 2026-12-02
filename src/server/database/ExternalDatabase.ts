@@ -471,6 +471,8 @@ export namespace ExternalDatabase {
 	};
 
 	/** Reachable and writable: reads work without a token, so a tokenless server would load slots and drop every save. */
+	/** False from a request that marked it down until one succeeds again */
+	export const isHealthy = () => status.healthy;
 	export const isAvailable = () => status.healthy && (RunService.IsStudio() || writeToken.get() !== undefined);
 
 	export const GetPlayer = (UID: number): ExternalRead<PlayerDatabaseData> => {
@@ -605,7 +607,24 @@ export namespace ExternalDatabase {
 		}
 	};
 
-	export const GetSave = ([ownerID, slotID]: SlotKeys): ExternalRead<ExternalSave> => {
+	/** A stored slot's text, as a save page joined back together, in any of the wrappings it has been stored in */
+	export const parseSave = parseData;
+
+	export const GetSave = (keys: SlotKeys): ExternalRead<ExternalSave> => {
+		const started = os.clock();
+		const result = getSave(keys);
+		Kafka.publish("game.slot_op", {
+			userId: keys[0],
+			slot: keys[1],
+			op: "load",
+			ms: math.round((os.clock() - started) * 1000),
+			// the row as served; absent for a slot that does not exist
+			bytes: result.ok ? result.value?.text.size() : undefined,
+			error: result.ok ? undefined : Kafka.truncate(result.error, 500),
+		});
+		return result;
+	};
+	const getSave = ([ownerID, slotID]: SlotKeys): ExternalRead<ExternalSave> => {
 		if (isDown()) return { ok: false, error: downError() };
 
 		let body: string;
@@ -657,6 +676,20 @@ export namespace ExternalDatabase {
 
 	/** Never throws; the caller decides what to do when the backend is down. */
 	export const SaveSlot = (UID: number, slot: ExternalSlot): ExternalWrite => {
+		const started = os.clock();
+		const result = saveSlot(UID, slot);
+		Kafka.publish("game.slot_op", {
+			userId: UID,
+			slot: slot.index,
+			op: "save",
+			ms: math.round((os.clock() - started) * 1000),
+			// the save as Zstd, whichever form was sent
+			bytes: buffer.len(slot.blob),
+			error: result.ok ? undefined : Kafka.truncate(result.error, 500),
+		});
+		return result;
+	};
+	const saveSlot = (UID: number, slot: ExternalSlot): ExternalWrite => {
 		if (isDown()) return { ok: false, error: downError() };
 
 		const token = liveWriteToken();

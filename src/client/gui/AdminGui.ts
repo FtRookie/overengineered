@@ -292,10 +292,11 @@ class DeveloperModerationTab extends ConfigControlList {
 }
 
 // game.ServerRegion's IATA codes, by the airport's city and ISO country. Roblox publishes no list and adds regions
-// over time, so a code missing here is shown as the code itself
+// over time, so a code missing here is shown as "Unknown (code)"
 const serverRegions: { readonly [code in string]?: readonly [city: string, country: string] } = {
 	IAD: ["Washington", "US"],
 	JFK: ["New York", "US"],
+	LGA: ["New York", "US"],
 	EWR: ["Newark", "US"],
 	ATL: ["Atlanta", "US"],
 	MIA: ["Miami", "US"],
@@ -341,7 +342,7 @@ const regionLabelOf = (code: string): string | undefined => {
 	if (code === "") return undefined;
 
 	const known = serverRegions[code];
-	return known ? `${flagOf(known[1])} ${known[0]}` : code;
+	return known ? `${flagOf(known[1])} ${known[0]}` : `Unknown (${code})`;
 };
 
 class DeveloperServersTab extends ConfigControlList {
@@ -380,7 +381,9 @@ class DeveloperServersTab extends ConfigControlList {
 						const isSelf = server.jobId === game.JobId;
 						const row = this.addButton(server.jobId, () => join(server.jobId));
 
-						const players = `${server.players} player${server.players === 1 ? "" : "s"}`;
+						const ping = server.pingMs === undefined ? "" : ` · ${math.round(server.pingMs)} ms`;
+						const load = server.highLoad ? " · HIGH LOAD" : "";
+						const players = `${server.players} player${server.players === 1 ? "" : "s"}${ping}${load}`;
 						const details = isSelf
 							? `This server · ${players}`
 							: `${players} · Announced ${Strings.prettySecondsAgo(server.secondsAgo)}`;

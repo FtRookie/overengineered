@@ -1,5 +1,5 @@
 import { RunService } from "@rbxts/services";
-import { Materials } from "engine/shared/data/Materials";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { BlockManager } from "shared/building/BlockManager";
 import { EffectBase } from "shared/effects/EffectBase";
 import { CustomRemotes } from "shared/Remotes";
@@ -65,7 +65,7 @@ export class HeatGlowEffect extends EffectBase<Args> {
 
 		const material = BlockManager.manager.material.get(block);
 		if (!material) return;
-		const thermal = Materials.Properties[material.Name]?.thermalProperties;
+		const thermal = GameMaterials.get(material).thermal;
 		if (!(thermal?.heatGlow ?? false)) return;
 
 		let glow = this.glows.get(block);

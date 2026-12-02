@@ -1,6 +1,6 @@
 import { Workspace } from "@rbxts/services";
 import { TerrainBiome } from "client/terrain/TerrainBiome";
-import { Materials } from "engine/shared/data/Materials";
+import { GameMaterials, Materials } from "engine/shared/data/Materials";
 import { Element } from "engine/shared/Element";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { TerrainDataInfo } from "shared/TerrainDataInfo";
@@ -54,7 +54,7 @@ const WEDGE_LEGS: readonly (readonly [Vector3, Vector3])[] = [
 // Ice conductivity relative to the default material, read once; retuning Ice in the table thickens every sheet.
 const defaultThermal = Materials.Properties.Default.thermalProperties!;
 const CONDUCTIVITY_FACTOR =
-	(Materials.Properties["Ice"]?.thermalProperties?.conductivity ?? defaultThermal.conductivity!) /
+	(GameMaterials.get(GameMaterials.of(Enum.Material.Ice)).thermal?.conductivity ?? defaultThermal.conductivity!) /
 	defaultThermal.conductivity!;
 
 export const IceChunkRenderer = (generator: ChunkGenerator): ChunkRenderer<Folder> => {

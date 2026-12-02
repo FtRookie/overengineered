@@ -12,6 +12,7 @@ import { ScreenServerLogic } from "server/blocks/logic/ScreenServerLogic";
 import { SeatBlocksServerLogic } from "server/blocks/logic/SeatBlocksLogic";
 import { SpeakerServerLogic } from "server/blocks/logic/SpeakerBlockServerLogic";
 import { TextToSpeechServerLogic } from "server/blocks/logic/TextToSpeechServerLogic";
+import { TextureBlockServerLogic } from "server/blocks/logic/TextureBlockServerLogic";
 import { TracerServerLogic } from "server/blocks/logic/TracerBlockServerLogic";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
 import { ButtonBlocks } from "shared/blocks/blocks/grouped/ButtonBlocks";
@@ -75,6 +76,7 @@ export class ServerBlockLogicController extends HostedService {
 			backmount: BackMountBlockServerLogic,
 			propellantblock: PropellantBlockServerLogic,
 			tracerblock: TracerServerLogic,
+			textureblock: TextureBlockServerLogic,
 			laser: LaserServerLogic,
 			handle: HandleBlockServerLogic,
 			vehicleseat: SeatBlocksServerLogic,

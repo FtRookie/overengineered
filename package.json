@@ -10,7 +10,7 @@
 		"rojo": "node ./scripts/studioconfig.js && rojo serve default.project.json",
 		"dev": "node ./scripts/watch-all.js",
 		"devopen": "node ./scripts/open-studio.js && node ./scripts/watch-all.js",
-		"publish": "npm run check && lune run tests/placecheck && node ./scripts/publish.js",
+		"publish": "node ./scripts/publish.js",
 		"dbrelay": "node ./scripts/dbrelay.js",
 		"check": "lune run tests/assetcheck && lune run tests/updatelogs && lune run tests/testsave && lune run tests/unit && node ./scripts/tripwires.js && node ./scripts/utility-index.js && node ./scripts/comment-history.js",
 		"test": "node ./scripts/test.js",

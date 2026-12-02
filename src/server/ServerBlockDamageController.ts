@@ -1,5 +1,5 @@
 import { Players, RunService, Workspace } from "@rbxts/services";
-import { Materials } from "engine/shared/data/Materials";
+import { GameMaterials, Materials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { t } from "engine/shared/t";
@@ -15,6 +15,7 @@ import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { BlockDamage } from "engine/shared/BlockDamageController";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { BlastCone } from "shared/BlastImpulse";
@@ -115,7 +116,7 @@ radiationOverlapParams.CollisionGroup = "Blocks";
 export interface Damageable {
 	primaryPart(): BasePart | undefined;
 	size(): Vector3;
-	material(): Enum.Material;
+	material(): GameMaterialId;
 	ownerId(): number | undefined;
 	id(): string | undefined;
 	readonly isVital: boolean; // head/torso
@@ -135,7 +136,7 @@ class BlockDamageable implements Damageable {
 	size(): Vector3 {
 		return BlockManager.manager.scale.get(this.block) ?? Vector3.one;
 	}
-	material(): Enum.Material {
+	material(): GameMaterialId {
 		return BlockManager.manager.material.get(this.block);
 	}
 	ownerId(): number | undefined {
@@ -297,11 +298,11 @@ export class ServerBlockDamageController extends HostedService {
 	registerDamageable(instance: Instance, damageable: Damageable, health: number) {
 		this.damageables.set(instance, damageable);
 		this.health.set(instance, health);
-		const material = damageable.material();
-		const thermal = Materials.Properties[material.Name]?.thermalProperties;
+		const material = GameMaterials.get(damageable.material());
+		const thermal = material.thermal;
 		this.stats.set(instance, {
 			maxHealth: health,
-			materialProperties: new PhysicalProperties(material),
+			materialProperties: GameMaterials.physicalProperties(material),
 			minDamageModifier: DEFAULT_MIN_DAMAGE_PERCENT / 100,
 			impactHeatStrength: 1,
 			hasHeatGlow: false,
@@ -321,7 +322,7 @@ export class ServerBlockDamageController extends HostedService {
 	}
 
 	getIgnitionChanceOf = (block: Instance): number => {
-		const matData = Materials.Properties[this.getDamageableOf(block).material().Name]?.thermalProperties;
+		const matData = GameMaterials.get(this.getDamageableOf(block).material()).thermal;
 		const baseChance = matData?.ignitionChance ?? defaultThermal.ignitionChance!;
 		return baseChance * (1 - (matData?.thermalResilience ?? 0));
 	};
@@ -406,7 +407,7 @@ export class ServerBlockDamageController extends HostedService {
 		const frames = (now - (this.heat.visited.get(block) ?? now)) * GameDefinitions.REFERENCE_FPS;
 		this.heat.visited.set(block, now);
 
-		const matData = Materials.Properties[this.getDamageableOf(block).material().Name]?.thermalProperties;
+		const matData = GameMaterials.get(this.getDamageableOf(block).material()).thermal;
 		const conductivity = matData?.conductivity ?? defaultThermal.conductivity!;
 		const mass = this.getThermalMass(block, properties);
 		const coolCoeff = this.getCoolingRate(block, conductivity, mass);
@@ -730,8 +731,8 @@ export class ServerBlockDamageController extends HostedService {
 				DEFAULT_MIN_DAMAGE_PERCENT,
 			) / 100;
 
-		const material = this.getDamageableOf(block).material();
-		const properties = new PhysicalProperties(material);
+		const material = GameMaterials.get(this.getDamageableOf(block).material());
+		const properties = GameMaterials.physicalProperties(material);
 		const stats: BlockStats = { materialProperties: properties };
 		this.stats.set(block, stats);
 		block.DescendantRemoving.Once(() => this.forget(block));
@@ -741,6 +742,7 @@ export class ServerBlockDamageController extends HostedService {
 
 		let blockHealth =
 			blockStrength *
+			material.strength *
 			properties.Density *
 			(1 - properties.Elasticity) *
 			properties.ElasticityWeight *
@@ -767,7 +769,7 @@ export class ServerBlockDamageController extends HostedService {
 		const impactFire = this.getOwnerSettings(block)?.environment?.physics?.impactFire !== false;
 		stats.impactFire = impactFire;
 		stats.impactHeatStrength = impactFire ? (physicsConfig?.impactHeatStrength ?? 1) : 0;
-		const thermal = Materials.Properties[material.Name]?.thermalProperties;
+		const thermal = material.thermal;
 		stats.hasHeatGlow = thermal?.heatGlow ?? defaultThermal.heatGlow!;
 		stats.thermalResilience = math.clamp(thermal?.thermalResilience ?? defaultThermal.thermalResilience!, 0, 1);
 		return blockHealth;

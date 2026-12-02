@@ -2,8 +2,10 @@
 
 > How block materials are modeled, painted, stored, and replicated today, and what
 > it would take to add **custom materials**.
-> Source of truth for material metadata is `src/engine/shared/data/Materials.ts`; the
-> pickable set is `src/shared/building/BuildingManager.ts`. Edit those, not this file.
+> Written before custom materials. Block material is now `GameMaterialId`, a number, and every gameplay property
+> comes from `GameMaterials` in `src/engine/shared/data/Materials.ts`, which also holds the game's own materials and
+> the pickable list. See [CUSTOM_MATERIALS_PLAN.md](CUSTOM_MATERIALS_PLAN.md); the sections below describe the
+> system as it was.
 
 ---
 

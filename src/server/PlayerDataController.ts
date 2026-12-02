@@ -14,8 +14,9 @@ import type { PlayerDataStorageRemotesPlayer } from "shared/remotes/PlayerDataRe
 const clientDataTypes: { readonly [k in string]?: t.Type<unknown> } = {
 	lastJoin: t.number,
 	lastSeenLog: t.string,
+	survey: t.string,
 };
-/** lastSeenLog holds an update log header, far shorter than this */
+/** lastSeenLog and survey hold an update log header, far shorter than this */
 const MAX_DATA_STRING_LENGTH = 200;
 
 @injectable

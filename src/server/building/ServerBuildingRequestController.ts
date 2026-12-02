@@ -1,6 +1,7 @@
 import { Component } from "engine/shared/component/Component";
 import { errorResponse } from "engine/shared/Responses";
 import { PlacementValidation } from "server/building/PlacementValidation";
+import { Kafka } from "server/kafka/Kafka";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayerId } from "server/PlayerId";
 import type { BuildingPlot } from "shared/building/BuildingPlot";
@@ -9,6 +10,9 @@ import type { SharedPlots } from "shared/building/SharedPlots";
 import type { PlayerDataStorageRemotesBuilding } from "shared/remotes/PlayerDataRemotes";
 
 const errBuildingNotPermitted = errorResponse("Building is not permitted");
+
+/** Refusals a player meets in normal building; every other one is reported, to learn whether any unmodified client sends it */
+const gameplayRefusals = ["Can't be placed here", "Type limit exceeded"];
 
 const isBlockOnPlot = (block: BlockModel, plot: PlotModel): boolean => block.IsDescendantOf(plot);
 const areAllBlocksOnPlot = (blocks: readonly BlockModel[], plot: PlotModel): boolean => {
@@ -68,9 +72,18 @@ export class ServerBuildingRequestController extends Component {
 			plot,
 			joining: bplot,
 		});
-		if (refused !== undefined) return errorResponse(refused);
+		if (refused !== undefined) return this.refuse("place", refused);
 
-		return bplot.multiPlaceOperation.execute(blocks);
+		const response = bplot.multiPlaceOperation.execute(blocks);
+		if (response.success) Kafka.countInSession(this.playerId, "blocksPlaced", blocks.size());
+		return response;
+	}
+	private refuse(operation: string, reason: string) {
+		if (!gameplayRefusals.any((r) => reason.startsWith(r))) {
+			Kafka.reportSuspicion(this.playerId, `${operation}_refused`, reason);
+		} else Kafka.tally("refusals", reason);
+
+		return errorResponse(reason);
 	}
 
 	private deleteBlocks(request: DeleteBlocksRequest): Response {
@@ -94,7 +107,7 @@ export class ServerBuildingRequestController extends Component {
 		}
 
 		const validationError = PlacementValidation.validateEdit(request.blocks);
-		if (validationError !== undefined) return errorResponse(validationError);
+		if (validationError !== undefined) return this.refuse("edit", validationError);
 
 		return this.blocks.editOperation.execute(request.blocks);
 	}
@@ -131,7 +144,7 @@ export class ServerBuildingRequestController extends Component {
 		}
 
 		const validationError = PlacementValidation.validatePaint(request);
-		if (validationError !== undefined) return errorResponse(validationError);
+		if (validationError !== undefined) return this.refuse("paint", validationError);
 
 		return this.blocks.paintBlocks(request);
 	}

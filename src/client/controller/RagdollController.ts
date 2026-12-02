@@ -7,7 +7,7 @@ import { Component } from "engine/shared/component/Component";
 import { ComponentEvents } from "engine/shared/component/ComponentEvents";
 import { HostedService } from "engine/shared/di/HostedService";
 import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
-import { SharedRagdoll } from "shared/SharedRagdoll";
+import { CharacterJoints, SharedRagdoll } from "shared/SharedRagdoll";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 
@@ -234,8 +234,7 @@ export class RagdollController extends HostedService {
 					const checkLegless = () => {
 						if (SharedRagdoll.isLegless(character)) SharedRagdoll.event.send(true);
 					};
-					for (const joint of character.GetDescendants()) {
-						if (!joint.IsA("Motor6D")) continue;
+					for (const joint of CharacterJoints.all(character)) {
 						event.subscribe(joint.GetAttributeChangedSignal("Dismembered"), checkLegless);
 					}
 

@@ -1,7 +1,30 @@
-import { Players, ScriptContext, Stats, TextChatService } from "@rbxts/services";
+import {
+	MarketplaceService,
+	Players,
+	RunService,
+	ScriptContext,
+	Stats,
+	TextChatService,
+	TextService,
+	Workspace,
+} from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
+import { RemoteTraffic } from "engine/shared/event/PERemoteEvent";
+import { t } from "engine/shared/t";
+import { serverRegion } from "server/CommandController";
+import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { Kafka } from "server/kafka/Kafka";
+import {
+	BUG_REPORT_LIMITS,
+	CustomRemotes,
+	PLAYER_REPORT_LIMITS,
+	SURVEY_MAX_CHARACTERS,
+	telemetryFeatures,
+} from "shared/Remotes";
 import { MalformedRemote } from "shared/remotes/MalformedRemote";
+import type { PlayerDatabase } from "server/database/PlayerDatabase";
+import type { PlayModeController } from "server/modes/PlayModeController";
+import type { SharedPlots } from "shared/building/SharedPlots";
 import type { DonationController } from "shared/Donations";
 
 /** Seconds a game event may wait in the queue; command acknowledgements skip it */
@@ -9,12 +32,158 @@ const FLUSH_INTERVAL = 10;
 const STATS_INTERVAL = 60;
 /** Seconds a reported message id is remembered; one send calls the delivery callback for every recipient at once */
 const CHAT_DEDUPE_SECONDS = 10;
+/** Seconds of once-a-second samples a health summary covers */
+const HEALTH_WINDOW = 60;
+/** Mean physics rate over the window below which a server counts as under high load; an idle server measured 60 */
+const HIGH_LOAD_FPS = 45;
+/** Calls one player may make to one remote in a burst window before it is reported: one a frame at 60, sustained */
+const BURST_WINDOW = 10;
+const BURST_CALLS = 600;
+const MAX_RIDING_REPORTED = 5;
+/** Client errors and tutorial events one player may report in a session */
+const CLIENT_REPORTS_PER_PLAYER = 200;
+const MAX_ERROR_REPEATS = 10_000;
+const MAX_TUTORIAL_STEPS = 100;
+/** Different values of each kind one player's blocks may report in a session: logic can cycle a block every tick */
+const CONTENT_PER_PLAYER = 100;
+const MAX_CONTENT_LENGTH = 1000;
+export type BlockContentKind = "image" | "sound" | "speech" | "loud";
+
+/** Seconds below which a client's next performance sample is refused; clients send one a minute */
+const MIN_SAMPLE_SPACING = 30;
+/** Seconds after which a client's sample is too old to describe it */
+const MAX_SAMPLE_AGE = 150;
+
+const clientErrorsType = t.array(t.strictInterface({ message: t.string, stack: t.string, count: t.number }));
+const clientSampleType = t.strictInterface({
+	fps: t.number,
+	memoryMb: t.number,
+	device: t.union(t.const("Desktop"), t.const("Touch"), t.const("Gamepad")),
+	quality: t.number,
+});
+/** Reports of each kind, bug or player, one player may send per window of seconds */
+const REPORTS_PER_WINDOW = 3;
+const REPORT_WINDOW = 10 * 60;
+
+const playerReportType = t.strictInterface({ targetId: t.number, reason: t.string, body: t.string });
+
+const bugReportType = t.strictInterface({
+	topic: t.string,
+	body: t.string,
+	details: t.string.orUndefined(),
+	device: t.union(t.const("Desktop"), t.const("Touch"), t.const("Gamepad")),
+});
+const surveyType = t.strictInterface({
+	rating: t.number,
+	text: t.string,
+	device: t.union(t.const("Desktop"), t.const("Touch"), t.const("Gamepad")),
+});
+const tutorialProgressType = t.strictInterface({
+	tutorial: t.string,
+	step: t.number,
+	total: t.number,
+	firstTime: t.boolean,
+});
+
+export type ServerHealth = {
+	readonly physicsFpsMean: number;
+	readonly physicsFpsMin: number;
+	readonly heartbeatMsMax: number;
+	readonly physicsStepMsMax: number;
+	/** across the players on the server now; absent with nobody on it */
+	readonly pingMsMedian?: number;
+	readonly pingMsMax?: number;
+	readonly highLoad: boolean;
+};
 
 /** Sends the queued game events and the events no single other service owns */
 @injectable
 export class KafkaController extends HostedService {
-	constructor(@inject donations: DonationController) {
+	private readonly fps: number[] = [];
+	private readonly heartbeatMs: number[] = [];
+	private readonly physicsStepMs: number[] = [];
+	private sampled = 0;
+	/** The block and value pairs of each kind each player has shown, so each is reported once */
+	private readonly contentShown = new Map<Player, Map<BlockContentKind, Set<string>>>();
+	/** Each player's latest performance sample, with the `os.clock()` it arrived at */
+	private readonly samples = new Map<
+		Player,
+		{
+			readonly fps: number;
+			readonly memoryMb: number;
+			readonly device: InputType;
+			readonly quality: number;
+			readonly at: number;
+		}
+	>();
+
+	constructor(
+		@inject donations: DonationController,
+		@inject private readonly playModes: PlayModeController,
+		@inject private readonly plots: SharedPlots,
+		@inject private readonly players: PlayerDatabase,
+	) {
 		super();
+
+		this.event.subscribeRegistration(() =>
+			CustomRemotes.survey.submit.subscribe((player, arg) => this.submitSurvey(player, arg)),
+		);
+
+		// os.clock() of each player's recent reports of each kind, for the rate limit
+		const reports = { bug: new Map<Player, number[]>(), player: new Map<Player, number[]>() };
+		this.event.subscribe(Players.PlayerRemoving, (player) => {
+			reports.bug.delete(player);
+			reports.player.delete(player);
+			this.contentShown.delete(player);
+		});
+		const limited = (sent: Map<Player, number[]>, player: Player, submit: () => Response): Response => {
+			const now = os.clock();
+			const recent = (sent.get(player) ?? []).filter((at) => now - at < REPORT_WINDOW);
+			if (recent.size() >= REPORTS_PER_WINDOW) {
+				return { success: false, message: "You sent a few reports just now. Try again in a few minutes" };
+			}
+
+			const response = submit();
+			if (response.success) recent.push(now);
+			sent.set(player, recent);
+			return response;
+		};
+		this.event.subscribeRegistration(() =>
+			CustomRemotes.bugReport.submit.subscribe((player, arg) =>
+				limited(reports.bug, player, () => this.submitBugReport(player, arg)),
+			),
+		);
+		this.event.subscribeRegistration(() =>
+			CustomRemotes.playerReport.submit.subscribe((player, arg) =>
+				limited(reports.player, player, () => this.submitPlayerReport(player, arg)),
+			),
+		);
+
+		this.event.loop(1, () => {
+			const at = this.sampled % HEALTH_WINDOW;
+			this.fps[at] = Workspace.GetRealPhysicsFPS();
+			this.heartbeatMs[at] = Stats.HeartbeatTime * 1000;
+			this.physicsStepMs[at] = Stats.PhysicsStepTime * 1000;
+			this.sampled++;
+		});
+
+		// reported once per window, as the count passes the limit
+		const calls = new Map<Player, Map<string, number>>();
+		this.event.subscribe(RemoteTraffic.received, (player, remote) => {
+			let byRemote = calls.get(player);
+			if (!byRemote) calls.set(player, (byRemote = new Map()));
+
+			const count = (byRemote.get(remote) ?? 0) + 1;
+			byRemote.set(remote, count);
+			if (count === BURST_CALLS + 1) {
+				Kafka.reportSuspicion(
+					player.UserId,
+					"remote_burst",
+					`${remote}: over ${BURST_CALLS} in ${BURST_WINDOW}s`,
+				);
+			}
+		});
+		this.event.loop(BURST_WINDOW, () => calls.clear());
 
 		this.event.subscribe(donations.donated, (player, robux, receipt) =>
 			// Roblox redelivers a receipt until it is granted, so the purchase id makes the event id
@@ -32,6 +201,96 @@ export class KafkaController extends HostedService {
 			}),
 		);
 		this.event.subscribe(ScriptContext.Error, (message, stack) => Kafka.reportError("script", message, stack));
+		this.event.subscribe(playModes.playerModeChanged, (player, mode) => Kafka.setSessionMode(player.UserId, mode));
+
+		// every prompt that closes, bought or not; `closedPurchased` is the prompt's word, the receipt (game.donation)
+		// is the purchase
+		this.event.subscribe(MarketplaceService.PromptProductPurchaseFinished, (userId, productId, purchased) =>
+			Kafka.publish("game.purchase_prompt", {
+				userId,
+				kind: "product",
+				id: productId,
+				closedPurchased: purchased,
+			}),
+		);
+		this.event.subscribe(MarketplaceService.PromptGamePassPurchaseFinished, (player, passId, purchased) =>
+			Kafka.publish("game.purchase_prompt", {
+				userId: player.UserId,
+				kind: "pass",
+				id: passId,
+				closedPurchased: purchased,
+			}),
+		);
+
+		// what a client tells about itself is taken only within a budget per player, so one client cannot fill a topic
+		const budget = new Map<Player, number>();
+		const withinBudget = (player: Player) => {
+			const used = (budget.get(player) ?? 0) + 1;
+			budget.set(player, used);
+			return used <= CLIENT_REPORTS_PER_PLAYER;
+		};
+		this.event.subscribe(Players.PlayerRemoving, (player) => budget.delete(player));
+
+		// a sample a minute per player, so they are not charged to the budget; one closer than half that is refused
+		this.event.subscribe(Players.PlayerRemoving, (player) => this.samples.delete(player));
+		this.event.subscribe(CustomRemotes.telemetry.sample.invoked, (player, arg) => {
+			if (!t.typeCheck(arg, clientSampleType)) return;
+			if (!(arg.fps >= 0 && arg.fps < 1000 && arg.memoryMb >= 0 && arg.memoryMb < 100_000)) return;
+			if (!(arg.quality >= 0 && arg.quality <= 10)) return;
+
+			const previous = this.samples.get(player);
+			if (previous && os.clock() - previous.at < MIN_SAMPLE_SPACING) return;
+
+			this.samples.set(player, { ...arg, at: os.clock() });
+		});
+		this.event.subscribe(CustomRemotes.telemetry.featureUsed.invoked, (player, feature) => {
+			if (!t.typeCheck(feature, t.string) || !telemetryFeatures.includes(feature as never)) return;
+			if (!withinBudget(player)) return;
+
+			Kafka.tally("features", feature);
+		});
+
+		this.event.subscribe(CustomRemotes.telemetry.errors.invoked, (player, errors) => {
+			if (!t.typeCheck(errors, clientErrorsType)) return;
+
+			for (const { message, stack, count } of errors) {
+				if (!withinBudget(player)) return;
+				if (!(count >= 1)) continue; // NaN fails every comparison
+
+				Kafka.reportError("client", message, stack, math.min(math.floor(count), MAX_ERROR_REPEATS));
+			}
+		});
+
+		// the tutorial a player is in, for the outcome remotes, which carry no arguments
+		const inTutorial = new Map<
+			Player,
+			{ readonly tutorial: string; readonly step: number; readonly total: number }
+		>();
+		this.event.subscribe(Players.PlayerRemoving, (player) => inTutorial.delete(player));
+		this.event.subscribe(CustomRemotes.tutorial.progress.invoked, (player, arg) => {
+			if (!t.typeCheck(arg, tutorialProgressType) || !withinBudget(player)) return;
+			if (!(arg.total >= 0 && arg.total <= MAX_TUTORIAL_STEPS && arg.step >= 0 && arg.step <= arg.total)) return;
+			if (arg.step % 1 !== 0 || arg.total % 1 !== 0) return;
+
+			const progress = { tutorial: Kafka.truncate(arg.tutorial, 50), step: arg.step, total: arg.total };
+			inTutorial.set(player, progress);
+			Kafka.publish("game.tutorial", {
+				userId: player.UserId,
+				event: "step",
+				...progress,
+				firstTime: arg.firstTime,
+			});
+		});
+		const outcome = (event: "finished" | "stopped" | "skipped") => (player: Player) => {
+			if (!withinBudget(player)) return;
+
+			const progress = inTutorial.get(player);
+			if (event !== "skipped") inTutorial.delete(player);
+			Kafka.publish("game.tutorial", { userId: player.UserId, event, ...(progress ?? { tutorial: "unknown" }) });
+		};
+		this.event.subscribe(CustomRemotes.tutorial.finished.invoked, outcome("finished"));
+		this.event.subscribe(CustomRemotes.tutorial.cancelled.invoked, outcome("stopped"));
+		this.event.subscribe(CustomRemotes.tutorial.skipped.invoked, outcome("skipped"));
 
 		// ShouldDeliverCallback is the only server-side view of chat; it runs per recipient, so a message is
 		// reported once by its id, and it always delivers
@@ -50,7 +309,8 @@ export class KafkaController extends HostedService {
 						Kafka.publish("game.chat", {
 							userId: source.UserId,
 							channel: Kafka.truncate(channel.Name, 100),
-							text: Kafka.truncate(message.Text, 1000),
+							// "" under platform-integrated chat, which hides message text from code: then only who and where
+							text: message.Text === "" ? undefined : Kafka.truncate(message.Text, 1000),
 						}),
 					);
 				}
@@ -66,6 +326,15 @@ export class KafkaController extends HostedService {
 				players: Players.GetPlayers().size(),
 				maxPlayers: Players.MaxPlayers,
 				memoryMb: Stats.GetTotalMemoryUsageMb(),
+				region: serverRegion(),
+				databaseUp: ExternalDatabase.isHealthy(),
+				riding: this.largestRiding(),
+				instances: Stats.InstanceCount,
+				uptimeMinutes: math.floor(Workspace.DistributedGameTime / 60),
+				kafka: Kafka.takeHealth(),
+				tallies: Kafka.takeTallies(),
+				clients: this.clientSummary(),
+				...this.health(),
 			}),
 		);
 
@@ -74,5 +343,236 @@ export class KafkaController extends HostedService {
 			Kafka.publish("game.server_lifecycle", { state: "shutdown" });
 			Kafka.flush(true);
 		});
+	}
+
+	/**
+	 * Player-typed content a block broadcast to other clients (an image or sound id, text to speak), or a sound its
+	 * owner measured loud, once per player, block and value on this server
+	 */
+	reportBlockContent(
+		player: Player,
+		block: string,
+		kind: BlockContentKind,
+		value: string | number,
+		volume?: number,
+		loudness?: { readonly peak: number; readonly mean: number },
+	) {
+		const text = Kafka.truncate(tostring(value), MAX_CONTENT_LENGTH);
+		const key = `${block}|${text}`;
+
+		let byKind = this.contentShown.get(player);
+		if (!byKind) this.contentShown.set(player, (byKind = new Map()));
+		let shown = byKind.get(kind);
+		if (!shown) byKind.set(kind, (shown = new Set()));
+
+		if (shown.has(key)) return;
+		if (shown.size() >= CONTENT_PER_PLAYER) {
+			Kafka.tally("blockContent", `${kind} past the per-player cap`);
+			return;
+		}
+
+		shown.add(key);
+		Kafka.publish("game.block_content", {
+			userId: player.UserId,
+			block,
+			kind,
+			value: text,
+			volume,
+			peak: loudness?.peak,
+			mean: loudness?.mean,
+		});
+	}
+
+	/**
+	 * One survey answer per player per game version. The version is marked answered before the filter yields, so a
+	 * second submission sent meanwhile finds it taken; a comment the filter could not check is dropped, the stars kept
+	 */
+	private submitSurvey(player: Player, arg: unknown): Response {
+		if (!t.typeCheck(arg, surveyType)) return { success: false, message: "Invalid answer" };
+		if (!(arg.rating >= 1 && arg.rating <= 5 && arg.rating % 1 === 0)) {
+			return { success: false, message: "Pick from 1 to 5 stars" };
+		}
+
+		const [characters] = utf8.len(arg.text);
+		if (!typeIs(characters, "number") || characters > SURVEY_MAX_CHARACTERS) {
+			return { success: false, message: `Keep it under ${SURVEY_MAX_CHARACTERS} characters` };
+		}
+
+		const row = this.players.get(player.UserId);
+		const data = typeIs(row.data, "table") ? row.data : {};
+		if (data.surveyedVersion === game.PlaceVersion) {
+			return { success: false, message: "You already answered for this update. Thank you!" };
+		}
+		this.players.set(player.UserId, { ...row, data: { ...data, surveyedVersion: game.PlaceVersion } });
+
+		let text: string | undefined = arg.text.gsub("^%s+", "")[0].gsub("%s+$", "")[0];
+		if (text !== "") {
+			const [ok, filtered] = pcall(() =>
+				TextService.FilterStringAsync(
+					text!,
+					player.UserId,
+					Enum.TextFilterContext.PublicChat,
+				).GetNonChatStringForBroadcastAsync(),
+			);
+			text = ok ? filtered : undefined;
+		} else text = undefined;
+
+		Kafka.publishAnonymous("game.survey", {
+			rating: arg.rating,
+			text,
+			device: arg.device,
+			placeVersion: game.PlaceVersion,
+		});
+		return { success: true };
+	}
+
+	/** A report the player wrote, with their id; the event's envelope says which server and when, to read it beside
+	 * that server's errors. Not filtered: no player sees it, and a filter would hide names a report needs */
+	private submitBugReport(player: Player, arg: unknown): Response {
+		if (!t.typeCheck(arg, bugReportType)) return { success: false, message: "Invalid report" };
+
+		const lengthOf = (text: string) => {
+			const [length] = utf8.len(text);
+			return typeIs(length, "number") ? length : math.huge;
+		};
+		const topicLength = lengthOf(arg.topic);
+		const bodyLength = lengthOf(arg.body);
+		if (topicLength === 0 || bodyLength === 0)
+			return { success: false, message: "Fill in the topic and what happened" };
+		if (topicLength > BUG_REPORT_LIMITS.topic || bodyLength > BUG_REPORT_LIMITS.body) {
+			return { success: false, message: "That report is too long" };
+		}
+
+		Kafka.publish("game.bug_report", {
+			userId: player.UserId,
+			topic: arg.topic,
+			body: arg.body,
+			details: arg.details === undefined ? undefined : Kafka.truncate(arg.details, BUG_REPORT_LIMITS.details),
+			device: arg.device,
+		});
+		return { success: true };
+	}
+
+	/**
+	 * One player reporting another who is on this server now. Both ids go with it, the reported player's name as it is
+	 * now (names change), and the envelope's server and time; not filtered, for the same reason as a bug report
+	 */
+	private submitPlayerReport(player: Player, arg: unknown): Response {
+		if (!t.typeCheck(arg, playerReportType)) return { success: false, message: "Invalid report" };
+
+		if (!(arg.targetId >= 1 && arg.targetId % 1 === 0)) return { success: false, message: "Invalid report" };
+		const target = Players.GetPlayerByUserId(arg.targetId);
+		// Studio lists the blacklist's stand-in players (studioFakePlayers), who are on no server
+		if (!target && !RunService.IsStudio()) {
+			return { success: false, message: "That player is not on this server anymore" };
+		}
+		if (target === player) return { success: false, message: "You can't report yourself" };
+
+		const [reasonLength] = utf8.len(arg.reason);
+		const [bodyLength] = utf8.len(arg.body);
+		if (!typeIs(reasonLength, "number") || !typeIs(bodyLength, "number")) {
+			return { success: false, message: "Invalid report" };
+		}
+		if (reasonLength === 0 || bodyLength === 0) {
+			return { success: false, message: "Fill in the reason and what happened" };
+		}
+		if (reasonLength > PLAYER_REPORT_LIMITS.reason || bodyLength > PLAYER_REPORT_LIMITS.body) {
+			return { success: false, message: "That report is too long" };
+		}
+
+		Kafka.publish("game.player_report", {
+			reporterId: player.UserId,
+			targetId: arg.targetId,
+			targetName: target?.Name ?? "studio stand-in",
+			reason: arg.reason,
+			body: arg.body,
+		});
+		return { success: true };
+	}
+
+	/** The players' own frame rates and memory, per input device, from their latest samples */
+	private clientSummary() {
+		const byDevice = new Map<InputType, { fps: number[]; memoryMb: number[]; quality: number[] }>();
+		for (const [, sample] of this.samples) {
+			if (os.clock() - sample.at > MAX_SAMPLE_AGE) continue;
+
+			let device = byDevice.get(sample.device);
+			if (!device) byDevice.set(sample.device, (device = { fps: [], memoryMb: [], quality: [] }));
+			device.fps.push(sample.fps);
+			device.memoryMb.push(sample.memoryMb);
+			device.quality.push(sample.quality);
+		}
+
+		const median = (values: number[]) => {
+			const sorted = values.sort();
+			const middle = math.floor(sorted.size() / 2);
+			return sorted.size() % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+		};
+		// left out when empty: an empty table encodes as [], which the schema's object refuses
+		if (byDevice.size() === 0) return undefined;
+		const summary: { [device in string]: object } = {};
+		for (const [device, { fps, memoryMb, quality }] of byDevice) {
+			summary[device] = {
+				players: fps.size(),
+				fpsMedian: median(fps),
+				fpsMin: math.min(...fps),
+				memoryMbMedian: median(memoryMb),
+				qualityMedian: median(quality),
+			};
+		}
+		return summary;
+	}
+
+	/** The biggest builds in ride mode now, by block count, to read the server's load against */
+	private largestRiding() {
+		const riding: { readonly userId: number; readonly blocks: number }[] = [];
+		for (const player of Players.GetPlayers()) {
+			if (this.playModes.getPlayerMode(player) !== "ride") continue;
+
+			const blocks = this.plots.getPlotComponentByOwnerID(player.UserId).getBlocks().size();
+			riding.push({ userId: player.UserId, blocks });
+		}
+
+		return riding.sort((a, b) => a.blocks > b.blocks).filter((_, i) => i < MAX_RIDING_REPORTED);
+	}
+
+	/** The last minute of server frames, and every current player's ping */
+	health(): ServerHealth {
+		let fpsSum = 0;
+		let fpsMin = math.huge;
+		let heartbeatMax = 0;
+		let stepMax = 0;
+		const samples = this.fps.size();
+		for (let i = 0; i < samples; i++) {
+			fpsSum += this.fps[i];
+			fpsMin = math.min(fpsMin, this.fps[i]);
+			heartbeatMax = math.max(heartbeatMax, this.heartbeatMs[i]);
+			stepMax = math.max(stepMax, this.physicsStepMs[i]);
+		}
+		const fpsMean = samples === 0 ? 60 : fpsSum / samples;
+
+		// the median, so one player on a bad connection does not move it; it rises only once half of them are slow
+		const pings = Players.GetPlayers()
+			.map((player) => player.GetNetworkPing() * 1000)
+			.sort();
+		const count = pings.size();
+		const anyone = count > 0;
+		const middle = math.floor(count / 2);
+		const pingMedian = !anyone
+			? undefined
+			: count % 2 === 1
+				? pings[middle]
+				: (pings[middle - 1] + pings[middle]) / 2;
+
+		return {
+			physicsFpsMean: fpsMean,
+			physicsFpsMin: samples === 0 ? 60 : fpsMin,
+			heartbeatMsMax: heartbeatMax,
+			physicsStepMsMax: stepMax,
+			pingMsMedian: pingMedian,
+			pingMsMax: anyone ? pings[count - 1] : undefined,
+			// a full window first: the frames while the server starts up are slow on any server
+			highLoad: samples === HEALTH_WINDOW && fpsMean < HIGH_LOAD_FPS,
+		};
 	}
 }

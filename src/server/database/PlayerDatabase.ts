@@ -5,6 +5,7 @@ import { KeyedLock } from "engine/shared/fixes/Lock";
 import { Objects } from "engine/shared/fixes/Objects";
 import { t } from "engine/shared/t";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
+import { Kafka } from "server/kafka/Kafka";
 import { PlayerConfigUpdater } from "server/PlayerConfigVersioning";
 import { Config } from "shared/config/Config";
 import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
@@ -189,6 +190,7 @@ export class PlayerDatabase {
 			// write until we learn the truth: persisting this blank would destroy their slots and settings.
 			this.unresolved.add(userId);
 			$warn(`Could not load ${userId}'s row: ${external.error}. Every write for them is refused.`);
+			Kafka.reportError("save", `Could not load a player's row, their writes are refused: ${external.error}`);
 			this.scheduleRecovery(userId);
 
 			return {};

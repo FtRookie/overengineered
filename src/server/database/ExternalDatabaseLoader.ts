@@ -1,6 +1,7 @@
 import { Sha256 } from "@rbxts/crypto";
 import { ConfigService, HttpService, RunService } from "@rbxts/services";
 import { JSON } from "engine/shared/fixes/Json";
+import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { studioConfig } from "server/StudioConfig";
 import { BlocksSerializer, Filter } from "shared/building/BlocksSerializer";
 import Base85 from "shared/utils/Base85";
@@ -325,11 +326,12 @@ const confirmPayload = (
 	const messageBuf = buffer.fromstring(finalString);
 	const publicKeyBuf = Cryptography.Utilities.Conversions.FromHex(publicKey);
 
-	const signatureBase64Buf = buffer.fromstring(data.signature);
-	const signatureBuf = Cryptography.Utilities.Base64.Decode(signatureBase64Buf);
-
-	const isValid = Cryptography.Verification.EdDSA.Verify(messageBuf, publicKeyBuf, signatureBuf);
-	if (!isValid) {
+	// a damaged signature is not valid Base64 or not 64 bytes, and the decoder and verifier throw on it
+	const [verified, isValid] = pcall(() => {
+		const signatureBuf = Cryptography.Utilities.Base64.Decode(buffer.fromstring(data.signature));
+		return Cryptography.Verification.EdDSA.Verify(messageBuf, publicKeyBuf, signatureBuf);
+	});
+	if (!verified || isValid !== true) {
 		// skipcheck is only allowed in Studio for testing
 		if (RunService.IsStudio() && skipChecks) {
 			warn("Signature mismatch skipped (Studio only)");
@@ -362,7 +364,7 @@ const readPageError = (body: string): string | undefined => {
 };
 
 const saveMaxPages = 512; // defined by `Transfer.maxPages` in `ExternalDatabase.ts`
-function getSave(baseUrl: string, userId: number, slotIndex: number, blockList: BlockList) {
+function getSave(baseUrl: string, userId: number, slotIndex: number) {
 	const first = fetchPage(baseUrl, userId, slotIndex, 0);
 	if (!first) return undefined;
 	let body = first.Body;
@@ -375,9 +377,8 @@ function getSave(baseUrl: string, userId: number, slotIndex: number, blockList: 
 		body += response.Body;
 	}
 
-	const json = JSON.deserialize<{ data: BlocksSerializer.JsonSerializedBlocks }>(body);
-	const data = BlocksSerializer.jsonToObject(json.data);
-	return BlocksSerializer.upgradeSave(data, blockList) as LatestSerializedBlocks;
+	// as stored, not upgraded: the export hashed it this way, and the caller upgrades it after comparing
+	return ExternalDatabase.parseSave(body)?.blocks;
 }
 
 @injectable
@@ -593,7 +594,7 @@ export class DatabaseLoader {
 				warn("Invalid gameId");
 				return { success: false, error: `GameID "${payload.originGameId}" is not allowed` };
 			}
-			let blockData = getSave(databaseUrl, ownerId, payload.body.slotIndex, this.blockList);
+			let blockData = getSave(databaseUrl, ownerId, payload.body.slotIndex);
 			if (!blockData) {
 				warn("Failed to get data");
 				return { success: false, error: "Failed to get data" };
@@ -634,9 +635,13 @@ export class DatabaseLoader {
 		return buffer.tostring(Cryptography.Utilities.Base64.Encode(buffer.fromstring(JSON.serialize(packet))));
 	}
 	static string2packet(str: string): { success: true; data: GeneralSaveConfirmationPayload } | { success: false } {
-		const decodedObj = buffer.tostring(Cryptography.Utilities.Base64.Decode(buffer.fromstring(str)));
-		const result = JSON.deserialize<GeneralSaveConfirmationPayload>(decodedObj);
-		if (!result || !result.payload || !result.signature) return { success: false };
+		// a code missing part of itself is no longer valid Base64 or JSON, and both decoders throw rather than fail
+		const [ok, result] = pcall(() =>
+			JSON.deserialize<GeneralSaveConfirmationPayload>(
+				buffer.tostring(Cryptography.Utilities.Base64.Decode(buffer.fromstring(str))),
+			),
+		);
+		if (!ok || !result || !result.payload || !result.signature) return { success: false };
 		return { success: true, data: result };
 	}
 }

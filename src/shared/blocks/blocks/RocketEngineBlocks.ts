@@ -1,3 +1,4 @@
+import { GameMaterials } from "engine/shared/data/Materials";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockManager } from "shared/building/BlockManager";
@@ -146,7 +147,7 @@ class Logic extends InstanceBlockLogic<typeof rocketEngineLogicDefinition, Rocke
 
 		// The strength depends on the material
 		const material = BlockManager.manager.material.get(this.instance);
-		multiplier *= math.max(1, new PhysicalProperties(material).Density / 2);
+		multiplier *= math.max(1, GameMaterials.get(material).physics.density / 2);
 
 		// Max power
 		this.maxPower = this.basePower * multiplier;

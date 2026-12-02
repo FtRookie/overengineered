@@ -11,6 +11,7 @@ import { Instances } from "engine/shared/fixes/Instances";
 import { t } from "engine/shared/t";
 import { MalformedRemote } from "shared/remotes/MalformedRemote";
 import type { BlockDamage } from "engine/shared/BlockDamageController";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { BaseAchievementStats } from "server/Achievement";
 import type { MigrationResponse } from "server/database/ExternalDatabase";
 import type { PlayerBlockLimits } from "server/database/PlayerDatabase";
@@ -65,7 +66,7 @@ declare global {
 		readonly plot: PlotModel;
 		readonly blocks: readonly BlockModel[] | "all";
 		readonly color?: Color4;
-		readonly material?: Enum.Material;
+		readonly material?: GameMaterialId;
 	};
 	type NormalizeRootpartsRequest = {
 		readonly parts: BasePart[];
@@ -208,6 +209,10 @@ export type ServerRosterEntry = {
 	readonly players: number;
 	/** IATA code of the airport nearest the server's datacenter; empty when unknown */
 	readonly region: string;
+	/** the median ping of the players on it; absent with nobody on it, or from a server older than the field */
+	readonly pingMs?: number;
+	/** its physics ran well under its usual rate over the last minute */
+	readonly highLoad: boolean;
 };
 
 /** The admin panel's commands and the shape of their arguments, checked on the server before a handler runs */
@@ -253,6 +258,17 @@ export type AdminCommandResult<K extends AdminCommand> = K extends keyof AdminCo
 	? AdminCommandResults[K]
 	: Response;
 
+/** The survey's comment limit, in characters; the client stops typing there and the server refuses longer */
+export const SURVEY_MAX_CHARACTERS = 500;
+/** A bug report's limits, in characters; `details` is cut to fit rather than refused, since the player never typed it */
+export const BUG_REPORT_LIMITS = { topic: 100, body: 2000, details: 4000 } as const;
+/** A player report's limits, in characters */
+export const PLAYER_REPORT_LIMITS = { reason: 100, body: 2000 } as const;
+
+/** Features whose use is counted for `game.server_stats`, the server's allow list as well */
+export const telemetryFeatures = ["update_log", "settings", "help", "ponder"] as const;
+export type TelemetryFeature = (typeof telemetryFeatures)[number];
+
 export const CustomRemotes = {
 	initPlayer: new C2S2CRemoteFunction<undefined, Response<PlayerInitResponse>>("player_init"),
 	playerLoaded: new C2SRemoteEvent("player_loaded"),
@@ -261,6 +277,59 @@ export const CustomRemotes = {
 		finished: new C2SRemoteEvent("tutorial_finished"),
 		cancelled: new C2SRemoteEvent("tutorial_cancelled"),
 		skipped: new C2SRemoteEvent("tutorial_skipped"),
+		/** Each step a tutorial reaches, 0 as it starts: where players stop is the last step sent before `cancelled` */
+		progress: new C2SRemoteEvent<{
+			readonly tutorial: string;
+			readonly step: number;
+			readonly total: number;
+			readonly firstTime: boolean;
+		}>("tutorial_progress"),
+	},
+	/**
+	 * The player survey: 1-5 stars and an optional comment, filtered on the server and reported to Kafka without the
+	 * sender. Once per game version per player
+	 */
+	survey: {
+		submit: new C2S2CRemoteFunction<
+			{ readonly rating: number; readonly text: string; readonly device: InputType },
+			Response
+		>("survey_submit"),
+	},
+	/** A player's bug report, sent to `game.bug_report` with their id; the server adds which server and when */
+	bugReport: {
+		submit: new C2S2CRemoteFunction<
+			{ readonly topic: string; readonly body: string; readonly details?: string; readonly device: InputType },
+			Response
+		>("bug_report_submit"),
+	},
+	/** One player reporting another on the same server, sent to `game.player_report`; the server adds when and where */
+	playerReport: {
+		submit: new C2S2CRemoteFunction<
+			{ readonly targetId: number; readonly reason: string; readonly body: string },
+			Response
+		>("player_report_submit"),
+	},
+	/** What a client reports about itself (`ClientTelemetry`); the server checks and budgets every one */
+	telemetry: {
+		/** Script errors, merged on the client and sent at most once per batch */
+		errors: new C2SRemoteEvent<
+			readonly { readonly message: string; readonly stack: string; readonly count: number }[]
+		>("client_errors"),
+		/** Once a minute: frames per second over a few seconds, memory, input device and graphics quality (0 = auto) */
+		sample: new C2SRemoteEvent<{
+			readonly fps: number;
+			readonly memoryMb: number;
+			readonly device: InputType;
+			readonly quality: number;
+		}>("client_sample"),
+		/** A feature the player opened themselves */
+		featureUsed: new C2SRemoteEvent<TelemetryFeature>("feature_used"),
+		/** A speaker of the sender's held its playback loudness over the threshold, once per sound it plays */
+		loudSpeaker: new C2SRemoteEvent<{
+			readonly block: BlockModel;
+			readonly peak: number;
+			readonly mean: number;
+		}>("loud_speaker"),
 	},
 
 	admin: {

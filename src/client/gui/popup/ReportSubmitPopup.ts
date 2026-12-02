@@ -1,12 +1,14 @@
 import { Base64 } from "@rbxts/crypto";
 import { Players } from "@rbxts/services";
 import { SoundController } from "client/controller/SoundController";
+import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { JSON } from "engine/shared/fixes/Json";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import type { TextCopyPopupDefinition } from "client/gui/popup/TextCopyPopup";
+import type { PopupController } from "client/gui/PopupController";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 const processDataForJsonSerializationForSubmit = (data: unknown): unknown => {
@@ -53,13 +55,37 @@ export class ReportSubmitPopup extends Control<TextCopyPopupDefinition> {
 
 		this.parent(new ButtonControl(gui.Heading.CloseButton, () => this.hide()));
 
+		// sends the same data straight to the developers, as a bug report the player can add to
+		const sendButton = gui.Content.Buttons.OkButton.Clone() as TextButton & {
+			readonly TextLabel: TextLabel;
+			readonly Gamepad: ImageLabel;
+		};
+		sendButton.Name = "SendReport";
+		sendButton.TextLabel.Text = "SEND REPORT";
+		sendButton.Gamepad.Visible = false;
+		// a Frame in the template, typed as a plain table by the popup's definition
+		sendButton.Parent = gui.Content.Buttons as unknown as Frame;
+		let popups: PopupController | undefined;
+		this.parent(
+			new ButtonControl(sendButton, () => {
+				if (!popups) return;
+
+				const [decoded, details] = pcall(() => Base64.Decode(gui.Content.TextBox.Text));
+				this.hide();
+				popups.showPopup(
+					new BugReportPopup(popups, decoded ? details : gui.Content.TextBox.Text, "An error popped up"),
+				);
+			}),
+		);
+
 		this.onEnable(() => SoundController.getUISounds().Warning.Play());
 
 		gui.Content.Text.Text =
 			text ??
-			"An error has happened.\nPlease copy the text below and submit a bug report in our community server.";
+			"An error has happened.\nPlease copy the text below and submit a bug report in our community server, or send it with Send Report.";
 
-		this.$onInjectAuto((playerDataStorage: PlayerDataStorage) => {
+		this.$onInjectAuto((playerDataStorage: PlayerDataStorage, popupController: PopupController) => {
+			popups = popupController;
 			if (typeIs(data, "table")) {
 				data = {
 					...data,

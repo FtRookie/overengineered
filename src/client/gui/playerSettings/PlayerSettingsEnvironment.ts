@@ -1,5 +1,6 @@
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { Observables } from "engine/shared/event/Observables";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
@@ -116,7 +117,7 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 			const overrideCategory = this.addCategory("Material override");
 			const terrainOverride = this.addToggle("Override material") //
 				.initToObjectPart(value, ["environment", "terrain", "override", "enabled"]);
-			const terrainOverrideMaterial = this.addMaterial("Material", Enum.Material.Plastic) //
+			const terrainOverrideMaterial = this.addMaterial("Material", GameMaterials.plastic) //
 				.initToObservable(
 					this.event
 						.addObservable(
@@ -128,8 +129,8 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 							]),
 						)
 						.fCreateBased(
-							(c) => Enum.Material[c as never] as Enum.Material,
-							(c) => c.Name,
+							(c) => GameMaterials.of(Enum.Material[c as never] as Enum.Material),
+							(c) => GameMaterials.get(c).engine.Name,
 						),
 				);
 			const terrainOverrideColor = this.addColor("Color", dfterrain.override.color, false) //

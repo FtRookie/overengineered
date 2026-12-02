@@ -30,6 +30,9 @@ export namespace Tests.TntValidationTests {
 		return part;
 	};
 
+	/** Far past every limit: counts only for an input wired to logic, and is clamped even then */
+	const oversized = { radius: 1000, pressure: 1_000_000, flammable: true };
+
 	const isTnt = (block: BlockModel) => (BlockManager.manager.id.get(block) as string).contains("tnt");
 	/** The server marks a detonated block, and attributes replicate — so a fresh one is pickable from here. */
 	const isFreshTnt = (block: BlockModel) => isTnt(block) && block.GetAttribute("detonated") !== true;
@@ -38,17 +41,29 @@ export namespace Tests.TntValidationTests {
 	 * 1.1 — the blast must be the size the block is configured for.
 	 *
 	 * Set the TNT's radius to its minimum in the config tool first, then run this: a small blast means the
-	 * server read the block, since the payload no longer carries a size at all.
+	 * server read the block: the payload's oversized `live` size counts only for an input wired to logic.
 	 */
 	export function configuredSizeIsUsed(di: DIContainer) {
 		const part = partOf(findBlock(di, isFreshTnt));
-		RemoteEvents.Explode.send({ part, epicenter: part.Position, affected: [], at: Workspace.GetServerTimeNow() });
+		RemoteEvents.Explode.send({
+			part,
+			epicenter: part.Position,
+			affected: [],
+			live: oversized,
+			at: Workspace.GetServerTimeNow(),
+		});
 	}
 
 	/** 1.2 — expect nothing at all: ownership is not identity. */
 	export function nonTntBlock(di: DIContainer) {
 		const part = partOf(findBlock(di, (b) => !isTnt(b)));
-		RemoteEvents.Explode.send({ part, epicenter: part.Position, affected: [], at: Workspace.GetServerTimeNow() });
+		RemoteEvents.Explode.send({
+			part,
+			epicenter: part.Position,
+			affected: [],
+			live: oversized,
+			at: Workspace.GetServerTimeNow(),
+		});
 	}
 
 	/**
@@ -61,6 +76,7 @@ export namespace Tests.TntValidationTests {
 			part,
 			epicenter: part.Position.add(new Vector3(0, 500, 0)),
 			affected: [],
+			live: oversized,
 			at: Workspace.GetServerTimeNow(),
 		});
 	}
@@ -68,7 +84,13 @@ export namespace Tests.TntValidationTests {
 	/** 1.3 — two sends, one blast. The second must be dropped server-side. */
 	export function reDetonateIsDropped(di: DIContainer) {
 		const part = partOf(findBlock(di, isFreshTnt));
-		const payload = { part, epicenter: part.Position, affected: [], at: Workspace.GetServerTimeNow() };
+		const payload = {
+			part,
+			epicenter: part.Position,
+			affected: [],
+			live: oversized,
+			at: Workspace.GetServerTimeNow(),
+		};
 		RemoteEvents.Explode.send(payload);
 		RemoteEvents.Explode.send(payload);
 	}

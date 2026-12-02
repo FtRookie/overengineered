@@ -1,4 +1,6 @@
+import { GameMaterials } from "engine/shared/data/Materials";
 import { Color4 } from "shared/Color4";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 
 export namespace Serializer {
 	export namespace CFrameSerializer {
@@ -17,17 +19,13 @@ export namespace Serializer {
 		}
 	}
 
-	export namespace EnumMaterialSerializer {
-		const byValue: ReadonlyMap<SerializedEnum, Enum.Material> = Enum.Material.GetEnumItems().mapToMap((material) =>
-			$tuple(material.Value, material),
-		);
-
-		export function serialize(material: Enum.Material): SerializedEnum {
-			return material.Value;
+	export namespace MaterialSerializer {
+		export function serialize(material: GameMaterialId): SerializedEnum {
+			return material;
 		}
 
-		export function deserialize(serializedEnumMaterial: SerializedEnum): Enum.Material {
-			return byValue.get(serializedEnumMaterial)!;
+		export function deserialize(serialized: SerializedEnum): GameMaterialId | undefined {
+			return GameMaterials.isKnown(serialized) ? serialized : undefined;
 		}
 	}
 

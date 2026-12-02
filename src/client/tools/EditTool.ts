@@ -11,6 +11,7 @@ import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentDisabler } from "engine/shared/component/ComponentDisabler";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { Element } from "engine/shared/Element";
 import { ObservableCollectionSet } from "engine/shared/event/ObservableCollection";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
@@ -26,6 +27,7 @@ import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding, ClientBuildingTypes } from "client/modes/build/ClientBuilding";
 import type { Theme } from "client/Theme";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
 const placeToBlockRequest = (block: BlockModel): PlaceBlockRequestWithUuid => {
@@ -389,11 +391,11 @@ namespace Controllers {
 
 	@injectable
 	export class Paint extends Component {
-		private static readonly material = new ObservableValue<Enum.Material>(Enum.Material.Plastic);
+		private static readonly material = new ObservableValue<GameMaterialId>(GameMaterials.plastic);
 		private static readonly color = new ObservableValue<Color4>({ color: new Color3(1, 1, 1), alpha: 1 });
 		private readonly origData: ReadonlyMap<
 			BlockModel,
-			{ readonly material: Enum.Material; readonly color: Color4 }
+			{ readonly material: GameMaterialId; readonly color: Color4 }
 		>;
 		private canceled = false;
 

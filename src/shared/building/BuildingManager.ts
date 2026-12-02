@@ -1,4 +1,5 @@
 import { Players } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { BB } from "engine/shared/fixes/BB";
 import { BlockManager } from "shared/building/BlockManager";
 import { VectorUtils } from "shared/utils/VectorUtils";
@@ -6,7 +7,7 @@ import type { SharedPlot } from "shared/building/SharedPlot";
 
 /** Methods for for getting information about blocks in a building */
 export namespace BuildingManager {
-	export const AllowedMaterials = Enum.Material.GetEnumItems().except([Enum.Material.Water, Enum.Material.Air]);
+	export const AllowedMaterials = GameMaterials.pickable;
 
 	/** Shared for client and server validation */
 	export const MinScale = 1 / 128;

@@ -52,12 +52,68 @@ without one the game publishes nothing and takes commands by push alone, as befo
   callback, so any other code setting it overrides this one (or is overridden); and the docs call
   `TextChatMessage.Text` filtered, while DevForum reports say the server's callback sees it unfiltered — check
   a live server before relying on either.
-- **`npm run publish`** reports each deploy to `game.publish` with `KAFKA_PUBLISH_TOKEN`.
+- **Block content** — what a player's blocks show or play to others, as typed, goes to `game.block_content`:
+  image ids from the Texture block, Particle Emitter and Tracer, sound ids (with volume) from the Speaker, and
+  Text to Speech text. Each block's server logic calls `KafkaController.reportBlockContent` from a server
+  middleware registered ahead of its visibility checks, so a send is recorded whoever it reaches. Each player,
+  block and value is sent once per server, up to 100 values of each kind per player; past that the server only
+  counts them (`tallies.blockContent`).
+- **Loud speakers** — the server renders no audio (`Sound.PlaybackLoudness` and `AudioAnalyzer` both read 0 there,
+  measured in a Studio playtest), so the speaker's owner measures it: `SpeakerBlock` already reads
+  `PlaybackLoudness` every tick, and when it holds 600 or more for a second it sends
+  `CustomRemotes.telemetry.loudSpeaker` once per sound. `SpeakerServerLogic` checks the block is the sender's, takes
+  the sound id and volume from what that speaker last broadcast, and reports `kind: "loud"` with the stretch's peak
+  and mean. `PlaybackLoudness` ignores `Volume` but includes effects (full distortion reads ~999). The threshold
+  comes from 38 Creator Store sounds: bass-boosted, distorted and loud-mastered audio held 600+ for 2–8 s, while
+  music, ambient, alarms and explosions never held it past 0.1 s. A modified client can skip the report.
+- **`npm run publish`** reports each deploy to `game.publish` with `KAFKA_PUBLISH_TOKEN`, and the bot acts on that
+  event: it posts the newest changelog entry and warns, then restarts, outdated servers.
+  `npm run publish -- --no-announce` or `--no-restart` skip either part; any other option is refused before the
+  upload. A publish outside the script is still caught by the bot polling Roblox, with both parts.
+- **Server health** — `game.server_stats` every minute: players, memory, region, the last minute's physics
+  rate and worst frame and physics step, the players' median and highest ping, `highLoad` (mean physics rate
+  under 45 over a full minute), `databaseUp`, and `riding`, the five biggest builds in ride mode by block count.
+  Also `instances` and `uptimeMinutes` (a leak grows with uptime), `kafka` (messages queued and lost since the last
+  stats), `clients` (per input device: the players' frame rate, memory and graphics quality, from a sample each
+  client takes for 5s a minute) and `tallies` since the last stats: `features` players opened, normal building
+  `refusals` such as type limits, and `savedBuildsUsing`, how many saves contained each block id. A group of
+  counts that is empty is left out, since `HttpService.JSONEncode` writes an empty table as `[]`.
+  The SERVERS announce carries the ping and `highLoad` too, for the admin server list and `/servers`.
+- **Saves**: `game.slot_op` for every slot loaded or saved through the save database, with its time, size and
+  error, and every save the storage check refused.
+- **Sessions and kicks**: a leave in `game.join_leave` carries the session (minutes, minutes per play mode,
+  `blocksPlaced`, `slotsLoaded`). Kicks the game makes itself (a young account, a failed data load, a duplicate
+  join or plot, a ban in the player row) go to `game.player_kick` with source `system`.
+- **Player survey**: `SurveyController` asks once per update, as the update log names it, after 20 minutes of play,
+  at a quiet moment (build mode, no popup open, no tutorial running); closing it counts as asked (`data.survey`,
+  the update's header, client-written like `lastSeenLog`).
+  The answer is 1-5 stars and an optional comment of up to 500 characters, which the server filters for broadcast;
+  the server allows one per player per version (`surveyedVersion`, server-written, marked before the filter yields).
+  `game.survey` carries no user id and no server, and its time is rounded to the hour
+  (`Kafka.publishAnonymous`), since a server id and exact time would match the sender's join and leave events.
+- **Bug reports** (`BugReportPopup`, Settings › General › Report a Bug, and Send Report on the error report a failed
+  config shows): a topic and what happened, with the player's id and device, to `game.bug_report`; the envelope's
+  server and time place it beside that server's `game.error` events. The error report attaches its data as `details`.
+- **Player reports** (`PlayerReportPopup`, Settings › Blacklist › Report a Player): a reason and what happened about a
+  player on the same server, with both ids and the reported player's current name, to `game.player_report`. Both
+  kinds are rate-limited to 3 per player per 10 minutes, each kind on its own, and neither is filtered: no player
+  sees them, and a filter would hide the names a report needs.
+- **Purchase prompts**: `game.purchase_prompt` for every product or pass prompt that closes; the receipt in
+  `game.donation` is what proves a purchase.
+- **Suspicion signals** go to `game.anticheat` through `Kafka.reportSuspicion`, merged per player and rule into
+  one event with a count. Nothing acts on them; they are for review. Rules: `place_refused`, `edit_refused`,
+  `paint_refused` (placement validation refusals other than "Can't be placed here" and the type limit),
+  `blast_epicenter`, `blast_after_break`, `rate_limited` (save export/import), and `remote_burst` (one player
+  making over 600 calls to one remote in 10s, counted from `RemoteTraffic.received` in `PERemoteEvent`). The
+  admin-remote honeypot in `BanAdminExploiter` reports `admin_remote` there and bans.
+- **From clients** (`ClientTelemetry`), within a budget of 200 reports per player a session: script errors,
+  batched every 30s, as `game.error` with source `client`; features opened; and tutorial progress as
+  `game.tutorial`, each step reached and how it ended. The performance sample is outside the budget, one at most
+  every 30s.
 
-The topics and their schemas live in the client's `Classes/Topics.ts`. `game.bug_report` and
-`game.player_report` have no producer: the game has neither feature. Kicks for a malformed remote payload go
-to their own topic, `game.malformed_remote`, through `MalformedRemote.kick`; `game.player_kick` is moderation
-only.
+The topics and their schemas live in the client's `Classes/Topics.ts`. Kicks for a malformed remote payload go
+to their own topic, `game.malformed_remote`, through `MalformedRemote.kick`; `game.player_kick` holds moderation
+kicks and, with source `system`, the kicks the game makes itself.
 
 ### The constraint everything follows from
 
@@ -247,7 +303,7 @@ The watermark tracks the newest command **received**, not executed — otherwise
 |---|---|
 | `src/server/CommandController.ts` | `SERVERS` roster (announce, debounce, expiry), `COMMAND` subscribe with retry, the 1s Kafka poll, the push fallback and the 30s catch-up poll while Kafka is out, dispatch + dedupe + ack cache, ack to Kafka and `POST /ack` |
 | `src/server/kafka/Kafka.ts` | Kafka client calls: URL and `KAFKATOKEN` (Studio: `.studioconfig.json`), the event queue and batched flush, merged error reports, `readSince` for the command poll |
-| `src/server/kafka/KafkaController.ts` | The 10s flush, `server_stats` every minute, donations, malformed-remote kicks, `ScriptContext.Error`, chat via `ShouldDeliverCallback`, the shutdown event |
+| `src/server/kafka/KafkaController.ts` | The 10s flush, `server_stats` every minute with the health sample, donations, malformed-remote kicks, `ScriptContext.Error`, client errors and tutorial progress, remote bursts, chat via `ShouldDeliverCallback`, the shutdown event |
 | `src/server/kafka/SaveShareEvents.ts` | `game.save_export` and `game.save_import`, called from `ServerSlotRequestController`; the access-list checks |
 | `src/shared/remotes/MalformedRemote.ts` | The one "Network error at …" kick, firing `kicked` so it reaches `game.malformed_remote` |
 | `src/server/AnnouncementController.ts` | Renders announcements to players, countdown text, replay to late joiners. Display only — it no longer decides anything |

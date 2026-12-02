@@ -1,4 +1,5 @@
 import { Players, RunService, Workspace } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { Instances } from "engine/shared/fixes/Instances";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
 import { Achievement } from "server/Achievement";
@@ -13,6 +14,7 @@ import { GameDefinitions } from "shared/data/GameDefinitions";
 import { Donations } from "shared/Donations";
 import { CustomRemotes } from "shared/Remotes";
 import { PartUtils } from "shared/utils/PartUtils";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { BaseAchievementStats } from "server/Achievement";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
@@ -130,6 +132,8 @@ class AchievementTheIssue extends Achievement {
 			imageID: "76517691012059",
 		});
 
+		// fixme: unobtainable once platform-integrated chat is enabled (required from May 2027), which leaves Chatted
+		// unsupported and message text unreadable
 		this.event.subscribe(player.Chatted, (msg, recv) => {
 			if (recv) return;
 			this.set({ completed: msg.fullLower().contains("plane crazy") });
@@ -464,7 +468,7 @@ class AchievementInvisibleBox extends Achievement {
 			if (p !== player) return;
 
 			if (a.color?.alpha !== 0) return;
-			if (a.material !== Enum.Material.Cardboard) return;
+			if (a.material !== GameMaterials.of(Enum.Material.Cardboard)) return;
 			this.set({ completed: true });
 		});
 	}
@@ -1350,19 +1354,19 @@ class AchievementEveryMaterial extends Achievement {
 			name: "How did we get here?",
 			description: "Have a block of every material on your plot at the same time",
 			hidden: true,
-			max: BuildingManager.AllowedMaterials.size(),
+			max: GameMaterials.builtInPickable.size(),
 			units: "precise",
 			imageID: "92371646247437",
 		});
 
 		// remove() can't read a destroyed/repainted instance — it finds the owner set via Set.delete
-		const materialBlocks = new Map<Enum.Material, Set<BlockModel>>();
+		const materialBlocks = new Map<GameMaterialId, Set<BlockModel>>();
 
 		const add = (block: BlockModel) => {
-			const mat = BlockManager.manager.material.get(block) ?? Enum.Material.Plastic;
-			// only count materials the target set (AllowedMaterials) includes, so an out-of-set material
+			const mat = BlockManager.manager.material.get(block);
+			// only count materials the target set (builtInPickable) includes, so an out-of-set material
 			// can't inflate the distinct count to the max without genuinely having every allowed material
-			if (!BuildingManager.AllowedMaterials.includes(mat)) return;
+			if (!GameMaterials.builtInPickable.includes(mat)) return;
 			materialBlocks.getOrSet(mat, () => new Set()).add(block);
 		};
 		const remove = (block: BlockModel) => {

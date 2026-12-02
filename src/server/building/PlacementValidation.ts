@@ -3,6 +3,7 @@ import { Objects } from "engine/shared/fixes/Objects";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BuildingManager } from "shared/building/BuildingManager";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { PlayerBlockLimits } from "server/database/PlayerDatabase";
 import type { PlayerId } from "server/PlayerId";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
@@ -42,7 +43,7 @@ export namespace PlacementValidation {
 		);
 	}
 
-	function checkMaterial(material: Enum.Material | undefined): string | undefined {
+	function checkMaterial(material: GameMaterialId | undefined): string | undefined {
 		if (material === undefined) return undefined;
 		if (!BuildingManager.AllowedMaterials.includes(material)) return "Disallowed material";
 		return undefined;

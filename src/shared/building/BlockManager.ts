@@ -1,6 +1,8 @@
+import { GameMaterials } from "engine/shared/data/Materials";
 import { JSON } from "engine/shared/fixes/Json";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { Serializer } from "shared/Serializer";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 
 declare global {
@@ -8,7 +10,7 @@ declare global {
 		readonly id: BlockId;
 		readonly uuid: BlockUuid;
 		readonly color: Color4;
-		readonly material: Enum.Material;
+		readonly material: GameMaterialId;
 		readonly config: PlacedBlockConfig | undefined;
 		readonly customData?: { [k in string | number]: unknown };
 		readonly scale: Vector3 | undefined;
@@ -84,12 +86,12 @@ export namespace BlockManager {
 		},
 
 		material: {
-			set: (block, value) => block.SetAttribute("material", Serializer.EnumMaterialSerializer.serialize(value)),
-			get: (block) => {
+			set: (block, value) => block.SetAttribute("material", Serializer.MaterialSerializer.serialize(value)),
+			get: (block): GameMaterialId => {
 				const attribute = block.GetAttribute("material") as SerializedEnum | undefined;
-				if (attribute === undefined) return Enum.Material.Plastic;
+				if (attribute === undefined) return GameMaterials.plastic;
 
-				return Serializer.EnumMaterialSerializer.deserialize(attribute);
+				return Serializer.MaterialSerializer.deserialize(attribute) ?? GameMaterials.plastic;
 			},
 		},
 		color: {

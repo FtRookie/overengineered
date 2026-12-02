@@ -6,6 +6,7 @@ import { BlockManager } from "shared/building/BlockManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import { Color4 } from "shared/Color4";
 import type { ActionController } from "client/modes/build/ActionController";
+import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { SharedPlot } from "shared/building/SharedPlot";
@@ -38,9 +39,9 @@ export namespace ClientBuildingTypes {
 	export type PaintBlocksArgs = {
 		readonly plot: SharedPlot;
 		readonly blocks: readonly BlockModel[] | "all";
-		readonly material: Enum.Material | undefined;
+		readonly material: GameMaterialId | undefined;
 		readonly color: Color4 | undefined;
-		readonly original?: ReadonlyMap<BlockModel, { readonly material: Enum.Material; readonly color: Color4 }>;
+		readonly original?: ReadonlyMap<BlockModel, { readonly material: GameMaterialId; readonly color: Color4 }>;
 	};
 
 	export type UpdateConfigArgs = {
@@ -380,7 +381,7 @@ export class ClientBuilding {
 		const result = this.actionController.execute(
 			"Paint blocks",
 			() => {
-				const grouped = new Map<Enum.Material, Map<string, BlockUuid[]>>();
+				const grouped = new Map<GameMaterialId, Map<string, BlockUuid[]>>();
 				for (const [uuid, { material, color }] of origData) {
 					grouped
 						.getOrSet(material, () => new Map())

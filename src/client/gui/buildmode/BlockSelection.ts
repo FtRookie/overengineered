@@ -1,4 +1,5 @@
 import { ContentProvider, GuiService, Players, PolicyService, RunService } from "@rbxts/services";
+import { ClientTelemetry } from "client/ClientTelemetry";
 import { BlockPreviewControl } from "client/gui/buildmode/BlockPreviewControl";
 import { BlockPipetteButton } from "client/gui/controls/BlockPipetteButton";
 import { GuiAnimator } from "client/gui/GuiAnimator";
@@ -419,7 +420,10 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 				new HoldPress(
 					gui,
 					ponderHoldTime,
-					() => Ponder.open(block, this.blockList, this.popupController),
+					() => {
+						ClientTelemetry.featureUsed("ponder");
+						Ponder.open(block, this.blockList, this.popupController);
+					},
 					(fraction) => {
 						fill.Visible = fraction !== undefined;
 						if (fraction !== undefined) fill.Size = UDim2.fromScale(fraction, 1);

@@ -50,8 +50,8 @@ writing a temporary `zz` LocalScript.
 
 | Half | Where | Commands |
 |---|---|---|
-| server, `AgentCommands` (`src/server/test/`) | `ServerStorage.AgentCommands` | `state` (players, modes, block counts), `config {uuid, player?}` (the server's copy), `slots [player]`, `mode {mode, player?}`, `placeUnchecked {id, at:[[x,y,z]...], player?}` (places as a slot load does, without the place remote's checks: a stand-in for a grandfathered save over today's limits), `log [filter]` |
-| client, `AgentClientCommands` (`src/client/test/`) | `LocalPlayer.AgentClient` | `state`, `ride` (what Run does; works under touch emulation), `build`, `inputType "Desktop"` (the game's own `InputController`), `config uuid` (the owner's cache), `configure {uuid, config}` (what the config tool sends, with the given inputs merged over the block's current config), `slots`, `place [{id, at:[x,y,z], config?}]` (through the client's own place operation, which caches the placed configs as a tool does; `at` is studs from the plot origin), `tutorials`, `runTutorial name`, `placeFinished name`, `showExport` (the Export popup with an export that only fails, for layout and focus tests), `importCurrent` (exports the plot and imports it back through `PlayerDataStorage.importPlayerSlot`), `ponder blockId`, `ponderFailing` (a Ponder whose builder throws; reports what it left behind), `showAlert text`, `showUpdateLogs`, `closeTopPopup`, `rewriteSettings` (a settings write that changes nothing), `log [filter]` |
+| server, `AgentCommands` (`src/server/test/`) | `ServerStorage.AgentCommands` | `state` (players, modes, block counts), `config {uuid, player?}` (the server's copy), `slots [player]`, `mode {mode, player?}`, `placeUnchecked {id, at:[[x,y,z]...], scale?:[x,y,z], config?, player?}` (places as a slot load does, without the place remote's checks: a stand-in for a grandfathered save over today's limits), `loadSlot {index, player?}` (through the load remote's own handler), `loadOtherSlot {userId, index, player?}` (another player's slot onto this plot, through the controller's private `forceLoadSlot`; returns the configs, which only reach a ride through the client's `configure`), `slotInfo {userId, index, id?, offset?, limit?}` (any player's slot read straight from the external database and placed nowhere: version, a count per block id, the saved data of blocks with `id`), `blockStats` (every block in ride mode: id, material id and name, health, and the chance per tick to catch fire; health is computed on a block's first hit, so the command computes it for untouched blocks through the damage controller's private `initHealth`), `welds {part: "blocks"|"welds", offset, limit, player?}` (paged: the plot's blocks with id and scale, or every weld PlotWelder made between two blocks), `log [filter]` |
+| client, `AgentClientCommands` (`src/client/test/`) | `LocalPlayer.AgentClient` | `state`, `ride` (what Run does; works under touch emulation), `build`, `inputType "Desktop"` (the game's own `InputController`), `config uuid` (the owner's cache), `configure {uuid, config}` (what the config tool sends, with the given inputs merged over the block's current config), `slots`, `place [{id, at:[x,y,z], config?}]` (through the client's own place operation, which caches the placed configs as a tool does; `at` is studs from the plot origin), `tutorials`, `runTutorial name`, `placeFinished name`, `showExport` (the Export popup with an export that only fails, for layout and focus tests), `importCurrent` (exports the plot and imports it back through `PlayerDataStorage.importPlayerSlot`), `importCode code` (a pasted code through `SaveImportController.importSlot`, popups included), `importReference {slotIndex, damageSignature?}` (a slot's reference code through the server's validation; `damageSignature` swaps the code's signature for text that is not Base64), `showCopy text` (the copy popup an export code is shown in), `showSurvey` (the player survey popup, without the 20 minute wait), `showBugReport [failing]` (the bug report, or with `true` the error report a failed config shows), `showPlayerReport` (the player report aimed at yourself, which the server refuses), `submitPlayerReport {targetId, reason, body}` (straight through the remote), `ponder blockId`, `ponderFailing` (a Ponder whose builder throws; reports what it left behind), `showAlert text`, `showUpdateLogs`, `closeTopPopup`, `rewriteSettings` (a settings write that changes nothing), `log [filter]` |
 
 ```bash
 node scripts/studio-mcp.js play
@@ -81,6 +81,26 @@ Rigging and testing a new block asset this way: "Creating a block from a new ass
   `Interactable`).
 - Compiled shared modules can be `require`d from a console (`ReplicatedStorage.TS.building.BlocksSerializer`); the
   console gets its own copy, so only pure functions are useful.
+- **Find and click on-screen GUI with `ui`, not by path or by screenshot pixels.**
+  `node scripts/studio-mcp.js ui list ['<query>']` lists every visible button and text box, numbered in reading order,
+  with its click point, size, text and a path that names one instance (`Wrapper[13].blacklist`). Buttons that another
+  button lies over are left out; a collapsed dropdown's options lie under it. `ui mark` does the same and draws
+  numbered yellow tags over them for a screenshot. `ui click <n>` clicks a mark, and `ui click '<query>'` the first
+  match. `ui unmark` removes the tags. A query is `{ text?, name?, class?, minSize?, maxSize?, all?, covered? }`,
+  where text and name match a case-insensitive substring and `all` includes labels and frames.
+  Measured, and the reason for all this:
+  - **Click points are `AbsolutePosition` itself.** `user_mouse_input` clicks in that space, and
+    `GetGuiObjectsAtPosition` uses it too. There is no GuiInset correction, even for an `IgnoreGuiInset` ScreenGui,
+    whose top bar buttons sit at negative y (Settings at y -40). Adding the inset misses by 58 px.
+  - **Screenshots are in physical pixels.** At 125% display scaling the viewport was 1179×544 and the capture
+    1474×680, so a point read off a screenshot is 1.25× the click point.
+  - **Paths are ambiguous.** The settings sidebar holds 16 frames named `Wrapper`, so an `instance_path` through
+    one picks whichever comes first, or fails.
+- **Never `require` `ReplicatedStorage.TS.Remotes` (or a module that imports it) from a client console.** Its copy
+  builds every remote again, and a server-to-client function's new wrapper sets `OnClientInvoke` over the game's:
+  `modes.setOnClient` then never reaches `PlayModeController`, so the server enters ride mode while the client stays
+  in build mode, with no error anywhere. Measured: one such `require` in a fresh playtest, then a ride, gives server
+  `ride` and client `build`. Send through an agent command, or fire the `RemoteEvent` instance directly.
 - **Stop every playtest you start** (`studio-mcp.js stop`) once testing is done, and confirm `studios` shows only
   `edit`. With a write token set, a running session keeps writing to production and saves again on exit.
 - **A running playtest keeps the code it started with.** Rojo syncs into the edit place, not into a running session.

@@ -6,6 +6,7 @@ import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { SoundLogic } from "shared/blockLogic/SoundLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { PublicEffects } from "shared/blocks/PublicEffects";
+import { CustomRemotes } from "shared/Remotes";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -74,6 +75,14 @@ const definition = {
 		},
 	},
 } satisfies BlockLogicFullBothDefinitions;
+
+/**
+ * PlaybackLoudness (0 to 1000, unchanged by Volume) a sound must hold for LOUD_SECONDS to be reported as loud. Measured
+ * over 38 Creator Store sounds (2026-12-02): bass-boosted, distorted and loud-mastered audio held 600 or more for 2 to
+ * 8 seconds; music, ambient, alarms and explosions never for more than 0.1
+ */
+const LOUD_THRESHOLD = 600;
+const LOUD_SECONDS = 1;
 
 const updateSound = (instance: Sound, sound: BlockLogicTypes.SoundValue): boolean => {
 	if (!sound.id || sound.id.size() === 0) {
@@ -250,14 +259,46 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		this.output.progress.set("number", 0);
 		this.output.loudness.set("number", 0);
 
-		this.onTicc(() => {
-			this.output.loudness.set("number", soundInstance.PlaybackLoudness);
-		});
-
 		const playCache = this.initializeInputCache("play");
 		const soundCache = this.initializeInputCache("sound");
 		const volumeCache = this.initializeInputCache("volume");
 		const loopCache = this.initializeInputCache("loop");
+
+		// a sound held loud is reported once, from the owner's client: the server renders no audio, so it reads 0
+		let loudSince: number | undefined;
+		let loudPeak = 0;
+		let loudSum = 0;
+		let loudSamples = 0;
+		let reportedId: string | undefined;
+		this.onTicc(() => {
+			const loudness = soundInstance.PlaybackLoudness;
+			this.output.loudness.set("number", loudness);
+
+			if (loudness < LOUD_THRESHOLD) {
+				loudSince = undefined;
+				return;
+			}
+
+			const now = os.clock();
+			if (loudSince === undefined) {
+				loudSince = now;
+				loudPeak = loudSum = loudSamples = 0;
+			}
+			loudPeak = math.max(loudPeak, loudness);
+			loudSum += loudness;
+			loudSamples++;
+
+			const id = soundCache.tryGet()?.id;
+			if (now - loudSince < LOUD_SECONDS || id === undefined || id === reportedId) return;
+			if (!RunService.IsClient()) return;
+
+			reportedId = id;
+			CustomRemotes.telemetry.loudSpeaker.send({
+				block: this.instance,
+				peak: loudPeak,
+				mean: loudSum / loudSamples,
+			});
+		});
 
 		// BlockSynchronizer keeps only the last payload per block and replays it to joining players, so every
 		// send has to carry the whole state or the missing fields are lost for them

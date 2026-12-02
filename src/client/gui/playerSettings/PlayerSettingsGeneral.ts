@@ -1,8 +1,10 @@
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
+import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import type {
 	ConfigControlListDefinition,
 	ConfigControlTemplateList,
 } from "client/gui/configControls/ConfigControlsList";
+import type { PopupController } from "client/gui/PopupController";
 import type { PlayModeController } from "client/modes/PlayModeController";
 import type { ObservableValue } from "engine/shared/event/ObservableValue";
 
@@ -58,6 +60,16 @@ export class PlayerSettingsGeneral extends ConfigControlList {
 						true,
 					),
 				);
+				this.addCategory("Feedback");
+				{
+					let popups: PopupController | undefined;
+					this.$onInjectAuto((popupController: PopupController) => (popups = popupController));
+					this.addButton("Report a Bug", () => {
+						if (popups) popups.showPopup(new BugReportPopup(popups));
+					})
+						.setDescription("Tell the developers what went wrong; they see which server and when")
+						.button.setButtonText("Report");
+				}
 				// this.addToggle("Enable projectiles") //
 				// 	.initToObjectPart(value, ["replication", "enableProjectiles"])
 				// 	.setDescription(
