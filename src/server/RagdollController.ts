@@ -300,6 +300,7 @@ export class RagdollController extends HostedService {
 
 		this.event.subscribeRegistration(initSounds);
 		this.event.subscribe(SharedRagdoll.event.invoked, (player, ragdoll) => {
+			if (!typeIs(ragdoll, "boolean")) return;
 			const character = player.Character;
 			if (!character) return;
 			const humanoid = character.FindFirstChild("Humanoid") as Humanoid | undefined;

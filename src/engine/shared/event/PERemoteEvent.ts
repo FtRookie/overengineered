@@ -479,6 +479,8 @@ export class A2OCRemoteEvent<TArg = undefined> extends PERemoteEvent<
 > {
 	/** @client */
 	readonly invoked = new ArgsSignal<[arg: TArg, sender?: Player]>();
+	/** @server */
+	private readonly relayChecks: ((sender: Player, target: Player, arg: unknown) => boolean)[] = [];
 
 	constructor(name: RemoteName, eventType: CreatableRemoteEvents) {
 		super(name, eventType);
@@ -489,6 +491,9 @@ export class A2OCRemoteEvent<TArg = undefined> extends PERemoteEvent<
 				if (!typeIs(payload, "table")) return; // to allow deconstruction
 				const { arg, target } = payload;
 				if (!typeIs(target, "Instance") || !target.IsA("Player")) return; // bad args cause errors
+				for (const check of this.relayChecks) {
+					if (!check(sender, target, arg)) return;
+				}
 				this.event.FireClient(target, { sender, arg });
 			});
 		} else if (RunService.IsClient()) {
@@ -508,5 +513,13 @@ export class A2OCRemoteEvent<TArg = undefined> extends PERemoteEvent<
 				this.event.FireServer({ target, arg });
 			}
 		}
+	}
+
+	/** Relays a client's send only while every check passes */
+	addRelayCheck(check: (sender: Player, target: Player, arg: unknown) => boolean): this {
+		if (!RunService.IsServer()) return this;
+
+		this.relayChecks.push(check);
+		return this;
 	}
 }

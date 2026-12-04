@@ -514,6 +514,7 @@ Typed remote events and functions named by direction (`C2S`, `S2C`, `C2C`, `A2S`
 - `readonly A2OCRemoteEvent#invoked: ArgsSignal<[arg: TArg, sender?: Player | undefined]>`
 - `new A2OCRemoteEvent<TArg = undefined>(name: RemoteName, eventType: CreatableRemoteEvents)`
 - `A2OCRemoteEvent#send(target: Player, arg: TArg): void`
+- `A2OCRemoteEvent#addRelayCheck(check: (sender: Player, target: Player, arg: unknown) => boolean): this`
 
 ### `engine/shared/event/Signal.ts`
 

@@ -18,11 +18,11 @@ import type { SharedPlot } from "shared/building/SharedPlot";
 export namespace PlacementValidation {
 	const MAX_CONFIG_ENTRIES = 256;
 
-	function finite(n: number): boolean {
+	export function finite(n: number): boolean {
 		// NaN fails self-compare; ±inf fail the bounds
 		return n === n && n < math.huge && n > -math.huge;
 	}
-	function finiteVector(v: Vector3): boolean {
+	export function finiteVector(v: Vector3): boolean {
 		return finite(v.X) && finite(v.Y) && finite(v.Z);
 	}
 	function finiteCFrame(cf: CFrame): boolean {
@@ -61,7 +61,7 @@ export namespace PlacementValidation {
 		if (scale.findMax() > BuildingManager.MaxScale) return "Scale too large";
 		return undefined;
 	}
-	function checkConfig(config: PlacedBlockConfig | undefined): string | undefined {
+	export function checkConfig(config: PlacedBlockConfig | undefined): string | undefined {
 		if (config === undefined) return undefined;
 		if (!typeIs(config, "table")) return "Invalid config";
 		if (Objects.size(config) > MAX_CONFIG_ENTRIES) return "Config too large";
@@ -70,6 +70,10 @@ export namespace PlacementValidation {
 
 	export function validatePlace(block: PlaceBlockRequest): string | undefined {
 		if (!finiteCFrame(block.location)) return "Invalid location";
+		if (block.uuid !== undefined && !typeIs(block.uuid, "string")) return "Invalid uuid";
+		if (block.collidable !== undefined && !typeIs(block.collidable, "boolean")) return "Invalid collidable";
+		if (block.customData !== undefined && !typeIs(block.customData, "table")) return "Invalid custom data";
+		if (block.welds !== undefined && !typeIs(block.welds, "table")) return "Invalid welds";
 		return (
 			checkMaterial(block.material) ??
 			checkColor(block.color) ??

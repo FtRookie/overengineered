@@ -438,12 +438,15 @@ namespace Mux {
 	const neonMaterial = Enum.Material.Neon;
 	const baseMaterial = Enum.Material.Glass;
 
-	const update = ({ lamps, index, color, sender, locallyEnabled }: UpdateData) => {
+	const update = ({ block, lamps, index, color, sender, locallyEnabled }: UpdateData) => {
 		if (sender === Players.LocalPlayer && !locallyEnabled) return;
 		if (!lamps) return;
 
 		for (let i = 0; i < lamps.size(); i++) {
 			const part = lamps[i];
+			// the sender names the parts, so only the block's own are recoloured
+			if (!part.IsDescendantOf(block)) continue;
+
 			if (i === index) {
 				part.Color = color;
 				part.Material = neonMaterial;
@@ -685,12 +688,15 @@ namespace Demux {
 	const neonMaterial = Enum.Material.Neon;
 	const baseMaterial = Enum.Material.Glass;
 
-	const update = ({ lamps, index, color, sender, locallyEnabled }: UpdateData) => {
+	const update = ({ block, lamps, index, color, sender, locallyEnabled }: UpdateData) => {
 		if (sender === Players.LocalPlayer && !locallyEnabled) return;
 		if (!lamps) return;
 
 		for (let i = 0; i < lamps.size(); i++) {
 			const part = lamps[i];
+			// the sender names the parts, so only the block's own are recoloured
+			if (!part.IsDescendantOf(block)) continue;
+
 			if (i === index) {
 				part.Color = color;
 				part.Material = neonMaterial;

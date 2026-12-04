@@ -1456,6 +1456,8 @@ class AchievementCartographer extends Achievement<{ chunks_generated: number }> 
 			let generated = this.getData()?.chunks_generated ?? 0;
 			this.event.subscribe(CustomRemotes.achievements.reportChunks.invoked, (p, delta) => {
 				if (p !== player) return;
+				// NaN slips past math.clamp and would stick in the total for good
+				if (!typeIs(delta, "number") || delta !== delta) return;
 				// clamp: one spoofed packet can't finish it
 				generated += math.clamp(math.floor(delta), 0, 100);
 				this.set({ progress: generated, chunks_generated: generated });

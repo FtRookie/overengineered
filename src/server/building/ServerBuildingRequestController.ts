@@ -1,8 +1,16 @@
 import { Component } from "engine/shared/component/Component";
+import { Instances } from "engine/shared/fixes/Instances";
+import { JSON } from "engine/shared/fixes/Json";
+import { Lock } from "engine/shared/fixes/Lock";
 import { errorResponse } from "engine/shared/Responses";
+import { t } from "engine/shared/t";
 import { PlacementValidation } from "server/building/PlacementValidation";
 import { Kafka } from "server/kafka/Kafka";
+import { BlockManager } from "shared/building/BlockManager";
+import { SharedBuilding } from "shared/building/SharedBuilding";
+import type { ServerSlotRequestController } from "server/building/ServerSlotRequestController";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
+import type { PlayModeController } from "server/modes/PlayModeController";
 import type { PlayerId } from "server/PlayerId";
 import type { BuildingPlot } from "shared/building/BuildingPlot";
 import type { SharedPlot } from "shared/building/SharedPlot";
@@ -10,6 +18,21 @@ import type { SharedPlots } from "shared/building/SharedPlots";
 import type { PlayerDataStorageRemotesBuilding } from "shared/remotes/PlayerDataRemotes";
 
 const errBuildingNotPermitted = errorResponse("Building is not permitted");
+const errInvalid = errorResponse("Invalid request");
+
+const configUpdateType = t.array(t.strictInterface({ block: t.instance("Model"), scfg: t.string }));
+const customDataUpdateType = t.array(t.strictInterface({ block: t.instance("Model"), sdata: t.string }));
+const partPathType = t.array(t.string);
+const weldType = t.array(
+	t.strictInterface({
+		thisUuid: t.string,
+		thisPart: partPathType,
+		otherUuid: t.string,
+		otherPart: partPathType,
+		welded: t.boolean,
+	}),
+);
+const recollideType = t.array(t.strictInterface({ uuid: t.string, enabled: t.boolean }));
 
 /** Refusals a player meets in normal building; every other one is reported, to learn whether any unmodified client sends it */
 const gameplayRefusals = ["Can't be placed here", "Type limit exceeded"];
@@ -36,21 +59,35 @@ export class ServerBuildingRequestController extends Component {
 		@inject private readonly plots: SharedPlots,
 		@inject private readonly blockList: BlockList,
 		@inject private readonly database: PlayerDatabase,
+		@inject private readonly playModes: PlayModeController,
+		@inject private readonly slotRequests: ServerSlotRequestController,
 	) {
 		super();
 
+		// placing yields between blocks, so without it two requests at once both pass the limits counted before either
+		const lock = new Lock();
+		const guarded =
+			<A, R extends Response>(handler: (arg: A) => R) =>
+			(_: Player, arg: A): R | ErrorResponse =>
+				lock.execute(() => {
+					if (this.playModes.getPlayerModeById(this.playerId) === "ride") return errBuildingNotPermitted;
+					if (this.slotRequests.isRebuilding()) return errorResponse("Still loading a build");
+
+					return handler(arg);
+				});
+
 		const b = buildingRemotes;
-		b.placeBlocks.subscribe((p, arg) => this.placeBlocks(arg));
-		b.deleteBlocks.subscribe((p, arg) => this.deleteBlocks(arg));
-		b.editBlocks.subscribe((p, arg) => this.editBlocks(arg));
-		b.logicConnect.subscribe((p, arg) => this.logicConnect(arg));
-		b.logicDisconnect.subscribe((p, arg) => this.logicDisconnect(arg));
-		b.paintBlocks.subscribe((p, arg) => this.paintBlocks(arg));
-		b.updateConfig.subscribe((p, arg) => this.updateConfig(arg));
-		b.updateCustomData.subscribe((p, arg) => this.updateCustomData(arg));
-		b.resetConfig.subscribe((p, arg) => this.resetConfig(arg));
-		b.weld.subscribe((p, arg) => this.weld(arg));
-		b.recollide.subscribe((p, arg) => this.recollide(arg));
+		b.placeBlocks.subscribe(guarded((arg) => this.placeBlocks(arg)));
+		b.deleteBlocks.subscribe(guarded((arg) => this.deleteBlocks(arg)));
+		b.editBlocks.subscribe(guarded((arg) => this.editBlocks(arg)));
+		b.logicConnect.subscribe(guarded((arg) => this.logicConnect(arg)));
+		b.logicDisconnect.subscribe(guarded((arg) => this.logicDisconnect(arg)));
+		b.paintBlocks.subscribe(guarded((arg) => this.paintBlocks(arg)));
+		b.updateConfig.subscribe(guarded((arg) => this.updateConfig(arg)));
+		b.updateCustomData.subscribe(guarded((arg) => this.updateCustomData(arg)));
+		b.resetConfig.subscribe(guarded((arg) => this.resetConfig(arg)));
+		b.weld.subscribe(guarded((arg) => this.weld(arg)));
+		b.recollide.subscribe(guarded((arg) => this.recollide(arg)));
 	}
 
 	private placeBlocks(request: PlaceBlocksRequest): MultiBuildResponse {
@@ -122,6 +159,12 @@ export class ServerBuildingRequestController extends Component {
 		if (!isBlockOnPlot(request.outputBlock, request.plot)) {
 			return errBuildingNotPermitted;
 		}
+		if (!typeIs(request.inputConnection, "string") || !typeIs(request.outputConnection, "string"))
+			return errInvalid;
+
+		const config = BlockManager.manager.config.get(request.inputBlock) ?? {};
+		const configError = PlacementValidation.checkConfig({ ...config, [request.inputConnection]: {} as never });
+		if (configError !== undefined) return this.refuse("connect", configError);
 
 		return this.blocks.logicConnect(request);
 	}
@@ -132,6 +175,7 @@ export class ServerBuildingRequestController extends Component {
 		if (!isBlockOnPlot(request.inputBlock, request.plot)) {
 			return errBuildingNotPermitted;
 		}
+		if (!typeIs(request.inputConnection, "string")) return errInvalid;
 
 		return this.blocks.logicDisconnect(request);
 	}
@@ -152,10 +196,16 @@ export class ServerBuildingRequestController extends Component {
 		if (!this.plots.isBuildingAllowed(request.plot, this.playerId)) {
 			return errBuildingNotPermitted;
 		}
+		if (!t.typeCheck(request.configs, configUpdateType)) return errInvalid;
 		for (const config of request.configs) {
 			if (!isBlockOnPlot(config.block, request.plot)) {
 				return errBuildingNotPermitted;
 			}
+
+			const [ok, decoded] = pcall(() => JSON.deserialize(config.scfg));
+			if (!ok) return errInvalid;
+			const configError = PlacementValidation.checkConfig(decoded as never);
+			if (configError !== undefined) return this.refuse("config", configError);
 		}
 
 		return this.blocks.updateConfig(request.configs);
@@ -164,10 +214,14 @@ export class ServerBuildingRequestController extends Component {
 		if (!this.plots.isBuildingAllowed(request.plot, this.playerId)) {
 			return errBuildingNotPermitted;
 		}
-		for (const config of request.datas) {
-			if (!isBlockOnPlot(config.block, request.plot)) {
+		if (!t.typeCheck(request.datas, customDataUpdateType)) return errInvalid;
+		for (const data of request.datas) {
+			if (!isBlockOnPlot(data.block, request.plot)) {
 				return errBuildingNotPermitted;
 			}
+
+			const [ok, decoded] = pcall(() => JSON.deserialize(data.sdata));
+			if (!ok || (decoded !== undefined && !typeIs(decoded, "table"))) return errInvalid;
 		}
 
 		return this.blocks.updateCustomData(request.datas);
@@ -187,7 +241,8 @@ export class ServerBuildingRequestController extends Component {
 			return errBuildingNotPermitted;
 		}
 
-		for (const { thisUuid, otherUuid } of request.datas) {
+		if (!t.typeCheck(request.datas, weldType)) return errInvalid;
+		for (const { thisUuid, thisPart, otherUuid, otherPart } of request.datas) {
 			const thisBlock = this.plot.tryGetBlock(thisUuid);
 			if (!thisBlock || !isBlockOnPlot(thisBlock, request.plot)) {
 				return errBuildingNotPermitted;
@@ -197,6 +252,11 @@ export class ServerBuildingRequestController extends Component {
 			if (!otherBlock || !isBlockOnPlot(otherBlock, request.plot)) {
 				return errBuildingNotPermitted;
 			}
+
+			// each entry is stored on the block and replicated, so only a weld that exists may be named
+			const part0 = Instances.findChild(thisBlock, ...thisPart);
+			const part1 = Instances.findChild(otherBlock, ...otherPart);
+			if (!part0 || !part1 || !SharedBuilding.findWeld(part0, part1)) return errInvalid;
 		}
 
 		return this.blocks.weld(request.datas);
@@ -206,6 +266,7 @@ export class ServerBuildingRequestController extends Component {
 			return errBuildingNotPermitted;
 		}
 
+		if (!t.typeCheck(request.datas, recollideType)) return errInvalid;
 		for (const { uuid } of request.datas) {
 			const block = this.plot.tryGetBlock(uuid);
 			if (!block || !isBlockOnPlot(block, request.plot)) {

@@ -1,3 +1,4 @@
+import { RunService } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BackMountBlockServerLogic } from "server/blocks/logic/BackMountBlockServerLogic";
@@ -15,6 +16,7 @@ import { TextToSpeechServerLogic } from "server/blocks/logic/TextToSpeechServerL
 import { TextureBlockServerLogic } from "server/blocks/logic/TextureBlockServerLogic";
 import { TracerServerLogic } from "server/blocks/logic/TracerBlockServerLogic";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
+import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { ButtonBlocks } from "shared/blocks/blocks/grouped/ButtonBlocks";
 import { PassengerSeatBlocks } from "shared/blocks/blocks/grouped/PassengerSeatBlocks";
 import type { PlayModeController } from "server/modes/PlayModeController";
@@ -37,6 +39,7 @@ export class ServerBlockLogicController extends HostedService {
 		// Dedup by events object reference: grouped blocks (e.g. button + squarebutton) share one
 		// events object, so we must not register validation middleware twice on the same synchronizer.
 		const seenEvents = new Set<object>();
+		const checked = new Set<object>();
 		for (const [, { logic }] of pairs(blockList.blocks)) {
 			if (!logic?.events) continue;
 			if (seenEvents.has(logic.events as object)) continue;
@@ -45,6 +48,7 @@ export class ServerBlockLogicController extends HostedService {
 			for (const [, event] of pairs(logic.events)) {
 				// a builder may expose a plain remote here; skipping beats throwing during startup
 				if (!("addServerMiddleware" in event)) continue;
+				checked.add(event);
 				event.addServerMiddleware((invoker, arg) => {
 					if (!arg.block) return { success: false, message: "No block" };
 					if (!arg.block?.PrimaryPart) return { success: false, message: "No primary part" };
@@ -62,6 +66,12 @@ export class ServerBlockLogicController extends HostedService {
 
 					return { success: true, value: arg };
 				});
+			}
+		}
+		if (RunService.IsStudio()) {
+			for (const [name, synchronizer] of BlockSynchronizer.getAll()) {
+				if (!checked.has(synchronizer))
+					warn(`Synchronizer ${name} is in no block's logic.events: owner unchecked`);
 			}
 		}
 

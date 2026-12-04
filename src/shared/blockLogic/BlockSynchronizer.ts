@@ -12,6 +12,8 @@ type BatchItem = { readonly name: string; readonly arg: unknown };
 
 const batchItemTType = t.interface({ name: t.string, arg: t.any });
 const batchTType = t.array(batchItemTType);
+/** Synchronized updates one player may send a second; a 2327-block build in ride mode peaked at 326 */
+const MAX_ITEMS_PER_SECOND = 5000;
 
 /**
  * Remote event which:
@@ -25,6 +27,10 @@ export class BlockSynchronizer<TArg extends { readonly block: BlockModel; reqid?
 	private static batchHandlerInitialized = false;
 	private static batchQueue: BatchItem[] | undefined;
 	private static readonly batchRemote = new C2SRemoteEvent<BatchItem[]>("bs_batch");
+
+	static getAll(): ReadonlyMap<string, BlockSynchronizer<never>> {
+		return BlockSynchronizer.all;
+	}
 
 	/** @client */
 	private readonly _invoked = new ArgsSignal<[value: TArg]>();
@@ -104,7 +110,18 @@ export class BlockSynchronizer<TArg extends { readonly block: BlockModel; reqid?
 		if (BlockSynchronizer.batchHandlerInitialized) return;
 		BlockSynchronizer.batchHandlerInitialized = true;
 
+		// the engine limits calls, not what a call carries, and every item is relayed to every player
+		const sent = new Map<Player, { second: number; items: number }>();
+		Players.PlayerRemoving.Connect((player) => sent.delete(player));
 		BlockSynchronizer.batchRemote.invoked.Connect((invoker, items) => {
+			if (typeIs(items, "table")) {
+				const second = math.floor(os.clock());
+				const used = sent.get(invoker);
+				const count = (used?.second === second ? used.items : 0) + (items as unknown[]).size();
+				sent.set(invoker, { second, items: count });
+				if (count > MAX_ITEMS_PER_SECOND) return;
+			}
+
 			if (!t.typeCheck(items, batchTType)) {
 				MalformedRemote.kick(invoker, "bs_batch");
 				return;

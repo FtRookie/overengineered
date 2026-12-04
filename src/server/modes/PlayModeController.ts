@@ -38,6 +38,10 @@ export class PlayModeController extends HostedService {
 		CustomRemotes.modes.set.subscribe((player, m) => {
 			if (!this.allowRemoteRequest(player)) return { success: false, message: "Too many requests" };
 			if (this.isSwitching(player.UserId)) return { success: false, message: "Still switching modes" };
+			// an unknown mode would skip both transitions and still be recorded as the player's mode
+			if (m !== undefined && !(typeIs(m, "table") && typeIs(m.mode, "string") && m.mode in this.modes)) {
+				return { success: false, message: "Invalid mode" };
+			}
 			return this.changeModeForPlayer(player, m);
 		});
 		Players.PlayerRemoving.Connect((plr) => {

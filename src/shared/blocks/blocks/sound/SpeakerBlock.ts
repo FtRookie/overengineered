@@ -122,7 +122,13 @@ const updateSound = (instance: Sound, sound: BlockLogicTypes.SoundValue): boolea
 		const existingEffects = instance.GetChildren().toSet();
 
 		let idx = 0;
+		const seen = new Set<string>();
 		for (const effect of sound.effects) {
+			// the type check lets extra properties and repeats through, and every receiver builds what is listed
+			const allowed = SoundLogic.effects[effect.type]?.props.properties.props as object | undefined;
+			if (!allowed || seen.has(effect.type)) continue;
+			seen.add(effect.type);
+
 			let effinstance = existingEffects.find((c) => c.ClassName === effect.type) as SoundEffect | undefined;
 			if (effinstance) {
 				existingEffects.delete(effinstance);
@@ -132,6 +138,7 @@ const updateSound = (instance: Sound, sound: BlockLogicTypes.SoundValue): boolea
 			}
 
 			for (const [k, v] of pairs(effect.properties)) {
+				if (!(k in allowed)) continue;
 				effinstance[k as "Priority"] = v as number;
 			}
 

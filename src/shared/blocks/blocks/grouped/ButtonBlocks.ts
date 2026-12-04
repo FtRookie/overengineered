@@ -6,6 +6,7 @@ import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { PublicEffects } from "shared/blocks/PublicEffects";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuildersWithoutIdAndDefaults } from "shared/blocks/Block";
@@ -129,7 +130,10 @@ const events = {
 } as const;
 events.updateText.sendBackToOwner = true;
 
-const clickEvent = new A2OCRemoteEvent<ButtonBlockModel>("b_button_click", "RemoteEvent");
+const clickEvent = new A2OCRemoteEvent<ButtonBlockModel>("b_button_click", "RemoteEvent").addRelayCheck(
+	(_, target, block) =>
+		typeIs(block, "Instance") && block.IsA("Model") && PublicEffects.ownerOf(block as BlockModel) === target.UserId,
+);
 
 export { Logic as ButtonBlockLogic };
 @injectable

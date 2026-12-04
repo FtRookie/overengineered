@@ -558,6 +558,6 @@ export const LaserBlock = {
 	id: "laser",
 	displayName: "Laser pointer",
 	description: "shoot beem boom target!",
-	logic: { definition, ctor: Logic },
+	logic: { definition, ctor: Logic, events: Logic.events },
 	search: { partialAliases: ["sensor", "beam", "range"] },
 } as const satisfies BlockBuilder;

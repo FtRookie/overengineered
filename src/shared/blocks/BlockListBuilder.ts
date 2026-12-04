@@ -1,4 +1,4 @@
-import { RunService } from "@rbxts/services";
+import { Players, RunService } from "@rbxts/services";
 import { C2S2CRemoteFunction } from "engine/shared/event/PERemoteEvent";
 import { t } from "engine/shared/t";
 import { BlockAssertions } from "shared/blocks/BlockAssertions";
@@ -7,6 +7,9 @@ import { BlockModelValidators } from "shared/blocks/BlockModelValidators.generat
 import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { BlockBuilder, BlockCategoryPath } from "shared/blocks/Block";
+
+/** Seconds before the server answers the same player's block list fetch again */
+const FETCH_INTERVAL = 10;
 
 export namespace BlockListBuilder {
 	type RemoteBlock = Pick<Block, Exclude<keyof Block, keyof BlockBuilder>>;
@@ -17,10 +20,18 @@ export namespace BlockListBuilder {
 		Response<{ readonly blocks: { readonly [k in string]: RemoteBlock } }>
 	>("b_fetchBlocks");
 	if (RunService.IsServer()) {
-		fetchRemoteBlocks.subscribe(() => {
+		// a client fetches the list once as it loads; each answer is the whole list
+		const answeredAt = new Map<Player, number>();
+		Players.PlayerRemoving.Connect((player) => answeredAt.delete(player));
+		fetchRemoteBlocks.subscribe((player) => {
 			if (!serverBuiltBlocks) {
 				return { success: false, message: "Not initialized yet" };
 			}
+
+			const last = answeredAt.get(player);
+			if (last !== undefined && os.clock() - last < FETCH_INTERVAL)
+				return { success: false, message: "Rate limited" };
+			answeredAt.set(player, os.clock());
 
 			return { success: true, blocks: serverBuiltBlocks };
 		});

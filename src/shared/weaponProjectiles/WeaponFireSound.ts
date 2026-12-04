@@ -31,7 +31,8 @@ const apply = ({ block, firing, interval, emitters }: FireState) => {
 	if (!RunService.IsClient()) return;
 
 	stop(block);
-	if (!firing || interval <= 0) return;
+	// NaN passes the type's bounds, and would play every frame
+	if (!firing || !(interval > 0)) return;
 
 	// Same gate the projectiles pass: a block's owner comes off its plot, since the payload carries the
 	// block rather than a Player.
@@ -40,6 +41,9 @@ const apply = ({ block, firing, interval, emitters }: FireState) => {
 
 	const sounds: WeaponSound[] = [];
 	for (const emitter of emitters) {
+		// the sender names the emitters, so only the weapon's own build plays
+		if (emitter.Parent !== block.Parent) continue;
+
 		const sound = emitter.FindFirstChild("Sound", true) as WeaponSound | undefined;
 		if (sound) sounds.push(sound);
 	}

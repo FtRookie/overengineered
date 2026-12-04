@@ -2,6 +2,7 @@ import { Debris, Players, RunService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { t } from "engine/shared/t";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
+import { PlacementValidation } from "server/building/PlacementValidation";
 import { Kafka } from "server/kafka/Kafka";
 import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { blastConeOf } from "shared/BlastImpulse";
@@ -24,7 +25,13 @@ import type { ServerPlayersController } from "server/ServerPlayersController";
 import type { SpreadingFireController } from "server/SpreadingFireController";
 import type { BlastCone } from "shared/BlastImpulse";
 import type { ExplosionEffect } from "shared/effects/ExplosionEffect";
+import type { FireEffect } from "shared/effects/FireEffect";
+import type { HeatGlowEffect } from "shared/effects/HeatGlowEffect";
 import type { ImpactSoundEffect } from "shared/effects/ImpactSoundEffect";
+import type { ParticleEffect } from "shared/effects/ParticleEffect";
+import type { SoundEffect } from "shared/effects/SoundEffect";
+import type { SparksEffect } from "shared/effects/SparksEffect";
+import type { VaporConeEffect } from "shared/effects/VaporConeEffect";
 import type { ExplodeArgs, ExplodeAtArgs, ExtinguishArgs } from "shared/RemoteEvents";
 
 const profiling = RunService.IsStudio();
@@ -82,6 +89,17 @@ const burnType = t.array(t.instance("BasePart"));
 const extinguishType = t.strictInterface({ part: t.instance("BasePart"), radius: t.number });
 const weaponOriginType = t.interface({ originPart: t.instance("BasePart") });
 const laserBeamType = t.interface({ originPart: t.instance("BasePart"), firing: t.boolean });
+const soundEffectType = t.strictInterface({ sound: t.instance("Sound"), isPlaying: t.boolean, volume: t.number });
+const particleEffectType = t.strictInterface({
+	particle: t.instance("ParticleEmitter"),
+	isEnabled: t.boolean.orUndefined(),
+	acceleration: t.vector3.orUndefined(),
+	scale: t.number.orUndefined(),
+	lifetime: t.type("NumberRange").orUndefined(),
+	color: t.color.orUndefined(),
+	colorSequence: t.type("ColorSequence").orUndefined(),
+});
+const vaporConeEffectType = t.strictInterface({ part: t.instance("BasePart"), intensity: t.number, spread: t.number });
 
 const MAX_EXTINGUISH_RADIUS = ExtinguisherBombBlock.logic.definition.input.radius.types.number.clamp.max;
 
@@ -93,6 +111,12 @@ export class UnreliableRemoteController extends HostedService {
 		@inject impactSoundEffect: ImpactSoundEffect,
 		@inject spreadingFire: SpreadingFireController,
 		@inject explosionEffect: ExplosionEffect,
+		@inject sparksEffect: SparksEffect,
+		@inject heatGlowEffect: HeatGlowEffect,
+		@inject fireEffect: FireEffect,
+		@inject soundEffect: SoundEffect,
+		@inject particleEffect: ParticleEffect,
+		@inject vaporConeEffect: VaporConeEffect,
 		@inject playModeController: PlayModeController,
 		@inject blockDamageController: ServerBlockDamageController,
 		@inject private readonly playersController: ServerPlayersController,
@@ -292,6 +316,8 @@ export class UnreliableRemoteController extends HostedService {
 			{ part, epicenter, affected, direction, live, at }: ExplodeArgs,
 		) => {
 			if (!ServerBlockLogic.staticIsValidBlock(part, player, playModeController)) return;
+			// NaN would make both plausibility gates below compare false and trust the blast
+			if (!PlacementValidation.finite(at) || !PlacementValidation.finiteVector(epicenter)) return;
 
 			// staticIsValidBlock proves ownership, not identity, so without this any owned block detonates
 			const model = BlockManager.tryGetBlockModelByPart(part);
@@ -372,7 +398,7 @@ export class UnreliableRemoteController extends HostedService {
 			// an implausible epicenter does not refuse the blast: the sender owns its own blocks regardless, so it
 			// keeps those — what it loses is everything cross-client: damage to other players' blocks and
 			// characters, and the push on other clients
-			const selfOnly = off > drift;
+			const selfOnly = !(off <= drift);
 			if (selfOnly) {
 				const measured = `off ${string.format("%.2f", off)} over ${string.format("%.2f", drift)}`;
 				print(`[blast] UNTRUSTED epicenter: ${measured}, sender-only`);
@@ -396,7 +422,7 @@ export class UnreliableRemoteController extends HostedService {
 				const own = player !== undefined && block.Parent?.Parent?.GetAttribute("ownerid") === player.UserId;
 				if (!own) {
 					const pos = block.PrimaryPart?.Position ?? block.GetPivot().Position;
-					if (pos.sub(epicenter).Magnitude > allowance) {
+					if (!(pos.sub(epicenter).Magnitude <= allowance)) {
 						refused++;
 						continue;
 					}
@@ -447,6 +473,7 @@ export class UnreliableRemoteController extends HostedService {
 		const explodeAt = (player: Player | undefined, { position }: ExplodeAtArgs) => {
 			if (!player) return;
 			if (playModeController.getPlayerMode(player) !== "ride") return;
+			if (!PlacementValidation.finiteVector(position)) return;
 
 			const shot = takeShotFor(player, position);
 			if (!shot) return;
@@ -517,6 +544,36 @@ export class UnreliableRemoteController extends HostedService {
 		});
 		this.event.subscribe(Players.PlayerRemoving, (player) => shots.delete(player));
 
+		// sent only by the server, so a client's send is forged
+		for (const effect of [explosionEffect, sparksEffect, impactSoundEffect, heatGlowEffect, fireEffect]) {
+			effect.addRelayCheck(() => false);
+		}
+		// the sound or emitter sits directly in a block part, which receivers require too
+		const isOwnChild = (player: Player, child: Instance) =>
+			child.Parent?.IsA("BasePart") === true && isOwnPart(child.Parent, player);
+		soundEffect.addRelayCheck(
+			(player, arg) =>
+				t.typeCheck(arg, soundEffectType) &&
+				arg.volume >= 0 &&
+				arg.volume <= 1 &&
+				isOwnChild(player, arg.sound),
+		);
+		particleEffect.addRelayCheck((player, arg) => {
+			if (!t.typeCheck(arg, particleEffectType) || !isOwnChild(player, arg.particle)) return false;
+			if (arg.scale !== undefined && !(arg.scale >= 0 && arg.scale < math.huge)) return false;
+			return arg.acceleration === undefined || PlacementValidation.finiteVector(arg.acceleration);
+		});
+		vaporConeEffect.addRelayCheck((player, arg) => {
+			if (!t.typeCheck(arg, vaporConeEffectType)) return false;
+			// a stop only removes a cone, and is sent for a part that may already be gone
+			if (arg.intensity <= 0) return true;
+			return (
+				PlacementValidation.finite(arg.intensity) &&
+				PlacementValidation.finite(arg.spread) &&
+				isOwnPart(arg.part, player)
+			);
+		});
+
 		const extinguish = (player: Player | undefined, { part, radius }: ExtinguishArgs) => {
 			if (!ServerBlockLogic.staticIsValidBlock(part, player, playModeController)) return;
 
@@ -532,10 +589,13 @@ export class UnreliableRemoteController extends HostedService {
 			spreadingFire.extinguishCloud(player, part.Position, clamped);
 		};
 
-		this.event.subscribe(RemoteEvents.ImpactBreak.invoked, impactBreakEvent);
+		this.event.subscribe(RemoteEvents.ImpactBreak.invoked, (player, arg) => {
+			if (!checked(player, arg, burnType, "impact_break")) return;
+			impactBreakEvent(player, [...new Set(arg)]);
+		});
 		this.event.subscribe(RemoteEvents.Burn.invoked, (player, arg) => {
 			if (!checked(player, arg, burnType, "burn")) return;
-			burnEvent(player, arg);
+			burnEvent(player, [...new Set(arg)]);
 		});
 		this.event.subscribe(RemoteEvents.Explode.invoked, (player, arg) => {
 			if (!checked(player, arg, explodeType, "explode")) return;

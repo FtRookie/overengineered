@@ -12,6 +12,7 @@ import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import { SharedPlots } from "shared/building/SharedPlots";
+import { GameDefinitions } from "shared/data/GameDefinitions";
 import { SlotsMeta } from "shared/SlotsMeta";
 import type { ExternalRead } from "server/database/ExternalDatabase";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
@@ -123,6 +124,9 @@ export class ServerSlotRequestController extends Component {
 		});
 
 		slotRemotes.load.subscribe((p, arg) => {
+			if (!this.isRequestableIndex(p, arg.index)) return { success: false, message: "Invalid slot" };
+			if (this.isRateLimited("load", 30, 60)) return { success: false, message: "Rate limited" };
+
 			const response = this.rebuild(arg.index, () => this.loadSlot(arg));
 			if (response.success && !response.isEmpty) {
 				this.loadedIndex = arg.index;
@@ -131,8 +135,18 @@ export class ServerSlotRequestController extends Component {
 
 			return response;
 		});
-		slotRemotes.save.subscribe((p, arg) => this.saveSlot(p, arg));
-		slotRemotes.delete.subscribe((p, arg) => this.deleteSlot(p, arg));
+		slotRemotes.save.subscribe((p, arg) => {
+			if (!this.isRequestableIndex(p, arg.index)) return { success: false, message: "Invalid slot" };
+			if (this.isRateLimited("save", 60, 60)) return { success: false, message: "Rate limited" };
+
+			return this.saveSlot(p, arg);
+		});
+		slotRemotes.delete.subscribe((p, arg) => {
+			if (!this.isRequestableIndex(p, arg.index)) return { success: false, message: "Invalid slot" };
+			if (this.isRateLimited("delete", 30, 60)) return { success: false, message: "Rate limited" };
+
+			return this.deleteSlot(p, arg);
+		});
 		slotRemotes.databaseStatus.subscribe(() => ({
 			success: true,
 			available: ExternalDatabase.isAvailable(),
@@ -193,6 +207,18 @@ export class ServerSlotRequestController extends Component {
 	}
 	isRebuilding(): boolean {
 		return this.rebuilding !== undefined;
+	}
+
+	/**
+	 * A whole index a player may name: a special slot, one under their slot cap, or a test slot they already have.
+	 * Every other index reaches the backend and the datastore as a slot of its own
+	 */
+	private isRequestableIndex(player: Player, index: unknown): index is number {
+		if (!typeIs(index, "number") || index % 1 !== 0) return false; // NaN and inf leave a NaN remainder
+		if (SlotsMeta.getSpecialNoTest(index) !== undefined) return true;
+		if (index >= 0 && index < GameDefinitions.getMaxSlots(player)) return true;
+
+		return (this.players.get(this.playerId).slots ?? []).any((slot) => slot.index === index);
 	}
 
 	private isRateLimited(key: string, limit: number, window: number) {
