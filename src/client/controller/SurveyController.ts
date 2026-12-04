@@ -39,16 +39,21 @@ export class SurveyController extends HostedService {
 			task.delay(ASK_AFTER, () => {
 				if (this.isDestroyed()) return;
 
+				let stopped = false;
 				const checking = this.event.loop(CHECK_INTERVAL, () => {
-					if (asked()) {
+					if (stopped) {
 						checking.Disconnect();
+						return;
+					}
+					if (asked()) {
+						stopped = true;
 						return;
 					}
 					if (playModes.playmode.get() !== "build") return;
 					if (tutorials.isRunning() || oldTutorials.isRunning()) return;
 					if (popupController.getShown().size() > 0) return;
 
-					checking.Disconnect();
+					stopped = true;
 					playerData.sendPlayerDataValue("survey", update);
 					popupController.showPopup(new SurveyPopup(popupController));
 				});

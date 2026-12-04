@@ -232,9 +232,10 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 			};
 
 			if (follows === "followAngle") {
-				const tg = targetAngle.get().apply((v) => (math.isnan(v) ? 0 : math.rad(v)));
+				const angle = targetAngle.tryGet() ?? Vector3.zero;
+				const tg = angle.apply((v) => (math.isnan(v) ? 0 : math.rad(v)));
 				cachedCFrame = CFrame.fromOrientation(tg.X, tg.Y, tg.Z);
-				return targetAngle.get();
+				return angle;
 			}
 
 			if (follows === "followCamera") {
