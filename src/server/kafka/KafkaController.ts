@@ -37,6 +37,8 @@ const CHAT_DEDUPE_SECONDS = 10;
 const HEALTH_WINDOW = 60;
 /** Mean physics rate over the window below which a server counts as under high load; an idle server measured 60 */
 const HIGH_LOAD_FPS = 45;
+/** Server frames the 1% low is taken over: the health window at 60 a second, longer while frames are slow */
+const FRAME_WINDOW = HEALTH_WINDOW * 60;
 /** Calls one player may make to one remote in a burst window before it is reported: one a frame at 60, sustained */
 const BURST_WINDOW = 10;
 const BURST_CALLS = 600;
@@ -89,6 +91,8 @@ const tutorialProgressType = t.strictInterface({
 export type ServerHealth = {
 	readonly physicsFpsMean: number;
 	readonly physicsFpsMin: number;
+	/** frames per second over the slowest 1% of server frames */
+	readonly fpsLow1Percent: number;
 	readonly heartbeatMsMax: number;
 	readonly physicsStepMsMax: number;
 	/** across the players on the server now; absent with nobody on it */
@@ -104,6 +108,8 @@ export class KafkaController extends HostedService {
 	private readonly heartbeatMs: number[] = [];
 	private readonly physicsStepMs: number[] = [];
 	private sampled = 0;
+	private readonly frameSeconds: number[] = [];
+	private frames = 0;
 	/** The block and value pairs of each kind each user has shown, so each is reported once; kept past a rejoin */
 	private readonly contentShown = new Map<number, Map<BlockContentKind, Set<string>>>();
 	/** Each player's latest performance sample, with the `os.clock()` it arrived at */
@@ -161,6 +167,10 @@ export class KafkaController extends HostedService {
 			this.heartbeatMs[at] = Stats.HeartbeatTime * 1000;
 			this.physicsStepMs[at] = Stats.PhysicsStepTime * 1000;
 			this.sampled++;
+		});
+		this.event.subscribe(RunService.Heartbeat, (dt) => {
+			this.frameSeconds[this.frames % FRAME_WINDOW] = dt;
+			this.frames++;
 		});
 
 		// reported once per window, as the count passes the limit
@@ -559,6 +569,12 @@ export class KafkaController extends HostedService {
 		}
 		const fpsMean = samples === 0 ? 60 : fpsSum / samples;
 
+		const slowest = [...this.frameSeconds].sort((a, b) => a > b);
+		const lowCount = math.max(1, math.floor(slowest.size() / 100));
+		let lowSeconds = 0;
+		for (let i = 0; i < lowCount; i++) lowSeconds += slowest[i];
+		const fpsLow = slowest.size() === 0 ? 60 : lowCount / lowSeconds;
+
 		// the median, so one player on a bad connection does not move it; it rises only once half of them are slow
 		const pings = Players.GetPlayers()
 			.map((player) => player.GetNetworkPing() * 1000)
@@ -575,6 +591,7 @@ export class KafkaController extends HostedService {
 		return {
 			physicsFpsMean: fpsMean,
 			physicsFpsMin: samples === 0 ? 60 : fpsMin,
+			fpsLow1Percent: fpsLow,
 			heartbeatMsMax: heartbeatMax,
 			physicsStepMsMax: stepMax,
 			pingMsMedian: pingMedian,
