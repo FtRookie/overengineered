@@ -384,31 +384,7 @@ export namespace GameMaterials {
 	 * The game's own materials, numbered from 100001: Roblox's 45 materials use values up to 2311 (read 2026-12-02).
 	 * An id is save data, never renumbered or removed
 	 */
-	const custom: readonly GameMaterial[] = [
-		{
-			id: 100001 as GameMaterialId,
-			displayName: "Carbon Fiber",
-			texture: "rbxassetid://75006028148736",
-			engine: Enum.Material.SmoothPlastic,
-			// placeholder weave
-			look: {
-				color: "rbxassetid://75006028148736",
-				studsPerTile: 4,
-			},
-			// density is real CFRP in g/cm³, Roblox's unit; friction and bounce are Plastic's, the surface being epoxy
-			physics: { density: 1.6, friction: 0.3, elasticity: 0.5, frictionWeight: 1, elasticityWeight: 1 },
-			// health is density × (1 − elasticity) × strength: 1.6 × 0.5 × 9.6 ≈ 7.7, 1.3× Metal's 7.85 × 0.75
-			strength: 9.6,
-			thermal: {
-				heatGlow: false,
-				neonGlow: false,
-				conductivity: 0.04,
-				ignitionChance: 1 / 20000,
-				thermalResilience: 0.7,
-			},
-			sound: "Default",
-		},
-	];
+	const custom: readonly GameMaterial[] = [];
 
 	// a plain id set, so the serializer can check ids where PhysicalProperties is unavailable
 	const ids: ReadonlySet<number> = new Set([
