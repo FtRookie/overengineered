@@ -234,6 +234,8 @@ export class PlotWelder extends Component {
 			if (!targetPart) continue;
 
 			for (const anotherCollider of touchingWith) {
+				if (anotherCollider.IsDescendantOf(colliders)) continue;
+
 				const anotherTargetPart = getTarget(anotherCollider);
 				if (!anotherTargetPart) continue;
 
