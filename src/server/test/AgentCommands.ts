@@ -6,6 +6,7 @@ import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
+import { AgentRecording } from "shared/debug/AgentMode";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
@@ -14,7 +15,7 @@ import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { SharedPlots } from "shared/building/SharedPlots";
 
 /**
- * The agent's server half, in `AgentMode` only: what the server is authoritative for (play modes, block configs, slot
+ * The agent's server half, in Studio only (`AgentMode`): what the server is authoritative for (play modes, block configs, slot
  * metadata) behind `ServerStorage.AgentCommands.Call`. The client half is `AgentClientCommands`. See
  * docs/claude/STUDIO_MCP.md
  */
@@ -56,54 +57,56 @@ export class AgentCommands extends HostedService {
 			range.sum += value;
 			range.samples++;
 		};
-		this.event.subscribe(RemoteTraffic.received, (player, remote, arg) => {
-			let calls = window.get(player);
-			if (!calls) window.set(player, (calls = new Map()));
-			const count = (calls.get(remote) ?? 0) + 1;
-			calls.set(remote, count);
-			peakCalls.set(remote, math.max(count, peakCalls.get(remote) ?? 0));
+		if (AgentRecording) {
+			this.event.subscribe(RemoteTraffic.received, (player, remote, arg) => {
+				let calls = window.get(player);
+				if (!calls) window.set(player, (calls = new Map()));
+				const count = (calls.get(remote) ?? 0) + 1;
+				calls.set(remote, count);
+				peakCalls.set(remote, math.max(count, peakCalls.get(remote) ?? 0));
 
-			if (!typeIs(arg, "table")) return;
-			for (const [field, value] of pairs(arg)) {
-				if (!typeIs(value, "table")) continue;
+				if (!typeIs(arg, "table")) return;
+				for (const [field, value] of pairs(arg)) {
+					if (!typeIs(value, "table")) continue;
 
-				const list = value as readonly unknown[];
-				const size = list.size();
-				if (size === 0) continue;
+					const list = value as readonly unknown[];
+					const size = list.size();
+					if (size === 0) continue;
 
-				const ids = new Map<string, number>();
-				let sameId = 0;
-				for (const item of list) {
-					const id = typeIs(item, "table") ? (item as { readonly id?: unknown }).id : undefined;
-					if (!typeIs(id, "string")) continue;
+					const ids = new Map<string, number>();
+					let sameId = 0;
+					for (const item of list) {
+						const id = typeIs(item, "table") ? (item as { readonly id?: unknown }).id : undefined;
+						if (!typeIs(id, "string")) continue;
 
-					const n = (ids.get(id) ?? 0) + 1;
-					ids.set(id, n);
-					sameId = math.max(sameId, n);
+						const n = (ids.get(id) ?? 0) + 1;
+						ids.set(id, n);
+						sameId = math.max(sameId, n);
+					}
+
+					const key = `${remote}.${tostring(field)}`;
+					const peak = peakLists.get(key);
+					peakLists.set(key, {
+						size: math.max(size, peak?.size ?? 0),
+						sameId: math.max(sameId, peak?.sameId ?? 0),
+					});
 				}
-
-				const key = `${remote}.${tostring(field)}`;
-				const peak = peakLists.get(key);
-				peakLists.set(key, {
-					size: math.max(size, peak?.size ?? 0),
-					sameId: math.max(sameId, peak?.sameId ?? 0),
-				});
-			}
-		});
-		this.event.loop(10, () => window.clear());
-		this.event.loop(1, () => {
-			sample("physicsFps", Workspace.GetRealPhysicsFPS());
-			sample("heartbeatMs", Stats.HeartbeatTime * 1000);
-			sample("physicsStepMs", Stats.PhysicsStepTime * 1000);
-			sample("movingPrimitives", Stats.MovingPrimitivesCount);
-			sample("contacts", Stats.ContactsCount);
-			sample("primitives", Stats.PrimitivesCount);
-			sample("instances", Stats.InstanceCount);
-			sample("receiveKbps", Stats.DataReceiveKbps);
-			sample("sendKbps", Stats.DataSendKbps);
-			sample("memoryMb", Stats.GetTotalMemoryUsageMb());
-			for (const player of Players.GetPlayers()) sample("pingMs", player.GetNetworkPing() * 1000);
-		});
+			});
+			this.event.loop(10, () => window.clear());
+			this.event.loop(1, () => {
+				sample("physicsFps", Workspace.GetRealPhysicsFPS());
+				sample("heartbeatMs", Stats.HeartbeatTime * 1000);
+				sample("physicsStepMs", Stats.PhysicsStepTime * 1000);
+				sample("movingPrimitives", Stats.MovingPrimitivesCount);
+				sample("contacts", Stats.ContactsCount);
+				sample("primitives", Stats.PrimitivesCount);
+				sample("instances", Stats.InstanceCount);
+				sample("receiveKbps", Stats.DataReceiveKbps);
+				sample("sendKbps", Stats.DataSendKbps);
+				sample("memoryMb", Stats.GetTotalMemoryUsageMb());
+				for (const player of Players.GetPlayers()) sample("pingMs", player.GetNetworkPing() * 1000);
+			});
+		}
 
 		const container = AgentCalls.create(this, "AgentCommands", {
 			state: () =>
@@ -288,6 +291,8 @@ export class AgentCommands extends HostedService {
 			// per `remote.field`, the longest list one call carried and the most entries in it sharing one `id`; and
 			// the range of each server metric, sampled every second (ping over every player)
 			traffic: (reset?: boolean) => {
+				if (!AgentRecording) throw "not recorded: start the playtest with `scripts/studio-mcp.js play`";
+
 				const metrics: {
 					[name in string]: { readonly min: number; readonly max: number; readonly mean: number };
 				} = {};

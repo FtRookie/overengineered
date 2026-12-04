@@ -1,4 +1,5 @@
 import { LogService } from "@rbxts/services";
+import { AgentRecording } from "shared/debug/AgentMode";
 import type { Component } from "engine/shared/component/Component";
 
 /** A command takes the one JSON value the caller sent and returns what goes back as `result`; a throw is its error */
@@ -37,6 +38,8 @@ export namespace AgentCalls {
 
 	/** The output since `owner` started, which the console's own history cuts short; `filter` keeps lines holding it */
 	export function recordLog(owner: Component): (filter?: string) => readonly string[] {
+		if (!AgentRecording) return () => ["not recorded: start the playtest with `scripts/studio-mcp.js play`"];
+
 		const lines: string[] = [];
 		owner.event.subscribe(LogService.MessageOut, (message, kind) => {
 			lines.push(`[${kind.Name}] ${message}`);

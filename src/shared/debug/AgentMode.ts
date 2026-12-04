@@ -14,6 +14,11 @@ if (RunService.IsStudio() && RunService.IsClient() && !game.IsLoaded()) game.Loa
 
 const stamp = Workspace.GetAttribute(AgentSessionAttribute);
 
-/** A Studio playtest started by the agent's tooling: `AgentCommands` and `AgentClientCommands` are registered */
-export const AgentMode =
-	RunService.IsStudio() && typeIs(stamp, "number") && math.abs(os.time() - stamp) <= stampFreshSeconds;
+/** Any Studio session, never a live server: `AgentCommands` and `AgentClientCommands` are registered */
+export const AgentMode = RunService.IsStudio();
+
+/**
+ * A Studio playtest started by the agent's tooling: only then do the commands record remote traffic, server stats and
+ * output, which would otherwise run in every development session
+ */
+export const AgentRecording = AgentMode && typeIs(stamp, "number") && math.abs(os.time() - stamp) <= stampFreshSeconds;

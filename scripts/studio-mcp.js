@@ -56,7 +56,7 @@ local values = {}
 for i = 2, packed.n do values[i - 1] = plain(packed[i], 0) end
 return HttpService:JSONEncode({ ok = true, values = values })`;
 
-// the game's halves, created only in an agent session (src/shared/debug/AgentMode.ts)
+// the game's halves, created in every Studio session (src/shared/debug/AgentMode.ts)
 const halves = {
 	agent: { datamodel: "server", container: `game:GetService("ServerStorage")`, name: "AgentCommands" },
 	client: { datamodel: "client", container: `game:GetService("Players").LocalPlayer`, name: "AgentClient" },
@@ -65,14 +65,14 @@ const bridgeCode = (half, name, arg) => {
 	const decoded = arg === undefined ? "nil" : `HttpService:JSONDecode([==[${JSON.stringify(arg)}]==])`;
 	return `
 local folder = ${half.container}:WaitForChild("${half.name}", 10)
-if not folder then error("no ${half.name}: not playing, the game has not loaded, or the session was not started with 'play'") end
+if not folder then error("no ${half.name}: not playing, or the game has not loaded") end
 local reply = folder.Call:Invoke(${JSON.stringify(name ?? "help")}, ${decoded})
 if not reply.ok then error(reply.error) end
 return reply.result`;
 };
 
-// the same name as `AgentSessionAttribute` in src/shared/debug/AgentMode.ts; the edit copy is out of reach during play,
-// so the stamp goes on before play starts and comes off after it stops
+// the same name as `AgentSessionAttribute` in src/shared/debug/AgentMode.ts, which turns on the commands' recording; the
+// edit copy is out of reach during play, so the stamp goes on before play starts and comes off after it stops
 const AgentSession = "AgentSession";
 const stamp = `workspace:SetAttribute("${AgentSession}", os.time()) return "agent session stamped"`;
 const unstamp = `workspace:SetAttribute("${AgentSession}", nil) return "agent session unstamped"`;

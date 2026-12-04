@@ -31,7 +31,7 @@ import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRemotes";
 
 /**
- * The agent's client half, in `AgentMode` only: what the client alone holds (input type, the Run button, its block
+ * The agent's client half, in Studio only (`AgentMode`): what the client alone holds (input type, the Run button, its block
  * config cache, the tutorials) behind `LocalPlayer.AgentClient.Call`. The server half is `AgentCommands`. See
  * docs/claude/STUDIO_MCP.md
  */

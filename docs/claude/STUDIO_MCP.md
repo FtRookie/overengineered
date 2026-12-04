@@ -38,12 +38,15 @@ node scripts/studio-mcp.js tool <name> '<json>' [target]
 
 ## Agent sessions: the game's own commands
 
-Modelled on operators-ts. `play` stamps `AgentSession` with `os.time()` on the edit copy of Workspace just before the
-playtest starts, and `stop` removes it; `AgentMode` (`src/shared/debug/AgentMode.ts`) is true only in a Studio session
-carrying a stamp under two minutes old. The owner's own playtests stay ordinary, and `lune/structure.json` strips the
-attribute on save so it never reaches `game/`.
+Modelled on operators-ts. `AgentMode` (`src/shared/debug/AgentMode.ts`) is `RunService.IsStudio()`: every Studio
+session, the owner's own playtests included, registers the commands below, and a live server never does. They only
+answer when called. What would run on its own, the server's remote-traffic and stats sampling and the output log
+behind `log` and `traffic`, starts only in `AgentRecording`: a session `play` started. `play` stamps `AgentSession`
+with `os.time()` on the edit copy of Workspace just before the playtest starts and `stop` removes it; a stamp counts
+while under two minutes old. `lune/structure.json` strips the attribute on save so it never reaches `game/`. In a
+playtest started any other way, `log` answers that nothing was recorded and `traffic` refuses.
 
-In an agent session the game registers two halves that run named commands in the game's own VM, with its real
+In every Studio session the game registers two halves that run named commands in the game's own VM, with its real
 services. Each is a sandboxed folder holding a `BindableFunction` `Call` (`src/shared/debug/AgentCalls.ts`): the
 console's thread lacks some capabilities and may only invoke what sits in a sandboxed container. Reach for them before
 writing a temporary `zz` LocalScript.
