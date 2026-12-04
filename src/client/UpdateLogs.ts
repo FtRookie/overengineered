@@ -34,7 +34,7 @@ const logs: PreProcess[] = [
 	// },
 	{
 		Header: "OE 4 DummiEZ",
-		Date: "2026-12-02",
+		Date: "2026-12-04",
 		Content: `
 			- Added Legacy versions of the Gyroscope's Follow Angle, Follow Camera and Follow Cursor
 			- ^^^^ Gyroscopes in saved builds use them, so they keep working as they did
