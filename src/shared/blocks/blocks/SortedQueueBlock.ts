@@ -153,10 +153,6 @@ export const SortedQueueBlock = {
 	description: `Like Queue, but values come out sorted: numbers, text A to Z, and vectors by length. Holds ${capacity} values`,
 
 	logic: { definition, ctor: Logic },
-	modelSource: {
-		model: BlockCreation.Model.fAutoCreated("DoubleGenericLogicBlockPrefab", "SORTED\nQUEUE"),
-		category: () => BlockCreation.Categories.memory,
-	},
 	search: {
 		partialAliases: ["priority", "sort", "heap"],
 	},
