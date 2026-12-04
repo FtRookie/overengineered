@@ -106,6 +106,8 @@ class Logic extends InstanceBlockLogic<typeof rocketEngineLogicDefinition, Rocke
 	// Const
 	private readonly maxSoundVolume = 0.5;
 	private readonly maxParticlesAcceleration = 120;
+	/** Seconds between relayed updates that only turn the plume; each one goes to every other player */
+	private readonly plumeTurnInterval = 0.1;
 
 	/** Authored on the emitter, before any scaling. Everything derives from this, so a re-enable cannot compound. */
 	private readonly assetLifetime;
@@ -121,6 +123,8 @@ class Logic extends InstanceBlockLogic<typeof rocketEngineLogicDefinition, Rocke
 	private lifetimeBase?: NumberRange;
 	private lifetimeForThrust?: NumberRange;
 	private lastEmitterAcceleration: Vector3 | undefined;
+	private sentAcceleration: Vector3 | undefined;
+	private sentAt = 0;
 	private lastSoundPlaying: boolean | undefined;
 	private lastSoundVolume: number | undefined;
 	private readonly multipler;
@@ -224,10 +228,13 @@ class Logic extends InstanceBlockLogic<typeof rocketEngineLogicDefinition, Rocke
 		}
 		const newLifetime = this.lifetimeForThrust!;
 
+		const now = os.clock();
 		const particleEmmiterHasDifference =
 			this.lastEmitterEnabled !== visualize ||
-			(this.lastEmitterAcceleration ?? Vector3.zero).sub(newParticleEmitterAcceleration).Abs().Magnitude > 1 ||
-			math.abs((this.lastLifetime?.Max ?? 0) - newLifetime.Max) > 0.005;
+			math.abs((this.lastLifetime?.Max ?? 0) - newLifetime.Max) > 0.005 ||
+			(visualize &&
+				now - this.sentAt >= this.plumeTurnInterval &&
+				(this.sentAcceleration ?? Vector3.zero).sub(newParticleEmitterAcceleration).Magnitude > 1);
 
 		if (this.lastEmitterEnabled !== visualize) {
 			this.lastEmitterEnabled = visualize;
@@ -268,6 +275,8 @@ class Logic extends InstanceBlockLogic<typeof rocketEngineLogicDefinition, Rocke
 			});
 		}
 		if (particleEmmiterHasDifference) {
+			this.sentAcceleration = newParticleEmitterAcceleration;
+			this.sentAt = now;
 			this.particleEffect.send(this.instance.PrimaryPart!, {
 				particle: this.particleEmitter,
 				isEnabled: visualize,
