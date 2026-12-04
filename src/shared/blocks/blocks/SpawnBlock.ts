@@ -31,7 +31,7 @@ const definition = {
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
 
-/** Read by the server when a ride starts; the block does nothing while riding */
+/** Read by the server when a ride starts; the block does nothing in ride mode */
 class Logic extends BlockLogic<typeof definition> {
 	constructor(block: BlockLogicArgs) {
 		super(definition, block);

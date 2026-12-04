@@ -130,7 +130,7 @@ export class PonderScope {
 	}
 
 	/**
-	 * Lets physics move the block, the way riding does: every part but those tagged to stay anchored is freed. It waits
+	 * Lets physics move the block, the way ride mode does: every part but those tagged to stay anchored is freed. It waits
 	 * for the placing animation to finish. Physics runs in real time: pausing freezes it, but the speed button and a
 	 * seek do not reach it, so a seek starts physical blocks from where they were placed.
 	 */

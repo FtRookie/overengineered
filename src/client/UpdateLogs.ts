@@ -49,7 +49,8 @@ const logs: PreProcess[] = [
 			- ^^^^ Similar to CLK, but numerical
 			- Added Sorted Queue: like Queue, but values come out smallest or largest first
 			- ^^^^ Sorts numbers, text, and vectors by magnitude
-			- Scaled-up shapes, lamps, magnets, ballast and TNT now only weld to blocks that touch them
+			- Certain block weld regions now scale incrementally
+			- ^^^^ Block maintains a consistent border instead of growing as the block gets larger
 			- ^^^^ Blocks in your saved builds keep the welds they had
 			- Fixed importing Reference codes
 			- Importing an incomplete code now tells you to copy it again

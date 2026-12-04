@@ -556,7 +556,7 @@ export class WeaponModuleSystem extends HostedService {
 				m.repinMarkers();
 			}
 
-			// The firing graph (outputs + recalc) is computed only by the local owner while riding, live so
+			// The firing graph (outputs + recalc) is computed only by the local owner in ride mode, live so
 			// a lens/barrel added or shot off mid-ride takes effect.
 			if (playModeController.get() !== "ride") return;
 

@@ -462,26 +462,26 @@ export class UnreliableRemoteController extends HostedService {
 		};
 
 		// every client simulates a relayed shot as fired by the origin's owner, and that owner's client applies its
-		// blast and damage, so only a shot from the sender's own build while riding is relayed
-		const isOwnRidingShot = (player: Player, arg: unknown): arg is { readonly originPart: BasePart } =>
+		// blast and damage, so only a shot from the sender's own build in ride mode is relayed
+		const isOwnRideModeShot = (player: Player, arg: unknown): arg is { readonly originPart: BasePart } =>
 			t.typeCheck(arg, weaponOriginType) &&
 			playModeController.getPlayerMode(player) === "ride" &&
 			isOwnPart(arg.originPart, player);
 
-		BulletProjectileSpawner.instance?.addRelayCheck(isOwnRidingShot);
-		PlasmaProjectileSpawner.instance?.addRelayCheck(isOwnRidingShot);
+		BulletProjectileSpawner.instance?.addRelayCheck(isOwnRideModeShot);
+		PlasmaProjectileSpawner.instance?.addRelayCheck(isOwnRideModeShot);
 		LaserProjectileSpawner.instance?.addRelayCheck((player, arg) => {
 			if (!t.typeCheck(arg, laserBeamType)) return false;
 			// ignore the mode for a teardown: it can only remove the sender's own beam
 			if (!arg.firing) return isOwnPart(arg.originPart, player);
 
-			return isOwnRidingShot(player, arg);
+			return isOwnRideModeShot(player, arg);
 		});
 
 		// records what it relays. speed mirrors BaseProjectileLogic: baseVelocity is the unit direction, so the
 		// fired speed is applyModifiers(1, …, "speedModifier") — derived here rather than trusted
 		ShellProjectileSpawner.instance?.addRelayCheck((player, arg) => {
-			if (!isOwnRidingShot(player, arg)) return false;
+			if (!isOwnRideModeShot(player, arg)) return false;
 			const { originPart, modifiers } = arg as ShellSpawnArgs;
 			if (!ServerBlockLogic.staticIsValidBlock(originPart, player, playModeController)) return false;
 

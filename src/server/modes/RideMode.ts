@@ -213,7 +213,7 @@ export class RideMode implements PlayModeBase {
 
 		this.initializePhysics(player, controller.blocks.getBlocks());
 		this.damage.snapshotPvp(player.UserId); // before arm, which reads PvP for mortality
-		// riding is where damage counts, so the limbs are registered here
+		// ride mode is where damage counts, so the limbs are registered here
 		this.mortality.arm(player);
 
 		return { success: true };

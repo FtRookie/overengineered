@@ -700,7 +700,7 @@ export class ServerBlockDamageController extends HostedService {
 		return this.isPvpEnabled(attackerId) && this.isPvpEnabled(ownerId);
 	}
 
-	/** Owner must be riding; another player's block additionally needs {@link mayHarm}. Unowned = bypass. */
+	/** Owner must be in ride mode; another player's block additionally needs {@link mayHarm}. Unowned = bypass. */
 	private canDamage(block: Instance, attackerId: number | undefined): boolean {
 		const ownerId = this.getOwnerIdOf(block);
 		if (ownerId === undefined) return true;

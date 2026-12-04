@@ -552,7 +552,7 @@ export class BuildingMode extends PlayMode {
 				(rootPart) => rootPart !== undefined,
 				() =>
 					task.delay(0.1, () => {
-						// ignore if the player already started riding
+						// ignore if the player is already in ride mode
 						if (!this.isEnabled()) return;
 						this.teleportToPlot(this.playerData.config.get().plot.autoPlotTeleportCenter);
 					}),
