@@ -65,6 +65,8 @@ const LAG_SLACK = 1.5;
 const CLAIMED_RADIUS_SLACK = 1.5;
 /** unbounded, this list is a cheap way to make the server damage-check forever */
 const MAX_CLAIMED_BLOCKS = 256;
+/** fixme: one full claim a frame, a starting point that has not been measured against frame time */
+const MAX_BLAST_TARGETS_PER_FRAME = MAX_CLAIMED_BLOCKS;
 /** caps the sender's claimed flight time, so a forged stamp can't buy unlimited extrapolation */
 const MAX_BLAST_AGE = 1;
 /**
@@ -307,8 +309,32 @@ export class UnreliableRemoteController extends HostedService {
 			return undefined;
 		};
 
-		// TODO: detonation is not rate limited. Any fixed cap is a guess at what a legitimate chain looks
-		// like, so this waits on telemetry showing real usage rather than an invented number.
+		// blasts run in later frames within a budget of claimed blocks, so a chain of hundreds of TNT is spread out
+		// rather than run in the frames its requests land in; one runs every frame whatever its size. Each runs in its
+		// own thread, so one that errors or yields does not hold up the rest
+		const pendingBlasts: { readonly cost: number; readonly run: () => void }[] = [];
+		let draining = false;
+		const queueBlast = (cost: number, run: () => void) => {
+			pendingBlasts.push({ cost, run });
+			if (draining) return;
+
+			draining = true;
+			task.spawn(() => {
+				while (!pendingBlasts.isEmpty()) {
+					let spent = 0;
+					while (
+						!pendingBlasts.isEmpty() &&
+						(spent === 0 || spent + pendingBlasts[0].cost <= MAX_BLAST_TARGETS_PER_FRAME)
+					) {
+						const blast = pendingBlasts.shift()!;
+						spent += blast.cost;
+						task.spawn(blast.run);
+					}
+					task.wait();
+				}
+				draining = false;
+			});
+		};
 
 		// part-based blast (TNT): validated to belong to the firing player, then consumes its block
 		const explode = (
@@ -438,20 +464,24 @@ export class UnreliableRemoteController extends HostedService {
 
 			// TNT's own part as the effect host: already replicated and network-ownable, so the visual
 			// broadcasts reliably (no replication race)
-			blastAt(
-				epicenter,
-				clampedRadius,
-				math.clamp(pressure, 0, TNT.maxPressure),
-				isFlammable === true,
-				part,
-				player,
-				claimed,
-				selfOnly,
-				// a bigger or denser charge has more to spend before the layers around it stop it; the server's copy
-				// of the part carries the block's placed scale and material, so the sender cannot inflate either
+			// a bigger or denser charge has more to spend before the layers around it stop it; the server's copy
+			// of the part carries the block's placed scale and material, so the sender cannot inflate either
+			const shieldBudgetScale =
 				((part.Size.X * part.Size.Y * part.Size.Z) / TNT.standardVolume) *
-					(part.CurrentPhysicalProperties.Density / STANDARD_TNT_DENSITY),
-				cone,
+				(part.CurrentPhysicalProperties.Density / STANDARD_TNT_DENSITY);
+			queueBlast(claimed.size() + 1, () =>
+				blastAt(
+					epicenter,
+					clampedRadius,
+					math.clamp(pressure, 0, TNT.maxPressure),
+					isFlammable === true,
+					part,
+					player,
+					claimed,
+					selfOnly,
+					shieldBudgetScale,
+					cone,
+				),
 			);
 
 			// consume the block: hide it and kill collision/query now so an invisible solid doesn't linger
