@@ -52,18 +52,18 @@ without one the game publishes nothing and takes commands by push alone, as befo
   callback, so any other code setting it overrides this one (or is overridden); and the docs call
   `TextChatMessage.Text` filtered, while DevForum reports say the server's callback sees it unfiltered — check
   a live server before relying on either.
-- **Block content** — what a player's blocks show or play to others, as typed, goes to `game.block_content`:
-  image ids from the Texture block, Particle Emitter and Tracer, sound ids (with volume) from the Speaker, and
-  Text to Speech text. Each block's server logic calls `KafkaController.reportBlockContent` from a server
-  middleware registered ahead of its visibility checks, so a send is recorded whoever it reaches. Each player,
-  block and value is sent once per server, up to 100 values of each kind per player; past that the server only
-  counts them (`tallies.blockContent`).
+- **Block content** — what a player's blocks show or play to others, as typed, goes to one topic per kind:
+  `game.block_content.image` (Texture block, Particle Emitter, Tracer), `.sound` (Speaker, with volume) and
+  `.speech` (Text to Speech). Each block's server logic calls `KafkaController.reportBlockContent` from a server
+  middleware registered ahead of its visibility checks, so a send is recorded whoever it reaches; a block's own
+  default (its definition's config) is skipped. Each player, block and value is sent once per server, up to 100 of
+  each kind per player; past that the server only counts them (`tallies.blockContent`).
 - **Loud speakers** — the server renders no audio (`Sound.PlaybackLoudness` and `AudioAnalyzer` both read 0 there,
   measured in a Studio playtest), so the speaker's owner measures it: `SpeakerBlock` already reads
   `PlaybackLoudness` every tick, and when it holds 600 or more for a second it sends
   `CustomRemotes.telemetry.loudSpeaker` once per sound. `SpeakerServerLogic` checks the block is the sender's, takes
-  the sound id and volume from what that speaker last broadcast, and reports `kind: "loud"` with the stretch's peak
-  and mean. `PlaybackLoudness` ignores `Volume` but includes effects (full distortion reads ~999). The threshold
+  the sound id and volume from what that speaker last broadcast, and reports it to `game.block_content.loud` with the
+  stretch's peak and mean. `PlaybackLoudness` ignores `Volume` but includes effects (full distortion reads ~999). The threshold
   comes from 38 Creator Store sounds: bass-boosted, distorted and loud-mastered audio held 600+ for 2–8 s, while
   music, ambient, alarms and explosions never held it past 0.1 s. A modified client can skip the report.
 - **`npm run publish`** reports each deploy to `game.publish` with `KAFKA_PUBLISH_TOKEN`, and the bot acts on that

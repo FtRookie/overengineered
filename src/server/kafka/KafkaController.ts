@@ -372,15 +372,21 @@ export class KafkaController extends HostedService {
 		}
 
 		shown.add(key);
-		Kafka.publish("game.block_content", {
-			userId: player.UserId,
-			block,
-			kind,
-			value: text,
-			volume,
-			peak: loudness?.peak,
-			mean: loudness?.mean,
-		});
+		const userId = player.UserId;
+		const data = {
+			image: () => ({ userId, block, assetId: text }),
+			sound: () => ({ userId, block, soundId: text, volume }),
+			speech: () => ({ userId, block, text }),
+			loud: () => ({
+				userId,
+				block,
+				soundId: text,
+				volume,
+				peak: loudness?.peak ?? 0,
+				mean: loudness?.mean ?? 0,
+			}),
+		}[kind]();
+		Kafka.publish(`game.block_content.${kind}`, data);
 	}
 
 	/**

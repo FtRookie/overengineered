@@ -28,6 +28,8 @@ export class SpeakerServerLogic extends ServerBlockLogic<typeof SpeakerBlockLogi
 		super(logic, playModeController);
 
 		const events = SpeakerBlock.logic.events;
+		// the default is the game's own content, not the player's
+		const defaultSound = SpeakerBlock.logic.definition.input.sound.types.sound.config.id;
 
 		// the sound each speaker last broadcast, which a loud report is about: the client names only the block
 		const lastSound = new Map<BlockModel, { readonly id: string; readonly volume?: number }>();
@@ -38,7 +40,7 @@ export class SpeakerServerLogic extends ServerBlockLogic<typeof SpeakerBlockLogi
 			if (invoker && id !== undefined && id.size() > 0) {
 				if (!lastSound.has(arg.block)) arg.block.Destroying.Once(() => lastSound.delete(arg.block));
 				lastSound.set(arg.block, { id, volume: arg.volume });
-				kafka.reportBlockContent(invoker, "speaker", "sound", id, arg.volume);
+				if (id !== defaultSound) kafka.reportBlockContent(invoker, "speaker", "sound", id, arg.volume);
 			}
 			return { success: true, value: arg };
 		});
@@ -49,7 +51,7 @@ export class SpeakerServerLogic extends ServerBlockLogic<typeof SpeakerBlockLogi
 			if (!(arg.peak >= 0 && arg.peak <= MAX_LOUDNESS && arg.mean >= 0 && arg.mean <= arg.peak)) return;
 
 			const sound = lastSound.get(arg.block);
-			if (!sound) return;
+			if (!sound || sound.id === defaultSound) return;
 
 			kafka.reportBlockContent(player, "speaker", "loud", sound.id, sound.volume, {
 				peak: math.round(arg.peak),

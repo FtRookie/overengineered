@@ -1,4 +1,5 @@
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
+import { ParticleEmitter } from "shared/blocks/blocks/particle/ParticleBlocks";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { KafkaController } from "server/kafka/KafkaController";
 import type { PlayModeController } from "server/modes/PlayModeController";
@@ -17,6 +18,8 @@ export class ParticleServerLogic extends ServerBlockLogic<ParticleEmitterBlockLo
 		super(logic, playModeController);
 
 		const events = logic.events;
+		// the default is the game's own content, not the player's
+		const defaultParticle = ParticleEmitter.Block.logic.definition.input.particle.types.particle.config.particleID;
 		const isPublic = (player: Player) => database.get(player.UserId)?.settings?.replication?.publicParticles;
 		const allowedFrom = (invoker: Player | undefined) => !invoker || isPublic(invoker);
 		const allowedTo = (invoker: Player | undefined, player: Player) => {
@@ -31,7 +34,8 @@ export class ParticleServerLogic extends ServerBlockLogic<ParticleEmitterBlockLo
 
 		// ahead of the visibility checks, so an image is recorded whoever it ends up reaching
 		events.updateParameters.addServerMiddleware((invoker, arg) => {
-			if (invoker) kafka.reportBlockContent(invoker, "particleemitter", "image", arg.properties.particleID);
+			const id = arg.properties.particleID;
+			if (invoker && id !== defaultParticle) kafka.reportBlockContent(invoker, "particleemitter", "image", id);
 			return { success: true, value: arg };
 		});
 		events.updateParameters.addServerMiddleware((invoker, arg) =>

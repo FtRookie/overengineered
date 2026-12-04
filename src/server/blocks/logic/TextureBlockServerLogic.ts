@@ -13,9 +13,12 @@ export class TextureBlockServerLogic extends ServerBlockLogic<typeof TextureBloc
 	) {
 		super(logic, playModeController);
 
+		// the default is the game's own content, not the player's
+		const defaultAssetId = TextureBlock.logic.definition.input.assetid.types.string.config;
 		TextureBlock.logic.events.update.addServerMiddleware((invoker, arg) => {
-			if (invoker && arg.assetId !== undefined)
+			if (invoker && arg.assetId !== undefined && tostring(arg.assetId) !== defaultAssetId) {
 				kafka.reportBlockContent(invoker, "textureblock", "image", arg.assetId);
+			}
 			return { success: true, value: arg };
 		});
 	}

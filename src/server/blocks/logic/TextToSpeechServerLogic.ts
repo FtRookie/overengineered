@@ -18,6 +18,8 @@ export class TextToSpeechServerLogic extends ServerBlockLogic<typeof TTSBlockLog
 		super(logic, playModeController);
 
 		const events = TTSBlock.logic.events;
+		// the default is the game's own content, not the player's
+		const defaultText = TTSBlock.logic.definition.input.text.types.string.config;
 		events.update.addServerMiddleware((invoker, arg) => {
 			if (!invoker) return { success: true, value: arg };
 
@@ -26,7 +28,7 @@ export class TextToSpeechServerLogic extends ServerBlockLogic<typeof TTSBlockLog
 				return "dontsend";
 			}
 			// ahead of the visibility check, so text is recorded whoever it ends up reaching
-			kafka.reportBlockContent(invoker, "texttospeech", "speech", arg.text);
+			if (arg.text !== defaultText) kafka.reportBlockContent(invoker, "texttospeech", "speech", arg.text);
 
 			if (!database.get(invoker.UserId)?.settings?.replication?.publicTTS) {
 				return "dontsend";

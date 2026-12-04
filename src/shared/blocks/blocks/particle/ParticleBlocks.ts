@@ -17,7 +17,7 @@ import type { BlockBuilder } from "shared/blocks/Block";
 
 const defaultParticleID = "14198353638";
 
-namespace ParticleEmitter {
+export namespace ParticleEmitter {
 	const definition = {
 		input: {
 			particle: {

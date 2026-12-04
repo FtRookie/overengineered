@@ -1,4 +1,5 @@
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
+import { TracerBlock } from "shared/blocks/blocks/TracerBlock";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { KafkaController } from "server/kafka/KafkaController";
 import type { PlayModeController } from "server/modes/PlayModeController";
@@ -17,9 +18,12 @@ export class TracerServerLogic extends ServerBlockLogic<TracerBlockLogic> {
 		super(logic, playModeController);
 
 		const events = logic.events;
+		// a default is the game's own content, not the player's
+		const defaultTexture = TracerBlock.logic.definition.input.texture.types.string.config;
 		// ahead of the visibility checks, so an image is recorded whoever it ends up reaching
 		events.update.addServerMiddleware((invoker, arg) => {
-			if (invoker) kafka.reportBlockContent(invoker, "tracerblock", "image", arg.texture);
+			if (invoker && arg.texture !== defaultTexture)
+				kafka.reportBlockContent(invoker, "tracerblock", "image", arg.texture);
 			return { success: true, value: arg };
 		});
 		events.update.addServerMiddleware((invoker, arg) => {
