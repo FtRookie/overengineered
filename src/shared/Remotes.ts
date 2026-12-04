@@ -262,6 +262,8 @@ export type AdminCommandResult<K extends AdminCommand> = K extends keyof AdminCo
 export const SURVEY_MAX_CHARACTERS = 500;
 /** A bug report's limits, in characters; `details` is cut to fit rather than refused, since the player never typed it */
 export const BUG_REPORT_LIMITS = { topic: 100, body: 2000, details: 4000 } as const;
+/** Distinct errors in one client batch; the client drops new ones past it and the server refuses a longer batch */
+export const MAX_ERRORS_PER_BATCH = 20;
 /** A player report's limits, in characters */
 export const PLAYER_REPORT_LIMITS = { reason: 100, body: 2000 } as const;
 

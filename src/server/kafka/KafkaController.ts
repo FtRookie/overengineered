@@ -17,6 +17,7 @@ import { Kafka } from "server/kafka/Kafka";
 import {
 	BUG_REPORT_LIMITS,
 	CustomRemotes,
+	MAX_ERRORS_PER_BATCH,
 	PLAYER_REPORT_LIMITS,
 	SURVEY_MAX_CHARACTERS,
 	telemetryFeatures,
@@ -39,12 +40,12 @@ const HIGH_LOAD_FPS = 45;
 /** Calls one player may make to one remote in a burst window before it is reported: one a frame at 60, sustained */
 const BURST_WINDOW = 10;
 const BURST_CALLS = 600;
-const MAX_RIDING_REPORTED = 5;
-/** Client errors and tutorial events one player may report in a session */
+const MAX_IN_RIDE_MODE_REPORTED = 5;
+/** Client errors and tutorial events one player may report on a server, across rejoins */
 const CLIENT_REPORTS_PER_PLAYER = 200;
 const MAX_ERROR_REPEATS = 10_000;
 const MAX_TUTORIAL_STEPS = 100;
-/** Different values of each kind one player's blocks may report in a session: logic can cycle a block every tick */
+/** Different values of each kind one player's blocks may report on a server, across rejoins: logic can cycle a block every tick */
 const CONTENT_PER_PLAYER = 100;
 const MAX_CONTENT_LENGTH = 1000;
 export type BlockContentKind = "image" | "sound" | "speech" | "loud";
@@ -103,8 +104,8 @@ export class KafkaController extends HostedService {
 	private readonly heartbeatMs: number[] = [];
 	private readonly physicsStepMs: number[] = [];
 	private sampled = 0;
-	/** The block and value pairs of each kind each player has shown, so each is reported once */
-	private readonly contentShown = new Map<Player, Map<BlockContentKind, Set<string>>>();
+	/** The block and value pairs of each kind each user has shown, so each is reported once; kept past a rejoin */
+	private readonly contentShown = new Map<number, Map<BlockContentKind, Set<string>>>();
 	/** Each player's latest performance sample, with the `os.clock()` it arrived at */
 	private readonly samples = new Map<
 		Player,
@@ -129,23 +130,18 @@ export class KafkaController extends HostedService {
 			CustomRemotes.survey.submit.subscribe((player, arg) => this.submitSurvey(player, arg)),
 		);
 
-		// os.clock() of each player's recent reports of each kind, for the rate limit
-		const reports = { bug: new Map<Player, number[]>(), player: new Map<Player, number[]>() };
-		this.event.subscribe(Players.PlayerRemoving, (player) => {
-			reports.bug.delete(player);
-			reports.player.delete(player);
-			this.contentShown.delete(player);
-		});
-		const limited = (sent: Map<Player, number[]>, player: Player, submit: () => Response): Response => {
+		// os.clock() of each user's recent reports of each kind, for the rate limit; kept past a rejoin
+		const reports = { bug: new Map<number, number[]>(), player: new Map<number, number[]>() };
+		const limited = (sent: Map<number, number[]>, player: Player, submit: () => Response): Response => {
 			const now = os.clock();
-			const recent = (sent.get(player) ?? []).filter((at) => now - at < REPORT_WINDOW);
+			const recent = (sent.get(player.UserId) ?? []).filter((at) => now - at < REPORT_WINDOW);
 			if (recent.size() >= REPORTS_PER_WINDOW) {
 				return { success: false, message: "You sent a few reports just now. Try again in a few minutes" };
 			}
 
 			const response = submit();
 			if (response.success) recent.push(now);
-			sent.set(player, recent);
+			sent.set(player.UserId, recent);
 			return response;
 		};
 		this.event.subscribeRegistration(() =>
@@ -222,14 +218,14 @@ export class KafkaController extends HostedService {
 			}),
 		);
 
-		// what a client tells about itself is taken only within a budget per player, so one client cannot fill a topic
-		const budget = new Map<Player, number>();
+		// what a client tells about itself is taken only within a budget per user, kept past a rejoin, so one client
+		// cannot fill a topic
+		const budget = new Map<number, number>();
 		const withinBudget = (player: Player) => {
-			const used = (budget.get(player) ?? 0) + 1;
-			budget.set(player, used);
+			const used = (budget.get(player.UserId) ?? 0) + 1;
+			budget.set(player.UserId, used);
 			return used <= CLIENT_REPORTS_PER_PLAYER;
 		};
-		this.event.subscribe(Players.PlayerRemoving, (player) => budget.delete(player));
 
 		// a sample a minute per player, so they are not charged to the budget; one closer than half that is refused
 		this.event.subscribe(Players.PlayerRemoving, (player) => this.samples.delete(player));
@@ -251,6 +247,8 @@ export class KafkaController extends HostedService {
 		});
 
 		this.event.subscribe(CustomRemotes.telemetry.errors.invoked, (player, errors) => {
+			// before the shape check, which would otherwise walk a forged array of any length
+			if (!typeIs(errors, "table") || (errors as unknown[]).size() > MAX_ERRORS_PER_BATCH) return;
 			if (!t.typeCheck(errors, clientErrorsType)) return;
 
 			for (const { message, stack, count } of errors) {
@@ -274,7 +272,7 @@ export class KafkaController extends HostedService {
 
 			const progress = { tutorial: Kafka.truncate(arg.tutorial, 50), step: arg.step, total: arg.total };
 			inTutorial.set(player, progress);
-			Kafka.publish("game.tutorial", {
+			Kafka.publishFromClient("game.tutorial", {
 				userId: player.UserId,
 				event: "step",
 				...progress,
@@ -286,7 +284,11 @@ export class KafkaController extends HostedService {
 
 			const progress = inTutorial.get(player);
 			if (event !== "skipped") inTutorial.delete(player);
-			Kafka.publish("game.tutorial", { userId: player.UserId, event, ...(progress ?? { tutorial: "unknown" }) });
+			Kafka.publishFromClient("game.tutorial", {
+				userId: player.UserId,
+				event,
+				...(progress ?? { tutorial: "unknown" }),
+			});
 		};
 		this.event.subscribe(CustomRemotes.tutorial.finished.invoked, outcome("finished"));
 		this.event.subscribe(CustomRemotes.tutorial.cancelled.invoked, outcome("stopped"));
@@ -328,7 +330,7 @@ export class KafkaController extends HostedService {
 				memoryMb: Stats.GetTotalMemoryUsageMb(),
 				region: serverRegion(),
 				databaseUp: ExternalDatabase.isHealthy(),
-				riding: this.largestRiding(),
+				inRideMode: this.largestInRideMode(),
 				instances: Stats.InstanceCount,
 				uptimeMinutes: math.floor(Workspace.DistributedGameTime / 60),
 				kafka: Kafka.takeHealth(),
@@ -360,8 +362,8 @@ export class KafkaController extends HostedService {
 		const text = Kafka.truncate(tostring(value), MAX_CONTENT_LENGTH);
 		const key = `${block}|${text}`;
 
-		let byKind = this.contentShown.get(player);
-		if (!byKind) this.contentShown.set(player, (byKind = new Map()));
+		let byKind = this.contentShown.get(player.UserId);
+		if (!byKind) this.contentShown.set(player.UserId, (byKind = new Map()));
 		let shown = byKind.get(kind);
 		if (!shown) byKind.set(kind, (shown = new Set()));
 
@@ -386,7 +388,7 @@ export class KafkaController extends HostedService {
 				mean: loudness?.mean ?? 0,
 			}),
 		}[kind]();
-		Kafka.publish(`game.block_content.${kind}`, data);
+		Kafka.publishFromClient(`game.block_content.${kind}`, data);
 	}
 
 	/**
@@ -530,16 +532,16 @@ export class KafkaController extends HostedService {
 	}
 
 	/** The biggest builds in ride mode now, by block count, to read the server's load against */
-	private largestRiding() {
-		const riding: { readonly userId: number; readonly blocks: number }[] = [];
+	private largestInRideMode() {
+		const builds: { readonly userId: number; readonly blocks: number }[] = [];
 		for (const player of Players.GetPlayers()) {
 			if (this.playModes.getPlayerMode(player) !== "ride") continue;
 
 			const blocks = this.plots.getPlotComponentByOwnerID(player.UserId).getBlocks().size();
-			riding.push({ userId: player.UserId, blocks });
+			builds.push({ userId: player.UserId, blocks });
 		}
 
-		return riding.sort((a, b) => a.blocks > b.blocks).filter((_, i) => i < MAX_RIDING_REPORTED);
+		return builds.sort((a, b) => a.blocks > b.blocks).filter((_, i) => i < MAX_IN_RIDE_MODE_REPORTED);
 	}
 
 	/** The last minute of server frames, and every current player's ping */

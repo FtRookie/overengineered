@@ -32,18 +32,18 @@ export class ParticleServerLogic extends ServerBlockLogic<ParticleEmitterBlockLo
 			return true;
 		};
 
-		// ahead of the visibility checks, so an image is recorded whoever it ends up reaching
-		events.updateParameters.addServerMiddleware((invoker, arg) => {
-			const id = arg.properties.particleID;
-			if (invoker && id !== defaultParticle) kafka.reportBlockContent(invoker, "particleemitter", "image", id);
-			return { success: true, value: arg };
-		});
 		events.updateParameters.addServerMiddleware((invoker, arg) =>
 			allowedFrom(invoker) ? { success: true, value: arg } : "dontsend",
 		);
 		events.updateParameters.addServerMiddlewarePerPlayer((invoker, player, arg) =>
 			allowedTo(invoker, player) ? { success: true, value: arg } : "dontsend",
 		);
+		// last, so only an image another player is shown is recorded
+		events.updateParameters.addServerMiddlewarePerPlayer((invoker, player, arg) => {
+			const id = arg.properties.particleID;
+			if (invoker && id !== defaultParticle) kafka.reportBlockContent(invoker, "particleemitter", "image", id);
+			return { success: true, value: arg };
+		});
 		events.emit.addServerMiddleware((invoker, arg) =>
 			allowedFrom(invoker) ? { success: true, value: arg } : "dontsend",
 		);

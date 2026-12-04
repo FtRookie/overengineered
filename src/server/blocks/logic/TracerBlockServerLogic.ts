@@ -20,12 +20,6 @@ export class TracerServerLogic extends ServerBlockLogic<TracerBlockLogic> {
 		const events = logic.events;
 		// a default is the game's own content, not the player's
 		const defaultTexture = TracerBlock.logic.definition.input.texture.types.string.config;
-		// ahead of the visibility checks, so an image is recorded whoever it ends up reaching
-		events.update.addServerMiddleware((invoker, arg) => {
-			if (invoker && arg.texture !== defaultTexture)
-				kafka.reportBlockContent(invoker, "tracerblock", "image", arg.texture);
-			return { success: true, value: arg };
-		});
 		events.update.addServerMiddleware((invoker, arg) => {
 			if (!invoker) return { success: true, value: arg };
 
@@ -41,6 +35,13 @@ export class TracerServerLogic extends ServerBlockLogic<TracerBlockLogic> {
 			if (invoker && !database.get(invoker.UserId)?.settings?.replication?.publicTracers) return "dontsend";
 			if (invoker && plots.tryGetPlotByOwnerID(invoker.UserId)?.isBlacklisted(player)) return "dontsend";
 			if (invoker && plots.tryGetPlotByOwnerID(player.UserId)?.isBlacklisted(invoker)) return "dontsend";
+			return { success: true, value: arg };
+		});
+		// last, so only an image another player is shown is recorded
+		events.update.addServerMiddlewarePerPlayer((invoker, player, arg) => {
+			if (invoker && arg.texture !== defaultTexture) {
+				kafka.reportBlockContent(invoker, "tracerblock", "image", arg.texture);
+			}
 			return { success: true, value: arg };
 		});
 	}

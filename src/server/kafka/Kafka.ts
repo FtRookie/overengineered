@@ -10,6 +10,8 @@ const PRODUCTION_URL = "https://www.ftrookie.com/kafka";
 const BATCH_SIZE = 100;
 /** An outage must not grow the queue forever, so the oldest events go first past this */
 const MAX_QUEUED = 1000;
+/** Queue length past which events a client caused are refused, so a flood of them cannot push out the server's own */
+const MAX_QUEUED_FROM_CLIENTS = MAX_QUEUED / 2;
 /** Matches the topic schemas in oe-bun-kafka-client */
 const MAX_MESSAGE = 2000;
 const MAX_STACK = 4000;
@@ -137,7 +139,9 @@ const send = (messages: readonly KafkaEnvelope[]): "accepted" | "dropped" | "ret
 
 const takeMerged = () => {
 	for (const [, { source, message, stack, count }] of errors) {
-		Kafka.publish("game.error", { source, message, stack, count });
+		const data = { source, message, stack, count };
+		if (source === "client") Kafka.publishFromClient("game.error", data);
+		else Kafka.publish("game.error", data);
 	}
 	errors.clear();
 
@@ -165,6 +169,17 @@ export namespace Kafka {
 			queue.shift();
 			dropped++;
 		}
+	}
+
+	/** `publish` for an event a client caused, refused once the queue is half full */
+	export function publishFromClient(topic: string, data: unknown) {
+		if (!enabled()) return;
+		if (queue.size() >= MAX_QUEUED_FROM_CLIENTS) {
+			dropped++;
+			return;
+		}
+
+		publish(topic, data);
 	}
 
 	/** Starts the record a player's leave event summarizes */
@@ -273,19 +288,16 @@ export namespace Kafka {
 	export function reportError(source: ErrorSource, message: string, stack?: string, count = 1) {
 		if (!enabled()) return;
 
-		const key = `${source}\n${message}\n${stack ?? ""}`;
+		const shortMessage = truncate(message, MAX_MESSAGE);
+		const shortStack = stack === undefined ? undefined : truncate(stack, MAX_STACK);
+		const key = `${source}\n${shortMessage}\n${shortStack ?? ""}`;
 		const existing = errors.get(key);
 		if (existing) {
 			existing.count += count;
 			return;
 		}
 
-		errors.set(key, {
-			source,
-			message: truncate(message, MAX_MESSAGE),
-			stack: stack === undefined ? undefined : truncate(stack, MAX_STACK),
-			count,
-		});
+		errors.set(key, { source, message: shortMessage, stack: shortStack, count });
 	}
 
 	/**

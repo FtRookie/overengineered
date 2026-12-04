@@ -1,13 +1,11 @@
 import { RunService, ScriptContext, Stats } from "@rbxts/services";
 import { InputController } from "engine/client/InputController";
 import { HostedService } from "engine/shared/di/HostedService";
-import { CustomRemotes } from "shared/Remotes";
+import { CustomRemotes, MAX_ERRORS_PER_BATCH } from "shared/Remotes";
 import type { TelemetryFeature } from "shared/Remotes";
 
-/** Seconds errors are gathered before one batch goes to the server */
+/** Seconds errors are gathered before one batch goes to the server; repeats in it are counted */
 const ERROR_BATCH_DELAY = 30;
-/** Distinct errors per batch; later new ones are dropped until it is sent, repeats are still counted */
-const MAX_ERRORS_PER_BATCH = 20;
 /** Seconds between performance samples, and how long each one counts frames */
 const SAMPLE_INTERVAL = 60;
 const SAMPLE_DURATION = 5;

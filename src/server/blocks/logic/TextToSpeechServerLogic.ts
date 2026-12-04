@@ -27,9 +27,6 @@ export class TextToSpeechServerLogic extends ServerBlockLogic<typeof TTSBlockLog
 				// Empty or too long
 				return "dontsend";
 			}
-			// ahead of the visibility check, so text is recorded whoever it ends up reaching
-			if (arg.text !== defaultText) kafka.reportBlockContent(invoker, "texttospeech", "speech", arg.text);
-
 			if (!database.get(invoker.UserId)?.settings?.replication?.publicTTS) {
 				return "dontsend";
 			}
@@ -57,6 +54,12 @@ export class TextToSpeechServerLogic extends ServerBlockLogic<typeof TTSBlockLog
 				return "dontsend";
 			}
 
+			return { success: true, value: arg };
+		});
+		// last, so only text another player is shown is recorded
+		events.update.addServerMiddlewarePerPlayer((invoker, player, arg) => {
+			if (invoker && arg.text !== defaultText)
+				kafka.reportBlockContent(invoker, "texttospeech", "speech", arg.text);
 			return { success: true, value: arg };
 		});
 	}

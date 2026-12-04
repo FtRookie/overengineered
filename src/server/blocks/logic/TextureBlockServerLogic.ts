@@ -15,7 +15,8 @@ export class TextureBlockServerLogic extends ServerBlockLogic<typeof TextureBloc
 
 		// the default is the game's own content, not the player's
 		const defaultAssetId = TextureBlock.logic.definition.input.assetid.types.string.config;
-		TextureBlock.logic.events.update.addServerMiddleware((invoker, arg) => {
+		// per player, so only an image another player is shown is recorded
+		TextureBlock.logic.events.update.addServerMiddlewarePerPlayer((invoker, player, arg) => {
 			if (invoker && arg.assetId !== undefined && tostring(arg.assetId) !== defaultAssetId) {
 				kafka.reportBlockContent(invoker, "textureblock", "image", arg.assetId);
 			}
