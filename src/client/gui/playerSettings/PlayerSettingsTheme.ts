@@ -88,6 +88,14 @@ export class PlayerSettingsTheme extends ConfigControlList {
 				.initToObjectPart(value, ["visuals", "polygon", "fillTransparency"]);
 		}
 
+		this.addCategory("Weld tool");
+		{
+			this.addColor("Welded color", df.wires.weldedColor, false) //
+				.initToObjectPart(value, ["visuals", "wires", "weldedColor"]);
+			this.addColor("Unwelded color", df.wires.unweldedColor, false) //
+				.initToObjectPart(value, ["visuals", "wires", "unweldedColor"]);
+		}
+
 		this.addCategory("Logic Debug");
 		{
 			const dfl = df.logicDebug;

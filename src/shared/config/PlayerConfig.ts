@@ -51,6 +51,8 @@ declare global {
 		readonly markerSizeMultiplier: number;
 		readonly wireTransparency: number;
 		readonly wireThicknessMultiplier: number;
+		readonly weldedColor: Color4;
+		readonly unweldedColor: Color4;
 	};
 	type LogicDebugColorConfig = {
 		readonly fontSize: number;
@@ -545,6 +547,8 @@ export const PlayerConfigDefinition = {
 				markerSizeMultiplier: 1,
 				markerTransparency: 0.6,
 				wireThicknessMultiplier: 1,
+				weldedColor: { color: Colors.white, alpha: 1 },
+				unweldedColor: { color: Colors.red, alpha: 1 },
 			},
 			logicDebug: {
 				fontSize: 14,

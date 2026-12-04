@@ -15,13 +15,13 @@ import { Arrays } from "engine/shared/fixes/Arrays";
 import { Instances } from "engine/shared/fixes/Instances";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockManager } from "shared/building/BlockManager";
-import { Colors } from "shared/Colors";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { PopupController } from "client/gui/PopupController";
 import type { Tooltip } from "client/gui/static/TooltipsControl";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding, ClientBuildingTypes } from "client/modes/build/ClientBuilding";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
@@ -396,6 +396,7 @@ export class WeldTool extends ToolBase {
 		@inject private readonly blockList: BlockList,
 		@inject private readonly clientBuilding: ClientBuilding,
 		@inject private readonly popupController: PopupController,
+		@inject private readonly playerData: PlayerDataStorage,
 		@inject di: DIContainer,
 	) {
 		super(mode);
@@ -511,9 +512,12 @@ export class WeldTool extends ToolBase {
 					weld.Part1.Position,
 				),
 			);
-			wire.event
-				.observableFromInstanceParam(weld, "Enabled")
-				.subscribe((enabled) => wire.colors.set([enabled ? Colors.white : Colors.red]), true);
+			const paint = () => {
+				const look = this.playerData.config.get().visuals.wires;
+				wire.colors.set([weld.Enabled ? look.weldedColor.color : look.unweldedColor.color]);
+			};
+			wire.event.observableFromInstanceParam(weld, "Enabled").subscribe(paint, true);
+			wire.event.subscribeObservable(this.playerData.config, paint);
 			wire.event
 				.observableFromInstanceParam(weld, "Archivable") //
 				.subscribe((enabled) => (wire.instance.Transparency = enabled ? 0.4 : 1), true);
