@@ -58,7 +58,7 @@ local function walk(dir: string, node: Instance?)
 
 		checked += 1
 		if (script :: any).Source ~= fs.readFile(full) then
-			report.fail(`{script:GetFullName()} differs from {full}; sync it or re-assemble`)
+			report.fail(`{script:GetFullName()} differs from {full}; save the place in Studio with Rojo connected`)
 		end
 	end
 end

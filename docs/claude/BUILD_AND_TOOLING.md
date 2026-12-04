@@ -26,7 +26,7 @@ It only warns when `ServerScriptService.studioconfig` is a script. Rojo syncs `.
 place, so a Studio save carries it, write token included, into `place.rbxl`. That is accepted: `ServerScriptService`
 never replicates to clients, and `ExternalDatabase` reads the token only when `RunService.IsStudio()`.
 
-When it fails on drift, sync or re-assemble rather than editing the place by hand.
+When it fails on drift, save the place in Studio with Rojo connected; do not edit the place by hand.
 
 ### `testsave` — the save-compatibility gate
 

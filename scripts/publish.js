@@ -51,7 +51,7 @@ if (fs.existsSync(outPath)) {
 		const age = Math.round((outMtime - placeMtime) / 1000);
 		refuse(
 			`place.rbxl is ${age}s older than the compiled output in out/, so it does not contain the ` +
-				"current code. Save the place in Studio with Rojo connected, or run `lune run assemble`.",
+				"current code. Save the place in Studio with Rojo connected.",
 		);
 	}
 }
