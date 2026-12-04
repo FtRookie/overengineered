@@ -165,13 +165,19 @@ const updateDataType = t.interface({
 });
 type UpdateData = t.Infer<typeof updateDataType>;
 
+// fixme: a live client received an update for a tracer with no Emitter (v878 error log); which path removes it is unknown
+const emitterOf = (block: TracerBlockModel) =>
+	block.FindFirstChild("Emitter") as TracerBlockModel["Emitter"] | undefined;
+
 const received = new Set<TracerBlockModel>();
 PublicEffects.register("publicTracers", (shouldStop) => {
 	for (const block of received) {
 		if (!shouldStop(block)) continue;
 
-		block.Emitter.Trail.Enabled = false;
-		block.Emitter.Trail.Clear();
+		const emitter = emitterOf(block);
+		if (!emitter) continue;
+		emitter.Trail.Enabled = false;
+		emitter.Trail.Clear();
 	}
 });
 
@@ -188,12 +194,14 @@ const update = ({
 	textureMode,
 }: UpdateData) => {
 	if (!PublicEffects.isShown("publicTracers", block)) return;
+	const emitter = emitterOf(block);
+	if (!emitter) return;
 	if (!received.has(block)) {
 		received.add(block);
 		block.Destroying.Connect(() => received.delete(block));
 	}
 
-	const trail = block.Emitter.Trail;
+	const trail = emitter.Trail;
 	trail.Enabled = enabled;
 	// a single value keeps the original fade to fully transparent; a configured sequence is used as drawn
 	trail.Transparency = typeIs(transparency, "number") ? new NumberSequence(transparency, 1) : transparency;
@@ -203,8 +211,8 @@ const update = ({
 	trail.Texture = `rbxassetid://${texture}`;
 	trail.TextureMode = Logic.textureModeLookup[textureMode];
 
-	const attach0 = block.Emitter.Attachment0;
-	const attach1 = block.Emitter.Attachment1;
+	const attach0 = emitter.Attachment0;
+	const attach1 = emitter.Attachment1;
 	attach0.CFrame = baseCFrame.mul(new CFrame(0, 0, size / 2));
 	attach1.CFrame = baseCFrame.mul(new CFrame(0, 0, -size / 2));
 	trail.TextureLength = length;

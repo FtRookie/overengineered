@@ -553,8 +553,20 @@ export class ClientBuilding {
 
 	logicDisconnect({ plot, inputBlock: _inputBlock, inputConnection }: ClientBuildingTypes.LogicDisconnectArgs) {
 		const inputBlock = BlockManager.manager.uuid.get(_inputBlock);
-		const output = BlockManager.manager.config.get(_inputBlock)![inputConnection]
-			.config as BlockLogicTypes.WireValue;
+		const disconnect = () => {
+			const response = this.building.logicDisconnect.send({
+				plot: plot.instance,
+				inputBlock: plot.getBlock(inputBlock),
+				inputConnection,
+			});
+			if (response.success) BlockManager.manager.config.set(plot.getBlock(inputBlock), response.config);
+			return response;
+		};
+
+		// with no wire in this client's copy of the config, undo has nothing to reconnect
+		const current = BlockManager.manager.config.get(_inputBlock)?.[inputConnection];
+		if (current?.type !== "wire") return disconnect();
+		const output = current.config as BlockLogicTypes.WireValue;
 
 		return this.actionController.execute(
 			"Disconnect logic",
@@ -569,15 +581,7 @@ export class ClientBuilding {
 				if (response.success) BlockManager.manager.config.set(plot.getBlock(inputBlock), response.config);
 				return response;
 			},
-			() => {
-				const response = this.building.logicDisconnect.send({
-					plot: plot.instance,
-					inputBlock: plot.getBlock(inputBlock),
-					inputConnection,
-				});
-				if (response.success) BlockManager.manager.config.set(plot.getBlock(inputBlock), response.config);
-				return response;
-			},
+			disconnect,
 		);
 	}
 
