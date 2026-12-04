@@ -24,6 +24,7 @@ import type { SaveImportController } from "client/controller/SaveImportControlle
 import type { PopupController } from "client/gui/PopupController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { PlayModeController } from "client/modes/PlayModeController";
+import type { RideMode } from "client/modes/ride/RideMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { TutorialService } from "client/tutorial2/TutorialService";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
@@ -45,6 +46,7 @@ export class AgentClientCommands extends HostedService {
 		@inject popupController: PopupController,
 		@inject slotRemotes: PlayerDataStorageRemotesSlots,
 		@inject saveImports: SaveImportController,
+		@inject rideMode: RideMode,
 	) {
 		super();
 
@@ -63,6 +65,9 @@ export class AgentClientCommands extends HostedService {
 			return tutorial;
 		};
 
+		let watching: { Disconnect(): void } | undefined;
+		let watched: string[] = [];
+
 		const container = AgentCalls.create(this, "AgentClient", {
 			state: () => ({
 				mode: playModes.playmode.get() ?? "none",
@@ -79,6 +84,44 @@ export class AgentClientCommands extends HostedService {
 				return "ride requested";
 			},
 			build: () => CustomRemotes.modes.set.send({ mode: "build" }),
+			// what the save popup's Save does: the plot's blocks into the player's own slot
+			saveSlot: (arg: { readonly index: number; readonly name: string }) =>
+				playerData.sendPlayerSlot({ index: arg.index, name: arg.name, save: true }),
+			// the running ride's inputs and outputs of these blocks after each logic tick, the way the graph tool reads
+			// them; a tick is kept only when something changed. `readLogic` returns and clears them
+			watchLogic: (uuids: readonly string[]) => {
+				const machine = rideMode.getCurrentMachine();
+				if (!machine) throw "not in ride mode";
+
+				const logics = machine.blocks
+					.getAll()
+					.filter((l) => l.instance && uuids.includes(BlockManager.manager.uuid.get(l.instance) ?? ""));
+				watching?.Disconnect();
+				watched = [];
+				let last = "";
+				watching = machine.runner.onAfterTick((ctx) => {
+					const line = logics
+						.map((l) => {
+							const values = l
+								.getDebugInfo(ctx)
+								.map((i) => `${i.label}=${"value" in i ? tostring(i.value) : i.type}`);
+							return `${BlockManager.manager.uuid.get(l.instance!)!.sub(1, 4)} ${values.join(" ")}`;
+						})
+						.join(" | ");
+					if (line === last || watched.size() >= 2000) return;
+
+					last = line;
+					watched.push(`${ctx.tick}: ${line}`);
+				});
+
+				return logics.size();
+			},
+			// at most `count` of the oldest lines, since a reply over ~100KB arrives cut short
+			readLogic: (count?: number) => {
+				const lines = watched.filter((_, i) => i < (count ?? 200));
+				watched = watched.filter((_, i) => i >= (count ?? 200));
+				return lines;
+			},
 			// the game's own InputController; the console's `require` returns a copy of its own
 			inputType: (inputType: InputType) => {
 				InputController.inputType.set(inputType);
@@ -109,11 +152,12 @@ export class AgentClientCommands extends HostedService {
 				return "started";
 			},
 			// what a placing tool sends, through the client's own place operation (it caches the placed configs);
-			// `at` is in studs from the plot's origin
+			// `at` is in studs from the plot's origin, `yaw` in degrees about its up axis
 			place: (
 				blocks: readonly {
 					readonly id: string;
 					readonly at: readonly [number, number, number];
+					readonly yaw?: number;
 					readonly config?: PlacedBlockConfig;
 				}[],
 			) => {
@@ -122,7 +166,9 @@ export class AgentClientCommands extends HostedService {
 					plot: target,
 					blocks: blocks.map((b) => ({
 						id: b.id as BlockId,
-						location: target.origin.mul(new CFrame(b.at[0], b.at[1], b.at[2])),
+						location: target.origin
+							.mul(new CFrame(b.at[0], b.at[1], b.at[2]))
+							.mul(CFrame.Angles(0, math.rad(b.yaw ?? 0), 0)),
 						color: { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
 						material: GameMaterials.plastic,
 						config: b.config,

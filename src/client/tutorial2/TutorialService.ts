@@ -29,12 +29,12 @@ class TutorialService extends HostedService {
 	}
 
 	// ride mode reads the layout of the slot last loaded, the Last run slot when none was
-	private giveTouchControls(tutorial: TutorialDescription): void {
-		if (!tutorial.touchControls) return;
+	private giveTouchControls(touchControls: TouchControlInfo | undefined): void {
+		if (!touchControls) return;
 
 		const result = this.playerData.sendPlayerSlot({
 			index: SlotsMeta.lastRunSlotIndex,
-			touchControls: tutorial.touchControls,
+			touchControls,
 			save: false,
 		});
 		if (!result.success) $warn(result.message);
@@ -69,7 +69,7 @@ class TutorialService extends HostedService {
 			else CustomRemotes.tutorial.cancelled.send();
 		});
 
-		this.giveTouchControls(tutorial);
+		this.giveTouchControls(tutorial.touchControls);
 		tutorial.start(starter, firstTime);
 		starter.event.subscribeObservable(
 			starter.runner.current,
@@ -97,7 +97,7 @@ class TutorialService extends HostedService {
 			.finished(this.blockList, InputController.inputType.get())
 			.map((block) => BlocksSerializer.serializedBlockToPlaceRequest(block, plot.origin));
 		this.buildingMode.building.placeOperation.execute({ plot, blocks });
-		this.giveTouchControls(tutorial);
+		this.giveTouchControls(tutorial.finishedTouchControls ?? tutorial.touchControls);
 	}
 }
 export type { TutorialService };

@@ -8,7 +8,7 @@ import type { TutorialsService } from "client/tutorial/TutorialService";
 import type { TutorialService } from "client/tutorial2/TutorialService";
 
 /** Seconds of play before the survey may ask; then a check every CHECK_INTERVAL until it is a good moment */
-const ASK_AFTER = 20 * 60;
+const ASK_AFTER = 10 * 60;
 const CHECK_INTERVAL = 30;
 
 /**

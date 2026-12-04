@@ -194,7 +194,7 @@ export namespace TutorialSteps {
 		readonly keys?: readonly { readonly key: string }[];
 	};
 	// every control key in `config` that `keys` names, replaced by what it maps to
-	const rebind = (config: PlacedBlockConfig, keys: Readonly<Record<string, string>>): PlacedBlockConfig => {
+	export const rebind = (config: PlacedBlockConfig, keys: Readonly<Record<string, string>>): PlacedBlockConfig => {
 		const ret: Record<string, PlacedBlockConfig[string]> = {};
 		for (const [name, input] of pairs(config)) {
 			const control = input.controlConfig as ControlConfig | undefined;

@@ -1,8 +1,11 @@
 import { PlaneTutorialDiffs } from "client/tutorial2/tutorials/PlaneTutorial.diff";
 import { TutorialSteps } from "client/tutorial2/TutorialSteps";
 import { InputController } from "engine/client/InputController";
+import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { TutorialStep } from "client/tutorial2/TutorialSteps";
+import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
+import type { LatestSerializedBlock } from "shared/building/BlocksSerializer";
 
 type DiffName = keyof (typeof PlaneTutorialDiffs)["diffs"];
 const { message, goal, build } = TutorialSteps;
@@ -170,12 +173,75 @@ const keysFor = {
 	Desktop: undefined,
 } as const satisfies { readonly [k in InputType]: Readonly<Record<string, string>> | undefined };
 
+// the finished plane flies by a Flight Controller: it steers to where the camera looks, keys set throttle and yaw
+const flightController = "baffe446-d908-412d-bddd-236b1e277ad2" as BlockUuid;
+const flightKeysFor = {
+	Touch: { W: "Throttle Up", S: "Throttle Down", A: "Yaw L", D: "Yaw R" },
+	Gamepad: { W: "ButtonR2", S: "ButtonL2", A: "DPadLeft", D: "DPadRight" },
+	Desktop: undefined,
+} as const satisfies { readonly [k in InputType]: Readonly<Record<string, string>> | undefined };
+// the tutorial's servos, the right-hand ones mirrored copies of the left
+const flightWiring: Readonly<Record<string, readonly [input: string, output: string]>> = {
+	"b36b920d-6d56-43c5-b63e-12af744b400d": ["thrust", "throttle"],
+	"5271ad05-e960-4c45-bf62-52b2a0d5873d": ["angle", "leftAileron"],
+	"9a9c54c8-601c-41ec-b755-c5d14db1db37": ["angle", "rightAileron"],
+	"826fc8a9-4fb6-4401-8c76-21610e67c637": ["angle", "leftElevator"],
+	"f957d4b6-6a1c-407d-a6d1-9dfff2abda1e": ["angle", "rightElevator"],
+	"b11c87ba-291b-44f0-8ce7-8cf0678c0ffc": ["angle", "rudder"],
+	"18db45c8-7f7a-4610-97f3-c1af6c8625d6": ["angle", "rudder"],
+};
+
+const withFlightController = (
+	plane: readonly LatestSerializedBlock[],
+	blockList: BlockList,
+	inputType: InputType,
+): readonly LatestSerializedBlock[] => {
+	const wired = plane.map((block): LatestSerializedBlock => {
+		const wiring = flightWiring[block.uuid];
+		if (!wiring || !block.config) return block;
+
+		const [input, output] = wiring;
+		const wire: PlacedBlockConfig[string] = {
+			type: "wire",
+			config: {
+				blockUuid: flightController,
+				connectionName: output as BlockConnectionName,
+				prevConfig: block.config[input],
+			},
+		};
+		const config: PlacedBlockConfig = { ...block.config, [input]: wire };
+		return { ...block, config };
+	});
+
+	const definition = blockList.blocks.flightcontroller?.logic?.definition.input;
+	if (!definition) return wired;
+
+	const defaults = BlockConfig.addDefaults({}, definition);
+	const config: PlacedBlockConfig = { ...defaults, maxAngle: { type: "number", config: 15 } };
+	const keys = flightKeysFor[inputType];
+
+	return [
+		...wired,
+		{
+			id: "flightcontroller" as BlockId,
+			uuid: flightController,
+			// its outputs towards the nose, the facing it stabilizes by
+			location: new CFrame(-0.5, 11, 0).mul(CFrame.Angles(0, math.pi / 2, 0)),
+			config: keys ? TutorialSteps.rebind(config, keys) : config,
+		},
+	];
+};
+
 export const PlaneTutorial = {
 	name: "Basics/plane",
 	description: "Build a simple plane",
 	start: (tutorial) => TutorialSteps.start(tutorial, "Basic plane", PlaneTutorialDiffs, steps()),
 	finished: (blockList, inputType) =>
-		TutorialSteps.finished(PlaneTutorialDiffs, steps(), blockList, keysFor[inputType]),
+		withFlightController(
+			TutorialSteps.finished(PlaneTutorialDiffs, steps(), blockList, keysFor[inputType]),
+			blockList,
+			inputType,
+		),
 	// each button's bottom-right corner as a share of the screen, the buttons a tenth of it each way: pitch and roll
 	// in a diamond at the left and the throttle at the right, in the bottom half where the thumbs rest
 	touchControls: {
@@ -185,5 +251,15 @@ export const PlaneTutorial = {
 		[keysFor.Touch.S]: { pos: [0.22, 0.9] },
 		[keysFor.Touch.R]: { pos: [0.98, 0.75] },
 		[keysFor.Touch.F]: { pos: [0.98, 0.87] },
+	},
+	// throttle at the right edge, yaw beside it; dragging the screen turns the camera, which the plane follows.
+	// The layout only loads positions on screen, so Shift and Ctrl sit under the throttle buttons that do the same
+	finishedTouchControls: {
+		[flightKeysFor.Touch.W]: { pos: [0.98, 0.75] },
+		[flightKeysFor.Touch.S]: { pos: [0.98, 0.87] },
+		LeftShift: { pos: [0.98, 0.75] },
+		LeftControl: { pos: [0.98, 0.87] },
+		[flightKeysFor.Touch.A]: { pos: [0.75, 0.87] },
+		[flightKeysFor.Touch.D]: { pos: [0.86, 0.87] },
 	},
 } satisfies TutorialDescription;

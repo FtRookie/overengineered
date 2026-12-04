@@ -33,30 +33,29 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
-		Header: "We're Listening",
+		Header: "OE 4 DummiEZ",
 		Date: "2026-12-02",
 		Content: `
-			- Added Player Feedback: rate the game and tell us what you think
-			- ^^^^ Asked once per update, after you've played for a while
-			- Added Report a Bug in Settings
-			- ^^^^ Error popups have a Send Report button that fills in the details for you
-			- Added Report a Player in the Blacklist tab of Settings
-			- Servos keep the slipperiness of Ice and Glacier
-			- Added Flight Controller: one block that flies your plane
-			- ^^^^ W and S set the throttle, the mouse or thumbstick sets pitch and roll, A and D set yaw
-			- ^^^^ Wire it to your engines and to servos on your wings
-			- Added PWM Controller: switches between a high and a low value on a timer
-			- ^^^^ Set how often it repeats and how much of that time it stays high
-			- Added Sorted Queue: like Queue, but values come out smallest or largest first
-			- ^^^^ Sorts numbers, text, and vectors by length
 			- Added Legacy versions of the Gyroscope's Follow Angle, Follow Camera and Follow Cursor
 			- ^^^^ Gyroscopes in saved builds use them, so they keep working as they did
+			- Added Player Feedback, rate the game and tell us what you think
+			- ^^^^ Asked once per update, after you've played for 10 minutes
+			- Added Bug Report in Settings
+			- Added Report a Player in the Blacklist tab of Settings
+			- Added Flight Controller, one block that flies your plane
+			- ^^^^ It steers to wherever you point the camera; W and S set the throttle, A and D set yaw
+			- ^^^^ Wire it to your engines and to servos on your wings
+			- Added PWM Controller: switches between a high and a low value on a timer
+			- ^^^^ Similar to CLK, but numerical
+			- Added Sorted Queue: like Queue, but values come out smallest or largest first
+			- ^^^^ Sorts numbers, text, and vectors by magnitude
+			- Scaled-up shapes, lamps, magnets, ballast and TNT now only weld to blocks that touch them
+			- ^^^^ Blocks in your saved builds keep the welds they had
 			- Fixed importing Reference codes
 			- Importing an incomplete code now tells you to copy it again
 			- Tapping or clicking an export code selects all of it
 			- Fixed TNT with its blast radius or pressure wired to logic
 			- Fixed some chat messages showing up blank
-			- Characters are ready for Roblox's upcoming avatar joint upgrade
 		`,
 	},
 	{

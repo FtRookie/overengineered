@@ -204,6 +204,14 @@ export class AgentCommands extends HostedService {
 					configs: response.configs,
 				};
 			},
+			// any player's slot list straight from the external database, read only: index, name and block count
+			playerSlots: (arg: { readonly userId: number }) => {
+				const row = ExternalDatabase.GetPlayer(arg.userId);
+				if (!row.ok) throw row.error;
+				if (!row.value) return "no such player";
+
+				return (row.value.slots ?? []).map((s) => `${s.index} | ${s.name} | ${s.blocks}`);
+			},
 			// any player's slot straight from the external database, read only and placed nowhere: its version, a count
 			// of each block id, and the saved data of the blocks with `id` (paged by `offset`/`limit`)
 			slotInfo: (arg: {
