@@ -91,6 +91,10 @@ Rigging and testing a new block asset this way: "Creating a block from a new ass
   numbered yellow tags over them for a screenshot. `ui click <n>` clicks a mark, and `ui click '<query>'` the first
   match. `ui unmark` removes the tags. A query is `{ text?, name?, class?, minSize?, maxSize?, all?, covered? }`,
   where text and name match a case-insensitive substring and `all` includes labels and frames.
+  `ui scroll '<query>'` finds the first match even while it is scrolled out of view and centres every ScrollingFrame
+  around it on it, as far as each canvas allows; the reply says whether it is now on screen and gives its click point.
+  With `"to": [x, y]` in the query, the ScrollingFrame that is or holds the match gets that `CanvasPosition` instead
+  (`ui scroll '{"name":"Sections","class":"ScrollingFrame","to":[0,0]}'` returns the help sidebar to the top).
   Measured, and the reason for all this:
   - **Click points are `AbsolutePosition` itself.** `user_mouse_input` clicks in that space, and
     `GetGuiObjectsAtPosition` uses it too. There is no GuiInset correction, even for an `IgnoreGuiInset` ScreenGui,

@@ -12,6 +12,8 @@
 //   node scripts/studio-mcp.js tool <name> ['<json>'] [target]  any MCP tool, studio_id and datamodel_type filled in
 //   node scripts/studio-mcp.js ui list|mark ['<query>'] [target]  on-screen buttons and boxes, numbered, with click points;
 //                                 mark also tags them on screen for a screenshot. ui click <n | '<query>'>, ui unmark
+//   node scripts/studio-mcp.js ui scroll '<query>' [target]    scroll the first match into view, even one scrolled away;
+//                                 with "to": [x, y], set the CanvasPosition of the ScrollingFrame that is or holds it
 //
 // A target is `edit`, `server`, `client` (the only client) or `client:<PlayerName>`, or a raw studio id.
 // A plan is a JSON list of steps: ["agent" | "client", command, arg?], ["play"], ["stop"], ["sleep", ms] or
@@ -145,9 +147,10 @@ async function stop(client) {
 // buttons sit at negative y). Screenshots are in physical pixels, display scaling times larger, so a point read off a
 // screenshot is not a click point.
 //
-// query: { text?, name?, class?, minSize?: [w, h], maxSize?: [w, h], all?, covered? } — text and name match a
-// case-insensitive substring; without `all`, only buttons and text boxes are listed, and without `covered`, not one
-// that another button lies over (the topmost at its centre takes the click)
+// query: { text?, name?, class?, minSize?: [w, h], maxSize?: [w, h], all?, covered?, offscreen? } — text and name match
+// a case-insensitive substring; without `all`, only buttons and text boxes are listed, and without `covered`, not one
+// that another button lies over (the topmost at its centre takes the click). `offscreen` keeps what is scrolled or
+// clipped out of view, as long as it and its ancestors are visible
 const uiFind = (query) => `
 local query = game:GetService("HttpService"):JSONDecode([==[${JSON.stringify(query ?? {})}]==])
 local player = game:GetService("Players").LocalPlayer
@@ -161,12 +164,12 @@ end
 -- visible all the way up, its ScreenGui on, and the centre inside every clipping ancestor and the screen
 local function onScreen(o, center)
 	if o.AbsoluteSize.X < 2 or o.AbsoluteSize.Y < 2 then return false end
-	if center.X < 0 or center.X > viewport.X or center.Y < -inset.Y or center.Y > viewport.Y - inset.Y then return false end
+	if not query.offscreen and (center.X < 0 or center.X > viewport.X or center.Y < -inset.Y or center.Y > viewport.Y - inset.Y) then return false end
 	local node = o
 	while node and node ~= gui do
 		if node:IsA("GuiObject") then
 			if not node.Visible then return false end
-			if node ~= o and (node.ClipsDescendants or node:IsA("ScrollingFrame")) then
+			if not query.offscreen and node ~= o and (node.ClipsDescendants or node:IsA("ScrollingFrame")) then
 				local p, s = node.AbsolutePosition, node.AbsoluteSize
 				if center.X < p.X or center.X > p.X + s.X or center.Y < p.Y or center.Y > p.Y + s.Y then return false end
 			end
@@ -297,6 +300,47 @@ const uiListCode = (query) => `${uiFind(query)}
 for _, f in found do f.instance = nil end
 return found`;
 
+// The first match, scrolled into view: each ScrollingFrame around it, innermost first, centred on it as far as its
+// canvas allows. With query.to = [x, y], the ScrollingFrame that is or holds the first match gets that CanvasPosition
+// instead. Either way the reply says whether the match's centre ended up on screen, and where to click it
+const uiScrollCode = (query) => `${uiFind({ ...query, all: true, offscreen: true })}
+local target = found[1]
+if not target then error("nothing matches") end
+local o = target.instance
+local moved = {}
+local function record(frame)
+	table.insert(moved, { frame = pathOf(frame), canvas = { math.floor(frame.CanvasPosition.X), math.floor(frame.CanvasPosition.Y) } })
+end
+if query.to then
+	local frame = if o:IsA("ScrollingFrame") then o else o:FindFirstAncestorWhichIsA("ScrollingFrame")
+	if not frame then error("no ScrollingFrame at or above " .. target.path) end
+	frame.CanvasPosition = Vector2.new(query.to[1], query.to[2])
+	record(frame)
+else
+	local frame = o:FindFirstAncestorWhichIsA("ScrollingFrame")
+	while frame do
+		local room = frame.AbsoluteCanvasSize - frame.AbsoluteWindowSize
+		local offset = (o.AbsolutePosition + o.AbsoluteSize / 2) - (frame.AbsolutePosition + frame.AbsoluteWindowSize / 2)
+		local wanted = frame.CanvasPosition + offset
+		frame.CanvasPosition = Vector2.new(math.clamp(wanted.X, 0, math.max(room.X, 0)), math.clamp(wanted.Y, 0, math.max(room.Y, 0)))
+		record(frame)
+		-- AbsolutePosition catches up a frame later; an outer frame measured before then scrolls to the old spot
+		task.wait()
+		frame = frame:FindFirstAncestorWhichIsA("ScrollingFrame")
+	end
+end
+task.wait()
+local center = o.AbsolutePosition + o.AbsoluteSize / 2
+query.offscreen = false
+return {
+	path = target.path,
+	text = target.text,
+	moved = moved,
+	visible = onScreen(o, center),
+	x = math.floor(center.X + 0.5),
+	y = math.floor(center.Y + 0.5),
+}`;
+
 const uiUnmarkCode = `
 local player = game:GetService("Players").LocalPlayer
 local layer = player.PlayerGui:FindFirstChild("AgentMarks")
@@ -326,7 +370,8 @@ async function ui(client, [action, arg, target]) {
 	if (action === "list") return printUi(await luau(client, where, uiListCode(arg ? JSON.parse(arg) : {})));
 	if (action === "mark") return printUi(await luau(client, where, uiMarkCode(arg ? JSON.parse(arg) : {})));
 	if (action === "unmark") return report(await luau(client, where, uiUnmarkCode));
-	if (action !== "click") throw new Error("ui: list | mark | unmark | click <n | query json>");
+	if (action === "scroll") return report(await luau(client, where, uiScrollCode(JSON.parse(arg ?? "{}"))));
+	if (action !== "click") throw new Error("ui: list | mark | unmark | scroll <query json> | click <n | query json>");
 
 	// a number is a mark from the last 'ui mark'; anything else is a query whose first match is clicked
 	let point;
@@ -438,7 +483,7 @@ async function main() {
 			fs
 				.readFileSync(__filename, "utf8")
 				.split("\n")
-				.slice(4, 19)
+				.slice(4, 21)
 				.join("\n")
 				.replace(/^\/\/ ?/gm, ""),
 		);
