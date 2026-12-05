@@ -33,6 +33,20 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Help Wanted",
+		Date: "2026-12-04",
+		Content: `
+			- Added help pages for 173 blocks in the Help menu (F1 or /info)
+			- ^^^^ Each page has a picture of the block, and some show it in use, like lit lamps or a laser bouncing off mirrors
+			- ^^^^ Blocks that work the same share one page, like Lamps and TNT
+			- Added Synthesizer: leaves a line behind it as it moves, like a 3D printer
+			- ^^^^ Only you can see the line
+			- Added /verify in chat: gives you a code to link your Roblox account in our Discord server
+			- Added Weld tool colors in Settings, for welded and unwelded wires
+			- Less lag from rocket engines
+		`,
+	},
+	{
 		Header: "OE 4 DummiEZ",
 		Date: "2026-12-04",
 		Content: `
