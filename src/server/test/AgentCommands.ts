@@ -2,6 +2,7 @@ import { Players, ServerStorage, Stats, Workspace } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
 import { RemoteTraffic } from "engine/shared/event/PERemoteEvent";
+import { collectBuilds } from "server/CommandController";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
@@ -283,6 +284,19 @@ export class AgentCommands extends HostedService {
 				return {
 					total: list.size(),
 					items: list.filter((_, i) => i >= arg.offset && i < arg.offset + arg.limit),
+				};
+			},
+			// what /builds uploads for this player's plot, through the game's own collectBuilds; paged by block, since a
+			// reply over ~100KB arrives cut short
+			buildScene: (arg: { readonly offset: number; readonly limit: number; readonly player?: string }) => {
+				const upload = collectBuilds([plots.getPlotComponentByOwnerID(playerNamed(arg.player).UserId)]);
+				const plot = upload.plots[0]!;
+				return {
+					ownerId: plot.ownerId,
+					origin: plot.origin,
+					truncated: upload.truncated,
+					total: plot.blocks.size(),
+					blocks: plot.blocks.filter((_, i) => i >= arg.offset && i < arg.offset + arg.limit),
 				};
 			},
 			mode: (arg: { readonly mode: PlayModes; readonly player?: string }) =>

@@ -10,6 +10,7 @@ import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { ExtinguisherBombBlock, popExtinguisherCap } from "shared/blocks/blocks/ExtinguisherBombBlock";
 import { TNT } from "shared/blocks/blocks/grouped/TNTBlocks";
 import { BlockManager } from "shared/building/BlockManager";
+import { GameEnvironment } from "shared/data/GameEnvironment";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { CustomRemotes } from "shared/Remotes";
 import { MalformedRemote } from "shared/remotes/MalformedRemote";
@@ -19,6 +20,7 @@ import { BulletProjectileSpawner } from "shared/weaponProjectiles/BulletProjecti
 import { LaserProjectileSpawner } from "shared/weaponProjectiles/LaserProjectileLogic";
 import { PlasmaProjectileSpawner } from "shared/weaponProjectiles/PlasmaProjectileLogic";
 import { ShellProjectileSpawner } from "shared/weaponProjectiles/ShellProjectileLogic";
+import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
@@ -121,6 +123,7 @@ export class UnreliableRemoteController extends HostedService {
 		@inject blockDamageController: ServerBlockDamageController,
 		@inject private readonly playersController: ServerPlayersController,
 		@inject private readonly blockList: BlockList,
+		@inject private readonly playerData: PlayerDatabase,
 	) {
 		super();
 
@@ -388,17 +391,45 @@ export class UnreliableRemoteController extends HostedService {
 			// what REPLICATION_PIPELINE was fitted against
 			const off = epicenter.sub(expected).Magnitude;
 			const raw = epicenter.sub(part.Position).Magnitude;
+
+			// a piece the sender has just released flies before this copy moves: until replication catches up it reads
+			// still at the release point, so the release says where it can be instead — anywhere along its path so far,
+			// since whatever it hits stops it short. gravity is the sender's own setting thinned by height
+			// (Physics.GetGravityOnHeight), so anywhere from none to all of it pulled it down. the flight is timed
+			// between the two messages' arrivals, off from the sender's by how differently they travelled, so the path
+			// runs on by the slack lag above allows
+			const release = ServerPartUtils.getRelease(part);
+			let releaseOff = math.huge;
+			let releaseAllowed = 0;
+			if (release && player) {
+				const flight = os.clock() - release.at;
+				const physics = this.playerData.get(player.UserId).settings?.environment?.physics;
+				const gravity = math.max(physics?.customGravity ?? GameEnvironment.EarthGravity, 0);
+				const v = release.velocity;
+				const along = epicenter.sub(release.from);
+				const latest = flight + (age + REPLICATION_PIPELINE) * LAG_SLACK;
+				const reached = v.Magnitude > 0 ? math.clamp(along.Dot(v) / v.Dot(v), 0, latest) : 0;
+				const residual = along.sub(v.mul(reached));
+				const drop = math.clamp(-residual.Y, 0, 0.5 * gravity * reached * reached);
+				releaseOff = residual.add(new Vector3(0, drop, 0)).Magnitude;
+				releaseAllowed = POSITION_BASE_TOLERANCE + 2 * release.swing;
+			}
+
 			print(
 				`[blast] ${player?.Name ?? "server"} off=${string.format("%.2f", off)} allowed=${string.format("%.2f", drift)}` +
 					` raw=${string.format("%.2f", raw)} implied=${string.format("%.0f", speed > 0 ? (raw / speed) * 1000 : 0)}ms` +
 					` age=${string.format("%.0f", age * 1000)}ms ping=${string.format("%.0f", ping * 1000)}ms` +
-					` receiveAge=${string.format("%.0f", part.ReceiveAge * 1000)}ms speed=${string.format("%.1f", speed)}`,
+					` receiveAge=${string.format("%.0f", part.ReceiveAge * 1000)}ms speed=${string.format("%.1f", speed)}` +
+					(release
+						? ` release: off=${string.format("%.2f", releaseOff)} allowed=${string.format("%.2f", releaseAllowed)}` +
+							` speed=${string.format("%.1f", release.velocity.Magnitude)} swing=${string.format("%.1f", release.swing)}`
+						: ""),
 			);
 
 			// an implausible epicenter does not refuse the blast: the sender owns its own blocks regardless, so it
 			// keeps those — what it loses is everything cross-client: damage to other players' blocks and
 			// characters, and the push on other clients
-			const selfOnly = !(off <= drift);
+			const selfOnly = !(off <= drift) && !(releaseOff <= releaseAllowed);
 			if (selfOnly) {
 				const measured = `off ${string.format("%.2f", off)} over ${string.format("%.2f", drift)}`;
 				print(`[blast] UNTRUSTED epicenter: ${measured}, sender-only`);

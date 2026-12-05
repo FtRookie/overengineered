@@ -42,6 +42,7 @@ const logs: PreProcess[] = [
 			- Added /verify in chat: gives you a command to link your Roblox account in our Community Server
 			- Added Weld tool colors in Settings, for welded and unwelded wires
 			- Less lag from rocket engines
+			- Fixed explosives released by a Disconnector or Propellant Charge sometimes not damaging other players or their builds
 		`,
 		//	- Added Synthesizer: leaves a line behind it as it moves, like a 3D printer
 		//	- ^^^^ Only you can see the line

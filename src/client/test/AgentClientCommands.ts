@@ -17,6 +17,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
+import { LogicValueStorageContainer } from "shared/blockLogic/BlockLogicValueStorage";
 import { BlockManager } from "shared/building/BlockManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
@@ -30,6 +31,9 @@ import type { RideMode } from "client/modes/ride/RideMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { TutorialService } from "client/tutorial2/TutorialService";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
+import type { GenericBlockLogic } from "shared/blockLogic/BlockLogic";
+import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
+import type { ReadonlyLogicValueStorage } from "shared/blockLogic/BlockLogicValueStorage";
 import type { PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRemotes";
 
 /**
@@ -69,6 +73,18 @@ export class AgentClientCommands extends HostedService {
 
 		let watching: { Disconnect(): void } | undefined;
 		let watched: string[] = [];
+		type PrimitiveKeys = keyof BlockLogicTypes.Primitives;
+		type Machine = NonNullable<ReturnType<RideMode["getCurrentMachine"]>>;
+		const taps = new Map<
+			string,
+			{
+				readonly machine: Machine;
+				readonly logic: GenericBlockLogic;
+				readonly input: string;
+				readonly original: ReadonlyLogicValueStorage<PrimitiveKeys>;
+				readonly storage: LogicValueStorageContainer<PrimitiveKeys>;
+			}
+		>();
 
 		const container = AgentCalls.create(this, "AgentClient", {
 			state: () => ({
@@ -123,6 +139,69 @@ export class AgentClientCommands extends HostedService {
 				const lines = watched.filter((_, i) => i < (count ?? 200));
 				watched = watched.filter((_, i) => i >= (count ?? 200));
 				return lines;
+			},
+			// holds a value on one input of the running ride in place of what its wire (or config) gives it, from the
+			// next tick until `untap`; tapping it again changes the held value. vector3 is [x, y, z], color [r, g, b] 0-255
+			tap: (arg: {
+				readonly uuid: string;
+				readonly input: string;
+				readonly type: string;
+				readonly value: unknown;
+			}) => {
+				const machine = rideMode.getCurrentMachine();
+				if (!machine) throw "not in ride mode";
+
+				const logic = machine.blocks
+					.getAll()
+					.find((l) => l.instance && BlockManager.manager.uuid.get(l.instance) === arg.uuid);
+				if (!logic) throw `no logic block '${arg.uuid}' in the ride`;
+
+				const definition = logic.definition.input[arg.input];
+				if (!definition) throw `no input '${arg.input}': ${asMap(logic.definition.input).keys().join(", ")}`;
+				if (!(arg.type in definition.types)) {
+					throw `input '${arg.input}' takes ${asMap(definition.types).keys().join(", ")}, not ${arg.type}`;
+				}
+
+				const key = `${arg.uuid}/${arg.input}`;
+				const held = taps.get(key);
+				const tap =
+					held?.machine === machine
+						? held
+						: {
+								machine,
+								logic,
+								input: arg.input,
+								original: logic.input[arg.input],
+								storage: new LogicValueStorageContainer<PrimitiveKeys>(definition.types),
+							};
+				if (tap !== held) {
+					taps.set(key, tap);
+					logic.replaceInput(arg.input, tap.storage);
+				}
+
+				const v = arg.value;
+				const value =
+					arg.type === "vector3" && typeIs(v, "table")
+						? new Vector3(...(v as [number, number, number]))
+						: arg.type === "color" && typeIs(v, "table")
+							? Color3.fromRGB(...(v as [number, number, number]))
+							: v;
+				tap.storage.set(arg.type as never, value as never);
+
+				return `${key} held at ${tostring(value)}`;
+			},
+			// puts the wire (or config) back on one tapped input, or on every one
+			untap: (arg?: { readonly uuid: string; readonly input: string }) => {
+				const keys = arg ? [`${arg.uuid}/${arg.input}`] : [...taps].map(([k]) => k);
+				for (const key of keys) {
+					const tap = taps.get(key);
+					if (!tap) throw `'${key}' is not tapped`;
+
+					taps.delete(key);
+					if (tap.machine === rideMode.getCurrentMachine()) tap.logic.replaceInput(tap.input, tap.original);
+				}
+
+				return keys.size();
 			},
 			// the game's own InputController; the console's `require` returns a copy of its own
 			inputType: (inputType: InputType) => {

@@ -7,10 +7,13 @@ import { t } from "engine/shared/t";
 import { AdminCommands } from "server/BanAdminExploiter";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { Kafka } from "server/kafka/Kafka";
+import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import type { AchievementController } from "server/AchievementController";
 import type { AnnouncementController } from "server/AnnouncementController";
 import type { KafkaController } from "server/kafka/KafkaController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
+import type { SharedPlot } from "shared/building/SharedPlot";
+import type { SharedPlots } from "shared/building/SharedPlots";
 import type { ServerRosterEntry } from "shared/Remotes";
 
 let botToken: string | undefined;
@@ -94,6 +97,85 @@ const grantArgs = t.interface({
 });
 const refreshPlayerArgs = t.interface({ userId: t.number });
 const grantAchievementArgs = t.interface({ userId: t.number, achievementId: t.string });
+// absent pictures every occupied plot; set, only that player's, and a server without their plot answers Nothing
+const buildsArgs = t.interface({ userId: t.number.orUndefined() });
+
+const MAX_BUILD_BLOCKS = 20_000; // the rest are counted, not sent
+// a block below is at most ~400 bytes of JSON, so a post stays under the 1024 KB that "Post data too large" is
+// reported at (DevForum, for PostAsync; the docs give no figure)
+const BUILD_BLOCKS_PER_POST = 2_000;
+
+type BuildBlock = {
+	readonly id: string;
+	readonly loc: unknown;
+	readonly scl: string | undefined;
+	readonly col: string | undefined;
+	readonly mat: unknown;
+	/** only the colour, which a suspension's spring is drawn in */
+	readonly config: { readonly color: unknown } | undefined;
+};
+type BuildsPlot = {
+	readonly ownerId: number;
+	/** the BuildingArea pivot the block locations are relative to, as CFrame:GetComponents() */
+	readonly origin: number[];
+	readonly blocks: BuildBlock[];
+};
+type BuildsUpload = { readonly plots: BuildsPlot[]; readonly truncated: number };
+
+/**
+ * Every block on `plots` as a save stores it, cut down to what the bot draws, so it rebuilds them from the same block
+ * models a load uses
+ */
+export const collectBuilds = (plots: readonly SharedPlot[]): BuildsUpload => {
+	const upload = { plots: [] as BuildsPlot[], truncated: 0 };
+	let count = 0;
+
+	for (const plot of plots) {
+		const blocks = BlocksSerializer.objectToJson(BlocksSerializer.serializeToObject(plot)).blocks;
+		const room = math.max(0, MAX_BUILD_BLOCKS - count);
+		const kept = blocks.size() > room ? blocks.filter((_, i) => i < room) : blocks;
+		count += kept.size();
+		upload.truncated += blocks.size() - kept.size();
+
+		upload.plots.push({
+			ownerId: plot.ownerId.get() ?? 0,
+			origin: [...plot.origin.GetComponents()],
+			blocks: kept.map((b): BuildBlock => {
+				const color = (b.config as { readonly color?: unknown } | undefined)?.color;
+				return {
+					id: b.id,
+					loc: b.loc,
+					scl: b.scl,
+					col: b.col,
+					mat: b.mat,
+					config: color === undefined ? undefined : { color },
+				};
+			}),
+		});
+	}
+
+	return upload;
+};
+
+/** The upload as posts of at most BUILD_BLOCKS_PER_POST blocks; a plot is named in every post holding its blocks, an empty one once */
+const splitBuilds = (upload: BuildsUpload): BuildsUpload[] => {
+	const posts: { plots: BuildsPlot[]; truncated: number }[] = [{ plots: [], truncated: upload.truncated }];
+	let room = BUILD_BLOCKS_PER_POST;
+	for (const plot of upload.plots) {
+		let from = 0;
+		do {
+			if (room === 0) {
+				posts.push({ plots: [], truncated: 0 });
+				room = BUILD_BLOCKS_PER_POST;
+			}
+			const blocks = plot.blocks.filter((_, i) => i >= from && i < from + room);
+			posts[posts.size() - 1].plots.push({ ownerId: plot.ownerId, origin: plot.origin, blocks });
+			from += blocks.size();
+			room -= blocks.size();
+		} while (from < plot.blocks.size());
+	}
+	return posts;
+};
 
 // all but jobId and players are optional: servers started before they were added announce without them
 const rosterAnnounce = t.interface({
@@ -113,13 +195,13 @@ export const serverRegion = () => (game as DataModel & { readonly ServerRegion: 
 
 /** Runs `run` only once the args match `vtype`, failing the command with the validator's own message. */
 const withArgs =
-	<T>(vtype: t.Type<T>, run: (args: T) => CommandResult) =>
-	(args: CommandEnvelope["args"]): CommandResult => {
+	<T>(vtype: t.Type<T>, run: (args: T, id: string) => CommandResult) =>
+	(args: CommandEnvelope["args"], id: string): CommandResult => {
 		const values = args ?? {};
 		const result = t.newResult();
 		if (!t.typeCheck(values, vtype, result)) return { outcome: "Fail", response: result.toString() };
 
-		return run(values);
+		return run(values, id);
 	};
 
 const serverType = (): ServerKind => {
@@ -144,7 +226,9 @@ export class CommandController extends HostedService {
 	private readonly handled = new Map<string, CommandResult>();
 	/** handled Map has no First-In First-Out (Queue) */
 	private readonly handledOrder: string[] = [];
-	private readonly handlers: { readonly [name in string]: (args: CommandEnvelope["args"]) => CommandResult };
+	private readonly handlers: {
+		readonly [name in string]: (args: CommandEnvelope["args"], id: string) => CommandResult;
+	};
 
 	/** Commands the push delivered, kept to run only if Kafka cannot be reached; received is os.clock() */
 	private readonly pushed: { readonly command: CommandEnvelope; readonly received: number }[] = [];
@@ -160,6 +244,7 @@ export class CommandController extends HostedService {
 		@inject blockList: BlockList,
 		@inject private readonly kafka: KafkaController,
 		@inject achievements: AchievementController,
+		@inject plots: SharedPlots,
 	) {
 		super();
 
@@ -243,6 +328,24 @@ export class CommandController extends HostedService {
 				if (result === "unknown")
 					return { outcome: "Fail", response: `Unknown achievement ${args.achievementId}` };
 				return { outcome: "Success" };
+			}),
+
+			// /builds: the command and this answer travel like any other, Kafka included; the geometry is far past
+			// what a topic or the response may carry, so it goes to the bot as one gzipped POST of its own
+			builds: withArgs(buildsArgs, (args, id) => {
+				const occupied = plots.plots.filter((plot) => {
+					const owner = plot.ownerId.get();
+					return owner !== undefined && owner > 0 && (args.userId === undefined || owner === args.userId);
+				});
+				if (args.userId !== undefined && occupied.size() === 0) return { outcome: "Nothing" };
+
+				const token = getBotToken();
+				if (token === undefined) return { outcome: "Refused", response: "no BOTTOKEN to upload with" };
+
+				const upload = collectBuilds(occupied);
+				task.spawn(() => this.uploadBuilds(id, upload, token));
+				const blocks = upload.plots.reduce((sum, plot) => sum + plot.blocks.size(), 0) + upload.truncated;
+				return { outcome: "Success", response: `${blocks} block(s) on ${occupied.size()} plot(s)` };
 			}),
 		};
 
@@ -409,7 +512,7 @@ export class CommandController extends HostedService {
 		const handler = this.handlers[command.name];
 		if (handler === undefined) return { outcome: "Unsupported" };
 
-		return handler(command.args);
+		return handler(command.args, command.id);
 	}
 
 	private remember(id: string, result: CommandResult) {
@@ -454,6 +557,29 @@ export class CommandController extends HostedService {
 			}),
 		);
 		if (!ok) $warn(`Command acknowledgement failed: ${err}`);
+	}
+
+	/** Not retried: a reissue replays the cached acknowledgement only, and the bot reports a missing upload itself */
+	private uploadBuilds(id: string, upload: BuildsUpload, token: string) {
+		const posts = splitBuilds(upload);
+		for (let index = 0; index < posts.size(); index++) {
+			const [part, post] = [index + 1, posts[index]];
+			const [ok, result] = pcall(() =>
+				HttpService.RequestAsync({
+					Url: `${BOT_URL}/ack/${id}/builds?jobId=${HttpService.UrlEncode(game.JobId)}&part=${part}&of=${posts.size()}`,
+					Method: "POST",
+					Headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+					Body: JSON.serialize(post),
+					Compress: Enum.HttpCompression.Gzip,
+				}),
+			);
+			// the bot draws a server only once every post is in, so the rest are not worth sending
+			if (!ok) return $warn(`Builds upload ${part}/${posts.size()} failed: ${result}`);
+			if (!(result as RequestAsyncResponse).Success)
+				return $warn(
+					`Builds upload ${part}/${posts.size()} refused: ${(result as RequestAsyncResponse).StatusCode}`,
+				);
+		}
 	}
 
 	private pollBot() {

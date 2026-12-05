@@ -1,4 +1,5 @@
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
+import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { DisconnectBlockLogic } from "shared/blocks/blocks/DisconnectBlock";
 
@@ -12,6 +13,7 @@ export class DisconnectBlockServerLogic extends ServerBlockLogic<typeof Disconne
 		// and ownership are already covered by the global middleware.
 		logic.events.disconnect.addServerMiddleware((invoker, arg) => {
 			const { block } = arg;
+			const before = (block.FindFirstChild("BottomPart") as BasePart | undefined)?.AssemblyLinearVelocity;
 			block.FindFirstChild("Ejector")?.Destroy();
 
 			if (!invoker) return { success: true, value: arg };
@@ -27,6 +29,7 @@ export class DisconnectBlockServerLogic extends ServerBlockLogic<typeof Disconne
 				if (!canOwn) continue;
 
 				d.SetNetworkOwner(invoker);
+				if (before) ServerPartUtils.recordRelease(d, before);
 			}
 
 			// the sender's local velocity pins only come down once ownership is theirs

@@ -1,5 +1,6 @@
 import { Instances } from "engine/shared/fixes/Instances";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
+import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { BlockManager } from "shared/building/BlockManager";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { PropellantBlockLogic } from "shared/blocks/blocks/grouped/PropellantBlocks";
@@ -37,6 +38,7 @@ export class PropellantBlockServerLogic extends ServerBlockLogic<typeof Propella
 			// read before the weld goes: an anchored assembly is the server's, so the sender's push on it did nothing
 			const topWasAnchored = top !== undefined && !isOwnable(top);
 			const bottomWasAnchored = bottom !== undefined && !isOwnable(bottom);
+			const before = top?.AssemblyLinearVelocity ?? Vector3.zero;
 
 			Instances.findChild(block, "ColBox", "WeldTop")?.Destroy();
 
@@ -45,6 +47,15 @@ export class PropellantBlockServerLogic extends ServerBlockLogic<typeof Propella
 			const share = symmetric ? impulse / 2 : impulse;
 			const pushedTop = topWasAnchored && pushFreed(top, share);
 			const pushedBottom = symmetric && bottomWasAnchored && pushFreed(bottom, share);
+
+			// the halves the sender pushed itself, as it does in Logic's `propel`
+			if (top && !topWasAnchored) {
+				ServerPartUtils.recordRelease(top, before.add(top.CFrame.UpVector.mul(share / top.AssemblyMass)));
+			}
+			if (bottom && !bottomWasAnchored) {
+				const kick = symmetric ? bottom.CFrame.UpVector.mul(share / bottom.AssemblyMass) : Vector3.zero;
+				ServerPartUtils.recordRelease(bottom, before.add(kick));
+			}
 
 			const finish = () => {
 				// before the destroy: an assembly that is never handed over freezes in place instead of replicating
