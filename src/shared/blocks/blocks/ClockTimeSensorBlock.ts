@@ -42,6 +42,17 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Time of day");
+	article.addHeader("The game's clock");
+	article.addBody(
+		"Clock Time is the hour of the game's day as a number from 0 to 24, with minutes as a fraction: 13.5 is half past one in the afternoon.",
+	);
+	article.addBody(
+		"Time of Day is the same time as text, on a 24-hour clock. Both update whenever the game's lighting changes, not on a timer.",
+	);
+});
+
 export const ClockTimeSensorBlock = {
 	...BlockCreation.defaults,
 	id: "clocktimesensor",
@@ -51,4 +62,5 @@ export const ClockTimeSensorBlock = {
 	modelSource: autoModel("DoubleGenericLogicBlockPrefab", "CLOCK TIME", BlockCreation.Categories.sensor),
 
 	logic: { definition, ctor: Logic },
+	page,
 } as const satisfies BlockBuilder;

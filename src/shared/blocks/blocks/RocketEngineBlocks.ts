@@ -291,12 +291,29 @@ class Logic extends InstanceBlockLogic<typeof rocketEngineLogicDefinition, Rocke
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Thrust");
+	{
+		article.addHeader("Thrust and Strength");
+		article.addBody(
+			"The engine pushes with its full force times <b>Thrust</b> times <b>Strength</b>, both in percent. Thrust is the throttle, and Strength scales the whole engine down.",
+		);
+		article.addBody("At 0 Thrust the flame and sound stop.");
+		article.addHeader("Force");
+		article.addBody(
+			"<b>Force</b> gives the engine's full force. It does not change with Thrust. Scaling the engine up raises it, and so does a material denser than 2.",
+		);
+		article.addBody("<b>Flame Color</b> sets the colour of the flame.");
+	}
+}, "Rocket Engines");
+
 const logic: BlockLogicInfo = { definition: rocketEngineLogicDefinition, ctor: Logic };
 const list: BlockBuildersWithoutIdAndDefaults = {
 	rocketengine: {
 		limitFamily: "engine",
 		displayName: "Rocket Engine",
 		description: "Engines your rocket into the space and onto the ground",
+		page,
 		logic,
 		mirror: {
 			behaviour: "offset180",
@@ -307,6 +324,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		limitFamily: "engine",
 		displayName: "Small Rocket Engine",
 		description: "Engines your rocket into the space and onto the ground, but smaller",
+		page,
 		logic,
 		mirror: {
 			behaviour: "offset180",

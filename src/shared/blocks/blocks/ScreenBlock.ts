@@ -127,11 +127,28 @@ const immediate = BlockCreation.immediate(definition, (block: ScreenBlock, confi
 	});
 });
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Screen");
+	article.addHeader("Showing a value to everyone");
+	article.addBody(
+		"Data is shown as text in Text Color, and every player sees it. It updates when Data or Text Color changes.",
+	);
+	article.addBody("Text goes through Roblox's text filter before it is shown.");
+
+	article.addPage("How values look");
+	article.addHeader("Each type of value");
+	article.addBody(
+		"A vector shows X, Y and Z on three lines. A color shows R, G and B, each from 0 to 1. A sound shows its id and its number of effects.",
+	);
+	article.addBody("A number with more than three digits after the point is cut to three and ends with two dots.");
+});
+
 export const ScreenBlock = {
 	...BlockCreation.defaults,
 	id: "screen",
 	displayName: "Screen",
 	description: "Display all your data for everyone to see!",
+	page,
 
 	logic: { definition, ctor: Logic, events, immediate },
 	search: { partialAliases: ["display"] },

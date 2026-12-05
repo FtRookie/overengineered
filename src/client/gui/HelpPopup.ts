@@ -1,3 +1,5 @@
+import { BlockPhotos } from "client/gui/help/BlockPhotos";
+import { HelpArticle } from "client/gui/help/HelpArticle";
 import { HelpBuilding, HelpGettingStarted, HelpWiring } from "client/gui/help/HelpGuides";
 import { AnimationWrapperComponent } from "engine/client/gui/AnimationWrapperComponent";
 import { ButtonControl } from "engine/client/gui/Button";
@@ -9,8 +11,9 @@ import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { Transforms } from "engine/shared/component/Transforms";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
-import type { HelpArticle, HelpArticleDefinition } from "client/gui/help/HelpArticle";
+import type { HelpArticleDefinition } from "client/gui/help/HelpArticle";
 import type { Theme } from "client/Theme";
+import type { BlockHelpPage } from "shared/blocks/Block";
 
 export type HelpArticleCtor = new (gui: HelpArticleDefinition) => HelpArticle;
 
@@ -204,7 +207,7 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 		const gui = template.Clone();
 		super(gui);
 
-		this.$onInjectAuto((theme: Theme) => {
+		this.$onInjectAuto((theme: Theme, blockList: BlockList) => {
 			const pages = this.parent(new HelpPages(gui.Content.Page, gui.Footer));
 			const index = this.parent(new HelpIndex(gui.Content.Sidebar.Sections));
 
@@ -222,6 +225,60 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 			index.addChapter("Logic");
 			{
 				addSection("Wiring", HelpWiring);
+			}
+
+			const withPages = blockList.sorted
+				.filter((b) => b.page !== undefined && !b.hidden)
+				.sort((left, right) => left.displayName.lower() < right.displayName.lower());
+
+			// blocks sharing a page are listed once, under the page's family name
+			const sections: { name: string; page: BlockHelpPage; members: (typeof withPages)[number][] }[] = [];
+			const byPage = new Map<BlockHelpPage, (typeof sections)[number]>();
+			for (const block of withPages) {
+				const page = block.page!;
+				const section = byPage.get(page);
+				if (section) {
+					section.members.push(block);
+					continue;
+				}
+
+				const created = { name: page.family ?? block.displayName, page, members: [block] };
+				byPage.set(page, created);
+				sections.push(created);
+			}
+			sections.sort((left, right) => left.name.lower() < right.name.lower());
+
+			if (!sections.isEmpty()) {
+				index.addChapter("Blocks");
+				for (const { name, page: blockPage, members } of sections) {
+					addSection(
+						name,
+						class extends HelpArticle {
+							constructor(gui: HelpArticleDefinition) {
+								super(gui);
+								blockPage.write(this);
+							}
+
+							override addPage(title: string) {
+								const page = this.pageCount() + 1;
+								super.addPage(page === 1 ? `About ${name}` : title);
+
+								let photo: ReturnType<typeof BlockPhotos.get>;
+								for (const member of members) {
+									photo = BlockPhotos.get(member.id, page);
+									if (photo) break;
+								}
+								if (!photo) return;
+
+								this.addImage(photo.image, undefined, {
+									aspect: BlockPhotos.aspect,
+									capped: true,
+									rect: { offset: photo.offset, size: photo.size },
+								});
+							}
+						},
+					);
+				}
 			}
 
 			const activeColor = theme.get("buttonActive");

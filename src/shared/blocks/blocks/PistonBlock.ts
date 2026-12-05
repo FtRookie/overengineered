@@ -141,11 +141,25 @@ export class Logic extends InstanceBlockLogic<typeof definition, Piston> {
 	}
 }
 
+const lengthClamp = definition.input.extend.types.number.clamp;
+const page = BlockCreation.page((article) => {
+	article.addPage("Extending");
+	{
+		article.addHeader("Length");
+		article.addBody(
+			`<b>Length</b> is how far the piston extends, in studs, from ${lengthClamp.min} to ${lengthClamp.max}. It stays the same when the piston is scaled.`,
+		);
+		article.addBody("<b>Max Force</b> is the most force the piston uses to reach that length.");
+		article.addBody("<b>Responsiveness</b> sets how sharply it moves to that length.");
+	}
+});
+
 export const PistonBlock = {
 	...BlockCreation.defaults,
 	id: "piston",
 	displayName: "Piston",
 	description: "No Pi jokes here. It just moves stuff..",
+	page,
 
 	logic: { definition, ctor: Logic, events: Logic.events },
 } as const satisfies BlockBuilder;

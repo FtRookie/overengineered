@@ -102,11 +102,26 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Radar Warning Receiver");
+	article.addHeader("Radars that can see this block");
+	article.addBody(
+		"It reacts to a radar's detection area touching it, such as that of a Radar Section or Radial Radar. Your own radars count too. It does not know whether the radar picked this block as its target.",
+	);
+	article.addBody(
+		"Locked Targets Amount is how many detection areas touch it. Target 1 Offset to Target 4 Offset give the positions of up to four of those radars, in no particular order. Unused ones are (0, 0, 0).",
+	);
+	article.addBody(
+		"Offsets are measured from this block. They use world axes, or this block's own axes with Object-Relative Output on, which is the default.",
+	);
+});
+
 export const RadarWarningReceiver = {
 	...BlockCreation.defaults,
 	id: "radarwarningreceiver",
 	displayName: "Radar Warning Receiver",
 	description: "Returns the positions of the radars that can be tracking the block.",
+	page,
 	search: {
 		aliases: ["rwr"],
 	},

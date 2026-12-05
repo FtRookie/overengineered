@@ -77,11 +77,25 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("7-Segment Display");
+	article.addHeader("A byte as two hex digits");
+	article.addBody(
+		"Value is a byte, from 0 to 255. It is shown as two hexadecimal digits, from 00 to FF. Digits 10 to 15 show as A to F.",
+	);
+	article.addBody("The left digit is Value divided by 16, rounded down. The right digit is the remainder.");
+	article.addBody(
+		"For example, 200 is 192 + 8. 192 is 12 sixteens, and 12 shows as C, so the left digit is C. The remainder 8 is just 8, so 200 shows C8.",
+	);
+	article.addBody("Every player sees it.");
+});
+
 export const SevenSegmentDisplayBlock = {
 	...BlockCreation.defaults,
 	id: "sevensegmentdisplay",
 	displayName: "7-Segment Display",
 	description: "Simple 7-Segment display. Opcode viewer? OwO",
+	page,
 
 	logic: { definition, ctor: Logic, events },
 } as const satisfies BlockBuilder;

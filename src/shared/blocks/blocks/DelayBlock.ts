@@ -135,11 +135,36 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Delaying");
+	{
+		article.addHeader("Delaying each change");
+		article.addBody(
+			"Wire the value to delay into Value. When it changes, Result gives the new value after Duration.",
+		);
+		article.addBody(
+			"Each change waits on its own, so with the same Duration a series of changes comes out in the order it went in.",
+		);
+		article.addBody("Until the first value comes out, Result has no value (AVAILABLELATER).");
+	}
+	article.addPage("Settings");
+	{
+		article.addHeader("Ticks or seconds");
+		article.addBody(
+			"Duration is in seconds. Turn on Delaying in ticks to count logic ticks instead. A logic tick happens once every frame.",
+		);
+		article.addBody("Changing Duration does not affect values that are already waiting.");
+		article.addHeader("Wait for delay");
+		article.addBody("When on, a change that arrives while a value is still waiting is skipped, not delayed.");
+	}
+});
+
 export const DelayBlock = {
 	...BlockCreation.defaults,
 	id: "delayblock",
 	displayName: "Delay Block",
 	description: "Returns your value, but later",
+	page,
 	search: {
 		partialAliases: ["wait"],
 	},

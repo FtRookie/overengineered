@@ -113,11 +113,48 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Key Sensor");
+	{
+		article.addHeader("Pressing the key");
+		article.addBody(
+			"<b>Pressed</b> is true while you hold the chosen <b>Key</b>, and false when you let go. Only your own presses count.",
+		);
+		article.addBody(
+			"With switch mode on, each press turns Pressed on or off, and it stays that way until the next press. With reversed on, Pressed is true while the key is not held.",
+		);
+		article.addBody(
+			"On a touch device, a button named after the key appears on screen in ride mode. Blocks that use the same key share one button.",
+		);
+	}
+	article.addPage("Hold Threshold");
+	{
+		article.addHeader("Holding before it counts");
+		article.addBody(
+			"<b>Hold Threshold</b> is how many seconds the key has to be held before Pressed turns true. At 0, the default, it turns true straight away.",
+		);
+		article.addBody(
+			"Letting go before then starts the count again. In switch mode, the count starts when the key switches on.",
+		);
+	}
+	article.addPage("Seat and lamp");
+	{
+		article.addHeader("When the key works");
+		article.addBody(
+			"If your build has a Driver seat, the key stops working once you leave the seat, and works again when you sit back in it.",
+		);
+		article.addBody(
+			"With the Logic Effects graphics setting on, the key on the block lights up while Pressed is true.",
+		);
+	}
+});
+
 export const KeySensorBlock = {
 	...BlockCreation.defaults,
 	id: "keysensor",
 	displayName: "Key Sensor",
 	description: "Returns true when the chosen button is pressed",
+	page,
 
 	logic: { definition, ctor: Logic, events },
 } as const satisfies BlockBuilder;

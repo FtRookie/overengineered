@@ -84,11 +84,26 @@ class Logic extends InstanceBlockLogic<typeof definition, HeliumModel> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Lift");
+	{
+		article.addHeader("Density");
+		article.addBody(
+			"The block lifts upwards. A lower <b>Density</b> lifts more. At ground level with the default gravity, a block at scale 1 lifts its own weight times 1.2 ÷ Density, so it rises below 1.2 and sinks above it.",
+		);
+		article.addHeader("Height");
+		article.addBody(
+			`Lift follows the air density, which thins out evenly to nothing at an altitude of ${GameEnvironment.ZeroAirHeight} studs. The air density setting changes it too.`,
+		);
+	}
+});
+
 export const HeliumBlock = {
 	...BlockCreation.defaults,
 	id: "heliumblock",
 	displayName: "Helium",
 	description: "I still have no idea how did they manage to pump helium into soap",
+	page,
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

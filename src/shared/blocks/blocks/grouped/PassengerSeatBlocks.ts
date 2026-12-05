@@ -97,11 +97,30 @@ class Logic extends InstanceBlockLogic<typeof definition, PassengerSeatModel> {
 	}
 }
 
+const seatPage = BlockCreation.page((article) => {
+	article.addPage("A seat for passengers");
+	{
+		article.addHeader("Lock and Sittable");
+		article.addBody(
+			"While <b>Lock</b> is true and you sit in the seat, you cannot jump, so you cannot leave it by jumping. It only holds you, the owner of the build, not other players.",
+		);
+		article.addBody("While <b>Sittable</b> is false, touching the seat no longer sits anyone in it.");
+		article.addHeader("Occupied and Occupant Name");
+		article.addBody(
+			"<b>Occupied</b> is true while anyone sits in the seat. <b>Occupant Name</b> is that player's username, and has no value while the seat is empty.",
+		);
+		article.addBody(
+			"If your build has a Driver seat, your key controls work only while you sit in that one, not in a passenger seat.",
+		);
+	}
+}, "Passenger Seats");
+
 const list: BlockBuildersWithoutIdAndDefaults = {
 	passengerseat: {
 		limitFamily: "seat",
 		displayName: "Passenger seat",
 		description: "Allow your friends to have immeasurable fun with you",
+		page: seatPage,
 
 		logic: { definition, ctor: Logic },
 	},
@@ -109,6 +128,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		limitFamily: "seat",
 		displayName: "Armless Passenger seat",
 		description: "Allow your friends to have immeasurable fun with you, but armless",
+		page: seatPage,
 
 		logic: { definition, ctor: Logic },
 	},
@@ -116,6 +136,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		limitFamily: "seat",
 		displayName: "Flat seat",
 		description: "Allow your friends backs to have immeasurable back pain",
+		page: seatPage,
 
 		logic: { definition, ctor: Logic },
 	},

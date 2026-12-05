@@ -66,11 +66,33 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Storing a value");
+	{
+		article.addHeader("Set and Value");
+		article.addBody("While Set is on, the cell stores Value and Result follows it as it changes.");
+		article.addBody("When Set turns off, Result keeps the last value it stored.");
+		article.addBody("Value needs a wire or a configured value, or Set stores nothing.");
+	}
+	article.addPage("Default value and Reset");
+	{
+		article.addHeader("Where it starts");
+		article.addBody(
+			"Every ride starts with Result at Default value. Nothing is kept between rides. (See Non-Volatile Memory Cell)",
+		);
+		article.addBody(
+			"Reset puts Result back to Default value once, in the logic tick it turns on. If Set is also on in that tick, Reset wins.",
+		);
+		article.addBody("Default value can only be set with the Configuring tool, not wired.");
+	}
+});
+
 export const LogicMemoryBlock = {
 	...BlockCreation.defaults,
 	id: "logicmemory",
 	displayName: "Memory Cell",
 	description: "Stores the value you gave it",
+	page,
 	logic: { definition, ctor: Logic },
 	modelSource: {
 		model: BlockCreation.Model.fAutoCreated("DoubleGenericLogicBlockPrefab", "MEMORY"),

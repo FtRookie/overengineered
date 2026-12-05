@@ -307,12 +307,41 @@ class ProximityReceiverBlock extends LogicShared<typeof definitionReceiver> {
 	}
 }
 
+const proximityScannerPage = BlockCreation.page((article) => {
+	article.addPage("Proximity Scanner");
+	article.addHeader("Finding receivers");
+	article.addBody(
+		"The scanner connects to every Proximity Receiver on the same Frequency whose sphere, or the receiver itself, overlaps the scanner's sphere. It checks each logic tick.",
+	);
+	article.addBody(
+		"Diameter sets the width of the sphere in studs, up to 2048. Frequency goes from 434 to 1500 and has to match exactly. Only receivers on your own build count.",
+	);
+	article.addBody(
+		"Connected is true while at least one receiver is connected, and false otherwise. Turning Enabled off drops every connection. Detection Area Visibility shows the sphere, to you only.",
+	);
+});
+
+const proximityReceiverPage = BlockCreation.page((article) => {
+	article.addPage("Proximity Receiver");
+	article.addHeader("Found by scanners");
+	article.addBody(
+		"A Proximity Scanner on the same Frequency connects when its sphere overlaps this receiver's sphere or the receiver itself. Only scanners on your own build count.",
+	);
+	article.addBody(
+		"Diameter sets the width of the sphere in studs, up to 2048. Frequency goes from 434 to 1500 and has to match exactly.",
+	);
+	article.addBody(
+		"Connected is true while at least one scanner is connected. Scanners is how many are connected. They start at false and 0.",
+	);
+});
+
 export const ProximityBlocks = [
 	{
 		...BlockCreation.defaults,
 		id: "proximityscanner",
 		displayName: "Proximity Scanner",
 		description: "Looks for Receivers on the same frequency, returns true when connected, false if not",
+		page: proximityScannerPage,
 		search: { partialAliases: ["proxy", "gun", "reader"] },
 		logic: { definition: definitionScanner, ctor: ProximityScannerBlock },
 	},
@@ -321,6 +350,7 @@ export const ProximityBlocks = [
 		id: "proximityreceiver",
 		displayName: "Proximity Receiver",
 		description: "Returns if it is within proximity of a scanner on the same frequency, and how many of them",
+		page: proximityReceiverPage,
 		search: {
 			partialAliases: ["proxy", "bullet"],
 			aliases: ["keycard"],

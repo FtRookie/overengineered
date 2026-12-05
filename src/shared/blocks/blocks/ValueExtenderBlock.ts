@@ -99,11 +99,31 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Holding a value");
+	{
+		article.addHeader("Holding a change");
+		article.addBody(
+			"Wire a value into Value. When it changes, Result gives the new value for Duration, then has no value (AVAILABLELATER) until the next change.",
+		);
+		article.addBody("Changes that arrive while a value is being held are skipped.");
+		article.addBody("The value Value has on the first logic tick counts as a change.");
+	}
+	article.addPage("Ticks or seconds");
+	{
+		article.addHeader("Delaying in ticks");
+		article.addBody(
+			"Duration is in seconds. Turn on Delaying in ticks to count logic ticks instead. A logic tick happens once every frame.",
+		);
+	}
+});
+
 export const ValueExtenderBlock = {
 	...BlockCreation.defaults,
 	id: "valueextender",
 	displayName: "Value Extender",
 	description: "Sustains values for configured duration when input changes, then returns availater",
+	page,
 	search: {
 		partialAliases: ["sustain"],
 	},

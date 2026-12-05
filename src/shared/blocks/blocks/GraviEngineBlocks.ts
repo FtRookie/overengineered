@@ -272,6 +272,27 @@ const immediate = BlockCreation.immediate(definition, (block: EngineModel, confi
 	});
 });
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Thrust");
+	{
+		article.addHeader("Thrust in both directions");
+		article.addBody(
+			"The pane pushes with its full force times <b>Thrust</b> times <b>Strength</b>, both in percent. Thrust goes from -100 to 100, and a negative value pushes the other way.",
+		);
+		article.addBody(
+			"<b>Force</b> gives the full force. Scaling the pane up raises it, and so does a material denser than 2.",
+		);
+		article.addBody("<b>Color</b> sets the colour of the rings.");
+	}
+	article.addPage("Height");
+	{
+		article.addHeader("Weak near the ground");
+		article.addBody(
+			"At ground level the pane gives only 20% of its force. It grows evenly with altitude and reaches full force at 16000 studs.",
+		);
+	}
+});
+
 const search = { partialAliases: ["propeller", "gravity", "thruster"] };
 const logic: BlockLogicInfo = { definition, ctor: Logic, immediate, events };
 const list: BlockBuildersWithoutIdAndDefaults = {
@@ -280,6 +301,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Gravi Pane",
 		description:
 			"Basically a bi-directonal magic board that works well in space and not so well in the existing gravity field of the planet",
+		page,
 		logic,
 		search,
 	},

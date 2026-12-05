@@ -320,6 +320,34 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Modes");
+	article.addHeader("What it turns toward");
+	article.addBody(
+		"Follow Angle turns the gyroscope to Target Angle, in degrees, in world axes. Follow Camera turns it to match your camera. Follow Cursor turns it to face where your cursor points.",
+	);
+	article.addBody(
+		"Velocity Angle does not hold an angle. Every frame it pushes the gyroscope to spin around its own right, up and front directions, as hard as the X, Y and Z of Target Angle say. Torque caps how hard the push is.",
+	);
+	article.addBody("Target Angle is only used by Follow Angle and Velocity Angle.");
+
+	article.addPage("Strength");
+	article.addHeader("Torque and Responsiveness");
+	article.addBody(
+		`In the follow modes, Torque, up to ${definition.input.torque.types.number.clamp.max}, is the most turning force the gyroscope can use. Responsiveness, from 0 to ${definition.input.responsiveness.types.number.clamp.max}, is how quickly it turns toward the target.`,
+	);
+	article.addBody("Enable off stops the gyroscope completely.");
+
+	article.addPage("Update Angle");
+	article.addHeader("Leaving axes free");
+	article.addBody(
+		"In the follow modes, an axis with its Update Angle switch off is left free to turn. With all three off, the gyroscope does nothing. In Velocity Angle, an axis switched off gets no push.",
+	);
+	article.addBody(
+		"The Legacy modes keep how gyroscopes used to work. Follow Angle (Legacy) holds all three axes whatever the switches say. Follow Camera (Legacy) and Follow Cursor (Legacy) hold a switched off axis at 0 instead of leaving it free.",
+	);
+});
+
 export const GyroscopeBlock = {
 	...BlockCreation.defaults,
 	id: "gyroscope",
@@ -328,4 +356,5 @@ export const GyroscopeBlock = {
 	limit: 40,
 
 	logic: { definition, ctor: Logic },
+	page,
 } as const satisfies BlockBuilder;

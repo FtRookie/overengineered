@@ -69,11 +69,36 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Counting");
+	{
+		article.addHeader("Adds every logic tick");
+		article.addBody("Output starts at New value.");
+		article.addBody(
+			"Every logic tick that Step is true, Step value is added to Output. Holding Step true keeps adding. A negative Step value counts down.",
+		);
+		article.addBody("While any input has no value, Output stays as it is.");
+	}
+	article.addPage("Rewrite");
+	{
+		article.addHeader("Going back to New value");
+		article.addBody(
+			"Rewrite has to be wired. Every logic tick it is true, Output is set to New value. Rewrite wins over Step.",
+		);
+	}
+	article.addPage("Once per press");
+	{
+		article.addHeader("Counting presses");
+		article.addBody("To count once per button press, put a Signal Edge Detector between the button and Step.");
+	}
+});
+
 export const CounterBlock = {
 	...BlockCreation.defaults,
 	id: "counter",
 	displayName: "Counter",
 	description: "Increments value by Step Value, starting with New Value",
+	page,
 
 	logic: { definition, ctor: Logic },
 	modelSource: {

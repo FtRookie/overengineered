@@ -143,11 +143,37 @@ const immediate = BlockCreation.immediate(definition, (block: SuspensionModel, c
 	);
 });
 
+const page = BlockCreation.page((article) => {
+	article.addPage("The spring");
+	{
+		article.addHeader("Length");
+		article.addBody(
+			"<b>Free Length</b> is the spring's resting length in studs. It stretches to at most twice that, and compresses down to 0.1 studs.",
+		);
+		article.addHeader("Strength");
+		article.addBody("<b>Stiffness</b> sets how hard the spring pushes back when it is squeezed or stretched.");
+		article.addBody("<b>Damping</b> slows the spring's movement, so it bounces less.");
+		article.addBody("<b>Force</b> is the most force the spring can apply.");
+		article.addBody(
+			"Scaling the block up multiplies Stiffness, Damping and Force by how much its volume grew. Scaling it down does not lower them. Free Length follows the block's height scale.",
+		);
+	}
+	article.addPage("Settings");
+	{
+		article.addHeader("Constraint and Color");
+		article.addBody(
+			"<b>Constraint</b>: Linear keeps the spring moving straight along its length. Flexible lets it bend in any direction.",
+		);
+		article.addBody("<b>Color</b> is rounded to the nearest BrickColor.");
+	}
+});
+
 export const SuspensionBlock = {
 	...BlockCreation.defaults,
 	id: "suspensionblock",
 	displayName: "Suspension",
 	description: "Sus pension spring",
+	page,
 
 	search: {
 		aliases: ["sus", "spring"],

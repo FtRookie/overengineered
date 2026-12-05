@@ -184,11 +184,30 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Pulling blocks");
+	{
+		article.addHeader("What it pulls");
+		article.addBody(
+			"The attractor pulls every one of your blocks within 10 studs times <b>Distance multiplier</b>. Other players' blocks are not affected.",
+		);
+		article.addBody(
+			"Blocks rigidly connected to the attractor, with no hinge or other moving joint between them, are not pulled. The attractor is pulled towards the blocks just as hard.",
+		);
+		article.addBody("<b>Repel</b> pushes the blocks away instead.");
+		article.addHeader("Strength");
+		article.addBody(
+			"<b>Strength</b> sets how hard it pulls. The force is strongest up close and weakens with distance. Scaling the attractor up multiplies its Strength by its volume.",
+		);
+	}
+});
+
 export const AttractorBlock = {
 	...BlockCreation.defaults,
 	id: "attractor",
 	displayName: "Attractor",
 	description: "Warning, your device may suffer",
+	page,
 
 	search: {
 		partialAliases: ["magnet"],

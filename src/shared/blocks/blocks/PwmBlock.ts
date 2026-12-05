@@ -96,11 +96,35 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Pulsing");
+	{
+		article.addHeader("One interval");
+		article.addBody(
+			"Each Interval, in seconds, Output gives High Level for the first part and Low Level for the rest.",
+		);
+		article.addBody("Duty Cycle sets how much of the Interval is high, from 0 to 100 percent.");
+		article.addBody("Pulse is true during the high part and false during the low part.");
+	}
+	article.addPage("Timing");
+	{
+		article.addHeader("Counted from the start of the ride");
+		article.addBody(
+			"The Interval is counted in seconds from when you enter ride mode, so Logic overclock does not change it.",
+		);
+		article.addBody(
+			"While Enabled is false, Output gives Low Level and Pulse is false. Turning it back on does not restart the Interval.",
+		);
+		article.addBody("An Interval of 0 or less keeps Output at Low Level.");
+	}
+});
+
 export const PwmBlock = {
 	...BlockCreation.defaults,
 	id: "pwm",
 	displayName: "PWM Controller",
 	description: "Use this to pulse your rocket engines or motors on a specific cycle",
+	page,
 	search: {
 		partialAliases: ["pulse", "duty"],
 	},

@@ -240,11 +240,34 @@ const immediate = BlockCreation.immediate(definition, (block: ButtonBlockModel, 
 	});
 });
 
+const buttonPage = BlockCreation.page((article) => {
+	article.addPage("Pressing the button");
+	{
+		article.addHeader("Click or tap it in ride mode");
+		article.addBody(
+			"Each click or tap makes <b>Pressed</b> true for one logic tick, then false again. Holding it down does not keep it true. You can press it from any distance.",
+		);
+		article.addBody(
+			"With <b>Switch Mode</b> on, each press turns Pressed on or off instead, and it stays that way until the next press.",
+		);
+		article.addBody("Only you can press it, unless <b>Shared</b> is on, which lets other players press it too.");
+	}
+	article.addPage("Looks");
+	{
+		article.addHeader("Text, colors and the lamp");
+		article.addBody("<b>Text</b> is written on the button, and <b>Button Color</b> paints it.");
+		article.addBody(
+			"The lamp lights in <b>Lamp Color</b> while the button is on in switch mode. For a single press it flashes only with the Logic Effects graphics setting on.",
+		);
+	}
+}, "Buttons");
+
 const list: BlockBuildersWithoutIdAndDefaults = {
 	button: {
 		displayName: "Button",
 		description:
 			"Returns true when the button is clicked or tapped. Can be activated by other players if configured.",
+		page: buttonPage,
 
 		limitFamily: "button",
 		logic: { definition, ctor: Logic, events, immediate },
@@ -252,6 +275,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	squarebutton: {
 		displayName: "Square Button",
 		description: "Be there or be square, and the button was late",
+		page: buttonPage,
 
 		limitFamily: "button",
 		logic: { definition, ctor: Logic, events, immediate },

@@ -60,11 +60,28 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Chat Sensor");
+	{
+		article.addHeader("The latest chat message");
+		article.addBody(
+			"Each time a player's message reaches your chat, <b>Message</b> gives its text and <b>Player</b> gives the sender's username. Your own messages count too.",
+		);
+		article.addBody(
+			"Text formatting is removed, so Message holds only the words. Messages that come from no player, such as system messages, are ignored.",
+		);
+		article.addBody(
+			"Before the first message, both outputs have no value. The same player sending the same text twice in a row does not count as a change.",
+		);
+	}
+});
+
 export const ChatSensorBlock = {
 	...BlockCreation.defaults,
 	id: "chatsensor",
 	displayName: "Chat Sensor",
 	description: "Returns the most recent message, and the player who sent it.",
+	page,
 	search: { partialAliases: ["speak", "message", "command", "cmd"] },
 	modelSource: autoModel("DoubleGenericLogicBlockPrefab", "CHAT SENSOR", BlockCreation.Categories.sensor),
 

@@ -91,11 +91,36 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Inputs");
+	{
+		article.addHeader("The inputs");
+		article.addBody(
+			"<b>VecToTarget</b> is the direction from you to the target in world space, such as the target's position minus your own. Its length does not matter.",
+		);
+		article.addBody(
+			"<b>Up</b>, <b>Front</b> and <b>Right</b> say which way you face. Wire them from a Relative Vector block on your build. Unwired, they are (0, 1, 0), (-1, 0, 0) and (0, 0, -1).",
+		);
+	}
+	article.addPage("Reading X and Y");
+	{
+		article.addHeader("Two angles");
+		article.addBody(
+			"<b>X</b> is the angle left or right: 0 when the target is straight along Front, positive toward Right, negative toward the other side, and up to 180 when it is behind.",
+		);
+		article.addBody(
+			"<b>Y</b> is the angle up or down, from -90 to 90: negative when the target is toward Up, positive when it is below.",
+		);
+		article.addBody("Both are in degrees. Turn off <b>ToDegree</b> with the Configuring tool to get radians.");
+	}
+});
+
 export const SelfVectorToTarget = {
 	...BlockCreation.defaults,
 	id: "selfvectortotarget",
 	displayName: "Self Vector To Target",
 	description: "Returns the angles (yaw, pitch) to the target relative to the self rotation vectors",
+	page,
 	logic: { definition, ctor: Logic },
 	modelSource: {
 		model: BlockCreation.Model.fAutoCreated("x4GenericLogicBlockPrefab", "VEC-TO-TARG"),

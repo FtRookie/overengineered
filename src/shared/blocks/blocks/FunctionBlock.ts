@@ -121,11 +121,49 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Writing an expression");
+	{
+		article.addHeader("Variables a to h");
+		article.addBody(
+			"Write a formula in <b>Expression</b> using the variables <b>a</b> to <b>h</b>, one for each input. <b>Result</b> is its value.",
+		);
+		article.addBody(
+			"A variable you do not wire uses its configured value. On a new block, a is 0, b is 1, and so on up to h, which is 7.",
+		);
+		article.addBody("You can leave out the multiplication sign: 2a, 3(b - c), (a + b)(c - d) and ab all multiply.");
+	}
+	article.addPage("Operators and functions");
+	{
+		article.addHeader("What you can write");
+		article.addBody(
+			"Use + - * / for arithmetic, ^ for powers and % for the remainder. Brackets group parts of the formula.",
+		);
+		article.addBody(
+			"Maths functions are called by name: sin, cos, tan, sqrt, abs, floor, ceil, min, max, clamp, log, exp and more, plus pi. Angles are in radians; deg and rad convert them.",
+		);
+		article.addBody(
+			"The expression must fit on one line. It is read once when the ride starts. One that cannot be read burns the block, and blocks wired to it get GARBAGE.",
+		);
+	}
+	article.addPage("Sums and integrals");
+	{
+		article.addHeader("Adding up many terms");
+		article.addBody(
+			"<b>sum(function(i) return a*i end, 1, 10)</b> adds the term for i from 1 to 10, counting by 1. <b>prod</b> multiplies them instead. Both allow up to 10,000 terms.",
+		);
+		article.addBody(
+			"<b>integral(function(x) return x^2 end, 0, 3)</b> estimates the area under the curve from 0 to 3 in 100 steps. A fourth number sets the steps, up to 10,000.",
+		);
+	}
+});
+
 export const FunctionBlock = {
 	...BlockCreation.defaults,
 	id: "functionblock",
 	displayName: "Function Block",
 	description: "Solves the given expression using the provided variables.",
+	page,
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

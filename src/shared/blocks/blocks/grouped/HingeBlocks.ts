@@ -98,12 +98,30 @@ export class Logic extends InstanceBlockLogic<typeof definition, HingeBlock> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Swinging");
+	{
+		article.addHeader("Angle limits");
+		article.addBody(
+			"The hinge swings freely. With <b>Angles Limited</b> on, it stops at <b>Lower Angle</b> and <b>Upper Angle</b>, in degrees.",
+		);
+		article.addBody(
+			"<b>Restitution</b> sets how much it bounces back off a limit, from 0 for no bounce to 1 for a full bounce.",
+		);
+		article.addHeader("Breaking");
+		article.addBody(
+			"The hinge breaks if its two halves are forced more than 3 studs apart. Scaling its height scales that distance.",
+		);
+	}
+}, "Hinges");
+
 const logic: BlockLogicInfo = { definition, ctor: Logic };
 const list: BlockBuildersWithoutIdAndDefaults = {
 	hingeblock: {
 		limitFamily: "hinge",
 		displayName: "Hinge",
 		description: "A simple hinge. Allows things to rotate in one plane",
+		page,
 
 		logic,
 	},
@@ -111,6 +129,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		limitFamily: "hinge",
 		displayName: "Small hinge",
 		description: "Smaller hinge. La rotación compacta",
+		page,
 
 		logic,
 	},

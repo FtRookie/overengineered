@@ -17,7 +17,7 @@ const definition = {
 			types: BlockConfigDefinitions.bool,
 		},
 		brightnessAffectsColor: {
-			displayName: "Color affects brightness",
+			displayName: "Brightness affects color",
 			tooltip: "Enable to make brightness affect the color of the block",
 			types: {
 				bool: {
@@ -98,7 +98,8 @@ const update = ({ block, state, color, material, brightness, range, brightnessAf
 
 	if (state) {
 		let commonColor = color;
-		if (brightnessAffectsColor) commonColor = Colors.black.Lerp(commonColor, math.clamp(brightness + 0.2, 0, 1));
+		if (brightnessAffectsColor)
+			commonColor = Colors.black.Lerp(commonColor, math.clamp(brightness / 20 + 0.2, 0, 1));
 
 		light.Range = range;
 		part.Color = commonColor;
@@ -144,19 +145,8 @@ class Logic extends InstanceBlockLogic<typeof definition, LampBlock> {
 			config: (configColor, _) => configColor,
 			paint: (_, blockColor) => blockColor,
 			mixed: (configColor, blockColor) => configColor.Lerp(blockColor, 0.5),
-			mul: (configColor, blockColor) => {
-				const redSum = configColor.R * blockColor.R;
-				const greenSum = configColor.G * blockColor.G;
-				const blueSum = configColor.B * blockColor.B;
-
-				const combinedColorValue = (redSum + greenSum + blueSum) / 255;
-
-				return Color3.fromRGB(
-					redSum / combinedColorValue,
-					greenSum / combinedColorValue,
-					blueSum / combinedColorValue,
-				);
-			},
+			mul: (configColor, blockColor) =>
+				new Color3(configColor.R * blockColor.R, configColor.G * blockColor.G, configColor.B * blockColor.B),
 		};
 
 		let mix: (typeof colorFunctions)[keyof typeof colorFunctions] | undefined;
@@ -182,6 +172,29 @@ class Logic extends InstanceBlockLogic<typeof definition, LampBlock> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Light");
+	{
+		article.addHeader("Turning it on");
+		article.addBody(
+			"<b>Enabled</b> turns the lamp on. When it is on, the lamp glows and lights up what is around it. When it is off, it looks as it did when built.",
+		);
+		article.addBody(
+			`<b>Brightness</b> sets how bright the light is. <b>Range</b> sets how far it reaches: 100 lights up to 60 studs away.`,
+		);
+	}
+	article.addPage("Colour");
+	{
+		article.addHeader("Color Priority");
+		article.addBody(
+			"<b>Color Priority</b> picks the lamp's colour when it is on. Config uses <b>Color</b>. Paint uses the colour the lamp is painted. Mixed blends the two evenly. Multiplication multiplies them channel by channel, so white keeps the other colour.",
+		);
+		article.addBody(
+			"With <b>Brightness affects color</b> on, a lower Brightness also makes the colour darker. It goes from full colour at 80 down to a fifth of it at 0.",
+		);
+	}
+}, "Lamps");
+
 //
 const search = { aliases: ["moth"], partialAliases: ["light", "glow"] };
 const logic: BlockLogicInfo = { definition, ctor: Logic, events };
@@ -191,6 +204,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "A simple lamp. Turns on and off, or doesn't.",
 		weldRegionsSource: BlockCreation.WeldRegions.fAutomatic("cube"),
 		limitFamily: "lamp",
+		page,
 		logic,
 		search,
 	},
@@ -199,6 +213,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "A simple lamp but even simpler!",
 		weldRegionsSource: BlockCreation.WeldRegions.fAutomatic("cube"),
 		limitFamily: "lamp",
+		page,
 		logic,
 		search,
 	},
@@ -206,6 +221,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Cylinder Lamp",
 		description: "Uranium.",
 		limitFamily: "lamp",
+		page,
 		logic,
 		search,
 	},
@@ -213,6 +229,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Hollow Cylinder Lamp",
 		description: "Nighty night.",
 		limitFamily: "lamp",
+		page,
 		logic,
 		search,
 	},
@@ -220,6 +237,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Ball Lamp",
 		description: "Glowy ball",
 		limitFamily: "lamp",
+		page,
 		logic,
 		search,
 	},
@@ -227,6 +245,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Half Ball Lamp",
 		description: "Glowy ball, but cut in half.",
 		limitFamily: "lamp",
+		page,
 		logic,
 		search,
 	},
@@ -234,6 +253,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Spotlight",
 		description: "Directional lamp.",
 		limitFamily: "lamp",
+		page,
 		logic,
 		search,
 	},

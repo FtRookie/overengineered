@@ -16,7 +16,7 @@ const definition = {
 					elementOrder: ["studs", "meters"],
 					elements: {
 						studs: { displayName: "Studs", tooltip: "The default unit of Roblox" },
-						meters: { displayName: "Meters", tooltip: "100x the standard metric unit of length" },
+						meters: { displayName: "Meters", tooltip: "The standard metric unit of length" },
 						feet: { displayName: "Feet", tooltip: "About a third of a meter" },
 						miles: { displayName: "Miles", tooltip: "5280 feet" },
 					},
@@ -53,6 +53,20 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Global Position");
+	article.addHeader("Where the block is");
+	article.addBody(
+		"Global Position is the position of the block's center in world axes. It does not turn with the block. It updates every frame.",
+	);
+	article.addBody(
+		`Y is the same height the Altimeter gives. With Unit set to Meters, every value is multiplied by ${GameDefinitions.STUDS_TO_METERS}, the meters in one stud.`,
+	);
+	article.addBody(
+		"A Beacon's Position takes the same coordinates in studs, so a GPS set to Studs can mark a spot for a Beacon.",
+	);
+});
+
 export const GPSSensorBlock = {
 	...BlockCreation.defaults,
 	id: "gpssensor",
@@ -60,6 +74,7 @@ export const GPSSensorBlock = {
 	description: "Returns its global position",
 
 	logic: { definition, ctor: Logic },
+	page,
 	modelSource: {
 		model: BlockCreation.Model.fAutoCreated("DoubleGenericLogicBlockPrefab", "GPS"),
 		category: () => BlockCreation.Categories.sensor,

@@ -102,12 +102,25 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Radio Transmitter");
+	article.addHeader("Sending on a frequency");
+	article.addBody(
+		"Each time Input or Frequency changes, the transmitter sends the Input value on its Frequency. A value that stays the same is sent only once.",
+	);
+	article.addBody(
+		"Every Radio Receiver tuned to the same Frequency gets it, on your build and on other players' builds. Frequency goes from 434 to 1500 and has to match exactly.",
+	);
+	article.addBody("Any type of value can be sent. The light blinks each time it sends.");
+});
+
 export const RadioTransmitterBlock = {
 	...BlockCreation.defaults,
 	id: "radiotransmitter",
 	logicPriority: BlockCreation.priority.Output,
 	displayName: "Radio Transmitter",
 	description: "Transmits data over air for EVERYONE! True magic for a caveman!",
+	page,
 	limitFamily: "radio",
 	logic: { definition, ctor: Logic, events },
 } as const satisfies BlockBuilder;

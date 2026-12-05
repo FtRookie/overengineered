@@ -10,6 +10,7 @@ import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shar
 import type { BlockBuilder } from "shared/blocks/Block";
 
 const profiling = RunService.IsStudio();
+const maxRadarDistance = 2048;
 
 const definition = {
 	inputOrder: [
@@ -24,7 +25,7 @@ const definition = {
 	input: {
 		maxDistance: {
 			displayName: "Max Distance",
-			tooltip: "Returns coordinates relative to this block instead of relative to global grid",
+			tooltip: `How far up the detection area reaches, up to ${maxRadarDistance} studs`,
 			unit: "Studs",
 			types: {
 				number: {
@@ -32,7 +33,7 @@ const definition = {
 					clamp: {
 						showAsSlider: true,
 						min: 1,
-						max: 2048,
+						max: maxRadarDistance,
 					},
 				},
 			},
@@ -69,6 +70,7 @@ const definition = {
 		},
 		relativePositioning: {
 			displayName: "Object-Relative Output",
+			tooltip: "Returns coordinates relative to this block instead of relative to global grid",
 			types: {
 				bool: {
 					config: true,
@@ -113,12 +115,13 @@ const definitionRadial = {
 		...definition.input,
 		maxDistance: {
 			...definition.input.maxDistance,
+			tooltip: `Width of the detection sphere, up to ${maxRadarDistance / 2} studs`,
 			types: {
 				number: {
 					...definition.input.maxDistance.types.number,
 					clamp: {
 						...definition.input.maxDistance.types.number.clamp,
-						max: definition.input.maxDistance.types.number.clamp.max * 0.5,
+						max: maxRadarDistance / 2,
 					},
 				},
 			},
@@ -413,6 +416,47 @@ const radarPonder = (
 
 const visibleArea = 0.8;
 
+const radarOffsetPage = BlockCreation.page((article) => {
+	article.addPage("Offset");
+	article.addHeader("The closest object");
+	article.addBody(
+		"Offset is the position of the closest object in the area, measured from the radar. It uses world axes, or the radar's own axes with Object-Relative Output on, which is the default.",
+	);
+	article.addBody("Objects closer than Minimal Detection Distance, 5 studs by default, are skipped.");
+	article.addBody(
+		"Offset is (0, 0, 0) when nothing is found. Hold Lost Target reports a lost object once more before that.",
+	);
+
+	article.addPage("Changing target");
+	article.addHeader("When it looks again");
+	article.addBody(
+		"While it has a target, the radar picks the closest object again when something enters the area, when the target leaves it, or every 5 seconds.",
+	);
+	article.addBody("An object already inside that moves closer does not take over before then.");
+});
+
+const radarSectionPage = BlockCreation.page((article) => {
+	article.addPage("Detection area");
+	article.addHeader("A box above the radar");
+	article.addBody(
+		`The radar watches a box that starts at the radar and reaches Max Distance studs straight up from it, as it is placed. Max Distance goes from 1 to ${maxRadarDistance}.`,
+	);
+	article.addBody("Detection Area Size sets how wide the box is: about 4 studs at 1, up to about 220 studs at 5.");
+	article.addBody("Detection Area Visibility shows the box, to you only.");
+	radarOffsetPage.write(article);
+});
+
+const radialRadarPage = BlockCreation.page((article) => {
+	article.addPage("Detection area");
+	article.addHeader("A sphere around the radar");
+	article.addBody(
+		`The radar watches a sphere centred on itself. Max Distance is the width of the sphere, so it reaches half that far in every direction. Max Distance goes from 1 to ${maxRadarDistance / 2}.`,
+	);
+	article.addBody("Detection Area Size does nothing on this radar.");
+	article.addBody("Detection Area Visibility shows the sphere, to you only.");
+	radarOffsetPage.write(article);
+});
+
 export const RadarBlocks = [
 	{
 		...BlockCreation.defaults,
@@ -437,6 +481,7 @@ export const RadarBlocks = [
 			new Vector3(5, 5, 0),
 			new Vector3(-3, 5, 0),
 		),
+		page: radarSectionPage,
 	},
 	{
 		...BlockCreation.defaults,
@@ -460,5 +505,6 @@ export const RadarBlocks = [
 			new Vector3(6, 0, 0),
 			new Vector3(0, 0, 0),
 		),
+		page: radialRadarPage,
 	},
 ] as const satisfies BlockBuilder[];

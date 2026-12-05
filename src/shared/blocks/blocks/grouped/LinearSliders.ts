@@ -53,7 +53,7 @@ const sliderDefinition = {
 		targetPos: {
 			displayName: "Target Position (%)",
 			unit: "Percent", // I dident want to deal with changing max values with scaling
-			tooltip: "Use `(studs/(total_length/2))*100` to get the offset-to-percent",
+			tooltip: "Position along the slider's travel, in percent",
 			types: {
 				number: {
 					config: 0,
@@ -87,7 +87,7 @@ const sliderDefinition = {
 		},
 		stiffness: {
 			displayName: "Responsiveness",
-			tooltip: "Specifies the sharpness of the servo motor in reaching the Target Angle.",
+			tooltip: "Specifies the sharpness of the slider in reaching the Target Position.",
 			types: {
 				number: {
 					config: 45,
@@ -399,6 +399,41 @@ class Edge_Limit_SliderBlockLogic_Wide extends SliderBlockLogic_Base {
 	}
 }
 
+/** `travel` is how far 100% moves the carriage at scale 1, in studs */
+const sliderPage = (travel: number, centered: boolean) =>
+	BlockCreation.page((article) => {
+		article.addPage("Sliding");
+		{
+			article.addHeader("Target Position");
+			article.addBody(
+				centered
+					? `<b>Target Position (%)</b> moves the carriage from where it sits as built. 100 moves it ${travel} studs one way and -100 the same distance the other way.`
+					: `<b>Target Position (%)</b> moves the carriage from where it sits as built, at one end. 0 keeps it there and 100 moves it ${travel} studs along.`,
+			);
+			article.addBody("That distance follows the slider's scale along its length.");
+			article.addBody(
+				"<b>Speed</b> is how fast the carriage moves, in studs per second. <b>Max Force</b> is the most force it uses, and <b>Responsiveness</b> how sharply it reaches the position. Scaling the slider up raises its force.",
+			);
+			article.addBody("With <b>Powered</b> off, the carriage is not driven and slides freely.");
+		}
+		article.addPage("Infinite Torque");
+		{
+			article.addHeader("Moving at an exact speed");
+			article.addBody(
+				"With <b>Infinite Torque</b> on, the carriage moves to Target Position whatever is attached, and Max Force does nothing.",
+			);
+			article.addBody(
+				"Each physics step it covers a share of the remaining distance set by Responsiveness, never faster than Speed. At Responsiveness 0 it does not move.",
+			);
+			article.addBody("With Powered off in this mode, the carriage stays where it is.");
+		}
+	});
+const railPage = sliderPage(sliderWidth / 2, true);
+const centeredCarriagePage = sliderPage((sliderWidth - 1) / 2, true);
+const edgeCarriagePage = sliderPage(sliderWidth - 1, false);
+const centeredWidePage = sliderPage((sliderWidth - 3) / 2, true);
+const edgeWidePage = sliderPage(sliderWidth - 3, false);
+
 const search = {
 	partialAliases: ["rail", "track"],
 };
@@ -409,6 +444,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Linear Rail Slider",
 		description: "It slides along, waiting to be destroyed like my sanity.", // gotta make sure it fits with the theme of depres.. warm happiness!
 		limitFamily: "slider",
+		page: railPage,
 		search,
 		logic: { ctor: SliderBlockLogic, definition: sliderDefinition, events: SliderBlockLogic_Base.events },
 	},
@@ -418,6 +454,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Linear Carriage Slider",
 		description: "A slider but it gives the carriage a hug.",
 		limitFamily: "slider",
+		page: railPage,
 		search,
 		logic: { ctor: SliderBlockLogic, definition: sliderDefinition, events: SliderBlockLogic_Base.events },
 	},
@@ -428,6 +465,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Linear Carriage Slider (Centered)",
 		description: "Slides linearly with a carriage in the center.",
 		limitFamily: "slider",
+		page: centeredCarriagePage,
 		search,
 		logic: { ctor: Limit_SliderBlockLogic, definition: sliderDefinition, events: SliderBlockLogic_Base.events },
 	},
@@ -437,6 +475,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Linear Carriage Slider (Edge)",
 		description: "Slides linearly with a carriage at the edge.",
 		limitFamily: "slider",
+		page: edgeCarriagePage,
 		search,
 		logic: {
 			ctor: Edge_Limit_SliderBlockLogic,
@@ -451,6 +490,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Linear Wide Carriage Slider (Centered)",
 		description: "Slides linearly with a carriage in the center. But its a wide carriage.",
 		limitFamily: "slider",
+		page: centeredWidePage,
 		search,
 		logic: {
 			ctor: Limit_SliderBlockLogic_Wide,
@@ -464,6 +504,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Linear Wide Carriage Slider (Edge)",
 		description: "Slides linearly with a carriage at the edge. But its a wide carriage.",
 		limitFamily: "slider",
+		page: edgeWidePage,
 		search,
 		logic: {
 			ctor: Edge_Limit_SliderBlockLogic_Wide,

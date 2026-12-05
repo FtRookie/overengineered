@@ -117,11 +117,36 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Low Pass");
+	{
+		article.addHeader("Smoothing a noisy value");
+		article.addBody(
+			"Each logic tick, <b>Result</b> moves part of the way from where it is toward <b>Value</b>. It starts at Value on the first tick.",
+		);
+		article.addBody(
+			"<b>Time Constant</b> is in seconds. A larger one smooths more and follows changes more slowly. At 0, Result is just Value.",
+		);
+	}
+	article.addPage("High Pass");
+	{
+		article.addHeader("Keeping only the change");
+		article.addBody(
+			"Result moves when Value changes, then fades back to 0 while Value holds steady. It starts at 0.",
+		);
+		article.addBody("A larger Time Constant makes it fade more slowly. At 0, Result is always 0.");
+		article.addBody(
+			"<b>Mode</b> is set with the Configuring tool and cannot be wired. A vector Value is filtered on each axis separately.",
+		);
+	}
+});
+
 export const NumericalFilterBlock = {
 	...BlockCreation.defaults,
 	id: "numericalfilter",
 	displayName: "Numerical Filter",
 	description: "Low or high pass filter, smooths a noisy signal or isolates its movement",
+	page,
 	search: { partialAliases: ["filter", "low", "high", "smooth", "noise"] },
 
 	logic: { definition, ctor: Logic },

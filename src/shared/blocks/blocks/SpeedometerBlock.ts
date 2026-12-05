@@ -80,13 +80,28 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Velocity");
+	article.addHeader("Measured along the block");
+	article.addBody(
+		"All four outputs use the block's own axes, so they turn with the block. They measure the rigid group the block is fixed to, taken at that group's center of mass.",
+	);
+	article.addBody(
+		"Linear Velocity is in studs per second. Angular Velocity is the spin around each of the block's axes, in the chosen Unit. Unit does not change the linear outputs.",
+	);
+	article.addBody(
+		"Linear Acceleration is how much Linear Velocity changed since the previous frame. It is not divided by time, so it is not per second.",
+	);
+});
+
 export const SpeedometerBlock = {
 	...BlockCreation.defaults,
 	id: "speedometer",
 	displayName: "Speedometer",
 	description:
-		"Returns the current velocity and acceleration." +
+		"Returns the current velocity and acceleration. " +
 		"Yes I know, there should've been a separate accelerometer block. It was.",
 	search: { partialAliases: ["fast", "velocity", "angular", "rpm", "rotation"] },
 	logic: { definition, ctor: Logic },
+	page,
 } as const satisfies BlockBuilder;

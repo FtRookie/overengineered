@@ -83,11 +83,33 @@ class Logic extends InstanceBlockLogic<typeof definition, TouchscreenBlockModel>
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Pressing the screen");
+	article.addHeader("Click or tap it in ride mode");
+	article.addBody(
+		"Touch is true from the moment you press on the screen until you let go, wherever you let go. Only your own presses count.",
+	);
+	article.addBody(
+		"Touch Position is where the press started. It does not follow a drag, and it keeps its value after you let go. Before the first press, it has no value.",
+	);
+	article.addBody("The dot shows where you pressed. Touch Point Visibility and Touch Point Color change it.");
+
+	article.addPage("Touch Position");
+	article.addHeader("0 to 1 across the screen");
+	article.addBody(
+		"X runs across the screen and Z runs down it, each from 0 to 1. Z is 0 at the top edge and 1 at the bottom edge when the block is placed without turning it.",
+	);
+	article.addBody(
+		"Y tells the two faces apart: it is 1 on one face and 0 on the other. On the face where Y is 1, X is 0 at the left edge and 1 at the right edge.",
+	);
+});
+
 export const TouchscreenBlock = {
 	...BlockCreation.defaults,
 	id: "touchscreen",
 	displayName: "Touchscreen",
 	description: "Registers your presses. Returns normalized position.",
+	page,
 	search: {
 		partialAliases: ["touch", "button", "screen"],
 	},

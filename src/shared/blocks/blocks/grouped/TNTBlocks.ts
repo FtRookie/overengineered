@@ -227,35 +227,84 @@ class ShapedChargeLogic extends TNTLogicBase<typeof shapedChargeDefinition, Shap
 	}
 }
 
+const triggersPage = BlockCreation.page((article) => {
+	article.addPage("Going off");
+	{
+		article.addHeader("What sets it off");
+		article.addBody("It explodes once, when <b>Explode</b> turns true.");
+		article.addBody(
+			`With <b>Impact</b> on, it also explodes when it hits something at ${impactDetonationSpeed} studs per second or faster.`,
+		);
+		article.addBody(
+			"It also explodes when it is destroyed, by damage or by another explosion, so charges near each other go off in a chain.",
+		);
+		article.addBody("<b>Flammable</b> lets the explosion set blocks on fire.");
+	}
+});
+
+const tntPage = BlockCreation.page((article) => {
+	article.addPage("The blast");
+	{
+		article.addHeader("Radius and pressure");
+		article.addBody(
+			`<b>Explosion radius</b> is how far the blast reaches, in studs, up to ${TNT.maxRadius}. <b>Explosion pressure</b> is how strong it is, up to ${TNT.maxPressure}.`,
+		);
+		article.addBody("Damage and push are strongest at the centre and fade to nothing at the edge of the radius.");
+	}
+	triggersPage.write(article);
+}, "TNT");
+
+const shapedChargePage = BlockCreation.page((article) => {
+	article.addPage("The blast");
+	{
+		article.addHeader("A cone out of the top");
+		article.addBody(
+			"The blast only reaches what is inside a cone that points out of the charge's top face. Things beside or behind it are not hit.",
+		);
+		article.addBody(
+			`<b>Cone length</b> is how far the cone reaches, in studs, up to ${TNT.maxRadius}. <b>Explosion pressure</b> is how strong it is, up to ${TNT.maxPressure}.`,
+		);
+		article.addBody(
+			"The block's shape sets how wide the cone is. Scaling it wider widens the cone, and scaling it taller narrows it.",
+		);
+	}
+	triggersPage.write(article);
+});
+
 const logic: BlockLogicInfo = { definition, ctor: Logic };
 const list: BlockBuildersWithoutIdAndDefaults = {
 	tnt: {
 		displayName: "TNT",
 		description: "A box of explosives. DO NOT HIT!",
+		page: tntPage,
 		limitFamily: "tnt",
 		logic,
 	},
 	cylindricaltnt: {
 		displayName: "Cylindrical TNT",
 		description: "Not a boxed version",
+		page: tntPage,
 		limitFamily: "tnt",
 		logic,
 	},
 	sphericaltnt: {
 		displayName: "Spherical TNT",
 		description: "Catch this, anarchid boy!",
+		page: tntPage,
 		limitFamily: "tnt",
 		logic,
 	},
 	halfsphericaltnt: {
 		displayName: "Half Spherical TNT",
 		description: "Had to cut corners. Unfortunately, sphere doesn't have corners.. So we sliced it in half!",
+		page: tntPage,
 		limitFamily: "tnt",
 		logic,
 	},
 	shapedcharge: {
 		displayName: "Shaped Charge",
 		description: "TNT but it only explodes whats in front of it (size changes cone)",
+		page: shapedChargePage,
 		limitFamily: "tnt",
 		logic: { definition: shapedChargeDefinition, ctor: ShapedChargeLogic },
 	},

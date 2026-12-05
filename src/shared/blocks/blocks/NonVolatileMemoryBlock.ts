@@ -80,14 +80,14 @@ class Logic extends BlockLogic<typeof definition> {
 			});
 		});
 
-		this.onkFirstInputs([], () => {
-			if (dataType !== undefined) this.output.result.set(dataType, storedValue);
-		});
-
 		let defaults: AllInputKeysToObject<(typeof definition)["input"], "defaultValue"> | undefined;
 		this.onkFirstInputs(["defaultValue"], (inputs) => {
 			defaults = inputs;
 			this.output.result.set(inputs.defaultValueType, inputs.defaultValue);
+		});
+
+		this.onkFirstInputs([], () => {
+			if (dataType !== undefined) this.output.result.set(dataType, storedValue);
 		});
 		this.onk(["value", "set"], ({ value, valueType, set }) => {
 			if (!set) return;
@@ -102,11 +102,35 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Storing a value");
+	{
+		article.addHeader("Set and Value");
+		article.addBody("While Set is on, the cell stores Value and Result follows it as it changes.");
+		article.addBody("When Set turns off, Result keeps the last value it stored.");
+		article.addBody("Value needs a wire or a configured value, or Set stores nothing.");
+	}
+	article.addPage("What is saved");
+	{
+		article.addHeader("Kept after the ride");
+		article.addBody(
+			"When you go back to build mode, the last value stored with Set is saved into the block, so saving your build keeps it too.",
+		);
+		article.addBody(
+			"The next ride starts with Result at that saved value. Until something has been saved, it starts at Default value.",
+		);
+		article.addBody(
+			"Reset puts Result back to Default value once, in the logic tick it turns on. It does not change the saved value.",
+		);
+	}
+});
+
 export const NonVolatileMemoryBlock = {
 	...BlockCreation.defaults,
 	id: "nonvolatilememory",
 	displayName: "Non-Volatile Memory Cell",
 	description: "Saves the given value. This value will be available even in new sessions and after mode switching.",
+	page,
 
 	logic: { definition, ctor: Logic },
 	modelSource: {

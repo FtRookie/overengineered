@@ -57,11 +57,28 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Joystick Sensor");
+	{
+		article.addHeader("Your movement input");
+		article.addBody(
+			"It reads the input that walks your character, each logic tick, whatever device it comes from. It reads the input, not where your character moves.",
+		);
+		article.addBody(
+			"<b>X</b> goes from -1 for left to 1 for right. <b>Y</b> goes from -1 for back to 1 for forward.",
+		);
+		article.addBody(
+			"<b>Angle around Center</b> is the direction in degrees: 0 forward, 90 right, -90 left and 180 back. With no input it is 0, the same as forward, so check X and Y to tell the two apart.",
+		);
+	}
+});
+
 export const JoystickSensorBlock = {
 	...BlockCreation.defaults,
 	id: "joysticksensor",
 	displayName: "Joystick Sensor",
 	description: "Outputs the current movement direction",
+	page,
 	search: { partialAliases: ["move", "controller", "stick"] },
 
 	logic: { definition, ctor: Logic },

@@ -17,7 +17,7 @@ const definition = {
 					elementOrder: ["studs", "meters"],
 					elements: {
 						studs: { displayName: "Studs", tooltip: "The default unit of Roblox" },
-						meters: { displayName: "Meters", tooltip: "100x the standard metric unit of length" },
+						meters: { displayName: "Meters", tooltip: "The standard metric unit of length" },
 						feet: { displayName: "Feet", tooltip: "About a third of a meter" },
 						miles: { displayName: "Miles", tooltip: "5280 feet" },
 					},
@@ -67,11 +67,28 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Owner Camera Locator");
+	{
+		article.addHeader("Your camera");
+		article.addBody(
+			`<b>Position</b> is where your camera is in the world, in the same coordinates as the GPS block. <b>Unit</b> picks studs or meters; one stud is ${GameDefinitions.STUDS_TO_METERS} meters.`,
+		);
+		article.addBody(
+			"<b>Direction</b> is the way the camera looks, and <b>Up vector</b> the way the top of the screen points. Both have a length of 1.",
+		);
+		article.addBody(
+			"It reads the camera you are looking through, so while a Camera block has taken over your view, it reads that one.",
+		);
+	}
+});
+
 export const OwnerCameraLocatorBlock = {
 	...BlockCreation.defaults,
 	id: "ownercameralocator",
 	displayName: "Owner Camera Locator",
 	description: "Returns owner camera position and direction",
+	page,
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

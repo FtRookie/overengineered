@@ -79,16 +79,31 @@ const immediate = BlockCreation.immediate(definition, (block: RopeModel, config)
 	);
 });
 
+const page = BlockCreation.page((article) => {
+	article.addPage("The rope");
+	{
+		article.addHeader("Length");
+		article.addBody(
+			`<b>Length</b> is how long the rope is, in studs, up to ${definition.input.length.types.number.clamp.max}. Its two ends can come closer together, but never further apart than that. It can be wired and changed in ride mode.`,
+		);
+		article.addBody(
+			"<b>Thickness</b> and <b>Color</b> only change how the rope looks. Color is rounded to the nearest BrickColor.",
+		);
+	}
+}, "Ropes");
+
 const list: BlockBuildersWithoutIdAndDefaults = {
 	rope: {
 		displayName: "Rope",
 		description: "A very VERY robust rope",
+		page,
 		limitFamily: "rope",
 		logic: { definition, ctor: Logic, immediate },
 	},
 	baselessrope: {
 		displayName: "Baseless Rope",
 		description: "A very VERY robust rope, except without a base",
+		page,
 		limitFamily: "rope",
 		logic: { definition, ctor: Logic, immediate },
 	},

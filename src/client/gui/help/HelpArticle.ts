@@ -173,9 +173,10 @@ type TextBlock =
 	  };
 
 /**
- * A help article: one or more pages, written in the subclass constructor with {@link addPage} followed by that page's
- * {@link addHeader}, {@link addBody} and {@link addImage} calls, the way a settings page is written with `addCategory`
- * and `addLine`. Every block is built up front; showing a page only changes which blocks are visible.
+ * A help article: one or more pages, written in the subclass constructor (or a block's `page`) with {@link addPage}
+ * followed by that page's {@link addHeader}, {@link addBody} and {@link addImage} calls, the way a settings page is
+ * written with `addCategory` and `addLine`. Every block is built up front; showing a page only changes which blocks are
+ * visible.
  */
 export class HelpArticle extends Control<HelpArticleDefinition> {
 	private readonly pages: Page[] = [];
@@ -243,20 +244,20 @@ export class HelpArticle extends Control<HelpArticleDefinition> {
 		this.shown = index;
 
 		this.gui.CanvasPosition = Vector2.zero;
-		this.gui.StepLabel.Text = `STEP ${index + 1} OF ${this.pages.size()}`;
+		this.gui.StepLabel.Text = `PAGE ${index + 1} OF ${this.pages.size()}`;
 		this.gui.PageTitle.Text = page.title;
 	}
 
-	protected addPage(title: string) {
+	addPage(title: string) {
 		this.pages.push({ title, blocks: [] });
 	}
-	protected addHeader(text: HelpText) {
+	addHeader(text: HelpText) {
 		const header = this.addWrapped(clone(this.gui.HeaderTemplate));
 		this.texts.push({ kind: "label", label: this.parent(new Control(header)), text });
 		return header;
 	}
 	/** Rich text. A line naming keybinds is laid out word by word, with each key in its own rounded block. */
-	protected addBody(text: HelpText) {
+	addBody(text: HelpText) {
 		if (!hasTokens(text)) {
 			const body = this.addWrapped(clone(this.gui.BodyTemplate));
 			this.texts.push({ kind: "label", label: this.parent(new Control(body)), text });
@@ -280,21 +281,52 @@ export class HelpArticle extends Control<HelpArticleDefinition> {
 		});
 		return flow;
 	}
-	protected addButton(text: string, action: () => void) {
+	addButton(text: string, action: () => void) {
 		const button = this.addBlock(clone(this.gui.ButtonTemplate));
 		button.Text = text.upper();
 		return this.parent(new Control(button)).addButtonAction(action);
 	}
 	/** A picture built from layers at different depths that shift with the cursor; see {@link HelpParallax} */
-	protected addPreview(config: HelpParallaxConfig, caption?: HelpText) {
+	addPreview(config: HelpParallaxConfig, caption?: HelpText) {
 		const picture = this.addImage(config.background, caption);
 		picture.Caption.ZIndex = picture.ZIndex + config.layers.size() + 1;
 		this.parent(new HelpParallax(picture, config));
 		return picture;
 	}
-	protected addImage(image: number, caption?: HelpText) {
+	/**
+	 * With `aspect` (width / height), the whole image is shown at the page's width instead of cropped to the template;
+	 * with `capped` as well, no taller than the template, centred at its own shape. `rect` shows one part of the image,
+	 * in its pixels, as a cell of a sheet of several pictures
+	 */
+	addImage(
+		image: number,
+		caption?: HelpText,
+		options?: {
+			readonly aspect?: number;
+			readonly capped?: boolean;
+			readonly rect?: { readonly offset: Vector2; readonly size: Vector2 };
+		},
+	) {
+		const slotHeight = this.gui.ImageTemplate.Size.Y.Offset;
 		const picture = this.addBlock(clone(this.gui.ImageTemplate));
 		picture.Image = `rbxassetid://${image}`;
+		if (options?.rect) {
+			picture.ImageRectOffset = options.rect.offset;
+			picture.ImageRectSize = options.rect.size;
+		}
+		const aspect = options?.aspect;
+		if (aspect !== undefined) {
+			picture.ScaleType = Enum.ScaleType.Fit;
+			// a capped picture is narrower than the block, which would show beside it
+			if (options?.capped) picture.BackgroundTransparency = 1;
+			const fit = () => {
+				const [scale] = ancestry(picture);
+				const height = picture.AbsoluteSize.X / aspect;
+				fitHeight(picture, options?.capped ? math.min(height, slotHeight * scale) : height);
+			};
+			this.event.subscribe(picture.GetPropertyChangedSignal("AbsoluteSize"), fit);
+			fit();
+		}
 		picture.Caption.Visible = caption !== undefined;
 		if (caption !== undefined) {
 			this.texts.push({ kind: "label", label: this.parent(new Control(picture.Caption)), text: caption });

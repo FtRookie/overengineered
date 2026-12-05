@@ -165,12 +165,25 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Controller Sensor");
+	article.addHeader("Sticks, triggers and buttons");
+	article.addBody("It reads the first controller connected to your device, each logic tick.");
+	article.addBody(
+		"Left Stick and Right Stick give the stick's position in X and Y, from -1 to 1. Z is always 0. Left Trigger and Right Trigger give how far each trigger is pressed. Each button is true while held.",
+	);
+	article.addBody(
+		"Square Stick Mode stretches the round stick range to a square, so a full diagonal push gives 1 on both axes instead of about 0.7.",
+	);
+});
+
 export const ControllerSensorBlock = {
 	...BlockCreation.defaults,
 
 	id: "controllersensor",
 	displayName: "Controller Sensor",
 	description: "Tracks comprehensive controller maps with toggleable square joystick normalization constraints",
+	page,
 
 	logic: {
 		definition,

@@ -35,8 +35,8 @@ const definition = {
 		},
 		showUpDistance: {
 			displayName: "Show Up Distance",
-			tooltip: "The distance at which you can see the marker.",
-			unit: "meters",
+			tooltip: "The marker stays hidden while you are closer than this.",
+			unit: "studs",
 			types: {
 				number: {
 					config: 0,
@@ -171,6 +171,32 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("The marker");
+	article.addHeader("On your screen");
+	article.addBody(
+		"In ride mode, the beacon puts a marker with its Text on your screen. It shows the distance from your character, in studs, or in thousands of studs (kst) past 1000. Marker Color colors the marker and its text.",
+	);
+	article.addBody(
+		"When the marked spot is off screen, the marker stays at the edge of the screen on that side. Enabled hides or shows it.",
+	);
+
+	article.addPage("Position");
+	article.addHeader("Marking another spot");
+	article.addBody(
+		"At [0, 0, 0], the marker sits on the beacon block. Any other Position marks that spot instead, in the same coordinates a GPS gives in Studs.",
+	);
+	article.addBody(
+		"Show Up Distance hides the marker while you are closer than that many studs. It fades in over the next stud. At 0 it always shows.",
+	);
+
+	article.addPage("The light");
+	article.addHeader("Blinking");
+	article.addBody(
+		"While Enabled is on, the light on the block flashes in Marker Color once a second and fades to black. It is black while Enabled is off. Everyone can see the light.",
+	);
+});
+
 export const BeaconBlock = {
 	...BlockCreation.defaults,
 	id: "beacon",
@@ -179,4 +205,5 @@ export const BeaconBlock = {
 	description: "Switchable marker. Only you can see it. Shows itself if its position input is [0, 0, 0]",
 
 	logic: { definition, ctor: Logic, events },
+	page,
 } as const satisfies BlockBuilder;

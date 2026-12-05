@@ -17,7 +17,7 @@ const definition = {
 					elementOrder: ["studs", "meters"],
 					elements: {
 						studs: { displayName: "Studs", tooltip: "The default unit of Roblox" },
-						meters: { displayName: "Meters", tooltip: "100x the standard metric unit of length" },
+						meters: { displayName: "Meters", tooltip: "The standard metric unit of length" },
 						feet: { displayName: "Feet", tooltip: "About a third of a meter" },
 						miles: { displayName: "Miles", tooltip: "5280 feet" },
 					},
@@ -96,11 +96,31 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Owner Locator");
+	{
+		article.addHeader("Where you are from the block");
+		article.addBody(
+			"<b>Offset</b> is where your character is, measured from the block along the block's own axes. It changes when the block turns, even if you stand still.",
+		);
+		article.addBody(
+			"<b>Angular offset</b> gives, for each axis, the angle around that axis from the block to your character, from -180 to 180 degrees (-π to π radians).",
+		);
+		article.addBody(
+			`<b>Distance Unit</b> and <b>Radial Unit</b> pick the units. One stud is ${GameDefinitions.STUDS_TO_METERS} meters.`,
+		);
+		article.addBody(
+			"It always tracks the owner of the build, never other players. While you have no character, the outputs keep their last values.",
+		);
+	}
+});
+
 export const OwnerLocatorBlock = {
 	...BlockCreation.defaults,
 	id: "ownerlocator",
 	displayName: "Owner Locator",
 	description: "IT WILL FIND YOU",
+	page,
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

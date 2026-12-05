@@ -245,8 +245,7 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 		const thrustAxis = this.vectorForce.Attachment0;
 		let lastForce = -1;
 
-		// Exhaust marks the nozzle exit plane. Only the military model carries one; without it the engine
-		// keeps its undeflected thrust.
+		// Exhaust marks the nozzle exit plane; a model without one keeps its undeflected thrust.
 		const exhaust = this.instance.FindFirstChild("Exhaust") as BasePart | undefined;
 		let washReach = 0;
 		let washRadius = 0;
@@ -488,6 +487,44 @@ class MilitaryJet extends Logic {
 	}
 }
 
+const jetPage = (peak: string, gone: string) =>
+	BlockCreation.page((article) => {
+		article.addPage("Thrust");
+		{
+			article.addHeader("Thrust and Strength");
+			article.addBody(
+				"The engine pushes with its full force times <b>Thrust</b> times <b>Strength</b>, both in percent.",
+			);
+			article.addBody(
+				"<b>Force</b> gives the full force at ground level while standing still. It does not change with Thrust. A heavier material raises it, and so does scaling the engine wider or taller, but not longer.",
+			);
+		}
+		article.addPage("Speed and height");
+		{
+			article.addHeader("Airspeed");
+			article.addBody(
+				`Thrust changes with how fast the engine moves forward. It rises to its most at about ${peak}, then falls to nothing at ${gone}. Scaling the engine longer raises both speeds.`,
+			);
+			article.addBody("Moving sideways or backwards takes in less air, so the engine pushes less.");
+			article.addHeader("Height");
+			article.addBody(
+				`Thrust follows the air density, which thins out evenly to nothing at an altitude of ${GameEnvironment.ZeroAirHeight} studs. The air density setting changes it too.`,
+			);
+		}
+		article.addPage("Deflecting");
+		{
+			article.addHeader("Wings in the exhaust");
+			article.addBody(
+				"With <b>Deflectable</b> on, wing blocks of the same machine within one engine length behind the nozzle take thrust away from the engine.",
+			);
+			article.addBody(
+				`About ${WASH_TURN * 100}% of the force is redirected, so angled wings steer the push. Wings that block the exhaust completely stop it.`,
+			);
+		}
+	});
+const civilPage = jetPage("Mach 0.4", "Mach 1.5");
+const militaryPage = jetPage("Mach 1.1", "Mach 2.9");
+
 const search = { partialAliases: ["turbine", "engine", "military", "civil", "engine", "afterburner"] };
 const civilLogic: BlockLogicInfo = { definition, ctor: CivilJet };
 const militaryLogic: BlockLogicInfo = { definition, ctor: MilitaryJet };
@@ -496,6 +533,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		limitFamily: "engine",
 		displayName: "Civil Jet Engine",
 		description: "Engines your jet or whatever",
+		page: civilPage,
 		logic: civilLogic,
 		search,
 	},
@@ -511,6 +549,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		limitFamily: "engine",
 		displayName: "Military Jet Engine",
 		description: "Engines your jet or whatever (military grade)",
+		page: militaryPage,
 		logic: militaryLogic,
 		search,
 	},

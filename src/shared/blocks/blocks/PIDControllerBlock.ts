@@ -72,6 +72,7 @@ const definition = {
 		},
 		imin: {
 			displayName: "Min Integral border",
+			tooltip: "Both borders at 0 means no limit",
 			types: {
 				number: {
 					config: 0,
@@ -85,6 +86,7 @@ const definition = {
 		},
 		imax: {
 			displayName: "Max Integral border",
+			tooltip: "Both borders at 0 means no limit",
 			types: {
 				number: {
 					config: 0,
@@ -165,11 +167,10 @@ class Logic extends BlockLogic<typeof definition> {
 			const i = componentOf(values.i, axis);
 
 			const banked = legacyNow ? errorCost * dtNow : i * errorCost * dtNow;
-			s.integral = math.clamp(
-				s.integral + banked,
-				componentOf(values.imin, axis),
-				componentOf(values.imax, axis),
-			);
+			const imin = componentOf(values.imin, axis);
+			const imax = componentOf(values.imax, axis);
+			// both borders at 0, the defaults, mean no limit
+			s.integral = imin === 0 && imax === 0 ? s.integral + banked : math.clamp(s.integral + banked, imin, imax);
 
 			// d(SP)/dt is taken as 0, which leaves -d(PV)/dt — hence the reversed subtraction. A raw
 			// difference over a frame carries whatever noise the measurement has; smoothing it is a
@@ -211,11 +212,51 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Steering to a target");
+	{
+		article.addHeader("Target, current value and error");
+		article.addBody(
+			"Wire what you measure into <b>Current Value</b> and set where it should be in <b>Target value</b>. Target value minus Current Value is the error.",
+		);
+		article.addBody(
+			"Each logic tick, <b>Output</b> is Proportional × error, plus the integral, minus Derivative × how fast Current Value is changing per second.",
+		);
+		article.addBody(
+			"Any of these can be a vector. With a vector Target value, each axis gets its own controller, and a number gain applies to all three axes.",
+		);
+	}
+	article.addPage("The gains");
+	{
+		article.addHeader("What each gain does");
+		article.addBody("<b>Proportional</b> pushes harder the further Current Value is from the target.");
+		article.addBody(
+			"<b>Integral</b> adds up the error over time, so it removes a steady offset that Proportional alone leaves.",
+		);
+		article.addBody(
+			"<b>Derivative</b> works against fast movement of Current Value, which reduces overshoot. Changing the target does not make it jump.",
+		);
+	}
+	article.addPage("Integral borders");
+	{
+		article.addHeader("Limiting the integral");
+		article.addBody(
+			"The integral is held between <b>Min Integral border</b> and <b>Max Integral border</b>. With both at 0, which is the default, it has no limit. Keep Min at or below Max, or the block burns.",
+		);
+		article.addBody("To turn the integral off, set <b>Integral</b> to 0.");
+		article.addBody(
+			"In <b>New</b> mode the borders limit how much the integral adds to Output, in Output's units. In <b>Legacy</b> mode they limit the summed error before it is multiplied by Integral, and Derivative reads the error, so a new target makes it jump.",
+		);
+		article.addBody("The <b>integral</b> output shows the integral as it is now.");
+	}
+});
+
 export const PIDControllerBlock = {
 	...BlockCreation.defaults,
 	id: "pidcontrollerblock",
 	displayName: "PID Controller",
 	description: "Controller: P/I/D - Proportional-Integral-Derivative",
+	page,
 	logic: { definition, ctor: Logic },
 	modelSource: {
 		model: BlockCreation.Model.fAutoCreated("x4GenericLogicBlockPrefab", "PID"),

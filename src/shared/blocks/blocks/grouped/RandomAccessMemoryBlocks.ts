@@ -187,6 +187,73 @@ class DualPortRandomAccessMemoryBlock extends LogicShared<typeof dualPortRandomA
 	}
 }
 
+const ramPage = BlockCreation.page((article) => {
+	article.addPage("Writing and reading");
+	{
+		article.addHeader("Write");
+		article.addBody("When Write turns on, Input is stored at Address.");
+		article.addBody("While Write stays on, every change to Address or Input stores Input again.");
+		article.addHeader("Read");
+		article.addBody(
+			"When Read turns on, Output shows the value at Address. While Read stays on, Output follows Address.",
+		);
+	}
+	article.addPage("Addresses");
+	{
+		article.addHeader("0 to 65535");
+		article.addBody("Addresses start at 0 and go up to 65535. Any other address burns the block.");
+		article.addBody("Reading an address that holds nothing leaves Output without a value (AVAILABLELATER).");
+		article.addBody(
+			"If Read and Write are both on, the write happens first, so Output shows the value just written.",
+		);
+	}
+	article.addPage("Size and Clear");
+	{
+		article.addHeader("Starting empty");
+		article.addBody("Size is the number of addresses holding a value.");
+		article.addBody(
+			"When Clear turns on, everything is erased, Output loses its value and Size goes to 0. Writes in the same logic tick happen after the clear.",
+		);
+		article.addBody(
+			"Every ride starts empty. Input needs a wire or a configured value, or nothing is written or read.",
+		);
+	}
+});
+
+const dpramPage = BlockCreation.page((article) => {
+	article.addPage("Two addresses");
+	{
+		article.addHeader("Write Address and Read Address");
+		article.addBody("Works like RAM, but writing and reading each have their own address.");
+		article.addBody(
+			"When Write turns on, Input is stored at Write Address. While Write stays on, every change to Write Address or Input stores Input again.",
+		);
+		article.addBody(
+			"When Read turns on, Output shows the value at Read Address. While Read stays on, Output follows Read Address.",
+		);
+	}
+	article.addPage("Addresses");
+	{
+		article.addHeader("0 to 65535");
+		article.addBody("Addresses start at 0 and go up to 65535. Any other address burns the block.");
+		article.addBody("Reading an address that holds nothing leaves Output without a value (AVAILABLELATER).");
+		article.addBody(
+			"Writes happen before reads in the same logic tick, so writing to Read Address while Read is on updates Output right away.",
+		);
+	}
+	article.addPage("Size and Clear");
+	{
+		article.addHeader("Starting empty");
+		article.addBody("Size is the number of addresses holding a value.");
+		article.addBody(
+			"When Clear turns on, everything is erased, Output loses its value and Size goes to 0. Writes in the same logic tick happen after the clear.",
+		);
+		article.addBody(
+			"Every ride starts empty. Input needs a wire or a configured value, or nothing is written or read.",
+		);
+	}
+});
+
 export const RandomAccessMemoryBlocks = [
 	{
 		...BlockCreation.defaults,
@@ -196,6 +263,7 @@ export const RandomAccessMemoryBlocks = [
 		search: {
 			partialAliases: ["random access memory"],
 		},
+		page: ramPage,
 
 		logic: { definition: randomAccessMemoryDefinition, ctor: RandomAccessMemoryBlock },
 	},
@@ -207,6 +275,7 @@ export const RandomAccessMemoryBlocks = [
 		search: {
 			partialAliases: ["dual port random access memory"],
 		},
+		page: dpramPage,
 		logic: { definition: dualPortRandomAccessMemoryBlockDefinition, ctor: DualPortRandomAccessMemoryBlock },
 	},
 ] as const satisfies BlockBuilder[];

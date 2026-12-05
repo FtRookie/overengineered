@@ -298,6 +298,38 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Steering");
+	article.addHeader("Steering with the camera");
+	article.addBody(
+		`Place the block with its arrow pointing to the nose. In ride mode it steers the plane toward where your camera looks, aiming ${aimLift}° above the middle of your view.`,
+	);
+	article.addBody(
+		`To turn, it banks toward the direction you look, up to ${maxBank}°, then pulls the nose up through the bank. The Yaw keys add rudder on top of that.`,
+	);
+	article.addBody(
+		"Pitch, Roll and Yaw are control surface angles in degrees, never past Max Deflection. They change smoothly. Throttle passes the Throttle input straight through.",
+	);
+
+	article.addPage("Wiring servos");
+	article.addHeader("One output per surface");
+	article.addBody(
+		"Left Aileron and Right Aileron are both Roll, for a servo and its mirrored copy. Left Elevator is Pitch turned around and Right Elevator is Pitch, so a mirrored pair moves together. Rudder is Yaw turned around.",
+	);
+	article.addBody(
+		"These match servos placed as in the plane tutorial. If a surface moves the wrong way, wire Pitch, Roll or Yaw yourself and flip it.",
+	);
+
+	article.addPage("Speed");
+	article.addHeader("Response");
+	article.addBody(
+		`At Response 100%, the surfaces steer at full strength up to ${fullSpeed} studs per second. Response scales that speed. Faster than it, steering gets gentler the faster you go.`,
+	);
+	article.addBody(
+		`Above that speed it also slowly trims the elevator, up to half of Max Deflection, to hold the nose on the aim. Once the heading is within ${bankTrimWithin}° of the aim, it trims the bank too, up to ${maxBank / 2}°, to fly straight.`,
+	);
+});
+
 export const FlightControllerBlock = {
 	...BlockCreation.defaults,
 	id: "flightcontroller",
@@ -307,4 +339,5 @@ export const FlightControllerBlock = {
 		partialAliases: ["plane", "fly", "aio", "pitch", "roll", "yaw", "throttle"],
 	},
 	logic: { definition, ctor: Logic },
+	page,
 } as const satisfies BlockBuilder;

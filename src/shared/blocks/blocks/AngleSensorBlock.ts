@@ -30,7 +30,7 @@ const definition = {
 		},
 		normal: {
 			displayName: "Normal",
-			unit: "Studs",
+			unit: "Unit vector",
 			types: ["vector3"],
 		},
 	},
@@ -60,6 +60,24 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Angle");
+	article.addHeader("Turned since the start");
+	article.addBody(
+		"Angle is how far the block has turned since ride mode started. It begins at (0, 0, 0), no matter how the block was placed.",
+	);
+	article.addBody(
+		"X, Y and Z are turns around the block's own X, Y and Z axes as they were at the start. They are worked out in Y, X, Z order, so X stays between -90° and 90° while Y and Z go from -180° to 180°.",
+	);
+	article.addBody("Unit switches Angle between radians and degrees.");
+
+	article.addPage("Normal");
+	article.addHeader("Where the block faces");
+	article.addBody(
+		"Normal is a direction of length 1, along one of the block's axes, given in world axes. It turns with the block and does not depend on how the block was placed at the start. Unit does not change it.",
+	);
+});
+
 export const AngleSensorBlock = {
 	...BlockCreation.defaults,
 	id: "anglesensor",
@@ -67,4 +85,5 @@ export const AngleSensorBlock = {
 	description: "Returns its angle",
 
 	logic: { definition, ctor: Logic },
+	page,
 } as const satisfies BlockBuilder;

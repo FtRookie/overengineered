@@ -119,11 +119,43 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Square wave");
+	{
+		article.addHeader("A repeating pulse");
+		article.addBody("Output is true for High Level Length, then false for Low Level Length, and repeats.");
+		article.addBody(
+			"Lengths are in logic ticks, and a logic tick happens once every frame. The first logic tick starts with the true part.",
+		);
+	}
+	article.addPage("Options");
+	{
+		article.addHeader("Invert and Single Pulse");
+		article.addBody("Invert swaps true and false on Output.");
+		article.addBody(
+			"Single Pulse makes Output true for only one logic tick per cycle. The cycle still lasts both lengths together.",
+		);
+		article.addHeader("Lengths");
+		article.addBody(
+			"A negative length stops the block for the rest of the ride. If both lengths are 0, Output stops changing.",
+		);
+	}
+	article.addPage("In Seconds");
+	{
+		article.addHeader("Timing in seconds");
+		article.addBody("Turn on In Seconds to use seconds for both lengths. Single Pulse does nothing then.");
+		article.addBody(
+			"In seconds, Output has no value (AVAILABLELATER) for the first Low Level Length, then starts with the true part.",
+		);
+	}
+});
+
 export const ImpulseGeneratorBlock = {
 	...BlockCreation.defaults,
 	id: "impulsegenerator",
 	displayName: "Impulse Generator",
 	description: "A signal generator. Generates meander (a fancy way of saying square-shaped signal).",
+	page,
 	search: {
 		partialAliases: ["clock", "clk"],
 	},

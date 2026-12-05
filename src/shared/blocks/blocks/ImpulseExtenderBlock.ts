@@ -68,11 +68,33 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Extending");
+	{
+		article.addHeader("Make a short pulse longer");
+		article.addBody("Extended impulse is false until Input turns true.");
+		article.addBody(
+			"Each logic tick that Input is true starts the count again from New impulse length. Extended impulse turns false once the count runs out.",
+		);
+	}
+	article.addPage("Ticks or seconds");
+	{
+		article.addHeader("Delaying in ticks");
+		article.addBody(
+			"New impulse length is counted in logic ticks. A logic tick happens once every frame. Turn off Delaying in ticks to count seconds instead.",
+		);
+		article.addBody(
+			"In seconds, Extended impulse stays true until New impulse length seconds have passed since Input was last true.",
+		);
+	}
+});
+
 export const ImpulseExtenderBlock = {
 	...BlockCreation.defaults,
 	id: "impulseextender",
 	displayName: "Impulse Extender",
 	description: "Extends pulse to specified amount of ticks or seconds.",
+	page,
 
 	modelSource: {
 		model: BlockCreation.Model.fAutoCreated("GenericLogicBlockPrefab", "ImpExt"),

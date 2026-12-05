@@ -75,11 +75,26 @@ class Logic extends InstanceBlockLogic<typeof definition, BallastModel> {
 	}
 }
 
+const densityClamp = definition.input.density.types.number.clamp;
+const page = BlockCreation.page((article) => {
+	article.addPage("Weight");
+	{
+		article.addHeader("Density");
+		article.addBody(
+			`<b>Density</b> is added on top of the density of the block's material, from ${densityClamp.min} to ${densityClamp.max}. A higher value makes the block heavier.`,
+		);
+		article.addBody(
+			"It can change in ride mode, so the machine can take on or drop weight. On a scaled block, the added density is multiplied by the scale of its volume.",
+		);
+	}
+});
+
 export const BallastBlock = {
 	...BlockCreation.defaults,
 	id: "ballast",
 	displayName: "Ballast",
 	description: "(Un)managable weight of existence. Now in compact form!",
+	page,
 
 	logic: { definition, ctor: Logic },
 	search: { partialAliases: ["weight"] },

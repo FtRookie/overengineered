@@ -183,12 +183,31 @@ Logic.propel2c.invoked.Connect(({ block }) => {
 	PartUtils.unpinAssemblyVelocity(block.FindFirstChild("Bottom"));
 });
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Firing");
+	{
+		article.addHeader("Once per ride");
+		article.addBody(
+			"When <b>Propel</b> turns true, the top half of the charge comes loose and the charge gives a single push. It works once per ride.",
+		);
+		article.addBody(
+			`<b>Force</b> sets how hard the push is, up to ${forceClamp.max}. Scaling the charge up multiplies it by how much its volume grew.`,
+		);
+		article.addHeader("Settings");
+		article.addBody(
+			"<b>Symmetric</b> splits the push evenly between both halves, driving them apart in opposite directions. With it off, the whole push goes to the top half, out of its top face.",
+		);
+		article.addBody("<b>Disintegrating</b> makes both halves of the charge disappear after it fires.");
+	}
+}, "Propellant Charges");
+
 const logic: BlockLogicInfo = { definition, ctor: Logic, events };
 const search = { partialAliases: ["gunpowder", "explosive"] };
 const list: BlockBuildersWithoutIdAndDefaults = {
 	propellantblock: {
 		displayName: "Propellant Charge",
 		description: "A single use propellant that propels things",
+		page,
 		limitFamily: "propellant",
 		logic,
 		search,
@@ -196,6 +215,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	cylindricalpropellant: {
 		displayName: "Cylindrical Propellant Charge",
 		description: "Propels things, but cylindrically",
+		page,
 		limitFamily: "propellant",
 		logic,
 		search,

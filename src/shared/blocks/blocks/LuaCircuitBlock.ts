@@ -440,11 +440,53 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Running code");
+	{
+		article.addHeader("Inputs, outputs and onTick");
+		article.addBody(
+			"Your code runs once when the ride starts. A function passed to <b>onTick(function(deltaTime, tick) ... end)</b> then runs every logic tick. deltaTime is the seconds since the previous tick, and tick is the tick number.",
+		);
+		article.addBody(
+			"<b>getInput(n)</b> reads Input n, from 1 to 8, and returns nil while it has no value. Inputs can only be wired, not configured.",
+		);
+		article.addBody(
+			"<b>setOutput(n, value)</b> sets Output n to a number, boolean, string, Vector3 or Color3, and it keeps that value until you set it again. Setting nil clears it.",
+		);
+	}
+	article.addPage("What the code can use");
+	{
+		article.addHeader("The sandbox");
+		article.addBody(
+			"math, string, table, bit32, buffer, utf8, coroutine, os, Vector2, Vector3, CFrame, Color3, BrickColor, Enum, Random, Ray, vector, DateTime, JSON.encode, JSON.decode, print, warn, error, assert, pcall, xpcall, type, typeof, tostring, tonumber, pairs, ipairs, next, select, time, rawget, rawset, rawequal, rawlen, setmetatable and getmetatable.",
+		);
+		article.addBody(
+			"There is no game, workspace, Instance or require. You cannot change what the names above mean.",
+		);
+		article.addBody(
+			"<b>task.wait(seconds)</b>, <b>task.waitTicks(count)</b>, <b>task.spawn</b>, <b>task.defer</b> and <b>task.delay</b> run on logic ticks. Each returns a function that cancels the task. It does not return a thread.",
+		);
+	}
+	article.addPage("Limits and errors");
+	{
+		article.addHeader("Limits");
+		article.addBody(
+			"Code is limited to 8 kilobytes. Each logic tick it gets 8192 steps, counted as function calls and loop rounds. Past that it pauses until the next tick and warns once.",
+		);
+		article.addBody("At most 1024 tasks can be running or waiting at once, onTick functions included.");
+		article.addHeader("Errors");
+		article.addBody(
+			"print and warn show a line on your screen. Compile and runtime errors show in red, and the red light on the block blinks. An error inside onTick stops that onTick function.",
+		);
+	}
+});
+
 export const LuaCircuitBlock = {
 	...BlockCreation.defaults,
 	id: "luacircuit",
 	displayName: "Lua Circuit",
 	description: "Allows you to run Lua code to program your buildings. If the code is too large, use a minifier.",
+	page,
 	limit: 0,
 	featured: true,
 

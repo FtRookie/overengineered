@@ -34,11 +34,21 @@ namespace StringUpperCase {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("Upper case");
+		{
+			article.addHeader("Capitals");
+			article.addBody("Lower case letters in <b>Text</b> become capitals. Everything else stays as it is.");
+			article.addBody("This works for letters outside English too, such as Cyrillic and accented letters.");
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "stringuppercase",
 		displayName: "String upper case",
 		description: "Returns the given string but converted to the upper case.",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strucase", BlockCreation.Categories.string),
 		search: { aliases: ["text", "size", "big"] },
 		logic: { definition, ctor: Logic },
@@ -68,11 +78,21 @@ namespace StringLowerCase {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("Lower case");
+		{
+			article.addHeader("Lower case");
+			article.addBody("Capital letters in <b>Text</b> become lower case. Everything else stays as it is.");
+			article.addBody("This works for letters outside English too, such as Cyrillic and accented letters.");
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "stringlowercase",
 		displayName: "String lower case",
 		description: "Returns the given string but converted to the lower case.",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strlcase", BlockCreation.Categories.string),
 		search: { aliases: ["text", "size"] },
 		logic: { definition, ctor: Logic },
@@ -141,11 +161,25 @@ namespace StringLength {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("Length");
+		{
+			article.addHeader("Counting bytes");
+			article.addBody(
+				"<b>Result</b> is how many bytes <b>Text</b> takes, which is its number of characters for plain English text.",
+			);
+			article.addBody(
+				"Letters outside English, such as Cyrillic or accented letters, take two or more bytes each, so they count more than once.",
+			);
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "stringlength",
 		displayName: "String length",
 		description: "Returns the length of the given string.",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strlen", BlockCreation.Categories.string),
 		search: { aliases: ["text", "size"] },
 		logic: { definition, ctor: Logic },
@@ -192,11 +226,29 @@ namespace StringSub {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("Cutting out text");
+		{
+			article.addHeader("Positions count from 0");
+			article.addBody("The first character of <b>Text</b> is at position 0, the second at 1, and so on.");
+			article.addBody(
+				"<b>Result</b> is the text from <b>Start index</b> to <b>End index</b>, both included. For Hello, 1 to 3 gives ell.",
+			);
+			article.addBody(
+				"Fractions are rounded down. An End index past the end of Text stops at the end. If Start index is after End index, Result is empty.",
+			);
+			article.addBody(
+				"Positions count bytes, so letters outside English, such as Cyrillic, take two or more positions each.",
+			);
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "stringsub",
 		displayName: "Substring",
 		description: "Returns a string of the given string at specific start and end indexes.",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strsub", BlockCreation.Categories.string),
 		search: { aliases: ["text", "char", "index"] },
 		logic: { definition, ctor: Logic },
@@ -235,11 +287,26 @@ namespace StringChar {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("One character");
+		{
+			article.addHeader("Positions count from 0");
+			article.addBody(
+				"<b>Result</b> is the character of <b>Text</b> at <b>Index</b>. The first character is at 0, so Index 1 of Hello gives e.",
+			);
+			article.addBody("Fractions are rounded down. An Index past the end of Text gives empty text.");
+			article.addBody(
+				"Positions count bytes, so letters outside English, such as Cyrillic, take two or more positions each.",
+			);
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "stringchar",
 		displayName: "String character",
 		description: "Returns a character of the given string at specified index.",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strchar", BlockCreation.Categories.string),
 		search: { aliases: ["text", "char", "find", "index", "symbol"] },
 		logic: { definition, ctor: Logic },
@@ -278,11 +345,22 @@ namespace StringIncludes {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("Finding text");
+		{
+			article.addHeader("Exact match");
+			article.addBody("<b>Result</b> is true when <b>Searched</b> appears anywhere in <b>Text</b>.");
+			article.addBody("Upper and lower case count as different, so Hello does not include h.");
+			article.addBody("An empty Searched is always found.");
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "stringincludes",
 		displayName: "String includes",
 		description: "Returns true if the given text contains the string you're looking for.",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strincl", BlockCreation.Categories.string),
 		search: {
 			aliases: ["text", "search", "has", "find"],
@@ -337,11 +415,24 @@ namespace StringSearch {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("Where text is");
+		{
+			article.addHeader("Positions count from 0");
+			article.addBody(
+				"<b>Start index</b> is where the first match of <b>Searched</b> begins in <b>Text</b>, and <b>End index</b> is where it ends. The first character of Text is 0.",
+			);
+			article.addBody("For example, searching Hello for ll gives 2 and 3.");
+			article.addBody("If Searched is not in Text, both give -1. Upper and lower case count as different.");
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "stringsearch",
 		displayName: "String search",
 		description: "Returns index of the beginning of the string you're looking for, otherwise returns -1.",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strfind", BlockCreation.Categories.string),
 		search: {
 			aliases: ["text", "has", "find"],
@@ -376,11 +467,23 @@ namespace StringCast {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("Value to text");
+		{
+			article.addHeader("Any value as text");
+			article.addBody("<b>Result</b> is <b>Value</b> written out as text. True and false become true and false.");
+			article.addBody(
+				"Numbers are written with all their decimal places: 1 divided by 3 becomes 0.3333333333333333. Use Round first for a shorter number.",
+			);
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "tostring",
 		displayName: "To String",
 		description: "Returns the given value represented as a text string",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "tostr", BlockCreation.Categories.string),
 		search: {
 			aliases: ["text", "str"],
@@ -418,11 +521,24 @@ namespace StringToNumber {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("Text to number");
+		{
+			article.addHeader("Reading a number");
+			article.addBody("<b>Result</b> is the number written in <b>Value</b>. Spaces around it are fine.");
+			article.addBody("It also reads 1e3 as 1000 and 0x10 as 16.");
+			article.addBody(
+				"If Value is not a number, such as abc or 1,5, Result has no value (AVAILABLELATER). Use a dot for decimals: 1.5.",
+			);
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "stringtonumber",
 		displayName: "String To Number",
 		description: "Converts the given string into a number",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "tonum", BlockCreation.Categories.string),
 		search: {
 			aliases: ["text", "num"],
@@ -472,11 +588,27 @@ namespace StringSplit {
 		}
 	}
 
+	const page = BlockCreation.page((article) => {
+		article.addPage("Splitting text");
+		{
+			article.addHeader("Pieces count from 0");
+			article.addBody(
+				"<b>Text</b> is cut wherever <b>Split</b> appears, and <b>Result</b> is the piece at <b>Index</b>. The first piece is 0.",
+			);
+			article.addBody("For example, a,b,c split by a comma gives a at 0, b at 1 and c at 2.");
+			article.addBody(
+				"Two Split marks in a row leave an empty piece between them. An empty Split cuts after every character.",
+			);
+			article.addBody("An Index past the last piece, or an empty Text, gives empty text.");
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "stringsplit",
 		displayName: "String Split",
 		description: "Splits a string which you can index and get the result, starts at 0",
+		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strsplit", BlockCreation.Categories.string),
 		search: {
 			aliases: ["text", "index"],

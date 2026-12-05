@@ -107,11 +107,41 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Enqueue and Dequeue");
+	{
+		article.addHeader("First in, first out");
+		article.addBody(
+			"When Enqueue turns on, Input is added to the back. While Enqueue stays on, every change to Input adds it again.",
+		);
+		article.addBody(
+			"When Dequeue turns on, the oldest value is taken out and shown on Output. Turn Dequeue off and on again to take the next one.",
+		);
+		article.addBody("Output keeps the last value taken out until the next Dequeue or Clear.");
+	}
+	article.addPage("Limits");
+	{
+		article.addHeader("Size, Clear and burning");
+		article.addBody("Size is the number of values held. It holds at most 255; adding more burns the block.");
+		article.addBody("Dequeuing when it is empty also burns the block.");
+		article.addBody(
+			"When Clear turns on, everything is erased and Output loses its value (AVAILABLELATER). In one logic tick, Dequeue happens first, then Enqueue, then Clear.",
+		);
+	}
+	article.addPage("Starting a ride");
+	{
+		article.addHeader("Every ride starts empty");
+		article.addBody("Every ride starts with the queue empty and Output without a value.");
+		article.addBody("Input needs a wire or a configured value, or Enqueue adds nothing.");
+	}
+});
+
 export const QueueMemoryBlock = {
 	...BlockCreation.defaults,
 	id: "queuememory",
 	displayName: "Queue",
-	description: `Works like Stack, except values come out the bottom. Allows to store up to ${size + 1} values`,
+	description: `Works like Stack, except values come out the bottom. Allows to store up to ${size} values`,
+	page,
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

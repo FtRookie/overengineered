@@ -568,12 +568,45 @@ namespace Mux {
 		}
 	}
 
+	const multiplexerPage = BlockCreation.page((article) => {
+		article.addPage("Choosing an input");
+		{
+			article.addHeader("State/Index picks the input");
+			article.addBody("When State/Index is false or 0, Output gives False Input.");
+			article.addBody("When State/Index is true or 1, Output gives True Input.");
+			article.addBody("Numbers below 0 count as 0, numbers above 1 count as 1, and fractions are rounded down.");
+		}
+		article.addPage("Missing values");
+		{
+			article.addHeader("When something has no value");
+			article.addBody("If the chosen input has no value, Output has none either (AVAILABLELATER).");
+			article.addBody("If State/Index has no value, Output keeps the last value it gave.");
+		}
+	});
+
+	const bigMultiplexerPage = BlockCreation.page((article) => {
+		article.addPage("Choosing an input");
+		{
+			article.addHeader("State/Index counts from 0");
+			article.addBody("0 gives Input 1, 1 gives Input 2, and so on up to 7, which gives Input 8.");
+			article.addBody("False counts as 0 and true as 1. Fractions are rounded down.");
+			article.addBody("Numbers below 0 pick Input 1, and numbers above 7 pick Input 8.");
+		}
+		article.addPage("Missing values");
+		{
+			article.addHeader("When something has no value");
+			article.addBody("If the chosen input has no value, Output has none either (AVAILABLELATER).");
+			article.addBody("If State/Index has no value, Output keeps the last value it gave.");
+		}
+	});
+
 	export const blocks = [
 		{
 			...BlockCreation.defaults,
 			id: "multiplexer",
 			displayName: "Multiplexer",
 			description: "Outputs values depending on 'State' input",
+			page: multiplexerPage,
 			search: {
 				aliases: ["mux", "if", "?"],
 			},
@@ -585,6 +618,7 @@ namespace Mux {
 			id: "bigmultiplexer",
 			displayName: "Multiplexer x8",
 			description: "Outputs values depending on 'State' input",
+			page: bigMultiplexerPage,
 			search: {
 				aliases: ["mux", "if", "?"],
 			},
@@ -810,6 +844,46 @@ namespace Demux {
 		}
 	}
 
+	const demultiplexerPage = BlockCreation.page((article) => {
+		article.addPage("Choosing an output");
+		{
+			article.addHeader("State/Index picks where Input goes");
+			article.addBody("When State/Index is false or 0, False Output gives the value of Input.");
+			article.addBody("When State/Index is true or 1, True Output gives it.");
+			article.addBody("Numbers below 0 count as 0, numbers above 1 count as 1, and fractions are rounded down.");
+		}
+		article.addPage("The other output");
+		{
+			article.addHeader("Default");
+			article.addBody(
+				"The output that is not picked gives Default. If Default has no value, it gives none either (AVAILABLELATER).",
+			);
+			article.addBody("If Input has no value, both outputs give Default.");
+			article.addBody("If State/Index has no value, both outputs keep their last values.");
+		}
+	});
+
+	const bigDemultiplexerPage = BlockCreation.page((article) => {
+		article.addPage("Choosing an output");
+		{
+			article.addHeader("State/Index counts from 0");
+			article.addBody(
+				"State/Index picks which output gives the value of Input. 0 picks Output 1, 1 picks Output 2, and so on up to 7, which picks Output 8.",
+			);
+			article.addBody("False counts as 0 and true as 1. Fractions are rounded down.");
+			article.addBody("Numbers below 0 pick Output 1, and numbers above 7 pick Output 8.");
+		}
+		article.addPage("The other outputs");
+		{
+			article.addHeader("Default");
+			article.addBody(
+				"Every output that is not picked gives Default. If Default has no value, they give none either (AVAILABLELATER).",
+			);
+			article.addBody("If Input has no value, all outputs give Default.");
+			article.addBody("If State/Index has no value, all outputs keep their last values.");
+		}
+	});
+
 	export const blocks = [
 		{
 			...BlockCreation.defaults,
@@ -817,6 +891,7 @@ namespace Demux {
 			displayName: "Demultiplexer",
 			description:
 				"Selects output depending on 'State/Index' input, non-indexed outputs are set to default or AVAILATER if unset",
+			page: demultiplexerPage,
 			search: {
 				aliases: ["mux", "demux", ":"],
 			},
@@ -829,6 +904,7 @@ namespace Demux {
 			displayName: "Demultiplexer x8",
 			description:
 				"Selects output depending on 'State/Index' input, non-indexed outputs are set to default or AVAILATER if unset",
+			page: bigDemultiplexerPage,
 			search: {
 				aliases: ["mux", "demux", ":"],
 			},
@@ -924,11 +1000,41 @@ namespace ShiftRegisterOutput {
 		}
 	}
 
+	const shiftRegisterOutputPage = BlockCreation.page((article) => {
+		article.addPage("Shifting");
+		{
+			article.addHeader("One step every logic tick");
+			article.addBody("While Shift is true, the register takes the value of Input once every logic tick.");
+			article.addBody(
+				"The new value appears on Output 0. Every stored value moves to the next output, toward Output 7.",
+			);
+			article.addBody("Until a value reaches an output, that output has no value (AVAILABLELATER).");
+		}
+		article.addPage("Locking and chaining");
+		{
+			article.addHeader("Lock Outputs");
+			article.addBody(
+				"While Lock Outputs is true, Output 0 to Output 7 keep their values, but shifting goes on inside. When it turns false, they show the stored values.",
+			);
+			article.addHeader("More than 8 outputs");
+			article.addBody("The value pushed out past Output 7 goes to Extender Output.");
+			article.addBody(
+				"Wire Extender Output into the Input of another Shift Register (Output), and give both the same Shift signal.",
+			);
+		}
+		article.addPage("One step per press");
+		{
+			article.addHeader("Holding Shift keeps shifting");
+			article.addBody("To shift once per button press, put a Signal Edge Detector between the button and Shift.");
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "shiftregisteroutput",
 		displayName: "Shift Register (Output)",
 		description: "Shifts input values while 'Shift' input is active. Can be connected serially to extends inputs",
+		page: shiftRegisterOutputPage,
 		search: {
 			aliases: ["extend", "bit"],
 		},
@@ -1012,8 +1118,8 @@ namespace ShiftRegisterInput {
 				ttt ??= data.extenderType;
 
 				if (!lockInputs.get()) {
-					for (let i = 0; i < inputAmount; i++) values[i] = (data[`input${i as 0}`] ?? filler) as t2;
-					values[inputAmount] = (data.extender ?? filler) as t2;
+					values.clear();
+					for (let i = 0; i < inputAmount; i++) values.push((data[`input${i as 0}`] ?? filler) as t2);
 				}
 
 				//shift values here
@@ -1021,6 +1127,7 @@ namespace ShiftRegisterInput {
 				if (!shift.get()) return;
 
 				const v = values.shift();
+				values.push((data.extender ?? filler) as t2);
 
 				if (v === undefined || v === filler) return;
 				this.output.output.set(ttt, v as t2);
@@ -1028,11 +1135,38 @@ namespace ShiftRegisterInput {
 		}
 	}
 
+	const shiftRegisterInputPage = BlockCreation.page((article) => {
+		article.addPage("Sending values out");
+		{
+			article.addHeader("Storing and sending values");
+			article.addBody("Set input 0 to input 7, then turn Lock Inputs on to store their values.");
+			article.addBody(
+				"While Shift is true, every logic tick sends the next stored value to Extender Output: input 0 first, then input 1, up to input 7.",
+			);
+			article.addBody(
+				"Each shift also stores Extender Input at the back, so 8 shifts later it comes out too. Wire another Shift Register (Input)'s Extender Output into Extender Input, give both the same Shift and Lock Inputs, and its values follow this one's.",
+			);
+		}
+		article.addPage("Details");
+		{
+			article.addHeader("Without the lock");
+			article.addBody(
+				"While Lock Inputs is false, the stored values are taken again every logic tick, so each shift sends input 0.",
+			);
+			article.addHeader("Missing values");
+			article.addBody("Before the first shift, Extender Output has no value (AVAILABLELATER).");
+			article.addBody(
+				"An input with no value still takes its step, and Extender Output keeps its previous value for that tick.",
+			);
+		}
+	});
+
 	export const block = {
 		...BlockCreation.defaults,
 		id: "shiftregisterinput",
 		displayName: "Shift Register (Input)",
 		description: "Shifts input values while 'Shift' input is active. Can be connected serially to extends inputs",
+		page: shiftRegisterInputPage,
 		search: {
 			aliases: ["extend", "bit", "input"],
 		},
@@ -1106,12 +1240,45 @@ namespace Latches {
 		}
 	}
 
+	const tFlipFlopPage = BlockCreation.page((article) => {
+		article.addPage("Toggling");
+		{
+			article.addHeader("Flips when Value turns true");
+			article.addBody("Result starts as false. Each time Value changes from false to true, Result flips.");
+			article.addBody(
+				"Holding Value true does nothing more. Turn it false and then true again to flip it again.",
+			);
+			article.addBody("If Value is already true on the first logic tick, Result flips to true right away.");
+		}
+	});
+
+	const srLatchPage = BlockCreation.page((article) => {
+		article.addPage("Set and reset");
+		{
+			article.addHeader("Set and Reset");
+			article.addBody("Turning Set true makes Set (Q) true and Unset (Q') false.");
+			article.addBody("Turning Reset true makes Set (Q) false and Unset (Q') true.");
+			article.addBody("The latch keeps its state after both go back to false.");
+			article.addHeader("Both at once");
+			article.addBody("While Set and Reset are both true, both outputs have no value (AVAILABLELATER).");
+		}
+		article.addPage("Start state");
+		{
+			article.addHeader("The state at the start");
+			article.addBody(
+				"Start state is the value Set (Q) has when you enter ride mode. It is set with the Configuring tool and cannot be wired.",
+			);
+			article.addBody("If Set or Reset is true on the first logic tick, that wins over Start state.");
+		}
+	});
+
 	export const blocks = [
 		{
 			...BlockCreation.defaults,
 			id: "tflipflop",
 			displayName: "T Flip-Flop",
 			description: "Flips state one time when true",
+			page: tFlipFlopPage,
 			modelSource: autoModel("GenericLogicBlockPrefab", "TOGGLE", BlockCreation.Categories.bool),
 			search: { partialAliases: ["toggle", "tflip"] },
 			logic: { definition: TFFdefinition, ctor: TFFLogic },
@@ -1122,6 +1289,7 @@ namespace Latches {
 			displayName: "SR Latch",
 			description: "I mean it exists but memory does too so ?", // Should this be added?
 			//"Sets state to true, or resets to false, if both S and R are true, returns AVAILATER for both outputs",
+			page: srLatchPage,
 			modelSource: autoModel("DoubleGenericLogicBlockPrefab", "SR LATCH", BlockCreation.Categories.bool),
 			search: { partialAliases: ["rs", "norlatch"] },
 			logic: { definition: SRdefinition, ctor: SRLogic },

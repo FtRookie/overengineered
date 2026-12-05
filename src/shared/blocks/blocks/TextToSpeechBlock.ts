@@ -327,12 +327,47 @@ export class TTSBlockLogic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Speaking");
+	{
+		article.addHeader("Text and Play");
+		article.addBody(
+			"While <b>Play</b> is true, the block reads <b>Text</b> out loud from where it is. Setting Play to false stops it.",
+		);
+		article.addBody(
+			"While Play is true, changing any input loads the text and plays it again. Empty text does nothing.",
+		);
+		article.addBody("Text longer than 300 characters burns the block.");
+		article.addBody(
+			"Other players hear it only if both you and they have Public Text-To-Speech turned on in the settings.",
+		);
+	}
+	article.addPage("Voice settings");
+	{
+		article.addHeader("How it sounds");
+		article.addBody("<b>Voice Id</b> picks one of the voices, 0 to 9. Fractions are rounded down.");
+		article.addBody(
+			"<b>Voice Speed</b> and <b>Voice Pitch</b> change the speed and the pitch separately. <b>Playback Speed</b> changes both together.",
+		);
+		article.addBody("<b>Loop</b> makes it start again when it reaches the end.");
+	}
+	article.addPage("Outputs");
+	{
+		article.addHeader("What it reports");
+		article.addBody(
+			"<b>Is Playing</b> and <b>Is Loaded</b> say whether the speech is playing and has loaded. <b>Time Length</b> is how long it is and <b>Time Position</b> how far it has played, in seconds.",
+		);
+		article.addBody("They have no value until Play has been true once.");
+	}
+});
+
 export const TTSBlock = {
 	...BlockCreation.defaults,
 	id: "texttospeech",
 	logicPriority: BlockCreation.priority.Output,
 	displayName: "Text To Speech",
 	description: "It says stuff behind your back.",
+	page,
 	limit: 6, // Unlike speaker it sends packets to the roblox TTS service (and which every player needs to load it)
 	search: {
 		partialAliases: ["tts", "text to speech", "speak", "🗣️", "📢"],

@@ -171,12 +171,34 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("An arc through three points");
+	{
+		article.addHeader("A circle through A, B and C");
+		article.addBody(
+			"The block finds the circle that passes through points <b>A</b>, <b>B</b> and <b>C</b>. <b>Output</b> is the point on that circle you reach by travelling <b>Offset</b> along it from A.",
+		);
+		article.addBody(
+			"Offset is a distance along the circle, in the same units as the points. A positive Offset travels from A toward B, the shorter way round. A negative one goes the other way.",
+		);
+	}
+	article.addPage("Points in a line");
+	{
+		article.addHeader("When there is no circle");
+		article.addBody(
+			"If A, B and C lie on one straight line, Output moves in a straight line from A toward B by Offset. If B is at A, it heads toward C instead.",
+		);
+		article.addBody("If all three points are the same, Output is A.");
+	}
+});
+
 export const SplineLerpBlock = {
 	...BlockCreation.defaults,
 	id: "splinelerpblock",
 	displayName: "Spline Lerp",
 	description:
 		"Creates a path (spline) based on provided coordinates. Allows you to predict simple movement. Wanna know how to use it? Go search on the internet.",
+	page,
 	logic: { definition, ctor: Logic },
 	modelSource: {
 		model: BlockCreation.Model.fAutoCreated("x4GenericLogicBlockPrefab", "SPL-LERP"),

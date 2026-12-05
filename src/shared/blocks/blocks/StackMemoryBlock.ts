@@ -107,11 +107,41 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Push and Pop");
+	{
+		article.addHeader("Last in, first out");
+		article.addBody(
+			"When Push turns on, Input is added to the top. While Push stays on, every change to Input adds it again.",
+		);
+		article.addBody(
+			"When Pop turns on, the top value is taken off and shown on Output. Turn Pop off and on again to take the next one.",
+		);
+		article.addBody("Output keeps the last popped value until the next Pop or Clear.");
+	}
+	article.addPage("Limits");
+	{
+		article.addHeader("Size, Clear and burning");
+		article.addBody("Size is the number of values held. It holds at most 255; pushing more burns the block.");
+		article.addBody("Popping when it is empty also burns the block.");
+		article.addBody(
+			"When Clear turns on, everything is erased and Output loses its value (AVAILABLELATER). In one logic tick, Pop happens first, then Push, then Clear.",
+		);
+	}
+	article.addPage("Starting a ride");
+	{
+		article.addHeader("Every ride starts empty");
+		article.addBody("Every ride starts with the stack empty and Output without a value.");
+		article.addBody("Input needs a wire or a configured value, or Push adds nothing.");
+	}
+});
+
 export const StackMemoryBlock = {
 	...BlockCreation.defaults,
 	id: "stackmemory",
 	displayName: "Stack",
-	description: `Storage for your stacked data. Allows to store up to ${size + 1} values`,
+	description: `Storage for your stacked data. Allows to store up to ${size} values`,
+	page,
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

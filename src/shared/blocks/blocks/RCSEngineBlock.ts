@@ -268,12 +268,37 @@ class Logic extends InstanceBlockLogic<typeof definition, RCSEngineModel> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Five nozzles");
+	{
+		article.addHeader("Direction");
+		article.addBody(
+			"The engine has five nozzles. <b>Direction</b> is a vector, and each axis drives its own nozzles, from -100 to 100 percent.",
+		);
+		article.addBody(
+			"Positive X fires one nozzle and negative X another, and the same goes for Z. Y only fires one nozzle, for positive values; negative Y does nothing.",
+		);
+		article.addHeader("Force");
+		article.addBody(
+			"<b>Max Power</b> gives the force of one nozzle at 100. Scaling the engine up raises it, and so does a material with a density of 3 or more.",
+		);
+	}
+	article.addPage("Trail");
+	{
+		article.addHeader("Trail length and color");
+		article.addBody(
+			"<b>Trail length</b> and <b>Trail color</b> only change how the exhaust looks. They do not change the force.",
+		);
+	}
+});
+
 export const RCSEngineBlock = {
 	...BlockCreation.defaults,
 	id: "rcsengine",
 	limitFamily: "engine",
 	displayName: "RCS Engine",
 	description: "Small rockets used to reorient a spacecraft, input vector correlates to each axis",
+	page,
 	limit: 50,
 	mirror: {
 		behaviour: "offset180",

@@ -142,11 +142,33 @@ class Logic16 extends BlockLogic<typeof definition16> {
 	}
 }
 
+const romPage = BlockCreation.page((article) => {
+	article.addPage("Reading bytes");
+	{
+		article.addHeader("Four bytes at a time");
+		article.addBody("Fill in Byte Array with the Configuring tool. It holds up to 4096 bytes and cannot be wired.");
+		article.addBody(
+			"When Read turns on, Output 1 shows the byte at Address, and Outputs 2 to 4 the three bytes after it. While Read stays on, the outputs follow Address.",
+		);
+		article.addBody("When Read is off, the outputs keep the last bytes read.");
+	}
+	article.addPage("Addresses");
+	{
+		article.addHeader("0 to 4095");
+		article.addBody("Address 0 is the first byte. Fractional addresses are rounded down.");
+		article.addBody(
+			"Any address below 0 or above 4095 burns the block. Past the end of your data, the outputs read 0.",
+		);
+		article.addBody("Size shows how many bytes Byte Array holds.");
+	}
+});
+
 export const ReadonlyMemoryBlock = {
 	...BlockCreation.defaults,
 	id: "readonlymemory",
 	displayName: "ROM",
 	description: "A programmable memory. Allows you to read values you've written in",
+	page: romPage,
 	search: { partialAliases: ["readonly memory"] },
 	limit: 1,
 	limitFamily: "rom",
@@ -154,11 +176,35 @@ export const ReadonlyMemoryBlock = {
 	logic: { definition: definition8, ctor: Logic8 },
 } as const satisfies BlockBuilder;
 
+const rom16Page = BlockCreation.page((article) => {
+	article.addPage("Reading numbers");
+	{
+		article.addHeader("Four numbers at a time");
+		article.addBody(
+			"Fill in Word Array with the Configuring tool. It holds up to 2048 numbers from 0 to 65535 and cannot be wired.",
+		);
+		article.addBody(
+			"When Read turns on, Output 1 shows the number at Address, and Outputs 2 to 4 the three after it. While Read stays on, the outputs follow Address.",
+		);
+		article.addBody("When Read is off, the outputs keep the last numbers read.");
+	}
+	article.addPage("Addresses");
+	{
+		article.addHeader("0 to 2047");
+		article.addBody("Address 0 is the first number. Fractional addresses are rounded down.");
+		article.addBody(
+			"Any address below 0 or above 2047 burns the block. Past the end of your data, the outputs read 0.",
+		);
+		article.addBody("Size shows how many numbers Word Array holds. ROM and ROM 16 share one limit per build.");
+	}
+});
+
 export const ReadonlyMemoryBlock16 = {
 	...BlockCreation.defaults,
 	id: "readonlymemory16",
 	displayName: "ROM 16",
 	description: "Regular ROM but cooler, allows to store up to 2048 16 bit values",
+	page: rom16Page,
 	search: { partialAliases: ["readonly memory"] },
 	limit: 1,
 	limitFamily: "rom",

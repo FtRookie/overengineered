@@ -53,11 +53,38 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Logic speed");
+	{
+		article.addHeader("Faster or slower logic");
+		article.addBody(
+			"A logic tick normally happens once every frame. This block changes that for your whole build.",
+		);
+		article.addBody(
+			"Speedup runs Multiplier logic ticks every frame. Slowdown runs one logic tick every Multiplier frames.",
+		);
+		article.addBody("Multiplier is a whole number from 1 to 1000000, and 1 is normal speed.");
+	}
+	article.addPage("What it changes");
+	{
+		article.addHeader("Ticks and seconds");
+		article.addBody(
+			"Anything counted in logic ticks runs faster with Speedup and slower with Slowdown, such as a Delay Block or Impulse Generator set to ticks.",
+		);
+		article.addBody("When those blocks are set to seconds, their timing keeps its real length.");
+		article.addHeader("Settings");
+		article.addBody(
+			"Type is set with the Configuring tool. Multiplier can be wired to change the speed in ride mode. Only one can be placed.",
+		);
+	}
+});
+
 export const LogicOverclockBlock = {
 	...BlockCreation.defaults,
 	id: "logicoverclock",
 	displayName: "Logic overclock",
 	description: "Speeds up or slows down the logic processing",
+	page,
 	limit: 1,
 
 	logic: { definition, ctor: Logic },

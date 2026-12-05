@@ -146,11 +146,46 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Enqueue and Dequeue");
+	{
+		article.addHeader("Values come out sorted");
+		article.addBody(
+			"When Enqueue turns on, Input is put in its sorted place. While Enqueue stays on, every change to Input adds it again.",
+		);
+		article.addBody(
+			"When Dequeue turns on, the first value in order is taken out and shown on Output. Turn Dequeue off and on again to take the next one.",
+		);
+		article.addBody("Equal values come out in the order they went in.");
+	}
+	article.addPage("Order");
+	{
+		article.addHeader("Ascending or Descending");
+		article.addBody(
+			"Ascending gives the smallest value first, Descending the largest. Order is set with the Configuring tool, not wired.",
+		);
+		article.addBody("Input takes numbers, bytes, text and vectors. Vectors are sorted by length.");
+		article.addBody("Text is sorted by character code, so every uppercase letter comes before any lowercase one.");
+	}
+	article.addPage("Limits");
+	{
+		article.addHeader("Size, Clear and burning");
+		article.addBody(
+			"Size is the number of values held. It holds at most 255; adding more burns the block, and so does dequeuing when it is empty.",
+		);
+		article.addBody(
+			"When Clear turns on, everything is erased and Output loses its value (AVAILABLELATER). In one logic tick, Dequeue happens first, then Enqueue, then Clear.",
+		);
+		article.addBody("Every ride starts with the queue empty.");
+	}
+});
+
 export const SortedQueueBlock = {
 	...BlockCreation.defaults,
 	id: "sortedqueue",
 	displayName: "Sorted Queue",
 	description: `Like Queue, but values come out sorted: numbers, text A to Z, and vectors by length. Holds ${capacity} values`,
+	page,
 
 	logic: { definition, ctor: Logic },
 	search: {

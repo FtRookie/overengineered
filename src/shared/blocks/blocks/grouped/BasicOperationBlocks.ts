@@ -330,6 +330,148 @@ const constants = {
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
 
+const roundPage = BlockCreation.page((article) => {
+	article.addPage("Rounding");
+	{
+		article.addHeader("Precision");
+		article.addBody("<b>Result</b> is <b>Value</b> rounded to the nearest multiple of <b>Precision</b>.");
+		article.addBody(
+			"Precision 1 gives whole numbers, 0.1 gives one decimal place, and 5 gives the nearest multiple of 5. Precision 0 leaves Value as it is.",
+		);
+		article.addBody("Halves round away from zero: 2.5 gives 3 and -2.5 gives -3.");
+		article.addBody("A vector is rounded on each axis.");
+	}
+});
+
+const sqrtPage = BlockCreation.page((article) => {
+	article.addPage("Square root");
+	{
+		article.addHeader("Negative numbers");
+		article.addBody("A negative <b>Value</b> has no square root. <b>Result</b> then gives AVAILABLELATER.");
+		article.addBody(
+			"A vector is worked out on each axis. If any axis is below 0, all of Result is AVAILABLELATER.",
+		);
+	}
+});
+
+const lerpPage = BlockCreation.page((article) => {
+	article.addPage("Blending two values");
+	{
+		article.addHeader("Alpha");
+		article.addBody(
+			"<b>Alpha</b> 0 gives <b>Value 1</b>, Alpha 1 gives <b>Value 2</b>, and 0.5 gives the point halfway between them.",
+		);
+		article.addBody(
+			"Numbers and vectors keep going past the ends: Alpha 2 is as far past Value 2 as Value 2 is from Value 1. For colours, keep Alpha from 0 to 1.",
+		);
+		article.addBody("Vectors are blended on each axis.");
+	}
+});
+
+const mulPage = BlockCreation.page((article) => {
+	article.addPage("Multiplying vectors");
+	{
+		article.addHeader("Axis by axis");
+		article.addBody(
+			"Two vectors are multiplied on each axis: X times X, Y times Y and Z times Z. (1, 2, 3) times (2, 2, 0) gives (2, 4, 0).",
+		);
+	}
+});
+
+const divPage = BlockCreation.page((article) => {
+	article.addPage("Dividing");
+	{
+		article.addHeader("Never divide by zero");
+		article.addBody("A <b>Divider</b> of 0 burns the block.");
+		article.addBody(
+			"Two vectors are divided on each axis: X by X, Y by Y and Z by Z. If any axis of the Divider is 0, the block burns.",
+		);
+	}
+});
+
+const modPage = BlockCreation.page((article) => {
+	article.addPage("Remainder");
+	{
+		article.addHeader("The remainder");
+		article.addBody(
+			"<b>Result</b> is what is left after taking as many whole <b>Modulo</b> as fit out of <b>Value</b>. 7 mod 3 gives 1, and 5.5 mod 2 gives 1.5.",
+		);
+		article.addBody(
+			"The result always has the same sign as Modulo. -7 mod 3 gives 2, and 7 mod -3 gives -2. So it can wrap a value around: -1 mod 360 gives 359.",
+		);
+		article.addBody("A Modulo of 0 burns the block.");
+		article.addBody("Two vectors work on each axis. If any axis of Modulo is 0, the block burns.");
+	}
+});
+
+const nsqrtPage = BlockCreation.page((article) => {
+	article.addPage("Roots");
+	{
+		article.addHeader("Degree");
+		article.addBody("<b>Degree</b> 2 is a square root and 3 is a cube root.");
+		article.addBody(
+			"When there is no real answer, <b>Result</b> gives AVAILABLELATER. This includes any negative <b>Value</b> with a Degree like 2 or 3.",
+		);
+	}
+});
+
+const powPage = BlockCreation.page((article) => {
+	article.addPage("Powers");
+	{
+		article.addHeader("When there is no answer");
+		article.addBody("<b>Result</b> is <b>Value</b> raised to <b>Power</b>.");
+		article.addBody(
+			"When the answer is not a normal number, Result gives AVAILABLELATER. That happens with 0 to a negative Power, a negative Value to a fractional Power, or an answer too large to store.",
+		);
+	}
+});
+
+const clampPage = BlockCreation.page((article) => {
+	article.addPage("Clamping");
+	{
+		article.addHeader("Keeping a value in range");
+		article.addBody("<b>Result</b> is <b>Value</b>, but never below <b>Min</b> and never above <b>Max</b>.");
+		article.addBody("Min must not be above Max, or the block burns.");
+		article.addBody(
+			"With vectors, each axis is clamped between the same axis of Min and Max. The block burns if any axis of Min is above that axis of Max.",
+		);
+	}
+});
+
+const equalityPage = BlockCreation.page((article) => {
+	article.addPage("Comparing values");
+	{
+		article.addHeader("Exact comparison");
+		article.addBody(
+			"<b>Equals</b> gives true when <b>Value 1</b> and <b>Value 2</b> are exactly the same. <b>Not Equals</b> gives the opposite.",
+		);
+		article.addBody("Vectors and colours are equal only when every part matches.");
+		article.addBody(
+			"Numbers that come out of maths can differ by a tiny fraction: 0.1 + 0.2 is not exactly 0.3. Round them first, or compare with Less Than and Greater Than.",
+		);
+	}
+}, "Equals and Not Equals");
+
+const logPage = BlockCreation.page((article) => {
+	article.addPage("Logarithm");
+	{
+		article.addHeader("Which numbers work");
+		article.addBody("<b>Value</b> must be above 0. Otherwise <b>Result</b> gives AVAILABLELATER.");
+		article.addBody("A <b>Base</b> of 1, or a Base below 0, also gives AVAILABLELATER.");
+	}
+});
+
+const logFixedBasePage = BlockCreation.page((article) => {
+	article.addPage("Logarithm");
+	{
+		article.addHeader("Which numbers work");
+		article.addBody("<b>Value</b> must be above 0. Otherwise <b>Result</b> gives AVAILABLELATER.");
+		article.addBody(
+			"A vector is worked out on each axis. If any axis is 0 or below, the whole Result is AVAILABLELATER.",
+		);
+	}
+}, "Logarithm (10 base and Natural)");
+
 const maths = {
 	negate: {
 		displayName: "Negate",
@@ -378,6 +520,7 @@ const maths = {
 	round: {
 		displayName: "Round",
 		description: "Returns rounded value with a given precision",
+		page: roundPage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "ROUND", categories.math),
 		logic: logic(
 			{
@@ -459,6 +602,7 @@ const maths = {
 	sqrt: {
 		displayName: "Square Root",
 		description: "Square the root out of input value",
+		page: sqrtPage,
 		search: { aliases: ["sqrt"] },
 		modelSource: autoModel("GenericLogicBlockPrefab", "SQRT", categories.math),
 		logic: logic(defs.numOrVec1_numOrVec, ({ value, valueType }) => {
@@ -472,6 +616,7 @@ const maths = {
 	lerp: {
 		displayName: "Lerp",
 		description: "Applies a linear gradient between two values using alpha",
+		page: lerpPage,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "LERP", categories.math),
 		logic: logic(
 			{
@@ -627,6 +772,7 @@ const maths = {
 	mul: {
 		displayName: "Multiplication",
 		description: "Returns the result of multiplication of two given values",
+		page: mulPage,
 		search: { aliases: ["*"] },
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "MUL", categories.math),
 		logic: logic(
@@ -673,6 +819,7 @@ const maths = {
 	div: {
 		displayName: "Division",
 		description: "Returns the result of division of two given values",
+		page: divPage,
 		search: { aliases: ["/"], partialAliases: ["frac"] },
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "DIV", categories.math),
 		logic: logic(
@@ -728,6 +875,7 @@ const maths = {
 	mod: {
 		displayName: "Mod",
 		description: "Returns the remainder of a division",
+		page: modPage,
 		search: { aliases: ["%"] },
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "MOD", categories.math),
 		logic: logic(
@@ -783,6 +931,7 @@ const maths = {
 	nsqrt: {
 		displayName: "Custom Degree Root",
 		description: "Same as the square root but you're allowed to change the degree of it",
+		page: nsqrtPage,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "NSQRT", categories.math),
 		logic: logic(
 			{
@@ -809,6 +958,7 @@ const maths = {
 	pow: {
 		displayName: "Power",
 		description: "Buffs input values",
+		page: powPage,
 		search: { aliases: ["^"] },
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "POW", categories.math),
 		logic: logic(
@@ -836,6 +986,7 @@ const maths = {
 	clamp: {
 		displayName: "Clamp",
 		description: "Limits the output between min and max.",
+		page: clampPage,
 		search: { aliases: ["><"] },
 		modelSource: autoModel("TripleGenericLogicBlockPrefab", "CLAMP", categories.math),
 		logic: logic(
@@ -1012,6 +1163,7 @@ const maths = {
 	equals: {
 		displayName: "Equals",
 		description: "Returns true if inputs are the same",
+		page: equalityPage,
 		search: { aliases: ["="] },
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "=", categories.math),
 		logic: logic(defs.equality, ({ value1, value2 }) => ({
@@ -1021,6 +1173,7 @@ const maths = {
 	notequals: {
 		displayName: "Not Equals",
 		description: "Returns true if inputs are not the same",
+		page: equalityPage,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "≠", categories.math),
 		search: { aliases: ["!=", "!==", "~="] },
 		logic: logic(defs.equality, ({ value1, value2 }) => ({
@@ -1104,6 +1257,7 @@ const maths = {
 	log: {
 		displayName: "Logarithm",
 		description: "Calculates a logarithm of the input value with selected base",
+		page: logPage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "LOG", categories.math),
 		logic: logic(
 			{
@@ -1129,6 +1283,7 @@ const maths = {
 	log10: {
 		displayName: "Logarithm (10 base)",
 		description: "Calculates a base 10 logarithm of the input value",
+		page: logFixedBasePage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "LOG(10)", categories.math),
 		logic: logic(defs.numOrVec1_numOrVec, ({ value, valueType }) => {
 			const result = valueType === "number" ? math.log10(value as number) : (value as Vector3).apply(math.log10);
@@ -1140,6 +1295,7 @@ const maths = {
 	loge: {
 		displayName: "Logarithm (Natural)",
 		description: "Returns a natural Logarithm of inputed value. Unlike it's evil artificial counterparts..",
+		page: logFixedBasePage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "LOG(E)", categories.math),
 		logic: logic(defs.numOrVec1_numOrVec, ({ value, valueType }) => {
 			const result =
@@ -1150,6 +1306,68 @@ const maths = {
 		}),
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
+
+const inverseSinCosPage = BlockCreation.page((article) => {
+	article.addPage("Inverse sine and cosine");
+	{
+		article.addHeader("Value from -1 to 1");
+		article.addBody("<b>Value</b> must be from -1 to 1. Outside that, <b>Result</b> gives AVAILABLELATER.");
+		article.addBody("Result is an angle in radians. Use To degrees to turn it into degrees.");
+		article.addBody(
+			"A vector is worked out on each axis. If any axis is outside -1 to 1, the whole Result is AVAILABLELATER.",
+		);
+	}
+}, "Arcsine and Arccosine");
+
+const atan2Page = BlockCreation.page((article) => {
+	article.addPage("Slope to Angle");
+	{
+		article.addHeader("The angle of a point");
+		article.addBody(
+			"<b>Result</b> is the angle of the point (<b>X</b>, <b>Y</b>), measured from the positive X direction, in radians.",
+		);
+		article.addBody(
+			"Unlike Arctangent, it tells all four directions apart. The result is from -π to π: (1, 0) gives 0, (0, 1) gives π/2, and (-1, 0) gives π.",
+		);
+		article.addBody("Note the input order: Y is the first input and X the second.");
+	}
+});
+
+const inverseLawOfCosinesPage = BlockCreation.page((article) => {
+	article.addPage("Angle of a triangle");
+	{
+		article.addHeader("Three sides give an angle");
+		article.addBody("<b>a</b>, <b>b</b> and <b>c</b> are the lengths of the three sides of a triangle.");
+		article.addBody("<b>C</b> is the angle opposite side c, between sides a and b, in radians.");
+		article.addBody(
+			"If the sides cannot make a triangle, for example when c is longer than a and b together, C gives AVAILABLELATER. So does a or b being 0.",
+		);
+	}
+});
+
+const signedAnglePage = BlockCreation.page((article) => {
+	article.addPage("Signed angle");
+	{
+		article.addHeader("From -180 to 180");
+		article.addBody(
+			"<b>Value</b> is an angle in degrees. <b>Result</b> is the same direction as an angle from -180 to 180.",
+		);
+		article.addBody("For example, 270 gives -90, 190 gives -170, and -190 gives 170.");
+		article.addBody("A vector is worked out on each axis.");
+	}
+});
+
+const unsignedAnglePage = BlockCreation.page((article) => {
+	article.addPage("Unsigned angle");
+	{
+		article.addHeader("From 0 to 360");
+		article.addBody(
+			"<b>Value</b> is an angle in degrees. <b>Result</b> is the same direction as an angle from 0 up to, but not including, 360.",
+		);
+		article.addBody("For example, -90 gives 270, -10 gives 350, and 370 gives 10.");
+		article.addBody("A vector is worked out on each axis.");
+	}
+});
 
 const trigonometry = {
 	sin: {
@@ -1188,6 +1406,7 @@ const trigonometry = {
 	asin: {
 		displayName: "Arcsine",
 		description: "The inverse of Sine",
+		page: inverseSinCosPage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "ASIN", categories.trigonometry),
 		logic: logic(defs.numOrVec1_numOrVec, ({ value, valueType }) => {
 			const result = valueType === "number" ? math.asin(value as number) : (value as Vector3).apply(math.asin);
@@ -1199,6 +1418,7 @@ const trigonometry = {
 	acos: {
 		displayName: "Arccosine",
 		description: "The inverse of Cosine",
+		page: inverseSinCosPage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "ACOS", categories.trigonometry),
 		logic: logic(defs.numOrVec1_numOrVec, ({ value, valueType }) => {
 			const result = valueType === "number" ? math.acos(value as number) : (value as Vector3).apply(math.acos);
@@ -1245,6 +1465,7 @@ const trigonometry = {
 	atan2: {
 		displayName: "Arctangent 2",
 		description: "No way they made a sequel",
+		page: atan2Page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "ATAN2", categories.trigonometry),
 		search: {
 			partialAliases: ["atan2"],
@@ -1270,7 +1491,8 @@ const trigonometry = {
 	},
 	ilcos: {
 		displayName: "Inverse Law of Cosines",
-		description: "Calculates angle C given triangle abc, AVAILATER if the triangle is invalid",
+		description: "Calculates angle C given triangle abc, AVAILABLELATER if the triangle is invalid",
+		page: inverseLawOfCosinesPage,
 		search: {
 			aliases: ["ik", "arm", "leg", "ilcos"],
 		},
@@ -1302,6 +1524,7 @@ const trigonometry = {
 	signedangle: {
 		displayName: "To signed",
 		description: "Converts 0-360° to ±180°",
+		page: signedAnglePage,
 		search: { aliases: ["180", "360", "azimuth"] },
 		modelSource: autoModel("GenericLogicBlockPrefab", "±180°", categories.trigonometry),
 		logic: logic(defs.numOrVec1_numOrVec, ({ value, valueType }) => {
@@ -1323,6 +1546,7 @@ const trigonometry = {
 	unsignedangle: {
 		displayName: "To unsigned",
 		description: "Converts ±180° to 0-360°",
+		page: unsignedAnglePage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "360°", categories.trigonometry),
 		search: { aliases: ["180", "360", "heading", "reflex"] },
 		logic: logic(defs.numOrVec1_numOrVec, ({ value, valueType }) => {
@@ -1342,6 +1566,56 @@ const trigonometry = {
 		}),
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
+
+const objectWorldTransformerPage = BlockCreation.page((article) => {
+	article.addPage("World and object space");
+	{
+		article.addHeader("An origin to measure from");
+		article.addImage(108157563060629, undefined, { aspect: 1024 / 612 });
+		article.addBody(
+			"<b>Origin position</b> and <b>Origin rotation</b> place an origin in the world. The rotation is in radians around X, Y and Z.",
+		);
+		article.addBody(
+			"With <b>To object?</b> true, <b>Position</b> is a world position, and <b>Result</b> is the same point measured from the origin, along the origin's own axes.",
+		);
+		article.addBody(
+			"With To object? false, Position is measured from the origin, and Result is the world position it lands on.",
+		);
+	}
+});
+
+const orientationToDirectionPage = BlockCreation.page((article) => {
+	article.addPage("Orientation to direction");
+	{
+		article.addHeader("Which way it faces");
+		article.addBody("<b>Orientation</b> is a rotation in radians around X, Y and Z.");
+		article.addBody(
+			"<b>Direction</b> is the way something turned by that rotation faces, one unit long. An orientation of (0, 0, 0) faces (0, 0, -1).",
+		);
+		article.addBody("Direction To Orientation does the reverse.");
+	}
+});
+
+const directionToOrientationPage = BlockCreation.page((article) => {
+	article.addPage("Direction to orientation");
+	{
+		article.addHeader("A rotation that faces a direction");
+		article.addBody("<b>Direction</b> can be any length; only the way it points matters.");
+		article.addBody(
+			"<b>Orientation</b> is the rotation in radians around X, Y and Z that faces that way, with world up kept as up.",
+		);
+		article.addBody("Orientation To Direction does the reverse.");
+	}
+});
+
+const normalizePage = BlockCreation.page((article) => {
+	article.addPage("Unit vector");
+	{
+		article.addHeader("A length of 1");
+		article.addBody("<b>Normalized</b> points the same way as <b>Value</b> but is always 1 long.");
+		article.addBody("A zero vector has no direction, so every axis of Normalized comes out as NaN (not a number).");
+	}
+});
 
 const vec3 = {
 	vec3combiner: {
@@ -1425,6 +1699,7 @@ const vec3 = {
 	vec3normalize: {
 		displayName: "Vector3 Normalize",
 		description: "Creates a unit vector with the direction of the given vector",
+		page: normalizePage,
 		modelSource: autoModel("TripleGenericLogicBlockPrefab", "VEC3 NORM", categories.converterVector),
 		search: {
 			aliases: ["unit"],
@@ -1450,6 +1725,7 @@ const vec3 = {
 	vec3objectworldtransformer: {
 		displayName: "Vector3 Object/World Transformer",
 		description: "Converts a vector into the world/object coordinate space of the other vector",
+		page: objectWorldTransformerPage,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "VEC3 OBJ/WLD", categories.converterVector),
 		logic: logic(
 			{
@@ -1543,6 +1819,7 @@ const vec3 = {
 	vec3rottodirection: {
 		displayName: "Orientation To Direction",
 		description: "Calculates the direction vector from an orientation",
+		page: orientationToDirectionPage,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "ROT->DIR", categories.converterVector),
 		search: {
 			partialAliases: ["rotation"],
@@ -1571,6 +1848,7 @@ const vec3 = {
 	vec3directiontorot: {
 		displayName: "Direction To Orientation",
 		description: "Calculates the orientation vector from a direction",
+		page: directionToOrientationPage,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "DIR->ROT", categories.converterVector),
 		search: {
 			partialAliases: ["rotation"],
@@ -1689,10 +1967,61 @@ const vec3 = {
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
 
+const colorCombinerPage = BlockCreation.page((article) => {
+	article.addPage("Mixing a colour");
+	{
+		article.addHeader("Red, green and blue");
+		article.addBody("<b>R</b>, <b>G</b> and <b>B</b> are the red, green and blue amounts, each from 0 to 255.");
+		article.addBody("Numbers below 0 count as 0, and numbers above 255 count as 255.");
+		article.addBody("Color Splitter does the reverse.");
+	}
+});
+
+const colorFromVectorPage = BlockCreation.page((article) => {
+	article.addPage("Vector to colour");
+	{
+		article.addHeader("X, Y and Z are red, green and blue");
+		article.addBody("X is red, Y is green and Z is blue, each from 0 to 255.");
+		article.addBody("Numbers below 0 count as 0, and numbers above 255 count as 255.");
+		article.addBody("Color To Vector3 does the reverse.");
+	}
+});
+
+const colorFromHexPage = BlockCreation.page((article) => {
+	article.addPage("Colour from text");
+	{
+		article.addHeader("Writing a HEX code");
+		article.addBody(
+			"<b>HEX</b> is a web colour code: six characters like FFAA00, or the three-character short form FA0, which means the same.",
+		);
+		article.addBody("A # in front is allowed, and upper or lower case both work.");
+	}
+});
+
+const colorToHexPage = BlockCreation.page((article) => {
+	article.addPage("Colour to text");
+	{
+		article.addHeader("The HEX code");
+		article.addBody("<b>Result</b> is the colour as six characters, like FFAA00, with no # in front.");
+		article.addBody("Color From HEX String turns it back into the same colour.");
+	}
+});
+
+const colorFromHsvPage = BlockCreation.page((article) => {
+	article.addPage("Hue, saturation, value");
+	{
+		article.addHeader("Each part from 0 to 1");
+		article.addBody("X is the hue, Y the saturation and Z the value (brightness), each from 0 to 1.");
+		article.addBody("Numbers below 0 count as 0, and numbers above 1 count as 1.");
+		article.addBody("Color To HSV Vector does the reverse, giving each part from 0 to 1.");
+	}
+});
+
 const color = {
 	colorcombiner: {
 		displayName: "Color Combiner",
 		description: "Returns a color combined from three numbers (0-255)",
+		page: colorCombinerPage,
 		modelSource: autoModel("TripleGenericLogicBlockPrefab", "CLR COMB", categories.converterColor),
 		logic: logic(
 			{
@@ -1724,6 +2053,7 @@ const color = {
 	colorfromvec: {
 		displayName: "Color From Vector3",
 		description: "Converts a vector (0-255) to color",
+		page: colorFromVectorPage,
 		modelSource: autoModel("TripleGenericLogicBlockPrefab", "VEC3->CLR", categories.converterColor),
 		search: { partialAliases: ["vector3 to color"] },
 		logic: logic(
@@ -1811,6 +2141,7 @@ const color = {
 	colorfromhex: {
 		displayName: "Color From HEX String",
 		description: "Converts a HEX string (#FA1298) to color",
+		page: colorFromHexPage,
 		modelSource: autoModel("TripleGenericLogicBlockPrefab", "HEX->CLR", categories.converterColor),
 		logic: logic(
 			{
@@ -1831,7 +2162,8 @@ const color = {
 	},
 	colortohex: {
 		displayName: "Color To HEX String",
-		description: "Converts a color to a HEX string (#FA1298)",
+		description: "Converts a color to a HEX string (FA1298)",
+		page: colorToHexPage,
 		modelSource: autoModel("TripleGenericLogicBlockPrefab", "CLR->HEX", categories.converterColor),
 		logic: logic(
 			{
@@ -1854,6 +2186,7 @@ const color = {
 	colorfromhsvvec: {
 		displayName: "Color From HSV Vector",
 		description: "Converts an HSV vector (0-1) to color",
+		page: colorFromHsvPage,
 		modelSource: autoModel("TripleGenericLogicBlockPrefab", "HSV->CLR", categories.converterColor),
 		logic: logic(
 			{
@@ -1905,6 +2238,15 @@ const color = {
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
 
+const boolToNumberPage = BlockCreation.page((article) => {
+	article.addPage("Bool to number");
+	{
+		article.addHeader("Choosing the true number");
+		article.addBody("When <b>Value</b> is false, <b>Result</b> is 0.");
+		article.addBody("When Value is true, Result is <b>True Value</b>, which is 1 unless you change it.");
+	}
+});
+
 const bool = {
 	numbertobool: {
 		displayName: "Number to Bool",
@@ -1930,6 +2272,7 @@ const bool = {
 	booltonumber: {
 		displayName: "Bool to Number",
 		description: "Converts true into 1 and false into 0",
+		page: boolToNumberPage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "BOOL -> NUM", categories.converter),
 		logic: logic(
 			{
@@ -1954,10 +2297,77 @@ const bool = {
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
 
+const byteMakerPage = BlockCreation.page((article) => {
+	article.addPage("Building a byte");
+	{
+		article.addHeader("Adding up bits");
+		article.addBody(
+			"Each input is one bit, worth the number in its name: 1, 2, 4, 8, 16, 32, 64 or 128. <b>Result</b> is the sum of the inputs that are true, from 0 to 255.",
+		);
+		article.addBody("For example, inputs 1 and 4 true give 5.");
+		article.addBody("Byte Splitter does the reverse.");
+	}
+});
+
+const byteSplitterPage = BlockCreation.page((article) => {
+	article.addPage("Splitting a byte");
+	{
+		article.addHeader("One output per bit");
+		article.addBody(
+			"Each output is named for the bit it shows: 1, 2, 4, 8, 16, 32, 64 and 128. It is true when that bit is part of <b>Byte</b>.",
+		);
+		article.addBody("For example, 5 turns on 1 and 4, and 255 turns on all eight.");
+		article.addBody("Byte Maker does the reverse.");
+	}
+});
+
+const numberToBytePage = BlockCreation.page((article) => {
+	article.addPage("Number to byte");
+	{
+		article.addHeader("Wrapping around");
+		article.addBody(
+			"A byte holds 0 to 255. Whole numbers outside that wrap around instead of stopping at the edge.",
+		);
+		article.addBody("256 gives 0, 300 gives 44, and -1 gives 255.");
+	}
+});
+
+const byteNegatePage = BlockCreation.page((article) => {
+	article.addPage("Negating a byte");
+	{
+		article.addHeader("256 minus the value");
+		article.addBody("<b>Result</b> is 256 minus <b>Value</b>, so 1 gives 255 and 255 gives 1. 0 stays 0.");
+	}
+});
+
+const byteRotateRightPage = BlockCreation.page((article) => {
+	article.addPage("Rotating right");
+	{
+		article.addHeader("Bits wrap around");
+		article.addBody(
+			"Every bit moves <b>Shift</b> places to the right. Bits that fall off the right end come back in on the left.",
+		);
+		article.addBody("For example, 1 rotated right by 1 gives 128. A Shift of 8 gives Value back unchanged.");
+	}
+});
+
+const byteRotateLeftPage = BlockCreation.page((article) => {
+	article.addPage("Rotating left");
+	{
+		article.addHeader("Bits wrap around");
+		article.addBody(
+			"Every bit moves <b>Shift</b> places to the left. Bits that fall off the left end come back in on the right.",
+		);
+		article.addBody("For example, 128 rotated left by 1 gives 1. A Shift of 8 gives Value back unchanged.");
+	}
+});
+
 const byte = {
 	numbertobyte: {
 		displayName: "Number to Byte",
-		description: "Converts number value to the byte value! It's like clamping number between 0 and 255.",
+		description:
+			"Converts number value to the byte value. Numbers outside 0 to 255 wrap around, so 256 becomes 0 and -1 becomes 255",
+		page: numberToBytePage,
 		modelSource: autoModel("ByteLogicBlockPrefab", "NUM TO BYTE", categories.converterByte),
 		logic: logic(
 			{
@@ -2000,6 +2410,7 @@ const byte = {
 	bytemaker: {
 		displayName: "Byte Maker",
 		description: "Makes bytes from bits and pieces",
+		page: byteMakerPage,
 		logic: logic(
 			{
 				inputOrder: ["1", "2", "4", "8", "16", "32", "64", "128"],
@@ -2040,6 +2451,7 @@ const byte = {
 	bytesplitter: {
 		displayName: "Byte Splitter",
 		description: "Another one bytes to bits",
+		page: byteSplitterPage,
 		logic: logic(
 			{
 				outputOrder: ["1", "2", "4", "8", "16", "32", "64", "128"],
@@ -2107,6 +2519,7 @@ const byte = {
 	byteneg: {
 		displayName: "Byte NEGATE",
 		description: "Negates the input byte.",
+		page: byteNegatePage,
 		modelSource: autoModel("ByteLogicBlockPrefab", "BNEG", categories.byte),
 		logic: logic(defs.byte1_byte, ({ value }) => ({
 			result: { type: "byte", value: -value & 0xff },
@@ -2164,6 +2577,7 @@ const byte = {
 	byterotateright: {
 		displayName: "Byte Rotate Right",
 		description: "It rotates the byte right! Don't ask me, don't know either",
+		page: byteRotateRightPage,
 		modelSource: autoModel("DoubleByteLogicBlockPrefab", "BRR", categories.byte),
 		logic: logic(defs.byteshift, ({ value1: num, value2: shift }) => ({
 			result: { type: "byte", value: ((num >>> shift) | (num << (8 - shift))) & 0xff },
@@ -2172,6 +2586,7 @@ const byte = {
 	byterotateleft: {
 		displayName: "Byte Rotate Left",
 		description: "It rotates the left! Don't ask me, don't know either",
+		page: byteRotateLeftPage,
 		modelSource: autoModel("DoubleByteLogicBlockPrefab", "BRL", categories.byte),
 		logic: logic(defs.byteshift, ({ value1: num, value2: shift }) => ({
 			result: { type: "byte", value: ((num << shift) | (num >>> (8 - shift))) & 0xff },
@@ -2365,6 +2780,15 @@ const units = {
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
 
+const switchPage = BlockCreation.page((article) => {
+	article.addPage("Passing a value through");
+	{
+		article.addHeader("Enabled");
+		article.addBody("While <b>Enabled</b> is true, <b>Result</b> gives <b>Value</b> as it is.");
+		article.addBody("While Enabled is false, Result has no value (AVAILABLELATER).");
+	}
+});
+
 const other = {
 	buffer: {
 		displayName: "Buffer",
@@ -2390,6 +2814,7 @@ const other = {
 	switch: {
 		displayName: "Switch",
 		description: "Toggleable buffer",
+		page: switchPage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "SWITCH", categories.other),
 		logic: logic(
 			{

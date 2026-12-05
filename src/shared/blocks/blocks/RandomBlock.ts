@@ -65,11 +65,26 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Random numbers");
+	{
+		article.addHeader("A new number every logic tick");
+		article.addBody(
+			"Each logic tick, <b>Result</b> is a new random number from <b>Min</b> up to, but not including, <b>Max</b>.",
+		);
+		article.addBody("Max must be above Min. If Max is equal to Min or below it, the block burns.");
+		article.addBody(
+			"With vectors, each axis gets its own random number between the same axes of Min and Max. Every axis of Max must be above that axis of Min, or the block burns.",
+		);
+	}
+});
+
 export const RandomBlock = {
 	...BlockCreation.defaults,
 	id: "rand",
 	displayName: "Random",
 	description: `Returns a "random" number between min and max (excluding maximum)`,
+	page,
 	modelSource: {
 		model: BlockCreation.Model.fAutoCreated("DoubleGenericLogicBlockPrefab", "RAND"),
 		category: () => BlockCreation.Categories.math,

@@ -1,6 +1,7 @@
 import { RunService } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { GameEnvironment } from "shared/data/GameEnvironment";
 import { Physics } from "shared/Physics";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -35,6 +36,17 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Gravity");
+	article.addHeader("Weaker with height");
+	article.addBody(
+		"The value starts from the Gravity in your physics settings, which is the gravity at Altitude 0. It updates every frame.",
+	);
+	article.addBody(
+		`It drops by ${GameEnvironment.EarthGravity / GameEnvironment.ZeroGravityHeight} stud/s² for every stud of Altitude, and never goes below 0. At the default ${GameEnvironment.EarthGravity} stud/s², it reaches 0 at Altitude ${GameEnvironment.ZeroGravityHeight}.`,
+	);
+});
+
 export const GravitySensorBlock = {
 	...BlockCreation.defaults,
 	id: "gravitysensor",
@@ -42,4 +54,5 @@ export const GravitySensorBlock = {
 	description: "Returns the current gravity acceleration in stud/s²",
 
 	logic: { definition, ctor: Logic },
+	page,
 } as const satisfies BlockBuilder;

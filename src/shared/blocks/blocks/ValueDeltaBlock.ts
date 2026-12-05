@@ -105,11 +105,35 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Change over time");
+	{
+		article.addHeader("Change over Window");
+		article.addBody(
+			"Result is the current Value minus the Value from Window ago. It works with numbers and with vectors.",
+		);
+		article.addBody(
+			"Window is in seconds. Turn on Time in ticks to count logic ticks instead. A logic tick happens once every frame.",
+		);
+	}
+	article.addPage("At the start");
+	{
+		article.addHeader("Not enough history yet");
+		article.addBody(
+			"Until a full Window has passed, Result compares with the value from the first logic tick, so it starts at 0.",
+		);
+		article.addBody(
+			"If Value or Window can never get a value (GARBAGE), the block stops for the rest of the ride.",
+		);
+	}
+});
+
 export const ValueDeltaBlock = {
 	...BlockCreation.defaults,
 	id: "valuedelta",
 	displayName: "Value Delta",
 	description: "Measures change of inputs in the given time frame",
+	page,
 	search: {
 		partialAliases: ["change"],
 	},

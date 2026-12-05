@@ -80,6 +80,17 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Detecting fire");
+	article.addHeader("Burning parts nearby");
+	article.addBody(
+		`Detected is true while a burning part's center is within Detection Radius of the sensor's center. The radius is in studs, from ${definition.input.detectionradius.types.number.clamp.min} to ${definition.input.detectionradius.types.number.clamp.max}.`,
+	);
+	article.addBody(
+		"A part counts from the moment it catches fire until the fire goes out or the part burns away. It checks every logic tick.",
+	);
+});
+
 export const FireSensorBlock = {
 	...BlockCreation.defaults,
 	id: "firesensor",
@@ -87,4 +98,5 @@ export const FireSensorBlock = {
 	description: "Returns true if fire got detected",
 
 	logic: { definition, ctor: Logic },
+	page,
 } as const satisfies BlockBuilder;

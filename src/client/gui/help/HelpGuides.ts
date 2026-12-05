@@ -7,8 +7,10 @@ export class HelpGettingStarted extends HelpArticle {
 
 		this.addPage("Welcome");
 		{
-			this.addHeader("Build anything, then ride it");
-			this.addBody("You build on your own plot out of blocks, wire them up to make them move, and then ride it.");
+			this.addHeader("Your plot");
+			this.addBody(
+				"You build machines out of blocks on your own plot. Wires between blocks make them move, and ride mode lets you try the machine out.",
+			);
 		}
 		this.addPage("The top bar");
 		{
@@ -26,7 +28,7 @@ export class HelpBuilding extends HelpArticle {
 
 		this.addPage("Placing blocks");
 		{
-			this.addHeader("Pick a block, then place it");
+			this.addHeader("The block menu");
 			this.addBody("With the Building tool, pick a block from the block menu. Search finds it by name.");
 			this.addBody({
 				Desktop:

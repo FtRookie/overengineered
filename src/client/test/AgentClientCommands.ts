@@ -21,6 +21,7 @@ import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
 import Cryptography from "shared/utils/rbx-cryptography";
 import type { SaveImportController } from "client/controller/SaveImportController";
+import type { HelpArticle } from "client/gui/help/HelpArticle";
 import type { PopupController } from "client/gui/PopupController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { PlayModeController } from "client/modes/PlayModeController";
@@ -207,6 +208,35 @@ export class AgentClientCommands extends HostedService {
 				playerData.sendPlayerConfig({ character: { sprintSpeed } });
 				return sprintSpeed;
 			},
+			// the ids the help menu lists under Blocks
+			// 40 at a time from `from`, so the text fits in one reply
+			pages: (from?: number) =>
+				blockList.sorted
+					.filter((b) => b.page !== undefined && !b.hidden)
+					.filter((_, i) => i >= (from ?? 0) && i < (from ?? 0) + 40)
+					.map((b) => {
+						const titles: string[] = [];
+						const texts: string[][] = [];
+						const write = (_: unknown, text: unknown) => {
+							const desktop = typeIs(text, "table") ? (text as { Desktop?: string }).Desktop : text;
+							if (typeIs(desktop, "string")) texts[texts.size() - 1]?.push(desktop);
+							return recorder;
+						};
+						const recorder: object = setmetatable(
+							{
+								addPage: (_: unknown, title: string) => {
+									titles.push(title);
+									texts.push([]);
+									return recorder;
+								},
+								addHeader: write,
+								addBody: write,
+							},
+							{ __index: () => () => recorder },
+						);
+						const [ok, err] = pcall(() => b.page!.write(recorder as HelpArticle));
+						return { id: b.id, titles, texts, error: ok ? undefined : tostring(err) };
+					}),
 			// what the block menu's ponder button does
 			ponder: (id: string) => {
 				const block = blockList.blocks[id];

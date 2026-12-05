@@ -13,6 +13,7 @@ import type {
 	BlockBuilder,
 	BlockBuilderWithoutIdAndDefaults,
 	BlockCategoryPath,
+	BlockHelpPage,
 	BlockMarkerPositions,
 	BlockWeldRegions,
 	BlockPonder,
@@ -262,6 +263,13 @@ export namespace BlockCreation {
 	/** A ponder that demonstrates the block, built on the client when the player opens it */
 	export function ponder(build: (ponder: PonderBuilder) => void): BlockPonder {
 		return build;
+	}
+	/**
+	 * A help article about the block, written on the client when the player opens it in the help popup.
+	 * Blocks given the same page are listed once, as `family`.
+	 */
+	export function page(write: BlockHelpPage["write"], family?: string): BlockHelpPage {
+		return { write, family };
 	}
 
 	export function defaultIfWiredUnset<T extends keyof BlockLogicTypes.Primitives>(

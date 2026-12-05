@@ -68,11 +68,28 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Moving at a set speed");
+	{
+		article.addHeader("From start to target");
+		article.addBody(
+			"<b>Output</b> starts at <b>Start value</b> and moves toward <b>Target value</b> by <b>Speed</b> units per second, then stops exactly on it.",
+		);
+		article.addBody(
+			"Change Target value at any time and Output heads for it from where it is, without jumping. Use a positive Speed: a negative one moves Output away from the target.",
+		);
+		article.addBody(
+			"While <b>Reset</b> is true, Output is held at Start value. When Reset turns false, it moves toward the target again.",
+		);
+	}
+});
+
 export const LinearEasingBlock = {
 	...BlockCreation.defaults,
 	id: "lineareasing",
 	displayName: "Linear Easing",
 	description: "Smoothly changes the output value to the input target",
+	page,
 
 	logic: { definition, ctor: Logic },
 	modelSource: {

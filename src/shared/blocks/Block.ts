@@ -1,3 +1,4 @@
+import type { HelpArticle } from "client/gui/help/HelpArticle";
 import type { PonderBuilder } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, GenericBlockLogicCtor } from "shared/blockLogic/BlockLogic";
 import type { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
@@ -13,6 +14,12 @@ export type LogicPreview = (
 ) => { readonly update: () => void; readonly destroy: () => void };
 /** @client */
 export type BlockPonder = (ponder: PonderBuilder) => void;
+/** @client */
+export type BlockHelpPage = {
+	readonly write: (article: HelpArticle) => void;
+	/** The help menu name for every block sharing this page, listed once under it */
+	readonly family?: string;
+};
 export type BlockLogicInfo = {
 	readonly definition: BlockLogicFullBothDefinitions;
 	readonly ctor: GenericBlockLogicCtor;
@@ -46,6 +53,8 @@ export type BlockBuilder = {
 	readonly logic?: BlockLogicInfo;
 	/** A demonstration of the block, opened from its title in the build tool */
 	readonly ponder?: BlockPonder;
+	/** A help article about the block, listed under Blocks in the help popup */
+	readonly page?: BlockHelpPage;
 	readonly weaponConfig?: {
 		type: WeaponBlockType;
 		modifier: ProjectileModifier;
