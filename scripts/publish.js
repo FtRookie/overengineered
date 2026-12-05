@@ -18,12 +18,29 @@ const refuse = (message) => {
 	process.exit(1);
 };
 
-// `npm run publish -- --no-announce --no-restart`: carried in the game.publish event the bot acts on
+// `npm run publish -- --no-announce --no-restart --message "text"`: carried in the game.publish event the bot acts on
 const flags = { "--no-announce": "announce", "--no-restart": "restart" };
-const unknown = process.argv.slice(2).filter((arg) => !(arg in flags));
-if (unknown.length > 0) refuse(`unknown option ${unknown.join(" ")}; known: ${Object.keys(flags).join(" ")}`);
-const announce = !process.argv.includes("--no-announce");
-const restart = !process.argv.includes("--no-restart");
+// what players see in-game before their server restarts; the game states the time left itself
+const defaultRestartText = "A new update is live!";
+
+const args = process.argv.slice(2);
+let restartText = defaultRestartText;
+const messageAt = args.indexOf("--message");
+if (messageAt !== -1) {
+	restartText = args[messageAt + 1];
+	if (restartText === undefined || restartText.trim() === "" || restartText.startsWith("--")) {
+		refuse('--message needs the text after it, like --message "Bug fixes are live!"');
+	}
+	args.splice(messageAt, 2);
+}
+
+const unknown = args.filter((arg) => !(arg in flags));
+if (unknown.length > 0) {
+	refuse(`unknown option ${unknown.join(" ")}; known: ${Object.keys(flags).join(" ")} --message "text"`);
+}
+const announce = !args.includes("--no-announce");
+const restart = !args.includes("--no-restart");
+if (!restart && messageAt !== -1) refuse("--message is the restart warning, and --no-restart sends none");
 
 if (!process.env.PUBLISH_KEY) {
 	refuse("PUBLISH_KEY is not set in .env — nothing to authenticate with.");
@@ -86,7 +103,7 @@ const reportToKafka = async (version) => {
 						eventId: crypto.randomUUID(),
 						topic: "game.publish",
 						at: Date.now(),
-						data: { version, placeId: PLACE_ID, announce, restart },
+						data: { version, placeId: PLACE_ID, announce, restart, restartText },
 					},
 				],
 			}),
@@ -98,7 +115,7 @@ const reportToKafka = async (version) => {
 		}
 		console.log(
 			`Reported version ${version} to game.publish: ${announce ? "announce" : "no announcement"}, ` +
-				`${restart ? "restart outdated servers" : "no restart"}`,
+				`${restart ? `restart outdated servers, warning "${restartText}"` : "no restart"}`,
 		);
 	} catch (e) {
 		console.warn(chalk.yellow(`publish: could not report the version to Kafka: ${e}`));
@@ -107,7 +124,9 @@ const reportToKafka = async (version) => {
 			chalk.yellow(
 				"publish: the bot will pick this publish up within about 90s by polling Roblox, and will announce it " +
 					"and restart outdated servers" +
-					(announce && restart ? "." : ", whatever --no-announce / --no-restart asked for."),
+					(announce && restart && restartText === defaultRestartText
+						? "."
+						: ", whatever --no-announce / --no-restart / --message asked for."),
 			),
 		);
 	}

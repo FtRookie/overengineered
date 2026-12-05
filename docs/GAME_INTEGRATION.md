@@ -68,8 +68,10 @@ without one the game publishes nothing and takes commands by push alone, as befo
   music, ambient, alarms and explosions never held it past 0.1 s. A modified client can skip the report.
 - **`npm run publish`** reports each deploy to `game.publish` with `KAFKA_PUBLISH_TOKEN`, and the bot acts on that
   event: it posts the newest changelog entry and warns, then restarts, outdated servers.
-  `npm run publish -- --no-announce` or `--no-restart` skip either part; any other option is refused before the
-  upload. A publish outside the script is still caught by the bot polling Roblox, with both parts.
+  `npm run publish -- --no-announce` or `--no-restart` skip either part, and `--message "text"` replaces the
+  in-game warning, "A new update is live!" (sent as `restartText`); any other option is refused before the
+  upload. A publish outside the script is still caught by the bot polling Roblox, with both parts and the usual
+  warning.
 - **Server health** — `game.server_stats` every minute: players, memory, region, the last minute's physics
   rate and worst frame and physics step, the players' median and highest ping, `highLoad` (mean physics rate
   under 45 over a full minute), `databaseUp`, and `riding`, the five biggest builds in ride mode by block count.
