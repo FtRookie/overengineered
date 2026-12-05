@@ -1048,16 +1048,6 @@ export class ServerBlockDamageController extends HostedService {
 			const reaching = shielded && budget > 0 ? energy / budget : 1;
 			const explosiveDamage = pressure * falloff * falloff * reaching;
 			const hpBefore = shielded ? (this.health.get(block) ?? this.initHealth(block) ?? 0) : 0;
-			// TEMPORARY: skipped for the pressureless heat scatter forceBreakBlock runs, which would otherwise
-			// fill the log with dmg=0 lines that have nothing to do with the blast.
-			if (pressure > 0) {
-				print(
-					`[blast]   hit ${block.Name} id=${BlockManager.manager.id.get(block as BlockModel)}` +
-						` dist=${string.format("%.2f", distance)} hp=${string.format("%.0f", this.health.get(block) ?? -1)}` +
-						` dmg=${string.format("%.0f", explosiveDamage)}` +
-						(shielded ? ` reaching=${string.format("%.2f", reaching)}` : ""),
-				);
-			}
 			this.applyDamage(
 				block,
 				{
