@@ -1,4 +1,4 @@
-import { RunService, Workspace } from "@rbxts/services";
+import { Players, RunService, Workspace } from "@rbxts/services";
 import { Colors } from "engine/shared/Colors";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
@@ -10,7 +10,7 @@ const maxSegments = 2000;
 const defaultWidth = 0.4;
 
 const definition = {
-	inputOrder: ["extrude", "width", "color", "clear"],
+	inputOrder: ["extrude", "width", "color", "surface", "clear"],
 	input: {
 		extrude: {
 			displayName: "Extrude",
@@ -22,7 +22,7 @@ const definition = {
 		},
 		width: {
 			displayName: "Width",
-			tooltip: "Thickness of the deposited line, in studs",
+			tooltip: "Thickness of the deposited line, and how far the block moves before adding to it, in studs",
 			types: {
 				number: {
 					config: defaultWidth,
@@ -41,6 +41,17 @@ const definition = {
 					config: Colors.white,
 				},
 			},
+		},
+		surface: {
+			displayName: "On Surfaces",
+			tooltip:
+				"Lays the line on the surface below, only where one is within half a width. Off lays it in the air",
+			types: {
+				bool: {
+					config: true,
+				},
+			},
+			connectorHidden: true,
 		},
 		clear: {
 			displayName: "Clear",
@@ -108,6 +119,27 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			last = undefined;
 		};
 
+		const excluded: Instance[] = [this.instance];
+		const params = new RaycastParams();
+		params.ExcludeInstances = excluded;
+		params.IgnoreWater = true;
+
+		// an avatar that is hit joins the exclusions and the ray is cast again, so the line lands on what is under it
+		const surfaceBelow = (from: Vector3, direction: Vector3) => {
+			let hit = Workspace.Raycast(from, direction, params);
+			while (hit) {
+				const model = hit.Instance.FindFirstAncestorWhichIsA("Model");
+				if (!model || !Players.GetPlayerFromCharacter(model)) return hit;
+
+				excluded.push(model);
+				params.ExcludeInstances = excluded;
+				hit = Workspace.Raycast(from, direction, params);
+			}
+		};
+
+		let onSurfaces = true;
+		this.onkFirstInputs(["surface"], ({ surface }) => (onSurfaces = surface));
+
 		this.onTicc(() => {
 			if (!extrude.get()) {
 				last = undefined;
@@ -117,18 +149,30 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const primary = this.instance.PrimaryPart;
 			if (!primary) return;
 
-			const nozzle = primary.CFrame.PointToWorldSpace(new Vector3(0, -primary.Size.Y / 2, 0));
+			const thickness = width.tryGet() ?? defaultWidth;
+			const down = primary.CFrame.UpVector.mul(-1);
+			const nozzle = primary.Position.add(down.mul(primary.Size.Y / 2));
+			let point = nozzle;
+			if (onSurfaces) {
+				const hit = surfaceBelow(nozzle, down.mul(thickness / 2));
+				if (!hit) {
+					last = undefined;
+					return;
+				}
+
+				// raised by half the width so the line rests on the surface instead of sinking into it
+				point = hit.Position.add(hit.Normal.mul(thickness / 2));
+			}
 			if (!last) {
-				last = nozzle;
+				last = point;
 				return;
 			}
 
-			const thickness = width.tryGet() ?? defaultWidth;
-			const distance = nozzle.sub(last).Magnitude;
-			if (distance < thickness / 2) return;
+			const distance = point.sub(last).Magnitude;
+			if (distance < thickness) return;
 
-			deposit(last, nozzle, distance, thickness);
-			last = nozzle;
+			deposit(last, point, distance, thickness);
+			last = point;
 		});
 
 		this.onk(["clear"], ({ clear, clearChanged }) => {
@@ -145,10 +189,13 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Extrude");
 		article.addBody(
-			"While <b>Extrude</b> is true, the block leaves a line behind its bottom face as it moves, like the head of a 3D printer. Standing still deposits nothing.",
+			"While <b>Extrude</b> is true, the block leaves a line behind the tip of its cone as it moves, like the head of a 3D printer. Standing still deposits nothing.",
 		);
 		article.addBody(
-			"<b>Width</b> sets how thick the line is, in studs. <b>Color</b> applies to the line deposited from then on.",
+			"With <b>On Surfaces</b> on, which is the default, the line is laid on the surface below the tip, but only where that surface is within half a width of it. Over a gap the line stops, then starts again past it. Players are ignored, so the line goes onto whatever they stand on. With it off, the line is laid in the air at the tip.",
+		);
+		article.addBody(
+			"<b>Width</b> sets how thick the line is, in studs, from 0.1 to 4. The line grows by one piece each time the block moves that far. <b>Color</b> applies to the line deposited from then on.",
 		);
 	}
 	article.addPage("What the line is");
@@ -169,15 +216,12 @@ export const SynthesizerBlock = {
 	id: "synthesizer",
 	displayName: "Synthesizer",
 	description: "Deposits a line behind itself while moving, like the head of a 3D printer. Only you can see it",
-	page,
+	//page,
 	limit: 20,
 	search: {
 		partialAliases: ["printer", "fdm", "extruder", "pen", "draw"],
 	},
+	devOnly: true,
 
 	logic: { definition, ctor: Logic },
-	modelSource: {
-		model: BlockCreation.Model.fAutoCreated("GenericLogicBlockPrefab", "SYNTH"),
-		category: () => BlockCreation.Categories.other,
-	},
 } as const satisfies BlockBuilder;
