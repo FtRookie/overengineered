@@ -262,6 +262,9 @@ export type AdminCommandResult<K extends AdminCommand> = K extends keyof AdminCo
 export const SURVEY_MAX_CHARACTERS = 500;
 /** A bug report's limits, in characters; `details` is cut to fit rather than refused, since the player never typed it */
 export const BUG_REPORT_LIMITS = { topic: 100, body: 2000, details: 4000 } as const;
+/** How bad a bug is, as the player rates it; the server's allow list as well */
+export const bugSeverities = ["Cosmetic", "Minor", "Severe", "Game-Dead"] as const;
+export type BugSeverity = (typeof bugSeverities)[number];
 /** Distinct errors in one client batch; the client drops new ones past it and the server refuses a longer batch */
 export const MAX_ERRORS_PER_BATCH = 20;
 /** A player report's limits, in characters */
@@ -306,7 +309,15 @@ export const CustomRemotes = {
 	/** A player's bug report, sent to `game.bug_report` with their id; the server adds which server and when */
 	bugReport: {
 		submit: new C2S2CRemoteFunction<
-			{ readonly topic: string; readonly body: string; readonly details?: string; readonly device: InputType },
+			{
+				readonly topic: string;
+				readonly body: string;
+				readonly details?: string;
+				readonly device: InputType;
+				readonly severity: BugSeverity;
+				/** A block's model is wrong: its shape, collision or look */
+				readonly modelError: boolean;
+			},
 			Response
 		>("bug_report_submit"),
 	},

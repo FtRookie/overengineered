@@ -1,5 +1,6 @@
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
 import { BugReportPopup } from "client/gui/popup/BugReportPopup";
+import type { HelpController } from "client/controller/HelpController";
 import type {
 	ConfigControlListDefinition,
 	ConfigControlTemplateList,
@@ -69,6 +70,26 @@ export class PlayerSettingsGeneral extends ConfigControlList {
 					})
 						.setDescription("Tell the developers what went wrong; they see which server and when")
 						.button.setButtonText("Report");
+				}
+				const account = this.addCategory("Account");
+				{
+					let help: HelpController | undefined;
+					const link = this.addButton("Link account", () => help?.showLinkCode()) //
+						.setDescription(
+							"Get a command to link your Roblox account in our Community Server, same as /verify",
+						);
+					link.button.setButtonText("Get code");
+					this.$onInjectAuto((helpController: HelpController) => {
+						help = helpController;
+						this.event.subscribeObservable(
+							helpController.atLeast13,
+							(v) => {
+								account.setVisibleAndEnabled(v);
+								link.setVisibleAndEnabled(v);
+							},
+							true,
+						);
+					});
 				}
 				// this.addToggle("Enable projectiles") //
 				// 	.initToObjectPart(value, ["replication", "enableProjectiles"])

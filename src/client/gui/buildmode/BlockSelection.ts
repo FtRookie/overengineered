@@ -1,4 +1,4 @@
-import { ContentProvider, GuiService, Players, PolicyService, RunService } from "@rbxts/services";
+import { ContentProvider, GuiService, Players, RunService } from "@rbxts/services";
 import { ClientTelemetry } from "client/ClientTelemetry";
 import { BlockPreviewControl } from "client/gui/buildmode/BlockPreviewControl";
 import { BlockPipetteButton } from "client/gui/controls/BlockPipetteButton";
@@ -19,6 +19,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Localization } from "engine/shared/Localization";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockLimits } from "shared/blocks/BlockLimits";
+import type { HelpController } from "client/controller/HelpController";
 import type { PopupController } from "client/gui/PopupController";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme } from "client/Theme";
@@ -221,6 +222,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 		@inject private readonly playerData: PlayerDataStorage,
 		@inject private readonly plot: ReadonlyPlot,
 		@inject keybinds: Keybinds,
+		@inject private readonly help: HelpController,
 	) {
 		super(template);
 
@@ -291,11 +293,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			}),
 		);
 
-		// resolved once, apart from create(): a yield inside it would let another create() interleave with this one
-		task.spawn(() => {
-			this.adsAllowed = PolicyService.GetPolicyInfoForPlayerAsync(Players.LocalPlayer).AreAdsAllowed;
-			if (this.adsAllowed && !this.isDestroyed()) this.create(this.selectedCategory.get(), false);
-		});
+		this.event.subscribeObservable(help.atLeast13, () => this.create(this.selectedCategory.get(), false));
 
 		this.event.subscribeObservable(this.highlightedBlocks, () => this.create(this.selectedCategory.get(), false));
 		this.event
@@ -349,7 +347,6 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 		this.playerData.sendPlayerConfig({ interface: { favoriteBlocks: { [block.id]: !this.isFavorite(block) } } });
 	}
 
-	private adsAllowed?: boolean;
 	private create(selectedCategory: BlockCategoryPath, animated: boolean) {
 		// while the menu points at some blocks, every button that does not lead to one is greyed out
 		const targets = this.highlightedBlocks.get();
@@ -516,8 +513,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 
 			let button: BlockControl;
 			if (unavailable && block.featured) {
-				// 13+ check
-				if (!this.adsAllowed) return;
+				if (!this.help.atLeast13.get()) return;
 
 				button = createFeaturedBlockButton(block);
 			} else {

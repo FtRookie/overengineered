@@ -7,6 +7,7 @@ import { PlayerReportPopup } from "client/gui/popup/PlayerReportPopup";
 import { ReportSubmitPopup } from "client/gui/popup/ReportSubmitPopup";
 import { SurveyPopup } from "client/gui/popup/SurveyPopup";
 import { TextCopyPopup } from "client/gui/popup/TextCopyPopup";
+import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { Ponder } from "client/ponders/Ponder";
@@ -200,6 +201,11 @@ export class AgentClientCommands extends HostedService {
 			// the copy popup an export code is shown in, holding `text`
 			showCopy: (text: string) => {
 				popupController.showPopup(new TextCopyPopup(text, "agent preview"));
+				return "shown";
+			},
+			// the /verify popup with a made-up code, so none is published
+			showVerificationCode: (code: string) => {
+				popupController.showPopup(new VerificationCodePopup(code, 10));
 				return "shown";
 			},
 			// a settings write that changes nothing, as dragging a window or re-submitting a setting does

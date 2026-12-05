@@ -39,7 +39,7 @@ const logs: PreProcess[] = [
 			- Added help pages for 173 blocks in the Help menu (F1 or /info)
 			- ^^^^ Each page has a picture of the block, and some show it in use, like lit lamps or a laser bouncing off mirrors
 			- ^^^^ Blocks that work the same share one page, like Lamps and TNT
-			- Added /verify in chat: gives you a code to link your Roblox account in our Discord server
+			- Added /verify in chat: gives you a command to link your Roblox account in our Community Server
 			- Added Weld tool colors in Settings, for welded and unwelded wires
 			- Less lag from rocket engines
 		`,

@@ -80,7 +80,7 @@ const update = ({ block, ratio, display }: UpdateType) => {
 		s.FindFirstChildOfClass("TextLabel")!.Text = out;
 	};
 	const blockScale = BlockManager.manager.scale.get(block)?.mul(ratio) ?? Vector3.one;
-	const part = block.Part;
+	const part = block.FindFirstChild("Part") as typeof block.Part | undefined;
 	if (!part) return;
 	setText(part.Front, blockScale.X, blockScale.Y);
 	setText(part.Back, blockScale.X, blockScale.Y);

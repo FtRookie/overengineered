@@ -110,6 +110,8 @@ const applyMeshFit = (block: DevMeshBlockModel, meshId: string) => {
 };
 
 const update = ({ block, mesh, texture, overrideScale, scale }: UpdateData) => {
+	if (!block.FindFirstChild("Part")) return;
+
 	block.Part.Mesh.MeshId = `rbxassetid://${mesh}`;
 	block.Part.Mesh.TextureId = `rbxassetid://${texture}`;
 

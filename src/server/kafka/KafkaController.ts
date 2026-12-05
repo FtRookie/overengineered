@@ -10,12 +10,14 @@ import {
 } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { RemoteTraffic } from "engine/shared/event/PERemoteEvent";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import { t } from "engine/shared/t";
 import { serverRegion } from "server/CommandController";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { Kafka } from "server/kafka/Kafka";
 import {
 	BUG_REPORT_LIMITS,
+	bugSeverities,
 	CustomRemotes,
 	MAX_ERRORS_PER_BATCH,
 	PLAYER_REPORT_LIMITS,
@@ -42,6 +44,12 @@ const FRAME_WINDOW = HEALTH_WINDOW * 60;
 /** Calls one player may make to one remote in a burst window before it is reported: one a frame at 60, sustained */
 const BURST_WINDOW = 10;
 const BURST_CALLS = 600;
+/**
+ * Remotes a client sends once a rendered frame while a machine is in ride mode, which a frame rate above 60 passes
+ * without anything unusual going on; this limit covers 240 fps. bs_batch has its own cap on what a call carries
+ */
+const PER_FRAME_BURST_CALLS = 2400;
+const perFrameRemotes = new ReadonlySet(["bs_batch", "particle_effect_c2s", "sound_effect_c2s"]);
 const MAX_IN_RIDE_MODE_REPORTED = 5;
 /** Client errors and tutorial events one player may report on a server, across rejoins */
 const CLIENT_REPORTS_PER_PLAYER = 200;
@@ -89,6 +97,8 @@ const bugReportType = t.strictInterface({
 	body: t.string,
 	details: t.string.orUndefined(),
 	device: t.union(t.const("Desktop"), t.const("Touch"), t.const("Gamepad")),
+	severity: t.string,
+	modelError: t.boolean,
 });
 const surveyType = t.strictInterface({
 	rating: t.number,
@@ -129,6 +139,7 @@ export class KafkaController extends HostedService {
 	private readonly knownAssets = new Set<number>();
 	private readonly linkCodes = new Map<number, { readonly code: string; readonly expiresAt: number }>();
 	private readonly linkCodesSending = new Set<number>();
+	private readonly linkEligible = new Map<number, boolean>();
 	private readonly random = new Random();
 	/** Each player's latest performance sample, with the `os.clock()` it arrived at */
 	private readonly samples = new Map<
@@ -156,7 +167,10 @@ export class KafkaController extends HostedService {
 		this.event.subscribeRegistration(() =>
 			CustomRemotes.accountLink.request.subscribe((player) => this.requestLinkCode(player)),
 		);
-		this.event.subscribe(Players.PlayerRemoving, (player) => this.linkCodes.delete(player.UserId));
+		this.event.subscribe(Players.PlayerRemoving, (player) => {
+			this.linkCodes.delete(player.UserId);
+			this.linkEligible.delete(player.UserId);
+		});
 
 		// os.clock() of each user's recent reports of each kind, for the rate limit; kept past a rejoin
 		const reports = { bug: new Map<number, number[]>(), player: new Map<number, number[]>() };
@@ -203,12 +217,9 @@ export class KafkaController extends HostedService {
 
 			const count = (byRemote.get(remote) ?? 0) + 1;
 			byRemote.set(remote, count);
-			if (count === BURST_CALLS + 1) {
-				Kafka.reportSuspicion(
-					player.UserId,
-					"remote_burst",
-					`${remote}: over ${BURST_CALLS} in ${BURST_WINDOW}s`,
-				);
+			const limit = perFrameRemotes.has(remote) ? PER_FRAME_BURST_CALLS : BURST_CALLS;
+			if (count === limit + 1) {
+				Kafka.reportSuspicion(player.UserId, "remote_burst", `${remote}: over ${limit} in ${BURST_WINDOW}s`);
 			}
 		});
 		this.event.loop(BURST_WINDOW, () => calls.clear());
@@ -503,6 +514,13 @@ export class KafkaController extends HostedService {
 		}
 		if (this.linkCodesSending.has(userId)) return { success: false, message: "Your code is on its way" };
 
+		let eligible = this.linkEligible.get(userId);
+		if (eligible === undefined) {
+			eligible = PlayerRank.isAtLeast13(player);
+			this.linkEligible.set(userId, eligible);
+		}
+		if (!eligible) return { success: false, message: "Linking your account is for players 13 and older" };
+
 		let code = "";
 		for (let i = 0; i < 8; i++) {
 			if (i === 4) code += "-";
@@ -528,6 +546,7 @@ export class KafkaController extends HostedService {
 	 * that server's errors. Not filtered: no player sees it, and a filter would hide names a report needs */
 	private submitBugReport(player: Player, arg: unknown): Response {
 		if (!t.typeCheck(arg, bugReportType)) return { success: false, message: "Invalid report" };
+		if (!bugSeverities.includes(arg.severity as never)) return { success: false, message: "Invalid report" };
 
 		const lengthOf = (text: string) => {
 			const [length] = utf8.len(text);
@@ -547,6 +566,8 @@ export class KafkaController extends HostedService {
 			body: arg.body,
 			details: arg.details === undefined ? undefined : Kafka.truncate(arg.details, BUG_REPORT_LIMITS.details),
 			device: arg.device,
+			severity: arg.severity,
+			modelError: arg.modelError,
 		});
 		return { success: true };
 	}

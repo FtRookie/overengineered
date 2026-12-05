@@ -11,7 +11,7 @@
       <token name="AvatarUnificationMode">0</token>
       <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
       <token name="ClientAnimatorThrottling">1</token>
-      <BinaryString name="CollisionGroupData"><![CDATA[AQwABGX+//8HRGVmYXVsdAEEQvL//xlQbHVnaW5fVW5zZWxlY3RhYmxlX0dyb3VwAgTt9v//BkJsb2NrcwMELPL//wlCbG9ja1dlbGQEBDDy//8NQmxvY2tDb2xsaWRlcgUE/f7//xBTdHVkaW9TZWxlY3RhYmxlBgQn8v//ClByb2plY3RpbGUHBCTw//8MbW9kdWxlTWFya2VyCAQA9v//DFJhZGFyRGV0ZWN0cwkEf/f//wxCbG9ja1JheWNhc3QKBCXz//8PQ29sQm94RXhjbHVzaXZlCwQh8P//E1BsYXllclNjcmlwdFRyaWdnZXI=]]></BinaryString>
+      <BinaryString name="CollisionGroupData"><![CDATA[AQ0ABGXu//8HRGVmYXVsdAEEQuL//xlQbHVnaW5fVW5zZWxlY3RhYmxlX0dyb3VwAgTt5v//BkJsb2NrcwMELOL//wlCbG9ja1dlbGQEBDDi//8NQmxvY2tDb2xsaWRlcgUE/e7//xBTdHVkaW9TZWxlY3RhYmxlBgQn4v//ClByb2plY3RpbGUHBCTg//8MbW9kdWxlTWFya2VyCAQA5v//DFJhZGFyRGV0ZWN0cwkEf+f//wxCbG9ja1JheWNhc3QKBCXj//8PQ29sQm94RXhjbHVzaXZlCwQh4P//E1BsYXllclNjcmlwdFRyaWdnZXIMBADw//8LU3ludGhlc2l6ZWQ=]]></BinaryString>
       <Ref name="CurrentCamera">null</Ref>
       <double name="DistributedGameTime">0</double>
       <token name="EnableSLIMAvatars">0</token>

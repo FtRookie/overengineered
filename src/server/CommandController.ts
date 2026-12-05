@@ -7,6 +7,7 @@ import { t } from "engine/shared/t";
 import { AdminCommands } from "server/BanAdminExploiter";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { Kafka } from "server/kafka/Kafka";
+import type { AchievementController } from "server/AchievementController";
 import type { AnnouncementController } from "server/AnnouncementController";
 import type { KafkaController } from "server/kafka/KafkaController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
@@ -92,6 +93,7 @@ const grantArgs = t.interface({
 	limit: t.number.orUndefined(),
 });
 const refreshPlayerArgs = t.interface({ userId: t.number });
+const grantAchievementArgs = t.interface({ userId: t.number, achievementId: t.string });
 
 // all but jobId and players are optional: servers started before they were added announce without them
 const rosterAnnounce = t.interface({
@@ -157,6 +159,7 @@ export class CommandController extends HostedService {
 		@inject playersController: ServerPlayersController,
 		@inject blockList: BlockList,
 		@inject private readonly kafka: KafkaController,
+		@inject achievements: AchievementController,
 	) {
 		super();
 
@@ -233,6 +236,14 @@ export class CommandController extends HostedService {
 			refreshPlayer: withArgs(refreshPlayerArgs, (args) =>
 				playersController.pullPendingChanges(args.userId) ? { outcome: "Success" } : { outcome: "Nothing" },
 			),
+
+			grantAchievement: withArgs(grantAchievementArgs, (args) => {
+				const result = achievements.complete(args.userId, args.achievementId);
+				if (result === "absent") return { outcome: "Nothing" };
+				if (result === "unknown")
+					return { outcome: "Fail", response: `Unknown achievement ${args.achievementId}` };
+				return { outcome: "Success" };
+			}),
 		};
 
 		// Not a `handlers` entry: those are reachable from the bot channel, which has no invoker to teleport.

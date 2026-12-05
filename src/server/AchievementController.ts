@@ -28,7 +28,11 @@ const init = (list: AchievementList, player: Player, data: { readonly [x: string
 	return adata;
 };
 
-type Session = { readonly current: () => Achievements; readonly rebuild: (data: Achievements) => void };
+type Session = {
+	readonly current: () => Achievements;
+	readonly rebuild: (data: Achievements) => void;
+	readonly get: (id: string) => Achievement | undefined;
+};
 
 @injectable
 class AchievementList extends HostedService {
@@ -106,6 +110,7 @@ export class AchievementController extends HostedService {
 						list = controller.parent(new AchievementList(controller.player));
 						init(list, controller.player, data);
 					},
+					get: (id) => list.list.get(id),
 				});
 				controller.onDestroy(() => this.sessions.delete(player.UserId));
 
@@ -170,5 +175,17 @@ export class AchievementController extends HostedService {
 				});
 			});
 		});
+	}
+
+	/** Completes achievement `id` for a player in this server: "absent" when they are not here or not loaded yet */
+	complete(userId: number, id: string): "done" | "absent" | "unknown" {
+		const session = this.sessions.get(userId);
+		if (!session) return "absent";
+
+		const achievement = session.get(id);
+		if (!achievement) return "unknown";
+
+		achievement.set({ completed: true });
+		return "done";
 	}
 }

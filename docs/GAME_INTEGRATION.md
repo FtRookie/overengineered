@@ -92,7 +92,8 @@ without one the game publishes nothing and takes commands by push alone, as befo
   `game.survey` carries no user id and no server, and its time is rounded to the hour
   (`Kafka.publishAnonymous`), since a server id and exact time would match the sender's join and leave events.
 - **Bug reports** (`BugReportPopup`, Settings › General › Report a Bug, and Send Report on the error report a failed
-  config shows): a topic and what happened, with the player's id and device, to `game.bug_report`; the envelope's
+  config shows): a topic and what happened, the player's tags (`severity`: one of `Cosmetic`, `Minor`, `Severe`,
+  `Game-Dead`; `modelError`: true or false), with the player's id and device, to `game.bug_report`; the envelope's
   server and time place it beside that server's `game.error` events. The error report attaches its data as `details`.
 - **Player reports** (`PlayerReportPopup`, Settings › Blacklist › Report a Player): a reason and what happened about a
   player on the same server, with both ids and the reported player's current name, to `game.player_report`. Both
@@ -326,7 +327,7 @@ client cannot smuggle `countdown` in and fake a restart warning.
 **Command handlers** live in the `handlers` table in `CommandController`. Adding one is a single entry that
 narrows its own `args` and returns `{ outcome, response? }` on the five-value scale (§3). `outcomeFor` wraps
 them with the targeting and unknown-name checks, so a handler only runs when the command is genuinely its own.
-Seven exist:
+Eight exist:
 
 | Handler | Behaviour |
 |---|---|
@@ -337,6 +338,7 @@ Seven exist:
 | `players` | Does nothing; `Success`, reports this server's player names |
 | `grant` | Writes one per-player block limit to the external database (`ExternalDatabase.SetBlockLimit`), then applies it here if the player is on this server. Unknown block id or a failed write → `Fail`. The bot now writes limits to the database itself, so it no longer sends this |
 | `refreshPlayer` | Broadcast after the bot writes to the database. The server holding the player applies the database's pending changes for them (`Success`); every other answers `Nothing` |
+| `grantAchievement` | `{ userId, achievementId }`. The server holding the player completes that achievement for them (`Success`); every other, or one where they have not finished loading, answers `Nothing`. Unknown id → `Fail`. Not saved for later: a player who is in no server misses it. Sent by `/verify` with `VERIFIED` |
 
 ### Targeted commands: every server answers anyway
 

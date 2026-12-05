@@ -1,10 +1,12 @@
-import { TextChatService } from "@rbxts/services";
+import { Players, TextChatService } from "@rbxts/services";
 import { ClientTelemetry } from "client/ClientTelemetry";
 import { HelpPopup } from "client/gui/HelpPopup";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
-import { TextCopyPopup } from "client/gui/popup/TextCopyPopup";
+import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
 import { Keybinds } from "engine/client/Keybinds";
 import { HostedService } from "engine/shared/di/HostedService";
+import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import { CustomRemotes } from "shared/Remotes";
 import type { PopupController } from "client/gui/PopupController";
 
@@ -13,6 +15,7 @@ const helpKeybind = Keybinds.registerDefinition("help", ["Help"], [["F1"]]);
 @injectable
 export class HelpController extends HostedService {
 	private open?: HelpPopup;
+	readonly atLeast13 = new ObservableValue(false);
 
 	constructor(
 		@inject keybinds: Keybinds,
@@ -34,28 +37,28 @@ export class HelpController extends HostedService {
 		this.event.subscribe(command.Triggered, () => this.show());
 		this.onDestroy(() => command.Destroy());
 
-		const verify = new Instance("TextChatCommand");
-		verify.Name = "Verify";
-		verify.PrimaryAlias = "/verify";
-		verify.Parent = TextChatService;
-		this.event.subscribe(verify.Triggered, () => this.showLinkCode());
-		this.onDestroy(() => verify.Destroy());
+		// only offered to players found to be 13+; the server checks again before it hands out a code
+		task.spawn(() => {
+			if (!PlayerRank.isAtLeast13(Players.LocalPlayer) || this.isDestroyed()) return;
+
+			const verify = new Instance("TextChatCommand");
+			verify.Name = "Verify";
+			verify.PrimaryAlias = "/verify";
+			verify.Parent = TextChatService;
+			this.event.subscribe(verify.Triggered, () => this.showLinkCode());
+			this.onDestroy(() => verify.Destroy());
+			this.atLeast13.set(true);
+		});
 	}
 
-	private showLinkCode() {
+	showLinkCode() {
 		const response = CustomRemotes.accountLink.request.send();
 		if (!response.success) {
 			this.popupController.showPopup(new AlertPopup(response.message, undefined, 0));
 			return;
 		}
 
-		this.popupController.showPopup(
-			new TextCopyPopup(
-				response.code,
-				`Run /verify ${response.code} in our Discord server within ${response.minutes} minutes to link your account.`,
-				"LINK DISCORD",
-			),
-		);
+		this.popupController.showPopup(new VerificationCodePopup(response.code, response.minutes));
 	}
 
 	show() {

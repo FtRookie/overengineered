@@ -158,6 +158,18 @@ class AchievementLuaCircuitObtained extends Achievement {
 	}
 }
 
+// completed by the bot's grantAchievement command once /verify links the account
+@injectable
+class AchievementVerified extends Achievement {
+	constructor(@inject player: Player) {
+		super(player, {
+			id: "VERIFIED",
+			name: "Verified, Bona fide",
+			description: "Link your Roblox account in our community server with /verify.",
+		});
+	}
+}
+
 abstract class AchievementPlaytime extends Achievement<{ seconds_spent: number }> {
 	constructor(player: Player, data: Partial<BaseAchievementStats>, target_seconds: number) {
 		//1 hour
@@ -1470,6 +1482,7 @@ export const allAchievements: readonly ConstructorOf<Achievement>[] = [
 	AchievementDonate,
 	AchievementWelcome,
 	AchievementLuaCircuitObtained,
+	AchievementVerified,
 	AchievementPlaytime1H,
 	AchievementPlaytime4H,
 	AchievementPlaytime12H,

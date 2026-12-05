@@ -59,6 +59,8 @@ const update = ({ block, color, data }: UpdateData) => {
 };
 
 const rescale = ({ block }: RescaleData) => {
+	if (!block.FindFirstChild("Part")) return;
+
 	const blockScale = BlockManager.manager.scale.get(block) ?? Vector3.one;
 	const xz = blockScale.X * blockScale.Z;
 	block.Part.SurfaceGui.PixelsPerStud = Logic.defaultPixelDensity / math.sqrt(xz);

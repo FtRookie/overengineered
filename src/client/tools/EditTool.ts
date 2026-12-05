@@ -1,8 +1,9 @@
-import { HttpService, Workspace } from "@rbxts/services";
+import { HttpService, RunService, Workspace } from "@rbxts/services";
 import { MaterialColorEditControl } from "client/gui/buildmode/MaterialColorEditControl";
 import { LogControl } from "client/gui/static/LogControl";
 import { BlockEditor } from "client/tools/additional/BlockEditor";
 import { BlockGhoster } from "client/tools/additional/BlockGhoster";
+import { BlockMirrorer } from "client/tools/additional/BlockMirrorer";
 import { MultiBlockHighlightedSelector } from "client/tools/highlighters/MultiBlockHighlightedSelector";
 import { SelectedBlocksHighlighter } from "client/tools/highlighters/SelectedBlocksHighlighter";
 import { ToolBase } from "client/tools/ToolBase";
@@ -22,6 +23,7 @@ import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import { Colors } from "shared/Colors";
 import { PartUtils } from "shared/utils/PartUtils";
+import { VectorUtils } from "shared/utils/VectorUtils";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
@@ -280,7 +282,7 @@ namespace Controllers {
 			private readonly tool: EditTool,
 			private readonly plot: SharedPlot,
 			selected: readonly BlockModel[],
-			@inject blockList: BlockList,
+			@inject private readonly blockList: BlockList,
 			@inject keybinds: Keybinds,
 			@inject private readonly clientBuilding: ClientBuilding,
 			@inject di: DIContainer,
@@ -308,6 +310,17 @@ namespace Controllers {
 				b.Parent = ghostParent;
 
 				return b;
+			});
+
+			const mirrorer = this.parent(di.resolveForeignClass(BlockMirrorer));
+			mirrorer.blocks.set(blocks.map((b, i) => ({ id: b.id, model: this.blocks[i], scale: b.scale })));
+			let lastPivot: CFrame | undefined;
+			this.event.subscribe(RunService.PreRender, () => {
+				const pivot = this.blocks[0]?.GetPivot();
+				if (pivot === lastPivot) return;
+
+				lastPivot = pivot;
+				mirrorer.updatePositions(plot.instance, tool.mirrorMode.get());
 			});
 
 			const commitAction = this.parent(
@@ -357,24 +370,67 @@ namespace Controllers {
 
 			const updateMap = update.mapToMap((u) => $tuple(BlockManager.manager.uuid.get(u.instance), u));
 
+			const pasted = this.blocksRequests.map((b) => ({
+				...b,
+				location: updateMap.get(b.uuid)?.newPosition ?? b.location,
+				scale: updateMap.get(b.uuid)?.newScale ?? b.scale,
+			}));
 			const response = this.clientBuilding.placeOperation.execute({
 				plot: this.plot,
-				blocks: this.blocksRequests.map((b) => ({
-					...b,
-					location: updateMap.get(b.uuid)?.newPosition ?? b.location,
-					scale: updateMap.get(b.uuid)?.newScale ?? b.scale,
-				})),
+				blocks: [...pasted, ...this.mirrorCopies(pasted)],
 			});
 			if (!response.success) {
 				LogControl.instance.addLine(response.message, Colors.red);
 				this.cancel();
 			} else {
 				if (this.tool.isEnabled()) {
-					this.tool.selected.setRange(response.models);
+					const pastedUuids = new Set(pasted.map((b) => b.uuid));
+					this.tool.selected.setRange(
+						response.models.filter((m) => pastedUuids.has(BlockManager.manager.uuid.get(m))),
+					);
 				}
 			}
 
 			return response.success;
+		}
+
+		/**
+		 * The pasted blocks reflected across each combination of the enabled planes, each reflection with its own uuids
+		 * and wired among itself; a reflection landing on a block already being placed there is left out
+		 */
+		private mirrorCopies(pasted: readonly PlaceBlockRequestWithUuid[]): PlaceBlockRequestWithUuid[] {
+			const mode = this.tool.mirrorMode.get();
+			if (mode.x === undefined && mode.y === undefined && mode.z === undefined) return [];
+
+			const center = this.plot.instance.BuildingArea.GetPivot();
+			const key = (b: PlaceBlockRequest) => `${b.id} ${VectorUtils.roundVector3To(b.location.Position, 0.001)}`;
+			const taken = new Set(pasted.map(key));
+			const reflections = pasted.map((b) =>
+				BuildingManager.getMirroredBlockCombinations(
+					center,
+					{ id: b.id, pos: b.location, scale: b.scale ?? Vector3.one },
+					mode,
+					this.blockList,
+				),
+			);
+
+			const result: PlaceBlockRequestWithUuid[] = [];
+			const combinations = reflections[0]?.size() ?? 0;
+			for (let combination = 0; combination < combinations; combination++) {
+				const copies = pasted
+					.map((b, i) => {
+						const reflection = reflections[i][combination];
+						return { ...b, id: reflection.id, location: reflection.pos, scale: reflection.scale };
+					})
+					.filter((b) => !taken.has(key(b)));
+
+				for (const copy of reGenerateUuids(this.plot, copies)) {
+					taken.add(key(copy));
+					result.push(copy);
+				}
+			}
+
+			return result;
 		}
 
 		deselected() {

@@ -39,17 +39,19 @@ export class TextCopyPopup extends Control<TextCopyPopupDefinition> {
 		gui.Content.Text.Text = text;
 		gui.Heading.TitleLabel.Text = title ?? "COPY TEXT";
 		gui.Content.TextBox.Text = data;
+		TextCopyPopup.selectAllOnClick(this, gui.Content.TextBox);
+	}
 
-		// a tap or click selects all of it: by hand, players copy from wherever the cursor landed and lose the rest
-		const box = gui.Content.TextBox;
+	/** A tap or click selects all of `box`: by hand, players copy from wherever the cursor landed and lose the rest */
+	static selectAllOnClick(owner: Control, box: TextBox) {
 		const selectAll = () =>
 			task.defer(() => {
 				box.SelectionStart = 1;
 				box.CursorPosition = box.Text.size() + 1;
 			});
-		this.event.subscribe(box.Focused, selectAll);
+		owner.event.subscribe(box.Focused, selectAll);
 		// a mouse click puts the cursor where the button comes up, after Focused, which undoes the selection
-		this.event.subscribe(box.InputEnded, (input) => {
+		owner.event.subscribe(box.InputEnded, (input) => {
 			const kind = input.UserInputType;
 			if (kind === Enum.UserInputType.MouseButton1 || kind === Enum.UserInputType.Touch) selectAll();
 		});

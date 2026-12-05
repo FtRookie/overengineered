@@ -1,5 +1,8 @@
-import { RunService } from "@rbxts/services";
+import { PolicyService, RunService, VoiceChatService } from "@rbxts/services";
+import { DomainUser } from "engine/shared/DomainUser";
 export namespace PlayerRank {
+	type PolicyInfoWithAvatar = PolicyInfo & { readonly IsPhotoToAvatarAllowed?: boolean }; // typings predate it
+
 	const founder = 238427763;
 
 	export const developers: readonly number[] = [
@@ -39,5 +42,22 @@ export namespace PlayerRank {
 	export function isModById(playerId: number): boolean {
 		if (RunService.IsStudio()) return true;
 		return moderators.includes(playerId) || isFounder(playerId);
+	}
+
+	/**
+	 * True if ads, Photo-to-Avatar (documented off under 13) or voice chat (documented 13+ only) is on; a 13+ player
+	 * with none of them reads as younger. Yields; a failed lookup counts as no. Only players in this server can be
+	 * asked about, and on the client only the local player.
+	 */
+	export function isAtLeast13(player: Player): boolean {
+		const [policyOk, policy] = pcall(
+			() => PolicyService.GetPolicyInfoForPlayerAsync(player) as PolicyInfoWithAvatar,
+		);
+		if (policyOk && (policy.AreAdsAllowed || policy.IsPhotoToAvatarAllowed === true)) return true;
+
+		const [voiceOk, voice] = pcall(() =>
+			VoiceChatService.IsVoiceEnabledForUserIdAsync(DomainUser.fromId(player.UserId)),
+		);
+		return voiceOk && voice;
 	}
 }
