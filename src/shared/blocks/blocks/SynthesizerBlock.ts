@@ -7,7 +7,7 @@ import { VectorUtils } from "shared/utils/VectorUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
-const maxSegments = 2000;
+const maxSegments = 50000;
 const defaultWidth = 0.4;
 const maxPartSize = 2048; // BasePart.Size upper bound per axis
 // how far, as a fraction of the width, a lengthened segment may stray from the path it stands in for

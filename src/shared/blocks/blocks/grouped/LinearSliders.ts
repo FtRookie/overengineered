@@ -127,7 +127,14 @@ const sliderDefinition = {
 			connectorHidden: true,
 		},
 	},
-	output: {},
+	output: {
+		position: {
+			displayName: "Position (%)",
+			unit: "Percent",
+			tooltip: "Where the carriage is along the slider's travel, on the same scale as Target Position",
+			types: ["number"],
+		},
+	},
 } satisfies BlockLogicFullBothDefinitions;
 
 const sd_tpos = sliderDefinition.input.targetPos;
@@ -166,7 +173,7 @@ function getPercent2Studs(percent: number, totalLength: number) {
 
 // fake like reality
 class FakePrismatic {
-	private currentOffset = 0;
+	currentOffset = 0;
 	targetOffset: number;
 	speed: number;
 	responsiveness: number;
@@ -344,6 +351,12 @@ abstract class SliderBlockLogic_Base extends InstanceBlockLogic<typeof sliderDef
 			}
 		});
 
+		const travel = default_length * blockScale.Z;
+		this.onTicc(() => {
+			const studs = fakePrismatic ? fakePrismatic.currentOffset : slider.CurrentPosition;
+			this.output.position.set("number", (studs / travel) * 100);
+		});
+
 		const disableSelf = () => {
 			if (preSim !== undefined) {
 				preSim.Disconnect();
@@ -411,6 +424,9 @@ const sliderPage = (travel: number, centered: boolean) =>
 					: `<b>Target Position (%)</b> moves the carriage from where it sits as built, at one end. 0 keeps it there and 100 moves it ${travel} studs along.`,
 			);
 			article.addBody("That distance follows the slider's scale along its length.");
+			article.addBody(
+				"<b>Position (%)</b> outputs where the carriage is right now, on the same scale, so it reads 100 once the carriage gets there.",
+			);
 			article.addBody(
 				"<b>Speed</b> is how fast the carriage moves, in studs per second. <b>Max Force</b> is the most force it uses, and <b>Responsiveness</b> how sharply it reaches the position. Scaling the slider up raises its force.",
 			);
