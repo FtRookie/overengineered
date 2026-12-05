@@ -106,6 +106,7 @@ import { SpeedometerBlock } from "shared/blocks/blocks/SpeedometerBlock";
 import { SplineLerpBlock } from "shared/blocks/blocks/SplineLerpBlock";
 import { StackMemoryBlock } from "shared/blocks/blocks/StackMemoryBlock";
 import { SuspensionBlock } from "shared/blocks/blocks/SuspensionBlock";
+import { SynthesizerBlock } from "shared/blocks/blocks/SynthesizerBlock";
 import { TTSBlock } from "shared/blocks/blocks/TextToSpeechBlock";
 import { TextureBlock } from "shared/blocks/blocks/TextureBlock";
 import { TintBlock } from "shared/blocks/blocks/TintBlock";
@@ -210,6 +211,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		SizeBlock,
 		HandleBlock,
 		TracerBlock,
+		SynthesizerBlock,
 
 		VehicleSeatBlock,
 		...PassengerSeatBlocks,
