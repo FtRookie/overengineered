@@ -52,6 +52,16 @@ const CONTENT_PER_PLAYER = 100;
 const MAX_CONTENT_LENGTH = 1000;
 export type BlockContentKind = "image" | "sound" | "speech" | "loud";
 
+/** A positive whole number, bare or as `rbxassetid://`; anything else names no asset */
+const assetIdOf = (value: string | number): number | undefined => {
+	const text = tostring(value);
+	const [digits] = text.match("^%s*rbxassetid://(%d+)%s*$");
+	const [bare] = text.match("^%s*(%d+)%s*$");
+	const id = tonumber(digits ?? bare);
+	if (id === undefined || id <= 0) return undefined;
+	return id;
+};
+
 /** Seconds below which a client's next performance sample is refused; clients send one a minute */
 const MIN_SAMPLE_SPACING = 30;
 /** Seconds after which a client's sample is too old to describe it */
@@ -67,6 +77,10 @@ const clientSampleType = t.strictInterface({
 /** Reports of each kind, bug or player, one player may send per window of seconds */
 const REPORTS_PER_WINDOW = 3;
 const REPORT_WINDOW = 10 * 60;
+/** The bot keeps codes it reads back to 15 minutes, so a code outlives a bot restart only below that */
+const LINK_CODE_MINUTES = 10;
+/** A-Z and 0-9 without 0, O, 1 and I, which read alike */
+const LINK_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 const playerReportType = t.strictInterface({ targetId: t.number, reason: t.string, body: t.string });
 
@@ -112,6 +126,10 @@ export class KafkaController extends HostedService {
 	private frames = 0;
 	/** The block and value pairs of each kind each user has shown, so each is reported once; kept past a rejoin */
 	private readonly contentShown = new Map<number, Map<BlockContentKind, Set<string>>>();
+	private readonly knownAssets = new Set<number>();
+	private readonly linkCodes = new Map<number, { readonly code: string; readonly expiresAt: number }>();
+	private readonly linkCodesSending = new Set<number>();
+	private readonly random = new Random();
 	/** Each player's latest performance sample, with the `os.clock()` it arrived at */
 	private readonly samples = new Map<
 		Player,
@@ -135,6 +153,10 @@ export class KafkaController extends HostedService {
 		this.event.subscribeRegistration(() =>
 			CustomRemotes.survey.submit.subscribe((player, arg) => this.submitSurvey(player, arg)),
 		);
+		this.event.subscribeRegistration(() =>
+			CustomRemotes.accountLink.request.subscribe((player) => this.requestLinkCode(player)),
+		);
+		this.event.subscribe(Players.PlayerRemoving, (player) => this.linkCodes.delete(player.UserId));
 
 		// os.clock() of each user's recent reports of each kind, for the rate limit; kept past a rejoin
 		const reports = { bug: new Map<number, number[]>(), player: new Map<number, number[]>() };
@@ -369,6 +391,12 @@ export class KafkaController extends HostedService {
 		volume?: number,
 		loudness?: { readonly peak: number; readonly mean: number },
 	) {
+		const assetId = kind === "speech" ? undefined : assetIdOf(value);
+		if (kind !== "speech" && assetId === undefined) {
+			Kafka.tally("blockContent", `${kind} with an invalid id`);
+			return;
+		}
+
 		const text = Kafka.truncate(tostring(value), MAX_CONTENT_LENGTH);
 		const key = `${block}|${text}`;
 
@@ -398,7 +426,28 @@ export class KafkaController extends HostedService {
 				mean: loudness?.mean ?? 0,
 			}),
 		}[kind]();
-		Kafka.publishFromClient(`game.block_content.${kind}`, data);
+		if (assetId === undefined) {
+			Kafka.publishFromClient(`game.block_content.${kind}`, data);
+			return;
+		}
+
+		task.spawn(() => {
+			if (!this.assetExists(assetId)) {
+				Kafka.tally("blockContent", `${kind} of an asset that does not exist`);
+				return;
+			}
+			Kafka.publishFromClient(`game.block_content.${kind}`, data);
+		});
+	}
+
+	/** Yields on the first lookup of an id. Only a found asset is remembered, so a failed request is retried next time */
+	private assetExists(id: number): boolean {
+		if (this.knownAssets.has(id)) return true;
+
+		// throws when no asset has the id
+		const [found] = pcall(() => MarketplaceService.GetProductInfoAsync(id, Enum.InfoType.Asset));
+		if (found) this.knownAssets.add(id);
+		return found;
 	}
 
 	/**
@@ -442,6 +491,37 @@ export class KafkaController extends HostedService {
 			placeVersion: game.PlaceVersion,
 		});
 		return { success: true };
+	}
+
+	/** The player's unexpired code, or a new one published for the bot; reused so asking twice gives the same code */
+	private requestLinkCode(player: Player): Response<{ readonly code: string; readonly minutes: number }> {
+		const userId = player.UserId;
+		const now = DateTime.now().UnixTimestampMillis;
+		const existing = this.linkCodes.get(userId);
+		if (existing && existing.expiresAt - now > 60_000) {
+			return { success: true, code: existing.code, minutes: math.floor((existing.expiresAt - now) / 60_000) };
+		}
+		if (this.linkCodesSending.has(userId)) return { success: false, message: "Your code is on its way" };
+
+		let code = "";
+		for (let i = 0; i < 8; i++) {
+			if (i === 4) code += "-";
+			const at = this.random.NextInteger(1, LINK_CODE_ALPHABET.size());
+			code += LINK_CODE_ALPHABET.sub(at, at);
+		}
+		const expiresAt = now + LINK_CODE_MINUTES * 60_000;
+
+		this.linkCodesSending.add(userId);
+		try {
+			if (!Kafka.publishNow("game.account_link", { userId, code, expiresAt })) {
+				return { success: false, message: "Linking is unavailable right now. Try again later" };
+			}
+		} finally {
+			this.linkCodesSending.delete(userId);
+		}
+
+		this.linkCodes.set(userId, { code, expiresAt });
+		return { success: true, code, minutes: LINK_CODE_MINUTES };
 	}
 
 	/** A report the player wrote, with their id; the event's envelope says which server and when, to read it beside

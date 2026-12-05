@@ -297,6 +297,12 @@ export const CustomRemotes = {
 			Response
 		>("survey_submit"),
 	},
+	/** A short-lived code the player redeems with /verify on Discord, sent to `game.account_link` with their id */
+	accountLink: {
+		request: new C2S2CRemoteFunction<undefined, Response<{ readonly code: string; readonly minutes: number }>>(
+			"account_link_request",
+		),
+	},
 	/** A player's bug report, sent to `game.bug_report` with their id; the server adds which server and when */
 	bugReport: {
 		submit: new C2S2CRemoteFunction<
