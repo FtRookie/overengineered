@@ -101,9 +101,9 @@ const grantAchievementArgs = t.interface({ userId: t.number, achievementId: t.st
 const buildsArgs = t.interface({ userId: t.number.orUndefined() });
 
 const MAX_BUILD_BLOCKS = 20_000; // the rest are counted, not sent
-// a block below is at most ~400 bytes of JSON, so a post stays under the 1024 KB that "Post data too large" is
-// reported at (DevForum, for PostAsync; the docs give no figure)
-const BUILD_BLOCKS_PER_POST = 2_000;
+// a block below is at most ~600 bytes of JSON (a texture block with every setting changed), so a post stays under
+// the 1024 KB that "Post data too large" is reported at (DevForum, for PostAsync; the docs give no figure)
+const BUILD_BLOCKS_PER_POST = 1_500;
 
 type BuildBlock = {
 	readonly id: string;
@@ -111,8 +111,11 @@ type BuildBlock = {
 	readonly scl: string | undefined;
 	readonly col: string | undefined;
 	readonly mat: unknown;
-	/** only the colour, which a suspension's spring is drawn in */
-	readonly config: { readonly color: unknown } | undefined;
+	/** only what the bot draws: a suspension's spring colour, a texture block's image */
+	readonly config: { readonly [k in string]: unknown } | undefined;
+};
+const DRAWN_CONFIG: { readonly [id in string]?: readonly string[] } = {
+	textureblock: ["assetid", "stretch", "transparency", "color", "singleFace"],
 };
 type BuildsPlot = {
 	readonly ownerId: number;
@@ -141,15 +144,15 @@ export const collectBuilds = (plots: readonly SharedPlot[]): BuildsUpload => {
 			ownerId: plot.ownerId.get() ?? 0,
 			origin: [...plot.origin.GetComponents()],
 			blocks: kept.map((b): BuildBlock => {
-				const color = (b.config as { readonly color?: unknown } | undefined)?.color;
-				return {
-					id: b.id,
-					loc: b.loc,
-					scl: b.scl,
-					col: b.col,
-					mat: b.mat,
-					config: color === undefined ? undefined : { color },
-				};
+				const all = b.config as { readonly [k in string]: unknown } | undefined;
+				let config: { [k in string]: unknown } | undefined;
+				for (const key of DRAWN_CONFIG[b.id] ?? ["color"]) {
+					const value = all?.[key];
+					if (value === undefined) continue;
+					if (!config) config = {};
+					config[key] = value;
+				}
+				return { id: b.id, loc: b.loc, scl: b.scl, col: b.col, mat: b.mat, config };
 			}),
 		});
 	}
