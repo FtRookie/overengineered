@@ -30,6 +30,7 @@ const logs: PreProcess[] = [
 	// 	- Added Machine guns [ammo, loader, barrel, muzzle, armored barrel]
 	// 	- Added Laser (weapon) [emitter, lens]
 	// 	- Added Plasma [breech, barrel, muzzles, upgrader]
+	// 	- Bullets and shells bounce off when they hit at a shallow angle
 	// 	`,
 	// },
 	{

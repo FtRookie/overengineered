@@ -31,6 +31,8 @@ export class BulletProjectile extends WeaponProjectile {
 		// Bullets are fast and thin — sweep the path so they can't tunnel through walls.
 		this.continuousCollision = true;
 		this.ignoredRoot = firingBlock;
+		// operators-ts RicochetAngles: 10-16° across its solid materials
+		this.glanceBelowDegrees = 15;
 
 		// Tint the trail off the bullet colour: colour → black, opaque → transparent.
 		const trail = (this.projectilePart as BasePart & { Trail: Trail }).Trail;

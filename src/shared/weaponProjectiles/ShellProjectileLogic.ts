@@ -39,6 +39,8 @@ export class ShellProjectile extends WeaponProjectile {
 		// Cannon shells move fast — sweep the path so they can't tunnel through walls.
 		this.continuousCollision = true;
 		this.ignoredRoot = firingBlock;
+		// operators-ts RicochetAngles: 10-16° across its solid materials
+		this.glanceBelowDegrees = 12;
 	}
 
 	onHit(part: BasePart, point: Vector3): void {
