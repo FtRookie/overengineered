@@ -121,6 +121,12 @@ const stopCFrameUpdates = (weld: Weld) => {
 	cframe_update_signals.delete(weld);
 };
 const cframe_update = ({ block, rotationSpeed, currentCFrame }: CFrameUpdateData) => {
+	// breaking the block destroys its joints and later its parts, while updates are still on the way
+	const base = block.FindFirstChild("Base");
+	if (!base?.FindFirstChild("Weld") || !base.FindFirstChild("HingeConstraint") || !block.FindFirstChild("Attach")) {
+		return;
+	}
+
 	if (!block.Base.Weld.Enabled) {
 		block.Base.Weld.Enabled = true;
 

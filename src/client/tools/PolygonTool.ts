@@ -1940,7 +1940,8 @@ export class PolygonTool extends ToolBase {
 		SoundController.getUISounds().Build.BlockPlaceError.Play();
 
 		// a shape that places itself on its last point would try again on every redraw, so that point is taken back
-		if (!this.finishedShape && this.isComplete(this.placedPoints.get().size())) this.undoLastPoint();
+		// in precision mode the shape waits for Confirm, and its points are the ones the player is fixing
+		if (!this.precisionMode.get() && this.isComplete(this.placedPoints.get().size())) this.undoLastPoint();
 	}
 	private createShape(points: Vector3[], shape: ShapeDefinition) {
 		if (points.size() < shape.minPoints) {

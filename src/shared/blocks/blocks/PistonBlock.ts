@@ -97,7 +97,8 @@ type UpdateType = t.Infer<typeof updateType>;
 
 const update = ({ block, force, position, speed, responsiveness }: UpdateType) => {
 	if (!block) return;
-	const pc = block.Bottom?.PrismaticConstraint;
+	// breaking the block destroys its joints, constraint included, while updates are still on the way
+	const pc = block.FindFirstChild("Bottom")?.FindFirstChild("PrismaticConstraint") as PrismaticConstraint | undefined;
 	if (!pc) return;
 	pc.Speed = speed;
 	pc.TargetPosition = math.clamp(position, 0, 10);

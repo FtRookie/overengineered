@@ -274,7 +274,14 @@ export const ComponentEvents2Macros: PropertyMacros<ComponentEvents> = {
 	): ObservableValue<TInstance[TParam]> => {
 		const observable = new ObservableValue<TInstance[TParam]>(instance[param]);
 		selv.subscribe(instance.GetPropertyChangedSignal(param), () => observable.set(instance[param]));
-		selv.subscribeObservable(observable, (value) => (instance[param] = value), true);
+		// writing back the value just read from the instance throws for a TextBox's Text over 200000 characters
+		selv.subscribeObservable(
+			observable,
+			(value) => {
+				if (instance[param] !== value) instance[param] = value;
+			},
+			true,
+		);
 
 		return observable;
 	},

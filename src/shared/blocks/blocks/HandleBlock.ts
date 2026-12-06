@@ -22,9 +22,14 @@ const definition = {
 			displayName: "Drag Mode",
 			types: {
 				enum: {
-					config: "translateViewPlane",
-					elementOrder: ["translateViewPlane", "translatePlane", "translateLine", "rotateAxis"],
+					config: "follow",
+					elementOrder: ["follow", "translateViewPlane", "translatePlane", "translateLine", "rotateAxis"],
 					elements: {
+						follow: {
+							displayName: "Drag and Follow",
+							tooltip:
+								"Stays under your cursor at the distance you grabbed it, and follows you as you move",
+						},
 						translateViewPlane: {
 							displayName: "Translate View Plane",
 							tooltip: "Moves along your screen's XY plane",
@@ -83,6 +88,7 @@ export type { Logic as HandleBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, HandleBlockModel> {
 	static readonly updateType = updateType;
 	static readonly enumToDragStyle: Record<string, Enum.DragDetectorDragStyle> = {
+		follow: Enum.DragDetectorDragStyle.Scriptable,
 		translateViewPlane: Enum.DragDetectorDragStyle.TranslateViewPlane,
 		translatePlane: Enum.DragDetectorDragStyle.TranslatePlane,
 		translateLine: Enum.DragDetectorDragStyle.TranslateLine,

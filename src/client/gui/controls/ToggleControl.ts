@@ -26,6 +26,8 @@ class _ToggleControl<AllowNull extends boolean> extends Control<ToggleControlDef
 
 		gui.Circle.AutoButtonColor = false;
 		this.event.subscribe(gui.MouseButton1Click, clicked);
+		// the circle is a button over half the toggle, so it takes the clicks there
+		this.event.subscribe(gui.Circle.MouseButton1Click, clicked);
 
 		const colorTrue = new ObservableValue(Colors.accent);
 		const colorFalse = new ObservableValue(Colors.accentDark);

@@ -14,6 +14,7 @@ import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentDisabler } from "engine/shared/component/ComponentDisabler";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { Element } from "engine/shared/Element";
+import { EventHandler } from "engine/shared/event/EventHandler";
 import { ObservableCollectionSet } from "engine/shared/event/ObservableCollection";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BB } from "engine/shared/fixes/BB";
@@ -662,6 +663,19 @@ export class EditTool extends ToolBase {
 		);
 		this.controller.childSet.Connect((child) => selector.setEnabled(!child));
 		this.onDisable(() => this.selected.clear());
+		// undo and redo delete selected blocks without going through this tool
+		const removals = new EventHandler();
+		this.onDestroy(() => removals.unsubscribeAll());
+		this.event.subscribeObservable(
+			this.targetPlot,
+			(plot) => {
+				removals.unsubscribeAll();
+				removals.subscribe(plot.instance.WaitForChild("Blocks").ChildRemoved, (child) =>
+					this.selected.remove(child as BlockModel),
+				);
+			},
+			true,
+		);
 
 		const startEdit = (mode: "move" | "rotate" | "scale") => {
 			this.controller.set(

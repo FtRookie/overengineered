@@ -232,6 +232,15 @@ export class HelpArticle extends Control<HelpArticleDefinition> {
 	pageCount(): number {
 		return this.pages.size();
 	}
+	/** Every page title and line of text, lowercase, in each input type's wording, tokens reduced to their names */
+	searchText(): string {
+		const parts = this.pages.map((page) => page.title);
+		for (const { text } of this.texts) {
+			if (typeIs(text, "string")) parts.push(text);
+			else for (const [, variant] of pairs(text)) parts.push(variant);
+		}
+		return parts.join("\n").gsub("{%a+:([^}]*)}", "%1")[0].gsub("<[^>]+>", "")[0].lower();
+	}
 
 	showPage(index: number) {
 		const page = this.pages[index];

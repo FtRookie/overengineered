@@ -356,7 +356,8 @@ export class UnreliableRemoteController extends HostedService {
 			const radius = valueOf("radius", live.radius);
 			const pressure = valueOf("pressure", live.pressure);
 			const isFlammable = valueOf("flammable", live.flammable);
-			if (radius === undefined || pressure === undefined) return;
+			// a stored config is only checked to be a table, so a value in it can be any type
+			if (!typeIs(radius, "number") || !typeIs(pressure, "number")) return;
 			// NaN fails self-compare and slips past math.clamp
 			if (radius !== radius || pressure !== pressure) return;
 

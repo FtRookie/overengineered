@@ -14,7 +14,7 @@ import type { KafkaController } from "server/kafka/KafkaController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
 import type { SharedPlot } from "shared/building/SharedPlot";
 import type { SharedPlots } from "shared/building/SharedPlots";
-import type { ServerRosterEntry } from "shared/Remotes";
+import type { ServerKind, ServerRosterEntry } from "shared/Remotes";
 
 let botToken: string | undefined;
 let botTokenResolved = false;
@@ -56,7 +56,6 @@ const KAFKA_SEED_WINDOW_MS = 10 * 60 * 1000; // How far back a Kafka poll reads 
 type Outcome = "Success" | "Refused" | "Fail" | "Nothing" | "Unsupported";
 type CommandResult = { readonly outcome: Outcome; readonly response?: string };
 
-type ServerKind = "public" | "private" | "reserved";
 /** Acknowledgement body POSTed to the bot; mirrored in docs/GAME_INTEGRATION.md. */
 type CommandAck = {
 	readonly jobId: string;
@@ -187,6 +186,7 @@ const rosterAnnounce = t.interface({
 	region: t.string.orUndefined(),
 	pingMs: t.number.orUndefined(),
 	highLoad: t.boolean.orUndefined(),
+	kind: t.union(t.const("public"), t.const("private"), t.const("reserved")).orUndefined(),
 });
 type RosterAnnounce = t.Infer<typeof rosterAnnounce>;
 
@@ -223,6 +223,7 @@ export class CommandController extends HostedService {
 			readonly region: string;
 			readonly pingMs?: number;
 			readonly highLoad: boolean;
+			readonly kind?: ServerKind;
 		}
 	>();
 	/** Stores acknowledgements per command uuid in case of a command re-issue */
@@ -415,6 +416,7 @@ export class CommandController extends HostedService {
 					region: peer.region ?? "",
 					pingMs: peer.pingMs,
 					highLoad: peer.highLoad ?? false,
+					kind: peer.kind,
 				});
 				if (isNew) this.queueAnnounce();
 			}),
@@ -427,7 +429,6 @@ export class CommandController extends HostedService {
 
 	private announceSelf() {
 		if (!this.commandsAlive) return;
-		// a peer announces only its job id, player count, region and load, so no server ever learns another's kind
 		const health = this.kafka.health();
 		const payload: RosterAnnounce = {
 			jobId: game.JobId,
@@ -435,6 +436,7 @@ export class CommandController extends HostedService {
 			region: serverRegion(),
 			pingMs: health.pingMsMedian,
 			highLoad: health.highLoad,
+			kind: serverType(),
 		};
 		pcall(() => MessagingService.PublishAsync(ROSTER_TOPIC, JSON.serialize(payload)));
 	}
@@ -473,17 +475,18 @@ export class CommandController extends HostedService {
 				region: serverRegion(),
 				pingMs: health.pingMsMedian,
 				highLoad: health.highLoad,
+				kind: serverType(),
 			},
 		];
 
-		for (const [jobId, { lastSeen, players, region, pingMs, highLoad }] of this.roster) {
+		for (const [jobId, { lastSeen, players, region, pingMs, highLoad, kind }] of this.roster) {
 			if (now - lastSeen > ROSTER_TTL) {
 				this.roster.delete(jobId);
 				continue;
 			}
 
 			// sent as an age: time() is each server's own uptime, so a raw lastSeen would mean nothing to the client
-			alive.push({ jobId, secondsAgo: now - lastSeen, players, region, pingMs, highLoad });
+			alive.push({ jobId, secondsAgo: now - lastSeen, players, region, pingMs, highLoad, kind });
 		}
 
 		return alive;

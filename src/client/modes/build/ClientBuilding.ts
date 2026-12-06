@@ -141,7 +141,9 @@ export class ClientBuilding {
 			},
 			() => {
 				const execute = () => {
-					const response = this.building.placeBlocks.send({ plot: plot.instance, blocks });
+					// a redo places under the first placement's uuids, which later steps in the history refer to
+					const request = placed !== undefined ? blocks.map((b, i) => ({ ...b, uuid: placed[i] })) : blocks;
+					const response = this.building.placeBlocks.send({ plot: plot.instance, blocks: request });
 					if (response.success) {
 						placed = response.models.map(BlockManager.manager.uuid.get);
 

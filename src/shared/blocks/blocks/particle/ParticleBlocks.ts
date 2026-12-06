@@ -120,9 +120,14 @@ export namespace ParticleEmitter {
 	/** Blocks whose properties this client has applied at least once. */
 	const applied = new Set<ParticleEmitterBlock>();
 
+	/** Missing once the block has broken: the debris timer destroys its parts */
+	const emitterOf = (block: ParticleEmitterBlock) =>
+		block.FindFirstChild("Body")?.FindFirstChild("ParticleEmitter") as ParticleEmitter | undefined;
+
 	const updateParametersFunc = ({ properties, block, enabled, propertiesChanged }: UpdateData) => {
 		if (!PublicEffects.isShown("publicParticles", block)) return;
-		const emitter = block.Body.ParticleEmitter;
+		const emitter = emitterOf(block);
+		if (!emitter) return;
 		emitter.Enabled = enabled;
 
 		// A replayed payload carries whatever flag its last send had, so a joining player whose first payload
@@ -188,12 +193,15 @@ export namespace ParticleEmitter {
 		emitted.set(block, count);
 		if (count <= previous) return;
 
-		block.Body.ParticleEmitter.Emit(count - previous);
+		emitterOf(block)?.Emit(count - previous);
 	};
 
 	const stopParticles = (block: ParticleEmitterBlock) => {
-		block.Body.ParticleEmitter.Enabled = false;
-		block.Body.ParticleEmitter.Clear();
+		const emitter = emitterOf(block);
+		if (!emitter) return;
+
+		emitter.Enabled = false;
+		emitter.Clear();
 	};
 	PublicEffects.register("publicParticles", (shouldStop) => {
 		for (const block of applied) {

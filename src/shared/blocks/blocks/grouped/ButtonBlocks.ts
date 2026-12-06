@@ -104,12 +104,19 @@ type UpdateTextData = t.Infer<typeof updateTextDataType>;
 type UpdateStateData = t.Infer<typeof updateStateDataType>;
 type InitButton = t.Infer<typeof initButtonBlockModel>;
 
+// a broken block's parts are destroyed by the debris timer while updates are still on the way
 const updateButtonText = ({ block, buttonColor, text }: UpdateTextData) => {
+	const label = block.FindFirstChild("Button")?.FindFirstChild("SurfaceGui")?.FindFirstChild("TextLabel");
+	if (!label) return;
+
 	block.Button.SurfaceGui.TextLabel.Text = text;
 	block.Button.Color = buttonColor;
 };
 
 const updateButtonState = ({ block, LEDcolor, buttonState }: UpdateStateData) => {
+	const base = block.FindFirstChild("Base");
+	if (!block.FindFirstChild("LED") || !base?.FindFirstChild("AlignPosition")) return;
+
 	block.LED.Color = buttonState ? LEDcolor : baseLEDColor;
 	block.Base.AlignPosition.Attachment1 = buttonState ? block.Base.PressedPosition : block.Base.DepressedPosition;
 };

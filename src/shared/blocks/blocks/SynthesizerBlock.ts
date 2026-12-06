@@ -7,7 +7,7 @@ import { VectorUtils } from "shared/utils/VectorUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
-const maxSegments = 50000;
+const filamentSegments = 50000;
 const defaultWidth = 0.4;
 const maxPartSize = 2048; // BasePart.Size upper bound per axis
 // how far, as a fraction of the width, a lengthened segment may stray from the path it stands in for
@@ -17,6 +17,8 @@ const maxRunNodes = 32;
 const ownRecent = 3;
 // nodes are rounded to this fraction of the width, so passes that differ by a hair land on the same points
 const snapFraction = 0.1;
+// cos 30°: a bend sharper than this, made under a width from the last node, is laid up to its corner
+const turnCosine = math.cos(math.rad(30));
 
 const definition = {
 	inputOrder: ["extrude", "width", "shape", "color", "surface", "clear"],
@@ -83,8 +85,18 @@ const definition = {
 			configHidden: true,
 		},
 	},
-	output: {},
+	output: {
+		filament: {
+			displayName: "Filament Used",
+			unit: "Percentage",
+			tooltip: "How much of the filament all your synthesizers share has been laid this ride, from 0 to 100",
+			types: ["number"],
+		},
+	},
 } satisfies BlockLogicFullBothDefinitions;
+
+// pieces laid by all of the player's synthesizers this ride; block logic runs only on the owner's client
+let filamentUsed = 0;
 
 // collides with nothing but itself, so only the block's own cast finds the line and other raycasts pass through it
 const collisionGroup = "Synthesized";
@@ -108,6 +120,10 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		super(definition, block);
 		if (!RunService.IsClient()) return;
 
+		// the logic is built only when the machine is, on the switch from build mode to ride (RideMode.onSwitchFromPrev),
+		// so this refills the filament after every return to build mode
+		filamentUsed = 0;
+
 		const extrude = this.initializeInputCache("extrude");
 		const width = this.initializeInputCache("width");
 		const color = this.initializeInputCache("color");
@@ -117,13 +133,12 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			shape = inputs.shape === "square" ? Enum.PartType.Block : Enum.PartType.Cylinder;
 		});
 
-		// once full, the oldest segment is moved to the new spot instead of creating another
-		const segments: Part[] = [];
-		let cursor = 0;
 		let folder: Folder | undefined;
 		// what the line is welded to; the points below are in its space, or in world space without one
 		let base: BasePart | undefined;
 		let last: Vector3 | undefined;
+		// the newest node, while it is still under a width from the last one laid
+		let pending: { readonly at: Vector3; readonly thickness: number } | undefined;
 		// the newest segment, lengthened while the line keeps going straight instead of taking another
 		let run:
 			| {
@@ -133,6 +148,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 					nodes: Vector3[];
 					readonly thickness: number;
 					readonly color: Color3;
+					readonly startExtra: number;
 			  }
 			| undefined;
 
@@ -147,11 +163,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				folder.Parent = Workspace;
 			}
 
-			const existing = segments[cursor];
-			const segment = existing?.Parent ? existing : newSegment();
-			segments[cursor] = segment;
-			cursor = (cursor + 1) % maxSegments;
-
+			const segment = newSegment();
+			filamentUsed++;
 			segment.Shape = partShape;
 			segment.Color = tint;
 			segment.Parent = folder;
@@ -184,10 +197,28 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 		// the length is sized on X, the axis a cylinder runs along; the quarter turn lines X up with the travel
 		// direction, and lookAt's up default keeps a square line's faces level with whatever the line is in the space of.
-		// The extra half width overlaps neighbouring segments so a bend leaves no gap.
-		const stretch = (segment: Part, from: Vector3, to: Vector3, length: number, thickness: number) => {
-			segment.Size = new Vector3(length + thickness / 2, thickness, thickness);
-			place(segment, CFrame.lookAt(from.add(to).div(2), to).mul(CFrame.Angles(0, math.pi / 2, 0)));
+		// Each end reaches past its node so a bend leaves no gap: a quarter width at the end of a line, and at a joint
+		// only the half width times tan(half the bend) that closes the outer corner, as more leaves the flat end
+		// sticking out of the curve.
+		const stretch = (
+			segment: Part,
+			from: Vector3,
+			to: Vector3,
+			length: number,
+			thickness: number,
+			startExtra: number,
+			endExtra: number,
+		) => {
+			segment.Size = new Vector3(length + startExtra + endExtra, thickness, thickness);
+			const centre = from
+				.add(to)
+				.div(2)
+				.add(to.sub(from).Unit.mul((endExtra - startExtra) / 2));
+			place(segment, CFrame.lookAt(centre, centre.add(to.sub(from))).mul(CFrame.Angles(0, math.pi / 2, 0)));
+		};
+		const jointExtra = (into: Vector3, out: Vector3, thickness: number) => {
+			const bend = math.acos(math.clamp(into.Unit.Dot(out.Unit), -1, 1));
+			return math.min(thickness / 4, (thickness / 2) * math.tan(bend / 2));
 		};
 
 		const deposit = (from: Vector3, to: Vector3, distance: number, thickness: number) => {
@@ -208,7 +239,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 					length + thickness / 2 <= maxPartSize &&
 					current.nodes.all(onChord)
 				) {
-					stretch(current.segment, current.start, to, length, thickness);
+					stretch(current.segment, current.start, to, length, thickness, current.startExtra, thickness / 4);
 					current.nodes.push(to);
 					if (current.nodes.size() > maxRunNodes) {
 						current.nodes = current.nodes.filter((_, i) => i % 2 === 1 || i === current.nodes.size() - 1);
@@ -217,9 +248,17 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				}
 			}
 
+			let startExtra = thickness / 4;
+			if (current && current.thickness === thickness) {
+				const runEnd = current.nodes[current.nodes.size() - 1];
+				startExtra = jointExtra(runEnd.sub(current.start), to.sub(from), thickness);
+				const length = runEnd.sub(current.start).Magnitude;
+				stretch(current.segment, current.start, runEnd, length, thickness, current.startExtra, startExtra);
+			}
+
 			const segment = take(shape, tint);
-			stretch(segment, from, to, distance, thickness);
-			run = { segment, start: from, nodes: [to], thickness, color: tint };
+			stretch(segment, from, to, distance, thickness, startExtra, thickness / 4);
+			run = { segment, start: from, nodes: [to], thickness, color: tint, startExtra };
 		};
 
 		// a block that never moves leaves a ball, or a cube for a square line
@@ -235,17 +274,25 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 		const endLine = () => {
 			last = undefined;
+			pending = undefined;
 			run = undefined;
 			base = undefined;
 			recent.clear();
 			layerParams.ExcludeInstances = recent;
 		};
 
+		// lays the travel since the last node, under a width, that would otherwise be dropped where the line stops
+		const finishLine = () => {
+			if (last && pending && filamentUsed < filamentSegments) {
+				const distance = pending.at.sub(last).Magnitude;
+				if (distance > pending.thickness * snapFraction) deposit(last, pending.at, distance, pending.thickness);
+			}
+			endLine();
+		};
+
 		const removeAll = () => {
 			folder?.Destroy();
 			folder = undefined;
-			segments.clear();
-			cursor = 0;
 			endLine();
 		};
 
@@ -254,10 +301,26 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		params.ExcludeInstances = excluded;
 		params.IgnoreWater = true;
 
+		// A ball the width of the line is swept down the tip's axis, so a surface up to a whole width out to the side
+		// still carries the line. A part it meets above the tip is beside the line, not under it, and is passed over
+		// for this cast only.
+		const sweep = (from: Vector3, direction: Vector3, radius: number, cast: RaycastParams, ceiling: number) => {
+			const up = direction.Unit.mul(-1);
+			const own = cast.ExcludeInstances ?? [];
+			const passed = [...own];
+			let hit = Workspace.Spherecast(from, radius, direction, cast);
+			while (hit && hit.Position.Dot(up) > ceiling) {
+				passed.push(hit.Instance);
+				cast.ExcludeInstances = passed;
+				hit = Workspace.Spherecast(from, radius, direction, cast);
+			}
+			cast.ExcludeInstances = own;
+			return hit;
+		};
 		// an avatar, or a part rigidly attached to this block and so moving with the tip, joins the exclusions and the
-		// ray is cast again, so the line lands on what is under it
-		const worldBelow = (from: Vector3, direction: Vector3, ownRoot: BasePart) => {
-			let hit = Workspace.Raycast(from, direction, params);
+		// cast is made again, so the line lands on what is under it
+		const worldBelow = (from: Vector3, direction: Vector3, radius: number, ceiling: number, ownRoot: BasePart) => {
+			let hit = sweep(from, direction, radius, params, ceiling);
 			while (hit) {
 				const model = hit.Instance.FindFirstAncestorWhichIsA("Model");
 				const avatar = model && Players.GetPlayerFromCharacter(model) ? model : undefined;
@@ -265,12 +328,19 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 				excluded.push(avatar ?? hit.Instance);
 				params.ExcludeInstances = excluded;
-				hit = Workspace.Raycast(from, direction, params);
+				hit = sweep(from, direction, radius, params, ceiling);
 			}
 		};
-		const surfaceBelow = (from: Vector3, direction: Vector3, ownRoot: BasePart) => {
-			const hit = worldBelow(from, direction, ownRoot);
-			const layer = folder && Workspace.Raycast(from, direction, layerParams);
+		const surfaceBelow = (
+			from: Vector3,
+			direction: Vector3,
+			layerDirection: Vector3,
+			radius: number,
+			ceiling: number,
+			ownRoot: BasePart,
+		) => {
+			const hit = worldBelow(from, direction, radius, ceiling, ownRoot);
+			const layer = folder && sweep(from, layerDirection, radius, layerParams, ceiling);
 			return layer && (!hit || layer.Distance < hit.Distance) ? layer : hit;
 		};
 		// a line laid on an earlier one is welded to what that one is welded to
@@ -286,8 +356,9 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		this.onkFirstInputs(["surface"], ({ surface }) => (onSurfaces = surface));
 
 		this.onTicc(() => {
-			if (!extrude.get()) {
-				endLine();
+			this.output.filament.set("number", (filamentUsed / filamentSegments) * 100);
+			if (!extrude.get() || filamentUsed >= filamentSegments) {
+				finishLine();
 				return;
 			}
 
@@ -301,22 +372,50 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			let point = nozzle;
 			let surface: BasePart | undefined;
 			if (onSurfaces) {
-				// cast from a hair above the tip: a ray starting exactly on a face hits it only some of the time, so a
+				// cast from a hair above the tip: a cast starting exactly on a face hits it only some of the time, so a
 				// surface level with the tip flickered between found and missed
 				const lift = thickness * snapFraction;
+				const up = down.mul(-1);
+				const from = nozzle.add(up.mul(lift + thickness / 2));
+				const reach = thickness / 2 + lift;
+				// an earlier layer is looked for a whole width down: under a tip set out to the side, the ball meets
+				// the line below on its rounded flank, lower than half a width
 				const hit = surfaceBelow(
-					nozzle.sub(down.mul(lift)),
-					down.mul(thickness / 2 + lift),
+					from,
+					down.mul(reach),
+					down.mul(thickness + lift),
+					thickness / 2,
+					nozzle.Dot(up) + lift,
 					primary.AssemblyRootPart ?? primary,
 				);
 				if (!hit) {
-					endLine();
+					finishLine();
 					return;
 				}
 
-				// raised by half the width so the line rests on the surface instead of sinking into it
-				point = hit.Position.add(hit.Normal.mul(thickness / 2));
 				surface = hit.Instance;
+				// on an earlier layer: stacked straight above its centre line, a whole half width of each above it.
+				// Resting where it touches, a line meeting the round top off centre sits low and to the side, and the
+				// error grows each layer. Only on a line whose top is under the tip: stacked on a piece of the layer
+				// being laid, each piece would sit on the last and climb
+				let below: number | undefined;
+				if (surface.Parent === folder && surface.IsA("Part")) {
+					const along = surface.CFrame.PointToObjectSpace(nozzle).X;
+					const half =
+						surface.Shape === Enum.PartType.Ball ? 0 : math.max(0, surface.Size.X / 2 - surface.Size.Y / 2);
+					const centre = surface.CFrame.PointToWorldSpace(new Vector3(math.clamp(along, -half, half), 0, 0));
+					const top = centre.sub(nozzle).Dot(up) + surface.Size.Y / 2;
+					if (top <= lift) below = top;
+				}
+				if (below !== undefined) {
+					point = nozzle.add(up.mul(below + thickness / 2));
+				} else if (hit.Distance > reach) {
+					finishLine();
+					return;
+				} else {
+					// where the ball came to rest on the surface
+					point = from.add(down.mul(hit.Distance));
+				}
 			}
 			if (!last) {
 				base = surface && baseOf(surface);
@@ -327,9 +426,26 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 			const here = node(point, thickness);
 			const distance = here.sub(last).Magnitude;
-			if (distance < thickness) return;
+			if (distance < thickness) {
+				pending = { at: here, thickness };
+				return;
+			}
 
-			deposit(last, here, distance, thickness);
+			// a turn, or the climb to the next layer, made since the last node is laid up to the turn first; cut
+			// straight across, the corner and the end of each layer would be left out
+			const turn = pending?.at;
+			pending = undefined;
+			if (turn) {
+				const into = turn.sub(last);
+				const out = here.sub(turn);
+				// a sharper bend than this, not the tip wobbling off a straight line
+				if (into.Magnitude > 0 && out.Magnitude > 0 && into.Unit.Dot(out.Unit) < turnCosine) {
+					deposit(last, turn, into.Magnitude, thickness);
+					last = turn;
+				}
+			}
+
+			deposit(last, here, here.sub(last).Magnitude, thickness);
 			last = here;
 		});
 
@@ -371,10 +487,14 @@ const page = BlockCreation.page((article) => {
 		article.addBody(
 			"The line is shown only to you. Nothing can touch it, and it has no weight, so it never affects your build or anyone else.",
 		);
+		article.addHeader("Filament");
 		article.addBody(
-			`Each block keeps up to ${maxSegments} pieces of line. A straight stretch counts as one piece. After that, the oldest piece is removed for each new one.`,
+			`All your synthesizers share enough filament for ${filamentSegments} pieces of line each ride. A straight stretch counts as one piece. Once it runs out, no more line is laid until the next ride.`,
 		);
-		article.addBody("<b>Clear</b> removes the whole line when it turns true. Leaving ride mode removes it too.");
+		article.addBody("<b>Filament Used</b> gives how much has been laid, from 0 to 100 percent.");
+		article.addBody(
+			"<b>Clear</b> removes the whole line when it turns true, but the filament it used stays used. Leaving ride mode removes the line too.",
+		);
 	}
 });
 

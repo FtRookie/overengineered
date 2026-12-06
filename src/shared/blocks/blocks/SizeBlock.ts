@@ -116,7 +116,12 @@ class Logic extends InstanceBlockLogic<typeof definition, SizeBlockModel> {
 }
 
 const immediate = BlockCreation.immediate(definition, (block: SizeBlockModel, config) => {
-	Instances.waitForChild(block, "Part");
+	// a new block's descendants replicate after the block itself
+	for (const face of ["Front", "Back", "Left", "Right", "Top", "Bottom"]) {
+		Instances.waitForChild(block, "Part", face, "TextLabel");
+	}
+	Instances.waitForChild(block, "Banana");
+	Instances.waitForChild(block, "Pickle");
 	const ratio =
 		Logic.unitRatios[BlockCreation.defaultIfWiredUnset(config?.unit, definition.input.unit.types.enum.config)];
 	const display = BlockCreation.defaultIfWiredUnset(config?.display, definition.input.display.types.enum.config);

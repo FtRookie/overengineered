@@ -1,4 +1,4 @@
-import { ContextActionService } from "@rbxts/services";
+import { ContextActionService, UserInputService } from "@rbxts/services";
 import { InputController } from "engine/client/InputController";
 import { ObservableMap } from "engine/shared/event/ObservableMap";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
@@ -126,6 +126,11 @@ class KeybindRegistration {
 				this.held = true;
 
 				const result = process(this.subscriptions.Begin ?? {});
+				// a TextBox focused by this press receives the release instead, so ContextActionService never sends End
+				if (UserInputService.GetFocusedTextBox()) {
+					this.held = false;
+					process(this.subscriptions.End ?? {});
+				}
 				if (result) return result;
 
 				return Enum.ContextActionResult.Pass;

@@ -82,7 +82,8 @@ export class BlockSynchronizer<TArg extends { readonly block: BlockModel; reqid?
 			});
 		} else if (RunService.IsClient()) {
 			event.s2c.invoked.Connect((arg) => {
-				if (!arg.block) return;
+				// a block destroyed before its update was handled arrives with no parent and no children
+				if (!arg.block?.Parent) return;
 				//print(`[BS] [CLI] receied   ${name}`, Strings.pretty(arg ?? {}));
 				if (this.sendBackToOwner && arg.reqid !== undefined && arg.reqid !== 0) {
 					// reqid is being sent to owner only

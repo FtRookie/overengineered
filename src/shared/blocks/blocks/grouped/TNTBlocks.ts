@@ -4,6 +4,7 @@ import { BlastImpulse, blastConeOf } from "shared/BlastImpulse";
 import { ImpactController } from "shared/block/impact/ImpactController";
 import { InstanceBlockLogic as InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockManager } from "shared/building/BlockManager";
 import { RemoteEvents } from "shared/RemoteEvents";
 import type { BlockDamageController } from "engine/shared/BlockDamageController";
 import type { BlastCone } from "shared/BlastImpulse";
@@ -195,7 +196,20 @@ abstract class TNTLogicBase<TDef extends typeof definition, TBlock extends Block
 			if (!impact.get()) return;
 			if (!part.CanCollide) return;
 
-			if (ImpactController.contactSpeed(mainPart, part, velocityAt) >= impactDetonationSpeed) explodeTNT();
+			const speed = ImpactController.contactSpeed(mainPart, part, velocityAt);
+			if (speed >= impactDetonationSpeed) {
+				// fixme: temporary, to find which contact sets an impact TNT off
+				const hitModel = BlockManager.tryGetBlockModelByPart(part);
+				const hitId = hitModel ? BlockManager.manager.id.get(hitModel) : undefined;
+				const owner = hitModel?.Parent?.Parent?.GetAttribute("ownerid");
+				print(
+					`[tnt impact] ${this.instance.Name} hit ${part.GetFullName()} (block ${hitId ?? "none"}, owner ${owner ?? "none"})` +
+						` contact=${string.format("%.1f", speed)} at=${mainPart.Position}` +
+						` tntBefore=${linearBefore} other=${part.AssemblyLinearVelocity}` +
+						` sameAssembly=${part.AssemblyRootPart === mainPart.AssemblyRootPart}`,
+				);
+				explodeTNT();
+			}
 		});
 
 		// Chain reaction: if any damage source kills this block (including the explosive

@@ -114,7 +114,8 @@ export namespace Objects {
 			return objectDeepEquals(left, right);
 		}
 
-		return left === right;
+		// NaN never equals itself, so a NaN anywhere would make every comparison report a change
+		return left === right || (left !== left && right !== right);
 	}
 	function objectDeepEquals(left: object, right: object): boolean {
 		for (const [kl] of pairs(left)) {

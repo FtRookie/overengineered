@@ -6,6 +6,7 @@ import { ButtonControl } from "engine/client/gui/Button";
 import { ButtonAnimatedClickComponent } from "engine/client/gui/ButtonAnimatedClickComponent";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
+import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
@@ -28,7 +29,7 @@ export type HelpIndexDefinition = ScrollingFrame & {
 export class HelpIndex extends Control<HelpIndexDefinition> {
 	private readonly chapterTemplate;
 	private readonly sectionTemplate;
-	private order = 1;
+	private readonly items: GuiObject[] = [];
 
 	constructor(gui: HelpIndexDefinition) {
 		super(gui);
@@ -39,7 +40,7 @@ export class HelpIndex extends Control<HelpIndexDefinition> {
 	addChapter(name: string) {
 		const heading = this.parent(new Control(this.chapterTemplate()));
 		heading.instance.Text = name.upper();
-		heading.instance.LayoutOrder = this.order++;
+		this.place(heading.instance);
 		return heading;
 	}
 	addSection(name: string, action: () => void) {
@@ -47,9 +48,33 @@ export class HelpIndex extends Control<HelpIndexDefinition> {
 		button.instance.TextLabel.Text = name;
 		button.addButtonAction(action);
 		button.getComponent(ButtonAnimatedClickComponent);
-		// the click animation moves the button into this wrapper on enable, so the list lays out the wrapper
-		button.getComponent(AnimationWrapperComponent).wrapper.LayoutOrder = this.order++;
+		this.place(HelpIndex.itemOf(button));
 		return button;
+	}
+	/** The click animation moves a section button into this wrapper on enable, so the list lays out the wrapper */
+	static itemOf(section: Control): GuiObject {
+		return section.getComponent(AnimationWrapperComponent).wrapper;
+	}
+
+	/** Lists only `shown` (from {@link itemOf}), in that order and without chapter headings; `undefined` lists all */
+	filter(shown: readonly GuiObject[] | undefined) {
+		this.gui.CanvasPosition = Vector2.zero;
+		for (let i = 0; i < this.items.size(); i++) {
+			this.items[i].Visible = shown === undefined;
+			this.items[i].LayoutOrder = i + 1;
+		}
+		if (!shown) return;
+
+		for (let i = 0; i < shown.size(); i++) {
+			shown[i].Visible = true;
+			shown[i].LayoutOrder = i + 1;
+		}
+	}
+
+	private place<T extends GuiObject>(item: T): T {
+		this.items.push(item);
+		item.LayoutOrder = this.items.size();
+		return item;
 	}
 }
 
@@ -80,6 +105,8 @@ export class HelpPages extends Component {
 	private page = 0;
 	private readonly pageChanged = new ObservableValue(0);
 	private finish?: { readonly text: string; readonly action: () => void };
+	private readonly newArticle: () => HelpArticleDefinition;
+	private texts?: readonly string[];
 
 	constructor(page: HelpPageDefinition, footer: HelpFooterDefinition) {
 		super();
@@ -103,6 +130,7 @@ export class HelpPages extends Component {
 			child.Visible = false;
 		}
 		const newArticle = this.asTemplate(articleTemplate);
+		this.newArticle = newArticle;
 		const content = this.parent(new ComponentChild<HelpArticle>(true)).withParentInstance(page);
 
 		const newDot = this.asTemplate(footer.Pages.DotTemplate);
@@ -151,6 +179,19 @@ export class HelpPages extends Component {
 		this.sections.push(clazz);
 		return this.sections.size() - 1;
 	}
+	sectionCount() {
+		return this.sections.size();
+	}
+	/** Each section's {@link HelpArticle.searchText}, by section index; every article is built once, on the first call */
+	searchTexts(): readonly string[] {
+		this.texts ??= this.sections.map((clazz) => {
+			const article = new clazz(this.newArticle());
+			const text = article.searchText();
+			article.destroy();
+			return text;
+		});
+		return this.texts;
+	}
 	/** Keeps Next on the last page, labelled `text`, running `action` instead of stopping there */
 	setFinish(text: string, action: () => void) {
 		this.finish = { text, action };
@@ -191,6 +232,7 @@ template.Visible = false;
 export type HelpPopupDefinition = GuiObject & {
 	readonly Heading: GuiObject & {
 		readonly TitleLabel: TextLabel;
+		readonly SearchTextBox: TextBox;
 		readonly CloseButton: GuiButton;
 	};
 	readonly Content: GuiObject & {
@@ -207,14 +249,17 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 		const gui = template.Clone();
 		super(gui);
 
-		this.$onInjectAuto((theme: Theme, blockList: BlockList) => {
+		this.$onInjectAuto((theme: Theme, blockList: BlockList, keybinds: Keybinds) => {
 			const pages = this.parent(new HelpPages(gui.Content.Page, gui.Footer));
 			const index = this.parent(new HelpIndex(gui.Content.Sidebar.Sections));
 
 			const sectionButtons: GuiObject[] = [];
+			const listed: { readonly name: string; readonly item: GuiObject }[] = [];
 			const addSection = (name: string, clazz: HelpArticleCtor) => {
 				const at = pages.addSection(clazz);
-				sectionButtons.push(index.addSection(name, () => pages.open(at, 0)).instance);
+				const button = index.addSection(name, () => pages.open(at, 0));
+				listed.push({ name: name.lower(), item: HelpIndex.itemOf(button) });
+				sectionButtons.push(button.instance);
 			};
 
 			index.addChapter("Basics");
@@ -250,6 +295,14 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 
 			if (!sections.isEmpty()) {
 				index.addChapter("Blocks");
+				const first = pages.sectionCount();
+				const last = first + sections.size() - 1;
+				index.addSection("Discover", () => {
+					let at = math.random(first, last);
+					// skips the page already open, so each press moves somewhere new
+					if (at === pages.section.get() && last > first) at = at === last ? first : at + 1;
+					pages.open(at, 0);
+				});
 				for (const { name, page: blockPage, members } of sections) {
 					addSection(
 						name,
@@ -287,6 +340,33 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 				for (let i = 0; i < sectionButtons.size(); i++) {
 					sectionButtons[i].BackgroundColor3 = i === sectionIndex ? activeColor.get() : idleColor.get();
 				}
+			});
+
+			const search = gui.Heading.SearchTextBox;
+			// the block menu's search shortcut; -1 runs before its own subscription, which focuses the block search
+			const searchKeybind = Keybinds.definitions.get("build_block_search");
+			if (searchKeybind) {
+				this.event.subscribeRegistration(() =>
+					keybinds.fromDefinition(searchKeybind).onDown(() => {
+						search.CaptureFocus();
+						return "Sink";
+					}, -1),
+				);
+			}
+			this.event.subscribe(search.GetPropertyChangedSignal("Text"), () => {
+				const query = search.Text.trim().fullLower();
+				if (query === "") {
+					index.filter(undefined);
+					return;
+				}
+
+				const texts = pages.searchTexts();
+				const byTitle = listed.filter(({ name }) => name.find(query, 1, true)[0] !== undefined);
+				const byText = listed.filter(
+					({ name }, i) =>
+						name.find(query, 1, true)[0] === undefined && texts[i].find(query, 1, true)[0] !== undefined,
+				);
+				index.filter([...byTitle, ...byText].map(({ item }) => item));
 			});
 
 			this.parent(new ButtonControl(gui.Heading.CloseButton, () => this.destroy()));

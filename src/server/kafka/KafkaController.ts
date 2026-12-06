@@ -41,6 +41,8 @@ const HEALTH_WINDOW = 60;
 const HIGH_LOAD_FPS = 45;
 /** Server frames the 1% low is taken over: the health window at 60 a second, longer while frames are slow */
 const FRAME_WINDOW = HEALTH_WINDOW * 60;
+/** A server frame longer than this, in seconds, counts towards the slow seconds: under 20 fps */
+const SLOW_FRAME_SECONDS = 0.05;
 /** Calls one player may make to one remote in a burst window before it is reported: one a frame at 60, sustained */
 const BURST_WINDOW = 10;
 const BURST_CALLS = 600;
@@ -117,6 +119,8 @@ export type ServerHealth = {
 	readonly physicsFpsMin: number;
 	/** frames per second over the slowest 1% of server frames */
 	readonly fpsLow1Percent: number;
+	/** seconds of the health window spent in server frames slower than {@link SLOW_FRAME_SECONDS} */
+	readonly slowSeconds: number;
 	readonly heartbeatMsMax: number;
 	readonly physicsStepMsMax: number;
 	/** across the players on the server now; absent with nobody on it */
@@ -134,6 +138,8 @@ export class KafkaController extends HostedService {
 	private sampled = 0;
 	private readonly frameSeconds: number[] = [];
 	private frames = 0;
+	private readonly slowSeconds: number[] = [];
+	private slowThisSecond = 0;
 	/** The block and value pairs of each kind each user has shown, so each is reported once; kept past a rejoin */
 	private readonly contentShown = new Map<number, Map<BlockContentKind, Set<string>>>();
 	private readonly knownAssets = new Set<number>();
@@ -202,11 +208,14 @@ export class KafkaController extends HostedService {
 			this.fps[at] = Workspace.GetRealPhysicsFPS();
 			this.heartbeatMs[at] = Stats.HeartbeatTime * 1000;
 			this.physicsStepMs[at] = Stats.PhysicsStepTime * 1000;
+			this.slowSeconds[at] = this.slowThisSecond;
+			this.slowThisSecond = 0;
 			this.sampled++;
 		});
 		this.event.subscribe(RunService.Heartbeat, (dt) => {
 			this.frameSeconds[this.frames % FRAME_WINDOW] = dt;
 			this.frames++;
+			if (dt > SLOW_FRAME_SECONDS) this.slowThisSecond += dt;
 		});
 
 		// reported once per window, as the count passes the limit
@@ -661,8 +670,10 @@ export class KafkaController extends HostedService {
 		let fpsMin = math.huge;
 		let heartbeatMax = 0;
 		let stepMax = 0;
+		let slowSeconds = 0;
 		const samples = this.fps.size();
 		for (let i = 0; i < samples; i++) {
+			slowSeconds += this.slowSeconds[i];
 			fpsSum += this.fps[i];
 			fpsMin = math.min(fpsMin, this.fps[i]);
 			heartbeatMax = math.max(heartbeatMax, this.heartbeatMs[i]);
@@ -671,7 +682,7 @@ export class KafkaController extends HostedService {
 		const fpsMean = samples === 0 ? 60 : fpsSum / samples;
 
 		const slowest = [...this.frameSeconds].sort((a, b) => a > b);
-		const lowCount = math.max(1, math.floor(slowest.size() / 100));
+		const lowCount = math.min(slowest.size(), math.max(1, math.floor(slowest.size() / 100)));
 		let lowSeconds = 0;
 		for (let i = 0; i < lowCount; i++) lowSeconds += slowest[i];
 		const fpsLow = slowest.size() === 0 ? 60 : lowCount / lowSeconds;
@@ -693,6 +704,7 @@ export class KafkaController extends HostedService {
 			physicsFpsMean: fpsMean,
 			physicsFpsMin: samples === 0 ? 60 : fpsMin,
 			fpsLow1Percent: fpsLow,
+			slowSeconds,
 			heartbeatMsMax: heartbeatMax,
 			physicsStepMsMax: stepMax,
 			pingMsMedian: pingMedian,

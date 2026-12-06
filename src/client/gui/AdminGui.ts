@@ -31,7 +31,7 @@ import type { Component } from "engine/shared/component/Component";
 import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
 import type { Switches } from "engine/shared/Switches";
 import type { ReadonlyPlot } from "shared/building/ReadonlyPlot";
-import type { AnnouncementDisplay } from "shared/Remotes";
+import type { AnnouncementDisplay, ServerKind } from "shared/Remotes";
 
 const getNumberID = (idOrName: string) => tonumber(idOrName) ?? Players.GetUserIdFromNameAsync(idOrName);
 
@@ -345,6 +345,12 @@ const regionLabelOf = (code: string): string | undefined => {
 	return known ? `${flagOf(known[1])} ${known[0]}` : `Unknown (${code})`;
 };
 
+const kindLabels: { readonly [k in ServerKind]: string } = {
+	public: "Public",
+	private: "Private",
+	reserved: "Reserved",
+};
+
 class DeveloperServersTab extends ConfigControlList {
 	constructor(gui: ConfigControlListDefinition & ConfigControlTemplateList, value: ObservableValue<PlayerConfig>) {
 		super(gui);
@@ -388,7 +394,8 @@ class DeveloperServersTab extends ConfigControlList {
 							? `This server · ${players}`
 							: `${players} · Announced ${Strings.prettySecondsAgo(server.secondsAgo)}`;
 						const region = regionLabelOf(server.region);
-						row.setDescription(region !== undefined ? `${region} · ${details}` : details);
+						const kind = server.kind === undefined ? "" : `${kindLabels[server.kind]} · `;
+						row.setDescription(`${kind}${region !== undefined ? `${region} · ${details}` : details}`);
 						row.button.setButtonText(isSelf ? "Current" : "Join");
 						if (isSelf) row.button.setButtonInteractable(false);
 					}

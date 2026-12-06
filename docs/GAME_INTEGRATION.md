@@ -80,7 +80,7 @@ without one the game publishes nothing and takes commands by push alone, as befo
   client takes for 5s a minute) and `tallies` since the last stats: `features` players opened, normal building
   `refusals` such as type limits, and `savedBuildsUsing`, how many saves contained each block id. A group of
   counts that is empty is left out, since `HttpService.JSONEncode` writes an empty table as `[]`.
-  The SERVERS announce carries the ping and `highLoad` too, for the admin server list and `/servers`.
+  The SERVERS announce carries the ping, `highLoad` and `kind` too, for the admin server list and `/servers`.
 - **Saves**: `game.slot_op` for every slot loaded or saved through the save database, with its time, size and
   error, and every save the storage check refused.
 - **Sessions and kicks**: a leave in `game.join_leave` carries the session (minutes, minutes per play mode,

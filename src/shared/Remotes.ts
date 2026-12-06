@@ -203,8 +203,13 @@ export type AnnouncementPayload = {
 	readonly ttl?: number; // how many seconds a message is displayed for
 };
 
+/** public, a private server a player owns, or a reserved server */
+export type ServerKind = "public" | "private" | "reserved";
+
 export type ServerRosterEntry = {
 	readonly jobId: string;
+	/** absent from a server older than the field */
+	readonly kind?: ServerKind;
 	readonly secondsAgo: number;
 	readonly players: number;
 	/** IATA code of the airport nearest the server's datacenter; empty when unknown */
