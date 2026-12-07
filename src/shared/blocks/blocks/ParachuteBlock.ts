@@ -1,4 +1,4 @@
-import { AssetService, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
+import { AssetService, Players, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
@@ -72,7 +72,7 @@ const ejectSpeed = 40; // studs/s
 // fixme: recalled as the fill constant of a solid flat circular canopy (Knacke, Parachute Recovery Systems Design Manual), not checked against the source
 const fillDiameters = 8; // canopy diameters of travel to fill
 const cubeFraction = 0.03; // of the canopy's diameter; packed neighbours do not touch
-const cubeMassPerStud = 0.01; // per stud of canopy diameter; at 0.02 per cube, drag and ropes fling the machine
+const cubeMassPerStud = 0.04; // per stud of canopy diameter; light cubes are flung apart by drag at high speed
 const inflation = 0.5; // outward push, as a fraction of drag
 const holdOpenAcceleration = 30; // studs/s², outward on each cube while descending
 const minDescentSpeed = 2; // studs/s; slower counts as landed, so the canopy can collapse
@@ -84,14 +84,140 @@ const tautFraction = 0.95; // of the line length
 // the solver holds, and the cubes fly apart
 const lineStretch = 0.02; // of the line length, under the load's own weight
 const maxLineLoad = 10; // times the load's own weight, shared across the lines
-const cubeLoadFraction = 0.005; // of the load's mass, per cube, so a heavy load still gets stiff lines
+const cubeLoadFraction = 0.02; // of the load's mass, per cube, so a heavy load still gets stiff lines
 const slowestStepRate = 60; // Hz; Adaptive stepping may run an assembly this slowly
 const detachedSeconds = 20; // a cut-away canopy drifts this long before it is removed
+// another player's canopy is placed from its owner's sends rather than simulated against a pack that moves in jumps
+const poseInterval = 1 / 15; // seconds between the owner's sends
+const poseSmoothing = 15; // per second, how fast the drawn shape closes on the last one received
+const maxPoseReach = sizeClamp.max * 4; // studs from the pack; the longest lines are under 90
 
 // lines run along X with the apex at +X, the canopy opens across Y and Z
 const editableSource = () => ReplicatedStorage.Assets.Effects.ParachuteCanopy;
 // bone rig: lines meet at ROOT; each chain runs ROOT > line bone > skirt bone > tip bone; the canopy opens along +Y
 const template = () => ReplicatedStorage.Assets.Effects.ParachuteCanopyRig;
+
+// world space, this frame
+interface Shape {
+	readonly apex: Vector3;
+	readonly rim: readonly Vector3[];
+	readonly center: Vector3; // of the rim
+	readonly crown: Vector3;
+	readonly axis: Vector3; // apex towards rim
+}
+
+// line lengths of a canopy, in skirt radii
+interface Lines {
+	readonly lineRadii: number; // apex to skirt
+	readonly crownLineRadii: number; // apex to crown
+	readonly crownRibRadii: number; // skirt to crown
+}
+
+interface Canopy {
+	readonly part: BasePart;
+	readonly lines: Lines;
+	readonly pose: (shape: Shape) => void;
+	readonly destroy: () => void;
+}
+
+const editableLines: Lines = {
+	lineRadii:
+		math.sqrt((meshShape.confluenceX - meshShape.skirtX) ** 2 + meshShape.skirtRadius ** 2) / meshShape.skirtRadius,
+	crownLineRadii: (meshShape.confluenceX - meshShape.crownX) / meshShape.skirtRadius,
+	crownRibRadii:
+		math.sqrt((meshShape.skirtX - meshShape.crownX) ** 2 + meshShape.skirtRadius ** 2) / meshShape.skirtRadius,
+};
+
+let editableCanopies = 0;
+
+// undefined when the client is out of editable memory, at its cap, or the APIs are off
+const createEditableCanopy = (diameter: number, count: number): Canopy | undefined => {
+	if (editableCanopies >= maxEditableCanopies) return;
+	editableCanopies++;
+
+	const source = editableSource();
+	let mesh: EditableMesh | undefined;
+	let part: MeshPart;
+	let vertices: number[];
+	try {
+		mesh = AssetService.CreateEditableMeshAsync(Content.fromUri(source.MeshId));
+		// with the API off in the experience's Security settings, creating works and the first read throws
+		vertices = mesh.GetVertices();
+		part = AssetService.CreateMeshPartAsync(Content.fromObject(mesh), {
+			CollisionFidelity: Enum.CollisionFidelity.Box,
+		});
+	} catch {
+		mesh?.Destroy();
+		editableCanopies--;
+		return;
+	}
+
+	const loaded = mesh;
+	const studsPerUnit = diameter / (2 * meshShape.skirtRadius);
+
+	let low = new Vector3(math.huge, math.huge, math.huge);
+	let high = low.mul(-1);
+
+	// cloth vertex: angle in rim segments, distance from axis in skirt radii, depth skirt (0) to crown (1)
+	const canopyIds: number[] = [];
+	const segments: number[] = [];
+	const radii: number[] = [];
+	const depths: number[] = [];
+	// line ends where the lines meet: offset from that point, studs
+	const lineIds: number[] = [];
+	const lineOffsets: Vector3[] = [];
+	for (const id of vertices) {
+		const position = loaded.GetPosition(id);
+		low = low.Min(position);
+		high = high.Max(position);
+
+		if (position.X > 0) {
+			lineIds.push(id);
+			lineOffsets.push(position.sub(new Vector3(meshShape.confluenceX, 0, 0)).mul(studsPerUnit));
+			continue;
+		}
+
+		const angle = math.atan2(position.Z, position.Y);
+		canopyIds.push(id);
+		segments.push(((angle / (2 * math.pi)) * count) % count); // Luau % is floored, never negative
+		radii.push(math.sqrt(position.Y * position.Y + position.Z * position.Z) / meshShape.skirtRadius);
+		depths.push((meshShape.skirtX - position.X) / (meshShape.skirtX - meshShape.crownX));
+	}
+
+	// vertices are written in world axes around the rim's center, so the part keeps no rotation
+	part.Size = high.sub(low).mul(studsPerUnit);
+	part.Color = source.Color;
+	part.Material = source.Material;
+
+	return {
+		part,
+		lines: editableLines,
+		pose: ({ apex, rim, center, crown }) => {
+			part.CFrame = new CFrame(center);
+			const dome = crown.sub(center);
+
+			for (let i = 0; i < canopyIds.size(); i++) {
+				const segment = segments[i];
+				const k = math.floor(segment);
+				const from = rim[k % count];
+				const to = rim[(k + 1) % count];
+				const edge = from.add(to.sub(from).mul(segment - k));
+				const world = edge.sub(center).mul(radii[i]).add(dome.mul(depths[i]));
+				loaded.SetPosition(canopyIds[i], world.div(studsPerUnit));
+			}
+
+			const meet = apex.sub(center);
+			for (let i = 0; i < lineIds.size(); i++) {
+				loaded.SetPosition(lineIds[i], meet.add(lineOffsets[i]).div(studsPerUnit));
+			}
+		},
+		destroy: () => {
+			editableCanopies--;
+			part.Destroy();
+			loaded.Destroy();
+		},
+	};
+};
 
 interface Chain {
 	readonly line: Bone;
@@ -170,133 +296,6 @@ const rigShape = (): RigShape => {
 	return measured;
 };
 
-interface Deployment {
-	taut: boolean;
-	filled: number;
-	detached: boolean;
-	readonly diameter: number; // studs
-	readonly color: Color3;
-}
-
-// world space, this frame
-interface Shape {
-	readonly apex: Vector3;
-	readonly rim: readonly Vector3[];
-	readonly center: Vector3; // of the rim
-	readonly crown: Vector3;
-	readonly axis: Vector3; // apex towards rim
-}
-
-// line lengths of a canopy, in skirt radii
-interface Lines {
-	readonly lineRadii: number; // apex to skirt
-	readonly crownLineRadii: number; // apex to crown
-	readonly crownRibRadii: number; // skirt to crown
-}
-
-interface Canopy {
-	readonly part: BasePart;
-	readonly lines: Lines;
-	readonly pose: (shape: Shape) => void;
-	readonly destroy: () => void;
-}
-
-const editableLines: Lines = {
-	lineRadii:
-		math.sqrt((meshShape.confluenceX - meshShape.skirtX) ** 2 + meshShape.skirtRadius ** 2) / meshShape.skirtRadius,
-	crownLineRadii: (meshShape.confluenceX - meshShape.crownX) / meshShape.skirtRadius,
-	crownRibRadii:
-		math.sqrt((meshShape.skirtX - meshShape.crownX) ** 2 + meshShape.skirtRadius ** 2) / meshShape.skirtRadius,
-};
-
-let editableCanopies = 0;
-
-// undefined when the client is out of editable memory, at its cap, or the APIs are off
-const createEditableCanopy = (diameter: number, count: number): Canopy | undefined => {
-	if (editableCanopies >= maxEditableCanopies) return;
-	editableCanopies++;
-
-	const source = editableSource();
-	let mesh: EditableMesh | undefined;
-	let part: MeshPart;
-	try {
-		mesh = AssetService.CreateEditableMeshAsync(Content.fromUri(source.MeshId));
-		part = AssetService.CreateMeshPartAsync(Content.fromObject(mesh), {
-			CollisionFidelity: Enum.CollisionFidelity.Box,
-		});
-	} catch {
-		mesh?.Destroy();
-		editableCanopies--;
-		return;
-	}
-
-	const loaded = mesh;
-	const studsPerUnit = diameter / (2 * meshShape.skirtRadius);
-
-	let low = new Vector3(math.huge, math.huge, math.huge);
-	let high = low.mul(-1);
-
-	// cloth vertex: angle in rim segments, distance from axis in skirt radii, depth skirt (0) to crown (1)
-	const canopyIds: number[] = [];
-	const segments: number[] = [];
-	const radii: number[] = [];
-	const depths: number[] = [];
-	// line ends where the lines meet: offset from that point, studs
-	const lineIds: number[] = [];
-	const lineOffsets: Vector3[] = [];
-	for (const id of loaded.GetVertices()) {
-		const position = loaded.GetPosition(id);
-		low = low.Min(position);
-		high = high.Max(position);
-
-		if (position.X > 0) {
-			lineIds.push(id);
-			lineOffsets.push(position.sub(new Vector3(meshShape.confluenceX, 0, 0)).mul(studsPerUnit));
-			continue;
-		}
-
-		const angle = math.atan2(position.Z, position.Y);
-		canopyIds.push(id);
-		segments.push(((angle / (2 * math.pi)) * count) % count); // Luau % is floored, never negative
-		radii.push(math.sqrt(position.Y * position.Y + position.Z * position.Z) / meshShape.skirtRadius);
-		depths.push((meshShape.skirtX - position.X) / (meshShape.skirtX - meshShape.crownX));
-	}
-
-	// vertices are written in world axes around the rim's center, so the part keeps no rotation
-	part.Size = high.sub(low).mul(studsPerUnit);
-	part.Color = source.Color;
-	part.Material = source.Material;
-
-	return {
-		part,
-		lines: editableLines,
-		pose: ({ apex, rim, center, crown }) => {
-			part.CFrame = new CFrame(center);
-			const dome = crown.sub(center);
-
-			for (let i = 0; i < canopyIds.size(); i++) {
-				const segment = segments[i];
-				const k = math.floor(segment);
-				const from = rim[k % count];
-				const to = rim[(k + 1) % count];
-				const edge = from.add(to.sub(from).mul(segment - k));
-				const world = edge.sub(center).mul(radii[i]).add(dome.mul(depths[i]));
-				loaded.SetPosition(canopyIds[i], world.div(studsPerUnit));
-			}
-
-			const meet = apex.sub(center);
-			for (let i = 0; i < lineIds.size(); i++) {
-				loaded.SetPosition(lineIds[i], meet.add(lineOffsets[i]).div(studsPerUnit));
-			}
-		},
-		destroy: () => {
-			editableCanopies--;
-			part.Destroy();
-			loaded.Destroy();
-		},
-	};
-};
-
 // rotation turning `from` to point along `to`
 const turn = (from: Vector3, to: Vector3) => {
 	if (from.Magnitude < 1e-6 || to.Magnitude < 1e-6) return CFrame.identity;
@@ -368,6 +367,14 @@ const createRigCanopy = (diameter: number): Canopy => {
 	};
 };
 
+interface Deployment {
+	taut: boolean;
+	filled: number;
+	detached: boolean;
+	readonly diameter: number; // studs
+	readonly color: Color3;
+}
+
 interface Line {
 	readonly spring: SpringConstraint;
 	readonly hook: Attachment;
@@ -391,6 +398,12 @@ interface Rig {
 	// last frame's, read by the other canopies
 	center: Vector3;
 	rimRadius: number; // studs
+	/** Another player's, placed from the owner's sends until it is cut away */
+	remote: boolean;
+	// remote: rim cubes then the crown, in the pack's space, as drawn and as last received
+	readonly shown: Vector3[];
+	target?: { readonly rim: readonly Vector3[]; readonly crown: Vector3 };
+	sinceSent: number; // owner: seconds since the shape was last sent
 }
 
 const rigs = new Map<ParachuteModel, Rig>();
@@ -416,6 +429,17 @@ PublicEffects.register("publicParachutes", (shouldStop) => {
 
 const rimPositions: Vector3[] = [];
 const rimPushes: Vector3[] = [];
+
+// mean distance of the rim cubes from the axis through their center
+const spreadAround = (center: Vector3, axis: Vector3, count: number) => {
+	let spread = 0;
+	for (let i = 0; i < count; i++) {
+		const out = rimPositions[i].sub(center);
+		spread += out.sub(axis.mul(out.Dot(axis))).Magnitude;
+	}
+	return spread / count;
+};
+
 const stepRig = (block: ParachuteModel, rig: Rig, deployment: Deployment, dt: number) => {
 	const radius = deployment.diameter / 2;
 	const count = rig.cubes.size();
@@ -458,12 +482,8 @@ const stepRig = (block: ParachuteModel, rig: Rig, deployment: Deployment, dt: nu
 				? rig.crown.Position.sub(center).Unit
 				: block.Pack.CFrame.RightVector.mul(-1);
 
-	let spread = 0;
-	for (let i = 0; i < count; i++) {
-		const out = rimPositions[i].sub(center);
-		spread += out.sub(axis.mul(out.Dot(axis))).Magnitude;
-	}
-	const open = math.clamp(spread / count / radius, 0, 1);
+	const rimRadius = spreadAround(center, axis, count);
+	const open = math.clamp(rimRadius / radius, 0, 1);
 	const speed = velocity.Magnitude;
 
 	if (!deployment.taut) {
@@ -510,7 +530,7 @@ const stepRig = (block: ParachuteModel, rig: Rig, deployment: Deployment, dt: nu
 
 	// overlapping canopies push apart, harder the deeper, so a cluster spreads out
 	rig.center = center;
-	rig.rimRadius = spread / count;
+	rig.rimRadius = rimRadius;
 	let away = Vector3.zero;
 	for (const [, other] of rigs) {
 		if (other === rig) continue;
@@ -529,12 +549,80 @@ const stepRig = (block: ParachuteModel, rig: Rig, deployment: Deployment, dt: nu
 	rig.canopy.pose({ apex, rim: rimPositions, center, crown: rig.crown.Position, axis });
 };
 
+const easeRemote = (rig: Rig, dt: number) => {
+	const target = rig.target;
+	if (!target) return;
+
+	const blend = 1 - math.exp(-dt * poseSmoothing);
+	const count = rig.cubes.size();
+	for (let i = 0; i < count; i++) rig.shown[i] = rig.shown[i].Lerp(target.rim[i], blend);
+	rig.shown[count] = rig.shown[count].Lerp(target.crown, blend);
+};
+
+const stepRemote = (block: ParachuteModel, rig: Rig) => {
+	const frame = block.Pack.CFrame;
+	const count = rig.cubes.size();
+
+	let center = Vector3.zero;
+	for (let i = 0; i < count; i++) {
+		const world = frame.PointToWorldSpace(rig.shown[i]);
+		rig.cubes[i].CFrame = new CFrame(world);
+		rimPositions[i] = world;
+		center = center.add(world);
+	}
+	center = center.div(count);
+	const crown = frame.PointToWorldSpace(rig.shown[count]);
+	rig.crown.CFrame = new CFrame(crown);
+
+	const apex = rig.anchor.WorldPosition;
+	const toCenter = center.sub(apex);
+	const axis = toCenter.Magnitude > 0.001 ? toCenter.Unit : frame.RightVector.mul(-1);
+
+	rig.center = center;
+	rig.rimRadius = spreadAround(center, axis, count);
+
+	rig.canopy.pose({ apex, rim: rimPositions, center, crown, axis });
+};
+
+/** Rim cubes then the crown, each within reach of the pack; NaN and infinities fail the comparison */
+export const isValidParachutePose = (rim: readonly Vector3[], crown: Vector3): boolean => {
+	if (rim.size() !== rigShape().chains) return false;
+	if (!(crown.Magnitude <= maxPoseReach)) return false;
+	for (const position of rim) {
+		if (!(position.Magnitude <= maxPoseReach)) return false;
+	}
+	return true;
+};
+
+const sendPose = (block: ParachuteModel, rig: Rig) => {
+	const frame = block.Pack.CFrame;
+	events.pose.send({
+		block,
+		rim: rig.cubes.map((cube) => frame.PointToObjectSpace(cube.Position)),
+		crown: frame.PointToObjectSpace(rig.crown.Position),
+	});
+};
+
 // connected only while a parachute is deployed
 let stepping: RBXScriptConnection | undefined;
 const step = (dt: number) => {
 	for (const [block, deployment] of deployments) {
 		const rig = rigs.get(block);
-		if (rig) stepRig(block, rig, deployment, dt);
+		if (!rig) continue;
+
+		if (rig.remote) {
+			easeRemote(rig, dt);
+			stepRemote(block, rig);
+			continue;
+		}
+
+		stepRig(block, rig, deployment, dt);
+		if (deployment.detached) continue;
+
+		rig.sinceSent += dt;
+		if (rig.sinceSent < poseInterval) continue;
+		rig.sinceSent = 0;
+		sendPose(block, rig);
 	}
 
 	if (deployments.size() > 0) return;
@@ -555,6 +643,7 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 	}
 	const shape = canopy.lines;
 	const radius = diameter / 2;
+	const remote = PublicEffects.ownerOf(block) !== Players.LocalPlayer?.UserId;
 
 	const model = new Instance("Model");
 	model.Name = "Parachute";
@@ -596,6 +685,7 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 		spring.Attachment0 = anchor;
 		spring.Attachment1 = hook;
 		spring.FreeLength = length;
+		spring.Enabled = !remote;
 		spring.Parent = model;
 		lines.push({ spring, hook, length });
 	};
@@ -616,6 +706,8 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 
 	const cube = (name: string, cframe: CFrame, linesLength: number) => {
 		const part = looseCube(name, cframe);
+		part.Anchored = remote;
+		part.CanCollide = !remote;
 		part.Parent = model;
 
 		const hook = new Instance("Attachment");
@@ -657,14 +749,30 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 	}
 	model.Parent = canopyFolder;
 
-	const launch = pack.CFrame.RightVector.mul(-ejectSpeed);
-	for (const part of [...cubes, crown.part]) {
-		part.AssemblyLinearVelocity = pack.AssemblyLinearVelocity;
-		part.ApplyImpulse(launch.mul(part.AssemblyMass));
+	const parts = [...cubes, crown.part];
+	if (!remote) {
+		const launch = pack.CFrame.RightVector.mul(-ejectSpeed);
+		for (const part of parts) {
+			part.AssemblyLinearVelocity = pack.AssemblyLinearVelocity;
+			part.ApplyImpulse(launch.mul(part.AssemblyMass));
+		}
 	}
 
 	// the lines keep their joined end, now on a loose part instead of the pack
 	const cutAway = () => {
+		// another player's canopy drifts off under this client's physics from where it was last drawn
+		if (rig.remote) {
+			rig.remote = false;
+			deployment.taut = true;
+			deployment.filled = 1;
+			for (const rope of ring) rope.Length = openChord;
+			for (const part of parts) {
+				part.Anchored = false;
+				part.CanCollide = true;
+				part.AssemblyLinearVelocity = pack.AssemblyLinearVelocity;
+			}
+		}
+
 		const linesEnd = looseCube("LinesEnd", new CFrame(anchor.WorldPosition));
 		if (pack.Parent) {
 			const apart = new Instance("NoCollisionConstraint");
@@ -695,10 +803,14 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 		openChord,
 		center: mouth.Position,
 		rimRadius: packedRadius,
+		remote,
+		shown: parts.map((part) => pack.CFrame.PointToObjectSpace(part.Position)),
+		sinceSent: 0,
 	};
 	rigs.set(block, rig);
 	if (deployment.detached) cutAway(); // cut away while the mesh loaded
-	stepRig(block, rig, deployment, 0);
+	if (rig.remote) stepRemote(block, rig);
+	else stepRig(block, rig, deployment, 0);
 };
 
 const detachCanopy = (block: ParachuteModel) => {
@@ -737,15 +849,29 @@ const update = ({ block, action, size, color }: t.Infer<typeof updateEventType>)
 		color,
 	};
 	deployments.set(block, deployment);
-	block.Pack.Destroying.Once(() => {
-		if (!deployment.detached) stowCanopy(block);
-	});
+	// a cut-away canopy goes with its block too, so none outlasts the ride
+	block.Pack.Destroying.Once(() => stowCanopy(block));
 	stepping ??= RunService.Heartbeat.Connect(step);
 	task.spawn(() => deployCanopy(block, deployment)); // CreateMeshPartAsync yields; the synchronizer runs handlers inline
 };
 
+const poseEventType = t.interface({
+	block: t.instance("Model").nominal("blockModel").as<ParachuteModel>(),
+	rim: t.array(t.vector3),
+	crown: t.vector3,
+});
+
+const receivePose = ({ block, rim, crown }: t.Infer<typeof poseEventType>) => {
+	const rig = rigs.get(block);
+	if (!rig?.remote) return; // the owner's own send, fired locally too
+	if (!isValidParachutePose(rim, crown)) return;
+
+	rig.target = { rim, crown };
+};
+
 const events = {
 	update: new BlockSynchronizer("b_parachute_update", updateEventType, update),
+	pose: new BlockSynchronizer("b_parachute_pose", poseEventType, receivePose, "UnreliableRemoteEvent"),
 } as const;
 
 export type { Logic as ParachuteBlockLogic };

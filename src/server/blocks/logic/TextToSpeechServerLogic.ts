@@ -27,18 +27,18 @@ export class TextToSpeechServerLogic extends ServerBlockLogic<typeof TTSBlockLog
 				// Empty or too long
 				return "dontsend";
 			}
-			if (!database.get(invoker.UserId)?.settings?.replication?.publicTTS) {
+			if (database.get(invoker.UserId)?.settings?.replication?.publicTTS === false) {
 				return "dontsend";
 			}
 
 			return { success: true, value: arg };
 		});
 		events.update.addServerMiddlewarePerPlayer((invoker, player, arg) => {
-			if (!database.get(player.UserId)?.settings?.replication?.publicTTS) {
+			if (database.get(player.UserId)?.settings?.replication?.publicTTS === false) {
 				return "dontsend";
 			}
 			// the global middleware only sees live sends; this also covers the replay to a joining player
-			if (invoker && !database.get(invoker.UserId)?.settings?.replication?.publicTTS) {
+			if (invoker && database.get(invoker.UserId)?.settings?.replication?.publicTTS === false) {
 				return "dontsend";
 			}
 			if (invoker && plots.tryGetPlotByOwnerID(invoker.UserId)?.isBlacklisted(player)) {

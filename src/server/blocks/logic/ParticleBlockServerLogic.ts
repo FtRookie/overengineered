@@ -20,7 +20,8 @@ export class ParticleServerLogic extends ServerBlockLogic<ParticleEmitterBlockLo
 		const events = logic.events;
 		// the default is the game's own content, not the player's
 		const defaultParticle = ParticleEmitter.Block.logic.definition.input.particle.types.particle.config.particleID;
-		const isPublic = (player: Player) => database.get(player.UserId)?.settings?.replication?.publicParticles;
+		const isPublic = (player: Player) =>
+			database.get(player.UserId)?.settings?.replication?.publicParticles !== false;
 		const allowedFrom = (invoker: Player | undefined) => !invoker || isPublic(invoker);
 		const allowedTo = (invoker: Player | undefined, player: Player) => {
 			if (!isPublic(player)) return false;

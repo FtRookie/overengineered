@@ -60,18 +60,18 @@ export class SpeakerServerLogic extends ServerBlockLogic<typeof SpeakerBlockLogi
 		events.update.addServerMiddleware((invoker, arg) => {
 			if (!invoker) return { success: true, value: arg };
 
-			if (!database.get(invoker.UserId)?.settings?.replication?.publicSpeakers) {
+			if (database.get(invoker.UserId)?.settings?.replication?.publicSpeakers === false) {
 				return "dontsend";
 			}
 
 			return { success: true, value: arg };
 		});
 		events.update.addServerMiddlewarePerPlayer((invoker, player, arg) => {
-			if (!database.get(player.UserId)?.settings?.replication?.publicSpeakers) {
+			if (database.get(player.UserId)?.settings?.replication?.publicSpeakers === false) {
 				return "dontsend";
 			}
 			// the global middleware only sees live sends; this also covers the replay to a joining player
-			if (invoker && !database.get(invoker.UserId)?.settings?.replication?.publicSpeakers) {
+			if (invoker && database.get(invoker.UserId)?.settings?.replication?.publicSpeakers === false) {
 				return "dontsend";
 			}
 			if (invoker && plots.tryGetPlotByOwnerID(invoker.UserId)?.isBlacklisted(player)) {
