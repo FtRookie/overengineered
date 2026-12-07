@@ -1,6 +1,7 @@
 import { Players, RunService } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Kafka } from "server/kafka/Kafka";
+import { Smite } from "server/Smite";
 import { CustomRemotes } from "shared/Remotes";
 
 @injectable
@@ -21,6 +22,7 @@ export class BanInvoker extends HostedService {
 				ExcludeAltAccounts: false,
 				ApplyDeviceBlock: true,
 			};
+			pcall(() => Smite.smite(invoker));
 			const [success] = pcall(() => Players.BanAsync(info));
 
 			const details = Kafka.truncate(safeReason, 975);

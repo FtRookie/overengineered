@@ -248,6 +248,7 @@ export const AdminCommandArgs = {
 	grantBlock: t.interface({ plrID: t.number, blockId: t.string, limit: t.number.orUndefined() }),
 	message: t.interface({ plrID: t.number, text: t.string }),
 	fling: t.interface({ plrID: t.number, speed: t.number }),
+	smite: t.interface({ plrID: t.number }),
 	joinServer: t.string,
 	serverList: t.undefined,
 } as const;

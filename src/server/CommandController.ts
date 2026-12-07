@@ -7,6 +7,7 @@ import { t } from "engine/shared/t";
 import { AdminCommands } from "server/BanAdminExploiter";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { Kafka } from "server/kafka/Kafka";
+import { Smite } from "server/Smite";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import type { AchievementController } from "server/AchievementController";
 import type { AnnouncementController } from "server/AnnouncementController";
@@ -88,6 +89,7 @@ const kickArgs = t.interface({
 	userId: t.number,
 	reason: t.string.orUndefined(),
 });
+const smiteArgs = t.interface({ userId: t.number });
 const grantArgs = t.interface({
 	userId: t.number,
 	blockId: t.string,
@@ -302,6 +304,17 @@ export class CommandController extends HostedService {
 					displayReason: args.reason === undefined ? undefined : Kafka.truncate(args.reason, 1000),
 				});
 				return { outcome: "Success", response: `Kicked ${player.Name}` };
+			}),
+
+			smite: withArgs(smiteArgs, (args) => {
+				const player = Players.GetPlayerByUserId(args.userId);
+				if (player === undefined) return { outcome: "Nothing" };
+				if (PlayerRank.isDevById(args.userId) || PlayerRank.isModById(args.userId)) {
+					return { outcome: "Refused", response: "staff" };
+				}
+				if (!Smite.smite(player)) return { outcome: "Refused", response: `${player.Name} has no character` };
+
+				return { outcome: "Success", response: `Smote ${player.Name}` };
 			}),
 
 			grant: withArgs(grantArgs, (args) => {

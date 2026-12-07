@@ -190,6 +190,7 @@ would stall), so provisioning it requires a server restart to take effect.
 { "id": "<uuid>", "name": "ping",     "issuedAt": 1784850639123 }
 { "id": "<uuid>", "name": "kick",     "issuedAt": 1784850639123, "args": { "userId": 123, "reason": "…" } }
 { "id": "<uuid>", "name": "refreshPlayer", "issuedAt": 1784850639123, "args": { "userId": 123 } }
+{ "id": "<uuid>", "name": "smite",    "issuedAt": 1784850639123, "args": { "userId": 123 } }
 ```
 
 - `id` — `crypto.randomUUID()`, the bot is the sole issuer, so uniqueness needs no coordination.
@@ -329,7 +330,7 @@ client cannot smuggle `countdown` in and fake a restart warning.
 **Command handlers** live in the `handlers` table in `CommandController`. Adding one is a single entry that
 narrows its own `args` and returns `{ outcome, response? }` on the five-value scale (§3). `outcomeFor` wraps
 them with the targeting and unknown-name checks, so a handler only runs when the command is genuinely its own.
-Eight exist:
+Nine exist:
 
 | Handler | Behaviour |
 |---|---|
@@ -337,6 +338,7 @@ Eight exist:
 | `announce` | `announce(text, display, ttl)` — no countdown; empty text → `Fail` |
 | `ping` | Does nothing; the acknowledgement *is* the payload. `Success`, reports the player count |
 | `kick` | **Targeted.** `Success`/`Refused` (staff)/`Nothing` (not here). Enforces the same staff friendly-fire guard as the admin panel |
+| `smite` | **Targeted.** `{ userId }`. Strikes the player's character with lightning, removes its accessories and clothing and turns its body black, seen by everyone on the server. `Success`/`Refused` (no character)/`Nothing` (not here). The game also smites a player it bans |
 | `players` | Does nothing; `Success`, reports this server's player names |
 | `grant` | Writes one per-player block limit to the external database (`ExternalDatabase.SetBlockLimit`), then applies it here if the player is on this server. Unknown block id or a failed write → `Fail`. The bot now writes limits to the database itself, so it no longer sends this |
 | `refreshPlayer` | Broadcast after the bot writes to the database. The server holding the player applies the database's pending changes for them (`Success`); every other answers `Nothing` |

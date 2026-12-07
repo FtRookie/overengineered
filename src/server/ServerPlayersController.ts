@@ -1,7 +1,7 @@
 import { Debris, MessagingService, Players, RunService, ServerStorage } from "@rbxts/services";
 import { ComponentKeyedChildren } from "engine/shared/component/ComponentKeyedChildren";
 import { HostedService } from "engine/shared/di/HostedService";
-import { Lock } from "engine/shared/fixes/Lock";
+import { KeyedLock, Lock } from "engine/shared/fixes/Lock";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { PlayerWatcher } from "engine/shared/PlayerWatcher";
@@ -14,6 +14,7 @@ import { Kafka } from "server/kafka/Kafka";
 import { asPlayerId } from "server/PlayerId";
 import { ServerPlayerController } from "server/ServerPlayerController";
 import { ServerPlayerDataRemotesController } from "server/ServerPlayerDataRemotesController";
+import { Smite } from "server/Smite";
 import { CustomRemotes } from "shared/Remotes";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
@@ -29,6 +30,10 @@ const PENDING_TOPIC = "PENDING"; // Another server wrote this player id's row up
 const maxFlingSpeed = 1000;
 /** Radians per second of tumble a fling adds */
 const flingSpin = 15;
+/** How long the server sees a banned player charred before the ban removes them */
+const smiteBeforeBanSeconds = 2;
+/** One ban at a time per target: a ban yields between the smite and BanAsync */
+const banLocks = new KeyedLock<number>();
 // "Gravity Coil" by MoltricDev, free on the Creator Store
 const boingSoundId = "rbxassetid://138993406050782";
 
@@ -297,26 +302,31 @@ export class ServerPlayersController extends HostedService {
 					return { success: false, message: `Invalid duration ${duration}` };
 				}
 
-				const shown = duration === -1 ? "Permanent" : Strings.prettyTime(duration);
-				const [ok, err] = pcall(() =>
-					Players.BanAsync({
-						UserIds: [plrID],
-						DisplayReason: `Reason:${displayReason}\nDuration:${shown}`,
-						PrivateReason: privateReason,
-						Duration: duration,
-					}),
-				);
-				if (!ok) return { success: false, message: `BanAsync failed: ${err}` };
+				return banLocks.execute(plrID, () => {
+					const target = Players.GetPlayerByUserId(plrID);
+					if (target && Smite.smite(target)) task.wait(smiteBeforeBanSeconds);
 
-				Kafka.publish("game.player_ban", {
-					userId: plrID,
-					source: "admin",
-					by: invoker.UserId,
-					displayReason: Kafka.truncate(displayReason, 1000),
-					privateReason: Kafka.truncate(privateReason, 1000),
-					until: duration === -1 ? undefined : DateTime.now().UnixTimestampMillis + duration * 1000,
+					const shown = duration === -1 ? "Permanent" : Strings.prettyTime(duration);
+					const [ok, err] = pcall(() =>
+						Players.BanAsync({
+							UserIds: [plrID],
+							DisplayReason: `Reason:${displayReason}\nDuration:${shown}`,
+							PrivateReason: privateReason,
+							Duration: duration,
+						}),
+					);
+					if (!ok) return { success: false, message: `BanAsync failed: ${err}` };
+
+					Kafka.publish("game.player_ban", {
+						userId: plrID,
+						source: "admin",
+						by: invoker.UserId,
+						displayReason: Kafka.truncate(displayReason, 1000),
+						privateReason: Kafka.truncate(privateReason, 1000),
+						until: duration === -1 ? undefined : DateTime.now().UnixTimestampMillis + duration * 1000,
+					});
+					return { success: true };
 				});
-				return { success: true };
 			}),
 		);
 		this.event.subscribeRegistration(() =>
@@ -378,6 +388,19 @@ export class ServerPlayersController extends HostedService {
 				if (!root) return { success: false, message: `${player.Name} has no character` };
 
 				fling(player, root, math.clamp(speed, 0, maxFlingSpeed));
+				return { success: true };
+			}),
+		);
+		this.event.subscribeRegistration(() =>
+			AdminCommands.register("smite", (invoker, { plrID }): Response => {
+				if (PlayerRank.isDevById(plrID) || PlayerRank.isModById(plrID)) {
+					return { success: false, message: "Refused: staff" };
+				}
+
+				const player = Players.GetPlayerByUserId(plrID);
+				if (!player) return { success: false, message: `${plrID} is not on this server` };
+				if (!Smite.smite(player)) return { success: false, message: `${player.Name} has no character` };
+
 				return { success: true };
 			}),
 		);

@@ -286,6 +286,9 @@ class DeveloperModerationTab extends ConfigControlList {
 						}),
 					);
 				}).button.setButtonText("Fling");
+				this.addButton("Smite", () => {
+					report(`Smote ${pid.get()}`, () => sendAdminCommand("smite", { plrID: getNumberID(pid.get()) }));
+				}).button.setButtonText("Smite");
 			}
 		});
 	}
