@@ -1,7 +1,8 @@
-import { Players, RunService, Workspace } from "@rbxts/services";
+import { BadgeService, Players, RunService, Workspace } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { Instances } from "engine/shared/fixes/Instances";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
+import { Objects } from "engine/shared/fixes/Objects";
 import { Achievement } from "server/Achievement";
 import { WingBlocks } from "shared/blocks/blocks/grouped/WingsBlocks";
 import { LogicOverclockBlock } from "shared/blocks/blocks/LogicOverclockBlock";
@@ -154,6 +155,48 @@ class AchievementLuaCircuitObtained extends Achievement {
 		this.onEnable(() => {
 			const limits = playerDatabase.get(player.UserId).blocks;
 			this.set({ completed: limits?.[LuaCircuitBlock.id] !== undefined });
+		});
+	}
+}
+
+/** The released game opened on 2026-05-02 (00:00 UTC); anything saved before then came from the previous game */
+const RELEASE_UNIX = 1777680000;
+/** Beta and Pre-Beta, awarded by the original game (universe 5912710468, since deleted) */
+const oldGameBadges = [660085287868968, 2652394288127295];
+
+@injectable
+class AchievementReturning extends Achievement {
+	constructor(@inject player: Player, @inject playerDatabase: PlayerDatabase) {
+		super(player, {
+			id: "OVERENGINEERED_PLAYER",
+			name: "Long Time No See",
+			description: "Welcome home, OverEngineerer",
+			hidden: true,
+			imageID: "10993876141",
+		});
+
+		this.onEnable(() => {
+			const row = playerDatabase.get(player.UserId);
+			const savedBefore = (row.slots ?? []).any(
+				(slot) => slot.saveTime !== undefined && slot.saveTime > 0 && slot.saveTime / 1000 < RELEASE_UNIX,
+			);
+			const completedBefore = Objects.values(row.achievements ?? {}).any(
+				(a) => a.completionDateUnix !== undefined && a.completionDateUnix < RELEASE_UNIX,
+			);
+			if (savedBefore || completedBefore) {
+				this.set({ completed: true });
+				return;
+			}
+
+			// a player in the server can be checked for any experience's badges (Creator Docs, BadgeService)
+			task.spawn(() => {
+				const hasOldBadge = oldGameBadges.any((badge) => {
+					const [ok, owned] = pcall(() => BadgeService.UserHasBadgeAsync(player.UserId, badge));
+					return ok && owned;
+				});
+				if (!this.isEnabled()) return;
+				if (hasOldBadge) this.set({ completed: true });
+			});
 		});
 	}
 }
@@ -1481,6 +1524,7 @@ class AchievementCartographer extends Achievement<{ chunks_generated: number }> 
 export const allAchievements: readonly ConstructorOf<Achievement>[] = [
 	AchievementDonate,
 	AchievementWelcome,
+	AchievementReturning,
 	AchievementLuaCircuitObtained,
 	AchievementVerified,
 	AchievementPlaytime1H,
