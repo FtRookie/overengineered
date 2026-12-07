@@ -11,7 +11,7 @@ import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shar
 import type { BlockBuilder } from "shared/blocks/Block";
 
 const definition = {
-	inputOrder: ["deploy", "canopySize", "canopyColor"],
+	inputOrder: ["deploy", "canopySize", "canopyColor", "canopyImage"],
 	input: {
 		deploy: {
 			displayName: "Deploy",
@@ -40,6 +40,12 @@ const definition = {
 		canopyColor: {
 			displayName: "Canopy Color",
 			types: { color: { config: Colors.white } },
+			connectorHidden: true,
+		},
+		canopyImage: {
+			displayName: "Canopy Image",
+			tooltip: "The ID of an image to show on the canopy, tinted by Canopy Color; empty for none",
+			types: { string: { config: "" } },
 			connectorHidden: true,
 		},
 	},
@@ -86,11 +92,14 @@ const lineStretch = 0.02; // of the line length, under the load's own weight
 const maxLineLoad = 10; // times the load's own weight, shared across the lines
 const cubeLoadFraction = 0.02; // of the load's mass, per cube, so a heavy load still gets stiff lines
 const slowestStepRate = 60; // Hz; Adaptive stepping may run an assembly this slowly
+const lineDiameters = 2; // line length, in canopy diameters
+const maxLineReach = 3; // canopy diameters from where the lines meet; a cube past it is held there
 const detachedSeconds = 20; // a cut-away canopy drifts this long before it is removed
 // another player's canopy is placed from its owner's sends rather than simulated against a pack that moves in jumps
 const poseInterval = 1 / 15; // seconds between the owner's sends
 const poseSmoothing = 15; // per second, how fast the drawn shape closes on the last one received
-const maxPoseReach = sizeClamp.max * 4; // studs from the pack; the longest lines are under 90
+// studs from the pack: the furthest a cube is let go, with a diameter to spare for where the lines meet
+const maxPoseReach = sizeClamp.max * (maxLineReach + 1);
 
 // lines run along X with the apex at +X, the canopy opens across Y and Z
 const editableSource = () => ReplicatedStorage.Assets.Effects.ParachuteCanopy;
@@ -116,6 +125,7 @@ interface Lines {
 interface Canopy {
 	readonly part: BasePart;
 	readonly lines: Lines;
+	readonly crownFace: Enum.NormalId; // the part's face over the crown, where a canopy image goes
 	readonly pose: (shape: Shape) => void;
 	readonly destroy: () => void;
 }
@@ -184,16 +194,21 @@ const createEditableCanopy = (diameter: number, count: number): Canopy | undefin
 		depths.push((meshShape.skirtX - position.X) / (meshShape.skirtX - meshShape.crownX));
 	}
 
-	// vertices are written in world axes around the rim's center, so the part keeps no rotation
 	part.Size = high.sub(low).mul(studsPerUnit);
 	part.Color = source.Color;
 	part.Material = source.Material;
 
+	let frame = CFrame.identity;
 	return {
 		part,
 		lines: editableLines,
-		pose: ({ apex, rim, center, crown }) => {
-			part.CFrame = new CFrame(center);
+		crownFace: Enum.NormalId.Left,
+		pose: ({ apex, rim, center, crown, axis }) => {
+			// turned as modelled, crown towards -X and rim cube 0 towards +Y, so a decal stays on the crown
+			const out = rim[0].sub(center);
+			const radial = out.sub(axis.mul(out.Dot(axis)));
+			if (radial.Magnitude > 1e-3) frame = CFrame.fromMatrix(Vector3.zero, axis.mul(-1), radial.Unit);
+			part.CFrame = frame.add(center);
 			const dome = crown.sub(center);
 
 			for (let i = 0; i < canopyIds.size(); i++) {
@@ -203,10 +218,10 @@ const createEditableCanopy = (diameter: number, count: number): Canopy | undefin
 				const to = rim[(k + 1) % count];
 				const edge = from.add(to.sub(from).mul(segment - k));
 				const world = edge.sub(center).mul(radii[i]).add(dome.mul(depths[i]));
-				loaded.SetPosition(canopyIds[i], world.div(studsPerUnit));
+				loaded.SetPosition(canopyIds[i], frame.VectorToObjectSpace(world).div(studsPerUnit));
 			}
 
-			const meet = apex.sub(center);
+			const meet = frame.VectorToObjectSpace(apex.sub(center));
 			for (let i = 0; i < lineIds.size(); i++) {
 				loaded.SetPosition(lineIds[i], meet.add(lineOffsets[i]).div(studsPerUnit));
 			}
@@ -333,6 +348,7 @@ const createRigCanopy = (diameter: number): Canopy => {
 	return {
 		part,
 		lines: shape,
+		crownFace: Enum.NormalId.Top,
 		destroy: () => part.Destroy(),
 		pose: ({ apex, rim, center, crown, axis }) => {
 			// the part's +Y along the axis, chain 0 towards rim cube 0, ROOT on the apex
@@ -373,6 +389,7 @@ interface Deployment {
 	detached: boolean;
 	readonly diameter: number; // studs
 	readonly color: Color3;
+	readonly image: number; // asset ID, 0 for none
 }
 
 interface Line {
@@ -440,9 +457,28 @@ const spreadAround = (center: Vector3, axis: Vector3, count: number) => {
 	return spread / count;
 };
 
+// a backstop for the springs, whose force is capped
+const leash = (cube: BasePart, apex: Vector3, apexVelocity: Vector3, reach: number) => {
+	const out = cube.Position.sub(apex);
+	const distance = out.Magnitude;
+	if (!(distance > reach)) return;
+
+	const direction = out.div(distance);
+	cube.CFrame = new CFrame(apex.add(direction.mul(reach)));
+	const outward = cube.AssemblyLinearVelocity.sub(apexVelocity).Dot(direction);
+	if (outward > 0) cube.AssemblyLinearVelocity = cube.AssemblyLinearVelocity.sub(direction.mul(outward));
+};
+
 const stepRig = (block: ParachuteModel, rig: Rig, deployment: Deployment, dt: number) => {
 	const radius = deployment.diameter / 2;
 	const count = rig.cubes.size();
+
+	const apex = rig.anchor.WorldPosition;
+	const holder = rig.anchor.Parent;
+	const apexVelocity = holder?.IsA("BasePart") ? holder.AssemblyLinearVelocity : Vector3.zero;
+	const maxReach = deployment.diameter * maxLineReach;
+	for (const cube of rig.cubes) leash(cube, apex, apexVelocity, maxReach);
+	leash(rig.crown, apex, apexVelocity, maxReach);
 
 	let center = Vector3.zero;
 	let velocity = Vector3.zero;
@@ -455,10 +491,9 @@ const stepRig = (block: ParachuteModel, rig: Rig, deployment: Deployment, dt: nu
 	center = center.div(count);
 	velocity = velocity.div(count);
 
-	const apex = rig.anchor.WorldPosition;
-
-	const load = rig.anchor.Parent?.IsA("BasePart") ? rig.anchor.Parent.AssemblyMass : rig.cubeMass;
-	const weight = load * Workspace.Gravity;
+	const load = holder?.IsA("BasePart") ? holder.AssemblyMass : rig.cubeMass;
+	// Gravity falls to 0 with height (GameEnvironmentController), and lines scaled to it would hold nothing there
+	const weight = load * math.max(Workspace.Gravity, GameEnvironment.EarthGravity);
 	for (const line of rig.lines) {
 		// fixme: m·rate²/4 is an explicit integrator's stability bound, assumed for Roblox's spring; heavy loads thrashed without it
 		const stiffness = math.min(
@@ -651,6 +686,12 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 	const cloth = canopy.part;
 	cloth.Name = "Cloth";
 	cloth.Color = deployment.color;
+	if (deployment.image > 0) {
+		const decal = new Instance("Decal");
+		decal.Texture = `rbxassetid://${deployment.image}`;
+		decal.Face = canopy.crownFace;
+		decal.Parent = cloth;
+	}
 	cloth.Anchored = true;
 	cloth.CanCollide = false;
 	cloth.CanQuery = false;
@@ -662,7 +703,10 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 	anchor.Position = new Vector3(apexX, 0, 0);
 	anchor.Parent = pack;
 
-	const lineLength = radius * shape.lineRadii;
+	const lineLength = diameter * lineDiameters;
+	// the crown sits as far past the rim as the canopy was modelled, however long the lines
+	const domeDepth = radius * (shape.crownLineRadii - math.sqrt(shape.lineRadii ** 2 - 1));
+	const crownLineLength = math.sqrt(lineLength ** 2 - radius ** 2) + domeDepth;
 	const openChord = 2 * radius * math.sin(math.pi / count);
 	const cubeSize = diameter * cubeFraction;
 	const packedRadius = radius * packedFraction;
@@ -735,7 +779,7 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 		const offset = new CFrame(0, math.cos(around) * packedRadius, math.sin(around) * packedRadius);
 		rim.push(cube(`Rim${i}`, mouth.mul(offset), lineLength));
 	}
-	const crown = cube("Crown", mouth.mul(new CFrame(-cubeSize, 0, 0)), radius * shape.crownLineRadii);
+	const crown = cube("Crown", mouth.mul(new CFrame(-cubeSize, 0, 0)), crownLineLength);
 
 	const cubes = rim.map((c) => c.part);
 	const forces = rim.map((c) => c.force);
@@ -829,9 +873,10 @@ const updateEventType = t.interface({
 	action: t.union(t.const("deploy"), t.const("detach")),
 	size: t.number,
 	color: t.color,
+	image: t.numberWithBounds(0, 2 ** 53),
 });
 
-const update = ({ block, action, size, color }: t.Infer<typeof updateEventType>) => {
+const update = ({ block, action, size, color, image }: t.Infer<typeof updateEventType>) => {
 	if (!PublicEffects.isShown("publicParachutes", block)) return;
 	if (!block.FindFirstChild("Pack")) return;
 	if (action === "detach") {
@@ -847,6 +892,7 @@ const update = ({ block, action, size, color }: t.Infer<typeof updateEventType>)
 		detached: false,
 		diameter: math.clamp(size, sizeClamp.min, sizeClamp.max),
 		color,
+		image: image % 1 === 0 ? image : 0,
 	};
 	deployments.set(block, deployment);
 	// a cut-away canopy goes with its block too, so none outlasts the ride
@@ -883,6 +929,11 @@ class Logic extends InstanceBlockLogic<typeof definition, ParachuteModel> {
 		this.onkFirstInputs(["canopySize"], ({ canopySize: value }) => (canopySize = value));
 		let canopyColor: Color3 = definition.input.canopyColor.types.color.config;
 		this.onkFirstInputs(["canopyColor"], ({ canopyColor: value }) => (canopyColor = value));
+		let canopyImage = 0;
+		this.onkFirstInputs(["canopyImage"], ({ canopyImage: value }) => {
+			const id = tonumber(value.gsub("^%s*rbxassetid://", "")[0]);
+			canopyImage = id !== undefined && id > 0 && id % 1 === 0 && id <= 2 ** 53 ? id : 0;
+		});
 
 		// first true deploys, the next detaches
 		let deployed = false;
@@ -893,7 +944,10 @@ class Logic extends InstanceBlockLogic<typeof definition, ParachuteModel> {
 			const action = deployed ? "detach" : "deploy";
 			if (deployed) detached = true;
 			deployed = true;
-			events.update.sendOrBurn({ block: this.instance, action, size: canopySize, color: canopyColor }, this);
+			events.update.sendOrBurn(
+				{ block: this.instance, action, size: canopySize, color: canopyColor, image: canopyImage },
+				this,
+			);
 		});
 	}
 }
