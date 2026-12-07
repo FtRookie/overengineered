@@ -43,6 +43,12 @@ const logs: PreProcess[] = [
 			- Added /verify in chat: gives you a command to link your Roblox account in our Community Server
 			- Added Weld tool colors in Settings, for welded and unwelded wires
 			- Less lag from rocket engines
+			- Added Thermal Camera: a camera that makes hot things stand out from a grey world
+			- ^^^^ Choose White-hot, Black-hot or Heat-colored
+			- Added Thermal Seeker: finds the hottest thing in front of it
+			- ^^^^ Rocket and jet engines, fire, players, and turning motors and servos give off heat; engines more at higher throttle
+			- Added IR Spotlight: a light only heat sensors can see
+			- ^^^^ Switch it on and off quickly to throw off Thermal Seekers, and blind Thermal Cameras it points at
 			- Added Drag and Follow to the Handle's Drag Mode, now the default
 			- ^^^^ What you grab stays in front of you as you walk and turn
 			- Fixed explosives released by a Disconnector or Propellant Charge sometimes not damaging other players or their builds

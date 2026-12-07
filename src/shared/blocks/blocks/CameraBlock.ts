@@ -108,17 +108,24 @@ if (RunService.IsClient() && defaultCamera) {
 	defaultCamera.Parent = Element.create("Folder", { Name: "Camera", Parent: Workspace });
 }
 
-const enabledCameras = new Set<Logic>();
+const enabledCameras = new Set<CameraLogicBase<CameraDefinition>>();
 
-export type { Logic as CameraBlockLogic };
-@injectable
-class Logic extends InstanceBlockLogic<typeof definition> {
+export type CameraDefinition = typeof definition;
+export { definition as cameraDefinition };
+
+/** The Camera block's logic, for blocks that look through a camera with more inputs than it has */
+export abstract class CameraLogicBase<TDef extends CameraDefinition> extends InstanceBlockLogic<TDef> {
 	static readonly events = {
 		update: new A2SRemoteEvent<{ readonly block: BlockModel; readonly enabled: boolean }>("b_camera_update"),
 	} as const;
 
-	constructor(block: InstanceBlockLogicArgs, @inject playerData: PlayerDataStorage, @inject PlayerInfo: PlayerInfo) {
-		super(definition, block);
+	/** Whether the player is looking through this camera */
+	protected readonly viewing = new ObservableValue(false);
+
+	constructor(def: TDef, block: InstanceBlockLogicArgs, playerData: PlayerDataStorage, PlayerInfo: PlayerInfo) {
+		super(def, block);
+		// typed as the camera alone: a subclass adds inputs, and the camera reads only its own
+		const cameraLogic = this as unknown as CameraLogicBase<CameraDefinition>;
 
 		if (!RunService.IsClient()) return;
 		if (!defaultCamera) return;
@@ -140,11 +147,11 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		this.onDisable(() => effect.Destroy());
 		this.onDestroy(() => effect.Destroy());
 
-		this.onk(["fov"], ({ fov }) => (camera.FieldOfView = fov));
-		this.onk(["brightness"], ({ brightness }) => (effect.Brightness = brightness));
-		this.onk(["contrast"], ({ contrast }) => (effect.Contrast = contrast));
-		this.onk(["saturation"], ({ saturation }) => (effect.Saturation = saturation));
-		this.onk(["tint"], ({ tint }) => (effect.TintColor = tint));
+		cameraLogic.onk(["fov"], ({ fov }) => (camera.FieldOfView = fov));
+		cameraLogic.onk(["brightness"], ({ brightness }) => (effect.Brightness = brightness));
+		cameraLogic.onk(["contrast"], ({ contrast }) => (effect.Contrast = contrast));
+		cameraLogic.onk(["saturation"], ({ saturation }) => (effect.Saturation = saturation));
+		cameraLogic.onk(["tint"], ({ tint }) => (effect.TintColor = tint));
 
 		const ticker = new Component();
 		ticker.onDisable(() => disable());
@@ -152,15 +159,18 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		this.onDisable(() => ticker.disable());
 		this.onDescendantDestroyed(() => ticker.destroy());
 
+		const fovCache = cameraLogic.initializeInputCache("fov");
+		const controllableCache = cameraLogic.initializeConfigCache("controllable");
+		// a controllable camera steers the default camera, so it is seen only while no other camera block has the view
+		let controlling = false;
+
 		this.event.readonlyObservableFromInstanceParam(Workspace, "CurrentCamera").subscribe((wcamera) => {
 			const thisCamera = wcamera === camera;
 
 			ticker.setEnabled(thisCamera);
 			effect.Enabled = thisCamera;
+			this.viewing.set(thisCamera || (controlling && wcamera === defaultCamera));
 		});
-
-		const fovCache = this.initializeInputCache("fov");
-		const controllableCache = this.initializeConfigCache("controllable");
 
 		let cameraSub: SignalConnection | undefined = undefined;
 		this.onDisable(() => cameraSub?.Disconnect());
@@ -169,6 +179,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			cameraSub?.Disconnect();
 			cameraModeSub?.Disconnect();
 			isFirstPerson.set(false);
+			controlling = false;
+			this.viewing.set(false);
 
 			const humanoid = PlayerInfo.humanoid.get();
 			if (humanoid && defaultCamera.CameraSubject !== humanoid) {
@@ -176,7 +188,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			}
 
 			if (!controllableCache.tryGet()) {
-				enabledCameras.delete(this);
+				enabledCameras.delete(cameraLogic);
 				Workspace.CurrentCamera =
 					(Objects.firstKey(enabledCameras)?.instance.FindFirstChild("Camera") as Camera | undefined) ??
 					defaultCamera;
@@ -199,7 +211,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			}
 		});
 
-		this.onk(["enabled"], ({ enabled }) => {
+		cameraLogic.onk(["enabled"], ({ enabled }) => {
 			if (enabled) {
 				if (controllableCache.tryGet()) {
 					cameraSub = defaultCamera?.GetPropertyChangedSignal("CameraSubject").Connect(() => {
@@ -213,8 +225,10 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 					);
 					defaultCamera!.FieldOfView = fovCache.tryGet() ?? definition.input.fov.types.number.config;
 					defaultCamera!.CameraSubject = target;
+					controlling = true;
+					this.viewing.set(Workspace.CurrentCamera === defaultCamera);
 				} else {
-					enabledCameras.add(this);
+					enabledCameras.add(cameraLogic);
 					Workspace.CurrentCamera = camera;
 					camera.FieldOfView = fovCache.tryGet() ?? definition.input.fov.types.number.config;
 				}
@@ -222,8 +236,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				disable();
 			}
 
-			Logic.events.update.send({ block: this.instance, enabled });
-			Logic.update(this.instance, enabled);
+			CameraLogicBase.events.update.send({ block: this.instance, enabled });
+			CameraLogicBase.update(this.instance, enabled);
 		});
 
 		this.onDisable(disable);
@@ -237,6 +251,14 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+export type { Logic as CameraBlockLogic };
+@injectable
+class Logic extends CameraLogicBase<CameraDefinition> {
+	constructor(block: InstanceBlockLogicArgs, @inject playerData: PlayerDataStorage, @inject PlayerInfo: PlayerInfo) {
+		super(definition, block, playerData, PlayerInfo);
+	}
+}
+
 const page = BlockCreation.page((article) => {
 	article.addPage("Looking through the camera");
 	{
@@ -245,7 +267,7 @@ const page = BlockCreation.page((article) => {
 			"While <b>Enabled</b> is true, your view comes from the camera block and moves and turns with it. When it turns false, your view goes back to your character, or to another Camera block that is still enabled.",
 		);
 		article.addBody(
-			"By default the key switches it on and off. Enabled can also be wired. If your build has a Driver seat, the key stops working once you leave the seat, and works again when you sit back in it.",
+			"By default, the F key switches it on and off. You can also wire <b>Enabled</b>. If your build has a Driver seat, the key stops working once you leave the seat, and works again when you sit back in it.",
 		);
 		article.addBody(
 			"If several Camera blocks are enabled, the one enabled last is used. The light on the block is green while enabled and red while not.",

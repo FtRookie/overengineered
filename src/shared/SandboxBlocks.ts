@@ -56,6 +56,7 @@ import { HeliumBlock } from "shared/blocks/blocks/HeliumBlock";
 import { HitchBlock } from "shared/blocks/blocks/HitchBlock";
 import { ImpulseExtenderBlock } from "shared/blocks/blocks/ImpulseExtenderBlock";
 import { ImpulseGeneratorBlock } from "shared/blocks/blocks/ImpulseGeneratorBlock";
+import { IRSpotlightBlock } from "shared/blocks/blocks/IRSpotlightBlock";
 import { JetEngineBlocks } from "shared/blocks/blocks/JetEngineBlocks";
 import { JoystickSensorBlock } from "shared/blocks/blocks/JoystickSensorBlock";
 import { KeyboardBlock } from "shared/blocks/blocks/KeyboardBlock";
@@ -109,6 +110,8 @@ import { SuspensionBlock } from "shared/blocks/blocks/SuspensionBlock";
 import { SynthesizerBlock } from "shared/blocks/blocks/SynthesizerBlock";
 import { TTSBlock } from "shared/blocks/blocks/TextToSpeechBlock";
 import { TextureBlock } from "shared/blocks/blocks/TextureBlock";
+import { ThermalCameraBlock } from "shared/blocks/blocks/ThermalCameraBlock";
+import { ThermalSeekerBlock } from "shared/blocks/blocks/ThermalSeekerBlock";
 import { TintBlock } from "shared/blocks/blocks/TintBlock";
 import { TouchscreenBlock } from "shared/blocks/blocks/TouchscreenBlock";
 import { TpsCounterBlock } from "shared/blocks/blocks/TpsCounterBlock";
@@ -206,6 +209,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		TintBlock,
 		SevenSegmentDisplayBlock,
 		CameraBlock,
+		ThermalCameraBlock,
 		BeaconBlock,
 		TextureBlock,
 		SizeBlock,
@@ -272,6 +276,8 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		RadioReceiverBlock,
 		RadioTransmitterBlock,
 		...RadarBlocks,
+		ThermalSeekerBlock,
+		IRSpotlightBlock,
 		RadarWarningReceiver,
 		AESARadar,
 		SpeedometerBlock,
