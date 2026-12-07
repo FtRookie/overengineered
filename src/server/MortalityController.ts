@@ -84,6 +84,7 @@ function reattachLimbs(character: Model) {
 type MortalEntry = {
 	readonly humanoid: Humanoid;
 	readonly limbs: readonly { readonly part: BasePart; readonly vital: boolean }[];
+	dead: boolean;
 };
 
 @injectable
@@ -128,7 +129,10 @@ export class MortalityController extends HostedService {
 
 		humanoid.MaxHealth = limbs.size() * LIMB_HEALTH;
 		humanoid.Health = humanoid.MaxHealth;
-		this.mortals.set(character, { humanoid, limbs });
+		const entry: MortalEntry = { humanoid, limbs, dead: false };
+		this.mortals.set(character, entry);
+		// a write above 0 after death brings the character back, so a death from outside limb damage, like a smite, would not stick
+		humanoid.Died.Once(() => (entry.dead = true));
 
 		player.CharacterRemoving.Once((removing) => {
 			if (removing === character) this.forget(character);
@@ -180,6 +184,8 @@ export class MortalityController extends HostedService {
 
 	private bridge() {
 		for (const [, entry] of this.mortals) {
+			if (entry.dead) continue;
+
 			let sum = 0;
 			let vitalDead = false;
 			for (const { part, vital } of entry.limbs) {

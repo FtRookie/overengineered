@@ -38,7 +38,7 @@ const strikeBolt = (target: Vector3) => {
 };
 
 export namespace Smite {
-	/** Strikes the player's character with lightning, strips its accessories and clothing and chars its body black; seen by everyone */
+	/** Strikes the player's character with lightning, strips its accessories and clothing, chars its body black and kills it; seen by everyone */
 	export function smite(player: Player): boolean {
 		const character = player.Character;
 		const root = character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
@@ -70,6 +70,9 @@ export namespace Smite {
 		for (const child of character.GetChildren()) {
 			if (child.IsA("BasePart") && child !== root) child.Color = charred;
 		}
+
+		const humanoid = character.FindFirstChildOfClass("Humanoid");
+		if (humanoid) humanoid.Health = 0;
 
 		return true;
 	}
