@@ -136,7 +136,7 @@ abstract class LogicShared<TDef extends BlockLogicFullBothDefinitions> extends B
 	}
 
 	isReady(address: number) {
-		const isInRange = address <= size && address >= 0;
+		const isInRange = address <= size && address >= 0 && address % 1 === 0;
 		if (!isInRange) {
 			this.disableAndBurn();
 		}
@@ -191,31 +191,33 @@ const ramPage = BlockCreation.page((article) => {
 	article.addPage("Writing and reading");
 	{
 		article.addHeader("Write");
-		article.addBody("When Write turns on, Input is stored at Address.");
-		article.addBody("While Write stays on, every change to Address or Input stores Input again.");
+		article.addBody("When <b>Write</b> turns on, <b>Input</b> is stored at <b>Address</b>.");
+		article.addBody(
+			"While <b>Write</b> stays on, every change to <b>Address</b> or <b>Input</b> stores <b>Input</b> again.",
+		);
 		article.addHeader("Read");
 		article.addBody(
-			"When Read turns on, Output shows the value at Address. While Read stays on, Output follows Address.",
+			"When <b>Read</b> turns on, <b>Output</b> shows the value at <b>Address</b>. While <b>Read</b> stays on, <b>Output</b> follows <b>Address</b>.",
 		);
 	}
 	article.addPage("Addresses");
 	{
 		article.addHeader("0 to 65535");
-		article.addBody("Addresses start at 0 and go up to 65535. Any other address burns the block.");
-		article.addBody("Reading an address that holds nothing leaves Output without a value (AVAILABLELATER).");
+		article.addBody("Addresses are whole numbers from 0 to 65535. Any other address burns the block.");
+		article.addBody("Reading an address that holds nothing leaves <b>Output</b> with no value (AVAILABLELATER).");
 		article.addBody(
-			"If Read and Write are both on, the write happens first, so Output shows the value just written.",
+			"If <b>Read</b> and <b>Write</b> are both on, the write happens first, so <b>Output</b> shows the value just written.",
 		);
 	}
 	article.addPage("Size and Clear");
 	{
 		article.addHeader("Starting empty");
-		article.addBody("Size is the number of addresses holding a value.");
+		article.addBody("<b>Size</b> is the number of addresses holding a value.");
 		article.addBody(
-			"When Clear turns on, everything is erased, Output loses its value and Size goes to 0. Writes in the same logic tick happen after the clear.",
+			"When <b>Clear</b> turns on, everything is erased, <b>Output</b> loses its value and <b>Size</b> goes to 0. Writes in the same logic tick happen after the clear.",
 		);
 		article.addBody(
-			"Every ride starts empty. Input needs a wire or a configured value, or nothing is written or read.",
+			"The memory is empty each time you enter ride mode. <b>Input</b> needs a wire or a configured value, or nothing is written or read.",
 		);
 	}
 });
@@ -226,30 +228,30 @@ const dpramPage = BlockCreation.page((article) => {
 		article.addHeader("Write Address and Read Address");
 		article.addBody("Works like RAM, but writing and reading each have their own address.");
 		article.addBody(
-			"When Write turns on, Input is stored at Write Address. While Write stays on, every change to Write Address or Input stores Input again.",
+			"When <b>Write</b> turns on, <b>Input</b> is stored at <b>Write Address</b>. While <b>Write</b> stays on, every change to <b>Write Address</b> or <b>Input</b> stores <b>Input</b> again.",
 		);
 		article.addBody(
-			"When Read turns on, Output shows the value at Read Address. While Read stays on, Output follows Read Address.",
+			"When <b>Read</b> turns on, <b>Output</b> shows the value at <b>Read Address</b>. While <b>Read</b> stays on, <b>Output</b> follows <b>Read Address</b>.",
 		);
 	}
 	article.addPage("Addresses");
 	{
 		article.addHeader("0 to 65535");
-		article.addBody("Addresses start at 0 and go up to 65535. Any other address burns the block.");
-		article.addBody("Reading an address that holds nothing leaves Output without a value (AVAILABLELATER).");
+		article.addBody("Addresses are whole numbers from 0 to 65535. Any other address burns the block.");
+		article.addBody("Reading an address that holds nothing leaves <b>Output</b> with no value (AVAILABLELATER).");
 		article.addBody(
-			"Writes happen before reads in the same logic tick, so writing to Read Address while Read is on updates Output right away.",
+			"Writes happen before reads in the same logic tick. So writing to <b>Read Address</b> while <b>Read</b> is on updates <b>Output</b> right away.",
 		);
 	}
 	article.addPage("Size and Clear");
 	{
 		article.addHeader("Starting empty");
-		article.addBody("Size is the number of addresses holding a value.");
+		article.addBody("<b>Size</b> is the number of addresses holding a value.");
 		article.addBody(
-			"When Clear turns on, everything is erased, Output loses its value and Size goes to 0. Writes in the same logic tick happen after the clear.",
+			"When <b>Clear</b> turns on, everything is erased, <b>Output</b> loses its value and <b>Size</b> goes to 0. Writes in the same logic tick happen after the clear.",
 		);
 		article.addBody(
-			"Every ride starts empty. Input needs a wire or a configured value, or nothing is written or read.",
+			"The memory is empty each time you enter ride mode. <b>Input</b> needs a wire or a configured value, or nothing is written or read.",
 		);
 	}
 });
