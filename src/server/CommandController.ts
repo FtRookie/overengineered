@@ -9,10 +9,13 @@ import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { Kafka } from "server/kafka/Kafka";
 import { Smite } from "server/Smite";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
+import { SlotsMeta } from "shared/SlotsMeta";
 import type { AchievementController } from "server/AchievementController";
 import type { AnnouncementController } from "server/AnnouncementController";
+import type { SlotDatabase } from "server/database/SlotDatabase";
 import type { KafkaController } from "server/kafka/KafkaController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
+import type { LatestSerializedBlocks } from "shared/building/BlocksSerializer";
 import type { SharedPlot } from "shared/building/SharedPlot";
 import type { SharedPlots } from "shared/building/SharedPlots";
 import type { ServerKind, ServerRosterEntry } from "shared/Remotes";
@@ -100,6 +103,7 @@ const refreshPlayerArgs = t.interface({ userId: t.number });
 const grantAchievementArgs = t.interface({ userId: t.number, achievementId: t.string });
 // absent pictures every occupied plot; set, only that player's, and a server without their plot answers Nothing
 const buildsArgs = t.interface({ userId: t.number.orUndefined() });
+const savedBuildsArgs = t.interface({ userId: t.number });
 
 const MAX_BUILD_BLOCKS = 20_000; // the rest are counted, not sent
 // a block below is at most ~600 bytes of JSON (a texture block with every setting changed), so a post stays under
@@ -123,8 +127,38 @@ type BuildsPlot = {
 	/** the BuildingArea pivot the block locations are relative to, as CFrame:GetComponents() */
 	readonly origin: number[];
 	readonly blocks: BuildBlock[];
+	/** a saved slot's name, for a plot read from a save rather than a live plot */
+	readonly slot?: string;
+	/** why a saved slot has no blocks to show */
+	readonly error?: string;
 };
 type BuildsUpload = { readonly plots: BuildsPlot[]; readonly truncated: number };
+
+/** The slots a /builds for a player on no server shows instead */
+const SAVED_BUILD_SLOTS = [SlotsMeta.quitSlotIndex, SlotsMeta.lastRunSlotIndex];
+
+/** Blocks as a save stores them, cut down to what the bot draws, adding to `upload` until MAX_BUILD_BLOCKS */
+const drawnBlocks = (
+	upload: { truncated: number },
+	count: number,
+	blocks: BlocksSerializer.JsonSerializedBlocks["blocks"],
+): BuildBlock[] => {
+	const room = math.max(0, MAX_BUILD_BLOCKS - count);
+	const kept = blocks.size() > room ? blocks.filter((_, i) => i < room) : blocks;
+	upload.truncated += blocks.size() - kept.size();
+
+	return kept.map((b): BuildBlock => {
+		const all = b.config as { readonly [k in string]: unknown } | undefined;
+		let config: { [k in string]: unknown } | undefined;
+		for (const key of DRAWN_CONFIG[b.id] ?? ["color"]) {
+			const value = all?.[key];
+			if (value === undefined) continue;
+			if (!config) config = {};
+			config[key] = value;
+		}
+		return { id: b.id, loc: b.loc, scl: b.scl, col: b.col, mat: b.mat, config };
+	});
+};
 
 /**
  * Every block on `plots` as a save stores it, cut down to what the bot draws, so it rebuilds them from the same block
@@ -135,27 +169,43 @@ export const collectBuilds = (plots: readonly SharedPlot[]): BuildsUpload => {
 	let count = 0;
 
 	for (const plot of plots) {
-		const blocks = BlocksSerializer.objectToJson(BlocksSerializer.serializeToObject(plot)).blocks;
-		const room = math.max(0, MAX_BUILD_BLOCKS - count);
-		const kept = blocks.size() > room ? blocks.filter((_, i) => i < room) : blocks;
-		count += kept.size();
-		upload.truncated += blocks.size() - kept.size();
+		const json = BlocksSerializer.objectToJson(BlocksSerializer.serializeToObject(plot)).blocks;
+		const blocks = drawnBlocks(upload, count, json);
+		count += blocks.size();
 
-		upload.plots.push({
-			ownerId: plot.ownerId.get() ?? 0,
-			origin: [...plot.origin.GetComponents()],
-			blocks: kept.map((b): BuildBlock => {
-				const all = b.config as { readonly [k in string]: unknown } | undefined;
-				let config: { [k in string]: unknown } | undefined;
-				for (const key of DRAWN_CONFIG[b.id] ?? ["color"]) {
-					const value = all?.[key];
-					if (value === undefined) continue;
-					if (!config) config = {};
-					config[key] = value;
-				}
-				return { id: b.id, loc: b.loc, scl: b.scl, col: b.col, mat: b.mat, config };
-			}),
-		});
+		upload.plots.push({ ownerId: plot.ownerId.get() ?? 0, origin: [...plot.origin.GetComponents()], blocks });
+	}
+
+	return upload;
+};
+
+/** A player's {@link SAVED_BUILD_SLOTS} as saved, read without writing anything; yields on the reads */
+export const collectSaved = (userId: number, slots: SlotDatabase, blockList: BlockList): BuildsUpload => {
+	const upload = { plots: [] as BuildsPlot[], truncated: 0 };
+	const origin = [...CFrame.identity.GetComponents()];
+	let count = 0;
+
+	for (const index of SAVED_BUILD_SLOTS) {
+		const slot = SlotsMeta.getSpecial(index)?.name ?? tostring(index);
+		// a refused datastore read throws
+		const [ok, read] = pcall(() => slots.peekBlocks(userId, index));
+		if (!ok) {
+			upload.plots.push({ ownerId: userId, origin, blocks: [], slot, error: tostring(read) });
+			continue;
+		}
+		if (!read.ok) {
+			upload.plots.push({ ownerId: userId, origin, blocks: [], slot, error: read.error });
+			continue;
+		}
+		if (!read.value) {
+			upload.plots.push({ ownerId: userId, origin, blocks: [], slot, error: "empty" });
+			continue;
+		}
+
+		const upgraded = BlocksSerializer.upgradeSave(read.value, blockList) as LatestSerializedBlocks;
+		const blocks = drawnBlocks(upload, count, BlocksSerializer.objectToJson(upgraded).blocks);
+		count += blocks.size();
+		upload.plots.push({ ownerId: userId, origin, blocks, slot });
 	}
 
 	return upload;
@@ -251,6 +301,7 @@ export class CommandController extends HostedService {
 		@inject private readonly kafka: KafkaController,
 		@inject achievements: AchievementController,
 		@inject plots: SharedPlots,
+		@inject slots: SlotDatabase,
 	) {
 		super();
 
@@ -363,6 +414,17 @@ export class CommandController extends HostedService {
 				task.spawn(() => this.uploadBuilds(id, upload, token));
 				const blocks = upload.plots.reduce((sum, plot) => sum + plot.blocks.size(), 0) + upload.truncated;
 				return { outcome: "Success", response: `${blocks} block(s) on ${occupied.size()} plot(s)` };
+			}),
+
+			// what /builds shows for a player on no server, sent to one server: their saved slots, uploaded like plots
+			savedBuilds: withArgs(savedBuildsArgs, (args, id) => {
+				const token = getBotToken();
+				if (token === undefined) return { outcome: "Refused", response: "no BOTTOKEN to upload with" };
+
+				// the reads yield, and a command counts as handled, so a second delivery is not run again, only once
+				// this returns
+				task.spawn(() => this.uploadBuilds(id, collectSaved(args.userId, slots, blockList), token));
+				return { outcome: "Success", response: `reading ${SAVED_BUILD_SLOTS.size()} slot(s)` };
 			}),
 		};
 

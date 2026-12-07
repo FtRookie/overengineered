@@ -53,6 +53,25 @@ const Compressor = {
 
 const mb = (size: number) => string.format("%.1f", size / 1_048_576);
 
+/**
+ * Which copy of a slot is the slot: the external db's (the source of truth) or the datastore's (outbox and legacy
+ * fallback); undefined for neither
+ */
+const newerCopy = (
+	external: LatestSerializedBlocks | undefined,
+	stored: LatestSerializedBlocks,
+): LatestSerializedBlocks | undefined => {
+	// An empty blob WITH a `savedAt` is a real value — a tombstone, or an untouched new slot. Judging by block count
+	// alone would let a tombstone lose to the build it exists to erase.
+	const hasStored = stored.blocks.size() > 0 || stored.savedAt !== undefined;
+	if (external === undefined) return hasStored ? stored : undefined;
+	if (!hasStored) return external;
+
+	// Legacy blobs have no `savedAt` and count as oldest. Ties go to the datastore: it was the de-facto write target
+	// all along.
+	return (stored.savedAt ?? 0) >= (external.savedAt ?? 0) ? stored : external;
+};
+
 @injectable
 export class SlotDatabase {
 	private readonly onlinePlayers = new Set<number>();
@@ -292,58 +311,43 @@ export class SlotDatabase {
 
 		return this.exclusive(userId, index, () => this.resolveExternal(userId, index));
 	}
+	/**
+	 * The copy {@link resolveBlocks} would pick, read without writing anything: nothing is pushed upstairs and no size
+	 * is recorded. For showing a slot, never for saving over it. `ok: false` is unreachable, as there
+	 */
+	peekBlocks(userId: number, index: number): ExternalRead<LatestSerializedBlocks> {
+		this.ensureValidSlotIndex(userId, index);
+
+		const stored = this.blocksdb.get([userId, index]);
+		if (datastoreOnlySlots.has(index)) return { ok: true, value: stored.blocks.size() > 0 ? stored : undefined };
+
+		const external = ExternalDatabase.GetSave([userId, index]);
+		if (!external.ok) return { ok: false, error: external.error };
+
+		return { ok: true, value: newerCopy(external.value?.blocks, stored) };
+	}
 	private resolveExternal(userId: number, index: number): ExternalRead<LatestSerializedBlocks> {
 		const external = ExternalDatabase.GetSave([userId, index]);
 		if (!external.ok) return { ok: false, error: external.error };
 		this.sawUpstream(userId, index, external.value);
 
 		const stored = this.blocksdb.get([userId, index]);
+		const newer = newerCopy(external.value?.blocks, stored);
+		if (newer === undefined) return { ok: true, value: undefined };
 
-		// An empty blob WITH a `savedAt` is a real value — a tombstone, or an untouched new slot. Judging by
-		// block count alone would let a tombstone lose to the build it exists to erase.
-		const hasStored = stored.blocks.size() > 0 || stored.savedAt !== undefined;
-
-		// Answered, no slot upstairs: the legacy path. This is what the backfill exists for — push it up and
-		// reclaim the room, or legacy slots sit in the datastore forever.
-		if (external.value === undefined) {
-			if (!hasStored) return { ok: true, value: undefined };
-
+		// The local copy won, so it belongs upstairs: push it and reclaim the room. With no slot upstairs this is the
+		// legacy path, which is what the backfill exists for, or legacy slots sit in the datastore forever.
+		if (newer === stored) {
 			const encoded = encode(stored);
 			const synced = this.syncToExternal(userId, index, encoded);
 			this.recordSize(userId, index, encoded, synced.ok ? synced.zstd : undefined);
 			return { ok: true, value: stored };
 		}
 
-		if (!hasStored) {
-			this.recordSize(
-				userId,
-				index,
-				external.value.measured ?? encode(external.value.blocks),
-				external.value.measured !== undefined,
-			);
-			return { ok: true, value: external.value.blocks };
-		}
-
-		// Legacy blobs have no `savedAt` and count as oldest. Ties go to the datastore: it was the de-facto
-		// write target all along.
-		const externalAt = external.value.blocks.savedAt ?? 0;
-		const storedAt = stored.savedAt ?? 0;
-
-		if (storedAt >= externalAt) {
-			// The local copy won, so it belongs upstairs. Push it and reclaim the room.
-			const encoded = encode(stored);
-			const synced = this.syncToExternal(userId, index, encoded);
-			this.recordSize(userId, index, encoded, synced.ok ? synced.zstd : undefined);
-			return { ok: true, value: stored };
-		}
-
-		this.recordSize(
-			userId,
-			index,
-			external.value.measured ?? encode(external.value.blocks),
-			external.value.measured !== undefined,
-		);
-		return { ok: true, value: external.value.blocks };
+		// newerCopy returns the stored copy whenever nothing is upstairs
+		const upstairs = external.value!;
+		this.recordSize(userId, index, upstairs.measured ?? encode(upstairs.blocks), upstairs.measured !== undefined);
+		return { ok: true, value: upstairs.blocks };
 	}
 
 	// fills in sizes of pre-cap slots, so re-saving a grandfathered build is not growth

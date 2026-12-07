@@ -2,13 +2,14 @@ import { Players, ServerStorage, Stats, Workspace } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
 import { RemoteTraffic } from "engine/shared/event/PERemoteEvent";
-import { collectBuilds } from "server/CommandController";
+import { collectBuilds, collectSaved } from "server/CommandController";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import { AgentRecording } from "shared/debug/AgentMode";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
+import type { SlotDatabase } from "server/database/SlotDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
@@ -28,6 +29,8 @@ export class AgentCommands extends HostedService {
 		@inject players: PlayerDatabase,
 		@inject controllers: ServerPlayersController,
 		@inject damage: ServerBlockDamageController,
+		@inject slots: SlotDatabase,
+		@inject blockList: BlockList,
 	) {
 		super();
 
@@ -298,6 +301,17 @@ export class AgentCommands extends HostedService {
 					total: plot.blocks.size(),
 					blocks: plot.blocks.filter((_, i) => i >= arg.offset && i < arg.offset + arg.limit),
 				};
+			},
+			// what /builds uploads for a player on no server, through `CommandController`'s own `collectSaved`: per slot,
+			// its error or its block count and the first `limit` blocks
+			savedScene: (arg: { readonly userId: number; readonly limit?: number }) => {
+				const upload = collectSaved(arg.userId, slots, blockList);
+				return upload.plots.map((plot) => ({
+					slot: plot.slot,
+					error: plot.error,
+					total: plot.blocks.size(),
+					blocks: plot.blocks.filter((_, i) => i < (arg.limit ?? 3)),
+				}));
 			},
 			mode: (arg: { readonly mode: PlayModes; readonly player?: string }) =>
 				playModes.changeModeForPlayer(playerNamed(arg.player), { mode: arg.mode }),
