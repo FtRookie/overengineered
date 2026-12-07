@@ -59,9 +59,9 @@
         <token name="BottomSurface">0</token>
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
-          <X>105.36362</X>
-          <Y>-16381.533</Y>
-          <Z>166.98666</Z>
+          <X>105.364</X>
+          <Y>-16381.684</Y>
+          <Z>166.987</Z>
           <R00>0</R00>
           <R01>0</R01>
           <R02>1</R02>

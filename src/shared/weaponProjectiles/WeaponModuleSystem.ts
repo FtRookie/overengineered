@@ -297,17 +297,12 @@ export class ModuleCollection {
 		//get all markers
 		for (const [n, e] of pairs(nextModule.allMarkers)) {
 			if (e.occupiedWith.module) {
-				// Compare orientations via basis-vector dot products rather than Euler angles —
-				// Euler subtraction is wrong across the ±180° wrap and near gimbal lock, which
-				// gave false mismatches on otherwise-aligned modules.
+				// Only the bore has to line up: shots leave along the marker's RightVector, so a module turned
+				// any amount about its own length still carries them the same way.
 				const markerCf = e.markerInstance.GetPivot();
 				const moduleCf = e.occupiedWith.module.instance.GetPivot();
 
-				if (
-					markerCf.RightVector.Dot(moduleCf.RightVector) >= ROTATION_ALIGNMENT_COS &&
-					markerCf.UpVector.Dot(moduleCf.UpVector) >= ROTATION_ALIGNMENT_COS &&
-					markerCf.LookVector.Dot(moduleCf.LookVector) >= ROTATION_ALIGNMENT_COS
-				)
+				if (markerCf.RightVector.Dot(moduleCf.RightVector) >= ROTATION_ALIGNMENT_COS)
 					connectedModules.push(e.occupiedWith.module);
 
 				continue;
