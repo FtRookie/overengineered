@@ -12,6 +12,7 @@ import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { Ponder } from "client/ponders/Ponder";
+import { BuildingDiffer } from "client/tutorial2/BuildingDiffer";
 import { InputController } from "engine/client/InputController";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
@@ -30,6 +31,7 @@ import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { PlayModeController } from "client/modes/PlayModeController";
 import type { RideMode } from "client/modes/ride/RideMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
+import type { ToolController } from "client/tools/ToolController";
 import type { TutorialService } from "client/tutorial2/TutorialService";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { GenericBlockLogic } from "shared/blockLogic/BlockLogic";
@@ -54,6 +56,7 @@ export class AgentClientCommands extends HostedService {
 		@inject slotRemotes: PlayerDataStorageRemotesSlots,
 		@inject saveImports: SaveImportController,
 		@inject rideMode: RideMode,
+		@inject toolController: ToolController,
 	) {
 		super();
 
@@ -70,6 +73,36 @@ export class AgentClientCommands extends HostedService {
 			if (!tutorial) throw `no tutorial '${name}': ${tutorials.allTutorials.map((t) => t.name).join(", ")}`;
 
 			return tutorial;
+		};
+
+		const runningTutorial = () => {
+			const running = tutorials.getRunning();
+			if (!running) throw "no tutorial is running";
+
+			return running;
+		};
+		const tutorialStatus = () => {
+			const running = runningTutorial();
+			const texts: string[] = [];
+			for (const label of running.controller.gui.instance.GetDescendants()) {
+				if (!label.IsA("TextLabel") || !label.Visible || label.Text === "") continue;
+				texts.push(label.Text);
+			}
+
+			return { step: running.runner.current.get(), count: running.runner.count(), texts };
+		};
+		// a skipped request sends what is missing and ends once the plot shows it, a few frames later
+		const skipStep = () => {
+			const running = runningTutorial();
+			const step = running.runner.current.get();
+			if (running.runner.isFinished()) throw "the tutorial has no steps left";
+
+			running.runner.skip();
+			const started = os.clock();
+			while (!running.isDestroyed() && running.runner.current.get() === step) {
+				if (os.clock() - started > 15) throw `step ${step} did not end within 15 seconds of its skip`;
+				task.wait();
+			}
 		};
 
 		let watching: { Disconnect(): void } | undefined;
@@ -227,19 +260,42 @@ export class AgentClientCommands extends HostedService {
 
 				return BlockManager.manager.config.get(block) ?? "none";
 			},
+			// the config tool with one block selected, as a click on it would
+			configSelect: (uuid: string) => {
+				const block = blockNamed(uuid);
+				const tool = buildingMode.tools.configTool;
+				toolController.selectedTool.set(tool);
+				tool.selectBlockByUuid(uuid as BlockUuid);
+
+				return block.Name;
+			},
 			slots: () => playerData.slots.get(),
 			tutorials: () => tutorials.allTutorials.map((t) => t.name),
 			runTutorial: (name: string) => {
 				tutorials.run(tutorialNamed(name));
 				return "started";
 			},
+			// the running tutorial's step (1-based, as its progress bar shows it) and every text it has on screen
+			tutorialStatus: () => tutorialStatus(),
+			// what the Skip button does, `count` times, each time waiting for the step to end before skipping the next
+			tutorialSkip: (count?: number) => {
+				for (let i = 0; i < (count ?? 1); i++) skipStep();
+				return tutorialStatus();
+			},
+			// skips until step `step` (1-based) is running
+			tutorialSkipTo: (step: number) => {
+				while (runningTutorial().runner.current.get() < step) skipStep();
+				return tutorialStatus();
+			},
 			// what a placing tool sends, through the client's own place operation (it caches the placed configs);
-			// `at` is in studs from the plot's origin, `yaw` in degrees about its up axis
+			// `at` is in studs from the plot's origin, `yaw` in degrees about its up axis, then `rotation` in degrees about
+			// its own X, Y and Z, as CFrame.Angles turns them
 			place: (
 				blocks: readonly {
 					readonly id: string;
 					readonly at: readonly [number, number, number];
 					readonly yaw?: number;
+					readonly rotation?: readonly [number, number, number];
 					readonly config?: PlacedBlockConfig;
 				}[],
 			) => {
@@ -250,7 +306,14 @@ export class AgentClientCommands extends HostedService {
 						id: b.id as BlockId,
 						location: target.origin
 							.mul(new CFrame(b.at[0], b.at[1], b.at[2]))
-							.mul(CFrame.Angles(0, math.rad(b.yaw ?? 0), 0)),
+							.mul(CFrame.Angles(0, math.rad(b.yaw ?? 0), 0))
+							.mul(
+								CFrame.Angles(
+									math.rad(b.rotation?.[0] ?? 0),
+									math.rad(b.rotation?.[1] ?? 0),
+									math.rad(b.rotation?.[2] ?? 0),
+								),
+							),
 						color: { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
 						material: GameMaterials.plastic,
 						config: b.config,
@@ -262,8 +325,36 @@ export class AgentClientCommands extends HostedService {
 
 				return response.models.map((m) => m.Name);
 			},
+			// what the wire tool sends: each output wired to an input, through the client's own connect operation
+			connect: (
+				wires: readonly {
+					readonly from: string;
+					readonly output: string;
+					readonly to: string;
+					readonly input: string;
+				}[],
+			) => {
+				for (const wire of wires) {
+					const response = buildingMode.building.logicConnectOperation.execute({
+						plot: plot(),
+						outputBlock: blockNamed(wire.from),
+						outputConnection: wire.output as BlockConnectionName,
+						inputBlock: blockNamed(wire.to),
+						inputConnection: wire.input as BlockConnectionName,
+					});
+					if (!response.success)
+						throw `${wire.from}.${wire.output} -> ${wire.to}.${wire.input}: ${response.message}`;
+				}
+
+				return wires.size();
+			},
+			// the plot as TypeScript, as the tutorial recordings write it: uuid, id, location from the plot origin, config
+			serializePlot: () => BuildingDiffer.serializePlotToTsCode(plot()),
 			placeFinished: (name: string) => {
-				tutorials.placeFinished(tutorialNamed(name));
+				const response = tutorials.placeFinished(tutorialNamed(name));
+				if (!response) throw `'${name}' has no finished build, or a tutorial is running`;
+				if (!response.success) throw response.message;
+
 				return plot().getBlocks().size();
 			},
 			// the Export popup for the current build, with an export that only fails, to look at the layout

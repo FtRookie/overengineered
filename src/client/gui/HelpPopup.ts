@@ -1,3 +1,4 @@
+import { Players } from "@rbxts/services";
 import { BlockPhotos } from "client/gui/help/BlockPhotos";
 import { HelpArticle } from "client/gui/help/HelpArticle";
 import { HelpBuilding, HelpGettingStarted, HelpTips, HelpWiring } from "client/gui/help/HelpGuides";
@@ -12,8 +13,10 @@ import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { Transforms } from "engine/shared/component/Transforms";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import type { HelpArticleDefinition } from "client/gui/help/HelpArticle";
 import type { Theme } from "client/Theme";
+import type { TutorialService } from "client/tutorial2/TutorialService";
 import type { BlockHelpPage } from "shared/blocks/Block";
 
 export type HelpArticleCtor = new (gui: HelpArticleDefinition) => HelpArticle;
@@ -249,7 +252,7 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 		const gui = template.Clone();
 		super(gui);
 
-		this.$onInjectAuto((theme: Theme, blockList: BlockList, keybinds: Keybinds) => {
+		this.$onInjectAuto((theme: Theme, blockList: BlockList, keybinds: Keybinds, di: DIContainer) => {
 			const pages = this.parent(new HelpPages(gui.Content.Page, gui.Footer));
 			const index = this.parent(new HelpIndex(gui.Content.Sidebar.Sections));
 
@@ -271,6 +274,30 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 			index.addChapter("Logic");
 			{
 				addSection("Wiring", HelpWiring);
+			}
+
+			// fixme: admin-only until the new tutorials are released
+			const tutorials = di.tryResolve<TutorialService>();
+			const isAdmin = PlayerRank.isDev(Players.LocalPlayer) || PlayerRank.isMod(Players.LocalPlayer);
+			if (tutorials && isAdmin && !tutorials.allTutorials.isEmpty()) {
+				index.addChapter("Tutorials");
+				for (const tutorial of tutorials.allTutorials) {
+					const start = () => {
+						this.destroy();
+						task.spawn(() => tutorials.run(tutorial));
+					};
+					addSection(
+						tutorial.description,
+						class extends HelpArticle {
+							constructor(gui: HelpArticleDefinition) {
+								super(gui);
+								this.addPage(tutorial.description);
+								this.addBody("Starting a tutorial clears your plot. Save your build first.");
+								this.addButton("Start", start);
+							}
+						},
+					);
+				}
 			}
 
 			const withPages = blockList.sorted

@@ -10,6 +10,7 @@ import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
+import { Element } from "engine/shared/Element";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BlockWireManager } from "shared/blockLogic/BlockWireManager";
 import { BlockManager } from "shared/building/BlockManager";
@@ -126,7 +127,51 @@ namespace Markers {
 			this.instance.TextButton.Filled.Visible = false;
 		}
 	}
+
+	const guideColor = Color3.fromRGB(0, 255, 255);
+
+	/** A wire someone is being shown how to make: both markers outlined and a line between them until it is made */
+	export class Guide extends Component {
+		constructor(from: Output, to: Input) {
+			super();
+
+			const shown = this.parent(new ComponentChild(true));
+			const show = () => {
+				const visual = new Component();
+				for (const marker of [from, to]) {
+					const stroke = Element.create("UIStroke", {
+						Color: guideColor,
+						Thickness: 3,
+						ApplyStrokeMode: Enum.ApplyStrokeMode.Border,
+						Parent: marker.instance.TextButton,
+					});
+					visual.onDestroy(() => stroke.Destroy());
+				}
+
+				const line = visual.parent(MarkerWireVisualizer.Wire.create(0.1, from.position, to.position));
+				line.colors.set([guideColor]);
+				return visual;
+			};
+
+			this.event.subscribeObservable(
+				to.marker.connected,
+				(connected) => {
+					if (connected === from.marker) shown.clear();
+					else if (!shown.get()) shown.set(show());
+				},
+				true,
+			);
+		}
+	}
 }
+
+/** A wire for the tool to point out, from an output of one block to an input of another */
+export type WireGuide = {
+	readonly from: BlockUuid;
+	readonly output: string;
+	readonly to: BlockUuid;
+	readonly input: string;
+};
 
 namespace Scene {
 	export type WireToolSceneDefinition = GuiObject & {
@@ -480,7 +525,9 @@ namespace Controllers {
 export class WireTool extends ToolBase {
 	readonly selectedMarker = new ObservableValue<Markers.Output | undefined>(undefined);
 	readonly hideConnected = new ObservableValue<boolean>(false);
+	readonly guides = new ObservableValue<readonly WireGuide[]>([]);
 	private readonly markers = this.parent(new ComponentChildren<Markers.Marker>(true));
+	private readonly guideVisuals = this.parent(new ComponentChildren<Markers.Guide>(true));
 	private readonly controllerContainer = this.parent(new ComponentChild<Controllers.IController>(true));
 
 	constructor(
@@ -545,6 +592,23 @@ export class WireTool extends ToolBase {
 			}
 		});
 		this.onDisable(() => this.hideConnected.set(false));
+		this.event.subscribeObservable(this.guides, () => this.showGuides());
+	}
+
+	private showGuides() {
+		this.guideVisuals.clear();
+
+		const markers = this.markers.getAll();
+		const find = (uuid: BlockUuid, id: string) =>
+			markers.find((m) => m.data.id === id && BlockManager.manager.uuid.get(m.block) === uuid);
+
+		for (const guide of this.guides.get()) {
+			const from = find(guide.from, guide.output);
+			const to = find(guide.to, guide.input);
+			if (!(from instanceof Markers.Output) || !(to instanceof Markers.Input)) continue;
+
+			this.guideVisuals.add(new Markers.Guide(from, to));
+		}
 	}
 
 	stopDragging() {
@@ -555,6 +619,7 @@ export class WireTool extends ToolBase {
 		this.createEverythingOnPlot(this.targetPlot.get());
 	}
 	private createEverythingOnPlot(plot: SharedPlot) {
+		this.guideVisuals.clear();
 		this.markers.clear();
 
 		const components = new Map<BlockWireManager.Markers.Marker, Markers.Marker>();
@@ -610,6 +675,7 @@ export class WireTool extends ToolBase {
 		for (const [, component] of components) {
 			this.markers.add(component);
 		}
+		this.showGuides();
 	}
 
 	getDisplayName(): string {

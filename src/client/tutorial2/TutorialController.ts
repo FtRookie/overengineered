@@ -54,12 +54,16 @@ class ProgressTask extends Control<ProgressTaskDefinition> {
 		} else if (done >= count - 0.1) {
 			this.gui.UIGradient.Transparency = new NumberSequence(0);
 		} else {
-			this.gui.UIGradient.Transparency = new NumberSequence([
+			// keypoint times must rise and end at 1
+			const fade = math.min(done / count + 0.1, 1);
+			const keypoints = [
 				new NumberSequenceKeypoint(0, 0),
-				new NumberSequenceKeypoint(done / count + 0.05, 0),
-				new NumberSequenceKeypoint(done / count + 0.1, 1),
-				new NumberSequenceKeypoint(1, 1),
-			]);
+				new NumberSequenceKeypoint(math.min(done / count + 0.05, fade - 0.001), 0),
+				new NumberSequenceKeypoint(fade, 1),
+			];
+			if (fade < 1) keypoints.push(new NumberSequenceKeypoint(1, 1));
+
+			this.gui.UIGradient.Transparency = new NumberSequence(keypoints);
 		}
 	}
 }

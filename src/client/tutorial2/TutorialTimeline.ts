@@ -16,6 +16,7 @@ export type TutorialTargets = {
 	readonly placed: readonly TutorialBlockState[];
 	readonly deleted: readonly BlockUuid[];
 	readonly moved: readonly TutorialBlockState[];
+	readonly rotated: readonly TutorialBlockState[];
 	readonly scaled: readonly TutorialBlockState[];
 	readonly configured: readonly TutorialBlockState[];
 };
@@ -28,6 +29,7 @@ export class TutorialTimeline {
 		const placed = new Set<BlockUuid>();
 		const deleted: BlockUuid[] = [];
 		const moved = new Set<BlockUuid>();
+		const rotated = new Set<BlockUuid>();
 		const scaled = new Set<BlockUuid>();
 		const configured = new Set<BlockUuid>();
 
@@ -51,7 +53,7 @@ export class TutorialTimeline {
 			if (update(uuid, (s) => ({ ...s, location: s.location.Rotation.add(to) }))) moved.add(uuid);
 		}
 		for (const { uuid, to } of change.rotated ?? []) {
-			if (update(uuid, (s) => ({ ...s, location: to.Rotation.add(s.location.Position) }))) moved.add(uuid);
+			if (update(uuid, (s) => ({ ...s, location: to.Rotation.add(s.location.Position) }))) rotated.add(uuid);
 		}
 		for (const { uuid, to } of change.scaled ?? []) {
 			if (update(uuid, (s) => ({ ...s, scale: to }))) scaled.add(uuid);
@@ -62,12 +64,14 @@ export class TutorialTimeline {
 			if (update(uuid, (s) => ({ ...s, config: combined(s) }))) configured.add(uuid);
 		}
 
-		// a block both moved and scaled is one scale request: it carries the location too
+		// a block both moved and scaled is one scale request, and one moved and rotated one move request: each carries
+		// the whole location
 		const finished = (uuids: readonly BlockUuid[]) => uuids.mapFiltered((uuid) => this.blocks.get(uuid));
 		return {
 			placed: finished([...placed]),
 			deleted,
 			moved: finished([...moved].filter((uuid) => !scaled.has(uuid))),
+			rotated: finished([...rotated].filter((uuid) => !moved.has(uuid) && !scaled.has(uuid))),
 			scaled: finished([...scaled]),
 			configured: finished([...configured]),
 		};

@@ -11,6 +11,7 @@ import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { EditToolMode } from "client/tools/EditTool";
 import type { ToolBase } from "client/tools/ToolBase";
 import type { ToolController } from "client/tools/ToolController";
+import type { WireGuide } from "client/tools/WireTool";
 import type { BuildingDiffChange } from "client/tutorial2/BuildingDiffer";
 import type { TutorialStarter } from "client/tutorial2/TutorialStarter";
 import type { Component } from "engine/shared/component/Component";
@@ -58,6 +59,19 @@ export namespace TutorialSteps {
 	export function build<K extends string>(diff: K, text: string, hints: readonly string[]): TutorialStep<K> {
 		return { kind: "build", diff, text, hints };
 	}
+
+	/** Every wire {@link change} connects */
+	const wireGuides = (change: BuildingDiffChange): readonly WireGuide[] => {
+		const ret: WireGuide[] = [];
+		for (const [uuid, config] of pairs(change.configChanged ?? {})) {
+			for (const [input, value] of pairs(config as PlacedBlockConfig)) {
+				if (value.type !== "wire") continue;
+				ret.push({ from: value.config.blockUuid, output: value.config.connectionName, to: uuid, input });
+			}
+		}
+
+		return ret;
+	};
 
 	const changeOf = <K extends string>(recording: TutorialRecording<K>, name: K) =>
 		BuildingDiffer.fromChangeList(recording.diffs[name], recording.saveVersion);
@@ -140,11 +154,16 @@ export namespace TutorialSteps {
 					modes?: readonly EditToolMode[],
 				) => {
 					const requests = plot.requests(timeline.apply(change));
+					const guides = wireGuides(change);
 					runner.add({
 						begin: (scope) => {
 							useTools(scope, enabled, modes);
 							say(scope, text, hints);
 							for (const request of requests) request.begin(scope);
+
+							if (guides.isEmpty()) return;
+							tools.wireTool.guides.set(guides);
+							scope.onDestroy(() => tools.wireTool.guides.set([]));
 						},
 						done: () => requests.all((request) => request.done()),
 						skip: () => {
@@ -153,11 +172,46 @@ export namespace TutorialSteps {
 					});
 				};
 				const build = (change: BuildingDiffChange, text: string, hints: readonly string[]) => {
-					// a stretched block starts in its corner nearest the build so far, so it is placed against it
-					const { place, stretch } = BuildingDiffer.splitScaled(change, blockList, timeline.centre());
+					const { place: flat, rotate } = BuildingDiffer.splitTilted(change);
+					// a stretched block starts in its corner touching the build so far, so it is placed against it
+					const { place, stretch } = BuildingDiffer.splitScaled(
+						flat,
+						blockList,
+						timeline.centre(),
+						timeline.states(),
+					);
 					ask(place, [tools.buildTool], text, hints);
-					if (!stretch) return;
+					if (stretch) stretchStep(stretch);
+					if (rotate) rotateStep(rotate);
+				};
+				const rotateStep = (change: BuildingDiffChange) => {
+					const degrees = new Set<number>();
+					for (const { uuid, to } of change.rotated ?? []) {
+						const from = timeline.states().find((s) => s.uuid === uuid)?.location;
+						if (!from) continue;
 
+						const [, angle] = from.Rotation.ToObjectSpace(to.Rotation).ToAxisAngle();
+						degrees.add(math.round(math.deg(angle)));
+					}
+					const step = degrees.size() === 1 ? `${[...degrees][0]}` : "the angle shown";
+
+					ask(
+						change,
+						[tools.editTool],
+						"Now tilt them into place.",
+						[
+							"Select the edit tool",
+							`Press "Single Selection" on the right`,
+							"Select one of the highlighted blocks",
+							`Press "Rotate" on the bottom`,
+							`Press the grid button at the top right and set the rotation step to ${step}`,
+							"Drag the ring around its long side until it matches its outline",
+							"Do the same for every highlighted block",
+						],
+						["Rotate"],
+					);
+				};
+				const stretchStep = (stretch: BuildingDiffChange) => {
 					ask(
 						stretch,
 						[tools.editTool],

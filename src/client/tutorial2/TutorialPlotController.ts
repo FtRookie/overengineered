@@ -125,10 +125,13 @@ type Guarded = {
 	readonly targets: ReadonlyMap<BlockUuid, TutorialBlockState | false>;
 };
 
-// plot-relative locations, matched on the half-stud grid
-const sameLocation = (a: CFrame, b: CFrame) =>
-	VectorUtils.roundVector3To(a.Position, 0.5) === VectorUtils.roundVector3To(b.Position, 0.5) &&
-	VectorUtils.areCFrameEqual(a.Rotation, b.Rotation);
+// plot-relative locations, matched on the half-stud grid and to about a degree
+const sameLocation = (a: CFrame, b: CFrame) => {
+	if (VectorUtils.roundVector3To(a.Position, 0.5) !== VectorUtils.roundVector3To(b.Position, 0.5)) return false;
+
+	const [, angle] = a.Rotation.ToObjectSpace(b.Rotation).ToAxisAngle();
+	return angle < math.rad(1);
+};
 const sameScale = (a: Vector3, b: Vector3) =>
 	VectorUtils.roundVector3To(a, 0.01) === VectorUtils.roundVector3To(b, 0.01);
 
@@ -184,6 +187,7 @@ export class TutorialPlotController extends Component {
 		if (!targets.placed.isEmpty()) ret.push(this.placeBlocks(targets.placed));
 		if (!targets.deleted.isEmpty()) ret.push(this.deleteBlocks(targets.deleted));
 		if (!targets.moved.isEmpty()) ret.push(this.moveBlocks(targets.moved));
+		if (!targets.rotated.isEmpty()) ret.push(this.editBlocks("Rotate blocks", targets.rotated));
 		if (!targets.scaled.isEmpty()) ret.push(this.scaleBlocks(targets.scaled));
 		if (!targets.configured.isEmpty()) ret.push(this.configureBlocks(targets.configured));
 

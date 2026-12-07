@@ -27,6 +27,9 @@ class TutorialService extends HostedService {
 	isRunning(): boolean {
 		return this.running !== undefined;
 	}
+	getRunning(): TutorialStarter | undefined {
+		return this.running;
+	}
 
 	// ride mode reads the layout of the slot last loaded, the Last run slot when none was
 	private giveTouchControls(touchControls: TouchControlInfo | undefined): void {
@@ -82,9 +85,9 @@ class TutorialService extends HostedService {
 		this.parent(starter);
 	}
 
-	/** Yields while switching to build mode, then places the build the tutorial ends with */
-	placeFinished(tutorial: TutorialDescription): void {
-		if (!tutorial.finished || this.running) return;
+	/** Yields while switching to build mode, then places the build the tutorial ends with; undefined when nothing was tried */
+	placeFinished(tutorial: TutorialDescription) {
+		if (!tutorial.finished || this.running) return undefined;
 
 		try {
 			LoadingController.run("Loading", () => CustomRemotes.modes.set.send({ mode: "build" }));
@@ -96,8 +99,9 @@ class TutorialService extends HostedService {
 		const blocks = tutorial
 			.finished(this.blockList, InputController.inputType.get())
 			.map((block) => BlocksSerializer.serializedBlockToPlaceRequest(block, plot.origin));
-		this.buildingMode.building.placeOperation.execute({ plot, blocks });
+		const response = this.buildingMode.building.placeOperation.execute({ plot, blocks });
 		this.giveTouchControls(tutorial.finishedTouchControls ?? tutorial.touchControls);
+		return response;
 	}
 }
 export type { TutorialService };

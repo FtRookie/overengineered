@@ -1,5 +1,7 @@
+import { MathUtils } from "engine/shared/fixes/MathUtils";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
+import { VectorUtils } from "shared/utils/VectorUtils";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { LatestSerializedBlock, LatestSerializedBlocks } from "shared/building/BlocksSerializer";
 import type { BuildingDiffChange as ChangeListEntry } from "shared/building/BuildingDiffer";
@@ -91,15 +93,58 @@ export namespace BuildingDiffer {
 		return tostring(obj);
 	}
 
+	// blocks recorded at an angle the build tool cannot turn to are placed at the nearest right angle, then turned into
+	// place in a second change
+	export function splitTilted(change: BuildingDiffChange): {
+		readonly place: BuildingDiffChange;
+		readonly rotate?: BuildingDiffChange;
+	} {
+		const rotated: Rotated[] = [];
+		const added = (change.added ?? []).map((block): Added => {
+			const location = block.location;
+			const right = VectorUtils.roundVector3(location.RightVector);
+			const up = VectorUtils.roundVector3(location.UpVector);
+			// past 45° an axis rounds to a diagonal, which is no right angle either
+			if (right.Magnitude !== 1 || up.Magnitude !== 1 || right.Dot(up) !== 0) return block;
+
+			const flat = CFrame.fromMatrix(location.Position, right, up);
+			const [, angle] = flat.ToObjectSpace(location).ToAxisAngle();
+			if (angle < 0.001) return block;
+
+			rotated.push({ uuid: block.uuid, to: location.Rotation });
+			return { ...block, location: flat };
+		});
+		if (rotated.isEmpty()) return { place: change };
+
+		return { place: { ...change, added }, rotate: { version: change.version, rotated } };
+	}
+
 	// a recording that adds hidden or scaled blocks, brought up to date by the save migrations; any that come out
-	// scaled (deprecated 1xN blocks) are placed as their unscaled base in one corner of their footprint, the corner
-	// nearest the plot-relative `anchor` (the negative one without it), then stretched in a second change: the Edit tool
-	// keeps the opposite face still while a face is dragged
+	// scaled (deprecated 1xN blocks) are placed as their unscaled base in one corner of their footprint, then stretched
+	// in a second change: the Edit tool keeps the opposite face still while a face is dragged. The corner is the one
+	// nearest the surface of the `existing` blocks, so there is something to place it against; of corners equally near,
+	// the one nearest the plot-relative `anchor` (the negative one without it)
 	export function splitScaled(
 		change: BuildingDiffChange,
 		blockList: BlockList,
 		anchor?: Vector3,
+		existing: readonly { readonly id: BlockId; readonly location: CFrame; readonly scale: Vector3 }[] = [],
 	): { readonly place: BuildingDiffChange; readonly stretch?: BuildingDiffChange } {
+		const gap = (point: Vector3) => {
+			let nearest = math.huge;
+			for (const block of existing) {
+				const model = blockList.blocks[block.id]?.model;
+				if (!model) continue;
+
+				const half = BlocksSerializer.visualSize(model).mul(block.scale).div(2);
+				const relative = block.location.PointToObjectSpace(point);
+				const outside = relative.Abs().sub(half).Max(Vector3.zero);
+				nearest = math.min(nearest, MathUtils.round(outside.Magnitude, 0.01));
+			}
+
+			return nearest;
+		};
+
 		// placeable unscaled blocks stay as recorded, even ones the migrations would rescale
 		const needsSplit = (block: Added) =>
 			blockList.blocks[block.id]?.hidden === true || (block.scale !== undefined && block.scale !== Vector3.one);
@@ -133,9 +178,15 @@ export namespace BuildingDiffer {
 					signs(kept.Z).map((z) => block.location.mul(new CFrame(half.mul(new Vector3(x, y, z))))),
 				),
 			);
-			const [start] = anchor
-				? corners.sort((l, r) => l.Position.sub(anchor).Magnitude < r.Position.sub(anchor).Magnitude)
-				: corners;
+			const gaps = corners.map((c) => gap(c.Position));
+			const order = corners.map((_, i) => i);
+			order.sort((l, r) => {
+				if (gaps[l] !== gaps[r]) return gaps[l] < gaps[r];
+				if (!anchor) return l < r;
+
+				return corners[l].Position.sub(anchor).Magnitude < corners[r].Position.sub(anchor).Magnitude;
+			});
+			const start = corners[order[0]];
 			added.push({ id: block.id, uuid: block.uuid, location: start });
 			moved.push({ uuid: block.uuid, to: block.location.Position });
 			scaled.push({ uuid: block.uuid, to: scale });
