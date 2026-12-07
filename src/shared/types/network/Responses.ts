@@ -50,4 +50,8 @@ declare global {
 		/** Set when the slot saved locally but the external database push failed; carries the failure message */
 		readonly externalError?: string;
 	}>;
+
+	type ExportSlotResponse = Response<{
+		readonly data: string;
+	}>;
 }

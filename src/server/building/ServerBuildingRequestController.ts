@@ -1,9 +1,5 @@
-import { RunService } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
-import { Objects } from "engine/shared/fixes/Objects";
-import { PlayerRank } from "engine/shared/PlayerRank";
-import { BlockManager } from "shared/building/BlockManager";
-import { BuildingManager } from "shared/building/BuildingManager";
+import { PlacementValidation } from "server/building/PlacementValidation";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayerId } from "server/PlayerId";
 import type { BuildingPlot } from "shared/building/BuildingPlot";
@@ -65,65 +61,14 @@ export class ServerBuildingRequestController extends Component {
 		bplot: BuildingPlot,
 		blocks: readonly PlaceBlockRequest[],
 	): MultiBuildResponse {
-		for (const block of blocks) {
-			const b = this.blockList.blocks[block.id];
-			if (!b) return err("Unknown block id");
-
-			if (b.devOnly && !RunService.IsStudio() && !PlayerRank.isDevById(this.playerId)) {
-				return err(`Unknown block id ${b.id}`);
-			}
-
-			const dbp = this.database.get(this.playerId);
-			if (
-				!PlayerRank.isDevById(this.playerId) &&
-				!(b.requiredFeatures ?? Objects.empty).all((c) => (dbp.features ?? Objects.empty).contains(c))
-			) {
-				return err(`Not enough permissions to place ${b.id}`);
-			}
-
-			if (
-				!BuildingManager.serverBlockCanBePlacedAt(
-					plot,
-					b,
-					block.location,
-					block.scale ?? Vector3.one,
-					this.playerId,
-				)
-			) {
-				return err("Can't be placed here");
-			}
-
-			// if block with the same uuid already exists
-			if (block.uuid !== undefined && bplot.tryGetBlock(block.uuid)) {
-				return err("Invalid block placement data");
-			}
-		}
-
-		const countBy = <T, K>(arr: readonly T[], keyfunc: (value: T) => K): Map<K, number> => {
-			const result = new Map<K, number>();
-			for (const value of arr) {
-				const key = keyfunc(value);
-				result.set(key, (result.get(key) ?? 0) + 1);
-			}
-
-			return result;
-		};
-
-		const counts = countBy(blocks, (b) => b.id);
-		for (const [id, count] of counts) {
-			const regblock = this.blockList.blocks[id];
-			if (!regblock) {
-				return err("Unknown block id");
-			}
-
-			const placed = bplot.getBlocks().count((placed_block) => BlockManager.manager.id.get(placed_block) === id);
-
-			if (placed + count > regblock.limit && (game.PrivateServerOwnerId === 0 || regblock.limit === 1)) {
-				return err(
-					`Type limit exceeded for ${regblock.id}. ${regblock.limit !== 1 ? " Maybe you should play on a private server?" : ""}`,
-				);
-			}
-		}
+		const refused = PlacementValidation.validatePlaceBatch(blocks, {
+			blockList: this.blockList,
+			playerId: this.playerId,
+			features: this.database.get(this.playerId).features,
+			plot,
+			joining: bplot,
+		});
+		if (refused !== undefined) return err(refused);
 
 		return bplot.multiPlaceOperation.execute(blocks);
 	}

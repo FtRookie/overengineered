@@ -8,6 +8,7 @@ import { AchievementController } from "server/AchievementController";
 import { BadgeController } from "server/BadgeController";
 import { ServerBlockLogicController } from "server/blocks/ServerBlockLogicController";
 import { useExternalDatabaseOnly } from "server/database/DatabaseConfig";
+import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { PlayerDatabase } from "server/database/PlayerDatabase";
 import { SlotDatabase } from "server/database/SlotDatabase";
 import { PlayModeController as PlayModeController } from "server/modes/PlayModeController";
@@ -85,6 +86,8 @@ export namespace SandboxGame {
 		builder.services.registerService(ServerPlayersController);
 		builder.services.registerService(BanInvoker);
 		builder.services.registerSingletonClass(SpreadingFireController);
+
+		builder.services.registerSingletonClass(DatabaseLoader);
 
 		builder.services
 			.registerSingletonClass(ServerEffectCreator) //
