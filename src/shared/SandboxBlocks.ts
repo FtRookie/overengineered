@@ -77,6 +77,7 @@ import { NormalizedToAbsoluteBlock } from "shared/blocks/blocks/NormalizedToAbso
 import { NumericalFilterBlock } from "shared/blocks/blocks/NumericalFilterBlock";
 import { OwnerCameraLocatorBlock } from "shared/blocks/blocks/OwnerCameraLocatorBlock";
 import { OwnerLocatorBlock } from "shared/blocks/blocks/OwnerLocatorBlock";
+import { ParachuteBlock } from "shared/blocks/blocks/ParachuteBlock";
 import { ParticleBlocks } from "shared/blocks/blocks/particle/ParticleBlocks";
 import { PIDControllerBlock } from "shared/blocks/blocks/PIDControllerBlock";
 import { PingSensor } from "shared/blocks/blocks/PingSensor";
@@ -200,6 +201,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		SuspensionBlock,
 		BallastBlock,
 		DozerBladeBlock,
+		ParachuteBlock,
 		HeliumBlock,
 		MagnetBlock,
 		AttractorBlock,

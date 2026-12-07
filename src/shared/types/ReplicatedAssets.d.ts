@@ -82,6 +82,7 @@ interface ReplicatedStorage {
 			Explosion: Folder;
 			Sparks: ParticleEmitter;
 			VaporCone: ParticleEmitter;
+			ParachuteCanopy: MeshPart;
 		};
 		Sounds: Folder & {
 			Impact: Folder & {
