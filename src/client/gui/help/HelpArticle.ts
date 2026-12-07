@@ -106,6 +106,15 @@ const comboKeys = (combos: readonly KeyCombination[], inputType: InputType): rea
 
 	return combo.map(keyName);
 };
+/** The keys of the player's current binding for a keybind action on their device; undefined for an unknown action */
+export const bindingKeys = (
+	action: string,
+	overrides: PlayerConfig["keybinds"]["overrides"],
+	inputType: InputType,
+): readonly string[] | undefined => {
+	const keys = overrides[action] ?? Keybinds.definitions.get(action)?.keys;
+	return keys && comboKeys(keys, inputType);
+};
 /** Where rounded key blocks cannot be laid out (headers, captions), highlighted inline spans stand in */
 const inlineKeys = (keys: readonly string[]) =>
 	keys
@@ -192,11 +201,10 @@ export class HelpArticle extends Control<HelpArticleDefinition> {
 				const inputType = InputController.inputType.get();
 				const overrides = playerData.config.get().keybinds.overrides;
 				const bindingOf = (action: string): Binding | undefined => {
-					const definition = Keybinds.definitions.get(action);
-					const keys = overrides[action] ?? definition?.keys;
-					if (!keys) return undefined;
+					const shown = bindingKeys(action, overrides, inputType);
+					if (!shown) return undefined;
 
-					const shown = comboKeys(keys, inputType);
+					const definition = Keybinds.definitions.get(action);
 					return {
 						keys: shown,
 						label: `${shown.join(" + ")}: ${definition?.displayPath.join(" › ") ?? action}`,

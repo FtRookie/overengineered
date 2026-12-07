@@ -28,6 +28,7 @@ import { SoundMixer } from "client/controller/sound/SoundMixer";
 import { SpacialAudio } from "client/controller/sound/SpacialAudio";
 import { SoundController } from "client/controller/SoundController";
 import { SurveyController } from "client/controller/SurveyController";
+import { TipsController } from "client/controller/TipsController";
 import { TouchButtonController } from "client/controller/TouchButtonController";
 import { UpdatePopupController } from "client/controller/UpdatePopupController";
 import { CursorService } from "client/CursorService";
@@ -182,6 +183,7 @@ export namespace SandboxGame {
 		builder.services.registerService(CursorService);
 		builder.services.registerService(BlockConnectionPulseController);
 		builder.services.registerService(FpsCounterController);
+		builder.services.registerService(TipsController);
 		builder.services.registerService(ClientTelemetry);
 		builder.services.registerService(RainbowGuiController);
 		builder.services.registerService(BlurController);

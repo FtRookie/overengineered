@@ -1,3 +1,4 @@
+import { tipGroups } from "client/controller/TipsController";
 import { HelpArticle } from "client/gui/help/HelpArticle";
 import type { HelpArticleDefinition } from "client/gui/help/HelpArticle";
 
@@ -43,6 +44,17 @@ export class HelpBuilding extends HelpArticle {
 			this.addHeader("See it in action");
 			this.addBody("The following blocks have a demo. Hold the block in the block menu to watch it work.");
 			this.addBody("AESA Radar, Radar Section, Radial Radar and Particle Emitter");
+		}
+	}
+}
+
+export class HelpTips extends HelpArticle {
+	constructor(gui: HelpArticleDefinition) {
+		super(gui);
+
+		for (const group of tipGroups) {
+			this.addPage(group.name);
+			for (const tip of group.tips) this.addBody(`- ${tip}`);
 		}
 	}
 }

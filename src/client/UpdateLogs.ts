@@ -53,6 +53,8 @@ const logs: PreProcess[] = [
 			- Added the Shaft to the Polygon tool's line blocks
 			- Added Drag and Follow to the Handle's Drag Mode, now the default
 			- ^^^^ What you grab stays in front of you as you walk and turn
+			- Added tips: one shows up in chat every 5 minutes, and all of them are in the Help menu under Tips
+			- ^^^^ Turn them off with Tips in chat in Settings, Interface
 			- Fixed explosives released by a Disconnector or Propellant Charge sometimes not damaging other players or their builds
 			- Fixed clicking the knob of a toggle switch doing nothing
 			- Fixed the Polygon tool's Precision Mode removing a point when a shape can't be placed

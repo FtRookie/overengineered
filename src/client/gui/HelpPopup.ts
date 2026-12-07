@@ -1,6 +1,6 @@
 import { BlockPhotos } from "client/gui/help/BlockPhotos";
 import { HelpArticle } from "client/gui/help/HelpArticle";
-import { HelpBuilding, HelpGettingStarted, HelpWiring } from "client/gui/help/HelpGuides";
+import { HelpBuilding, HelpGettingStarted, HelpTips, HelpWiring } from "client/gui/help/HelpGuides";
 import { AnimationWrapperComponent } from "engine/client/gui/AnimationWrapperComponent";
 import { ButtonControl } from "engine/client/gui/Button";
 import { ButtonAnimatedClickComponent } from "engine/client/gui/ButtonAnimatedClickComponent";
@@ -266,6 +266,7 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 			{
 				addSection("Getting started", HelpGettingStarted);
 				addSection("Building", HelpBuilding);
+				addSection("Tips", HelpTips);
 			}
 			index.addChapter("Logic");
 			{
