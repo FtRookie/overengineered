@@ -28,6 +28,8 @@ import type { BlockCategoryPath } from "shared/blocks/Block";
 import type { ReadonlyPlot } from "shared/building/ReadonlyPlot";
 
 const profiling = RunService.IsStudio();
+/** The saves menu's locked-slot icon */
+const lockedIcon = "rbxassetid://138299995195175";
 
 type Category = {
 	readonly path: BlockCategoryPath;
@@ -197,9 +199,9 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 	private readonly breadcrumbTemplate;
 	private readonly list;
 
-	private readonly categories: Categories;
-	private readonly canSeeDevOnly: boolean;
-	private readonly visibleBlocks: readonly Block[];
+	private categories!: Categories;
+	private readonly requirementPlayer: BlockLimits.Player;
+	private visibleBlocks!: readonly Block[];
 	readonly selectedCategory = new ObservableValue<BlockCategoryPath>([]);
 	readonly selectedBlock = new ObservableValue<Block | undefined>(undefined);
 	readonly highlightedBlocks = new ObservableValue<readonly BlockId[] | undefined>(undefined);
@@ -253,9 +255,11 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 		this.searchCache = buildSearchCache();
 		this.blocksById = new Map(blocks.map((block) => [block.id, block]));
 
-		this.canSeeDevOnly = RunService.IsStudio() || PlayerRank.isDev(Players.LocalPlayer);
-		this.visibleBlocks = blocks.filter((block) => this.isVisible(block));
-		this.categories = Categories.createCategoryTreeFromBlocks(this.visibleBlocks);
+		this.requirementPlayer = {
+			isDev: PlayerRank.isDev(Players.LocalPlayer),
+			achieved: (id) => playerData.data.get().achievements[id]?.completed === true,
+		};
+		this.refreshVisible();
 
 		this.list = this.parent(
 			new ComponentChildren<BlockControl | CategoryControl>().withParentInstance(this.gui.Content.ScrollingFrame),
@@ -296,9 +300,24 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 		this.event.subscribeObservable(help.atLeast13, () => this.create(this.selectedCategory.get(), false));
 
 		this.event.subscribeObservable(this.highlightedBlocks, () => this.create(this.selectedCategory.get(), false));
-		this.event
-			.addObservable(playerData.data.fReadonlyCreateBased((d) => d.blocks))
-			.subscribe(() => this.create(this.selectedCategory.get(), false));
+		this.event.addObservable(playerData.data.fReadonlyCreateBased((d) => d.blocks)).subscribe(() => {
+			this.refreshVisible();
+			this.create(this.selectedCategory.get(), false);
+		});
+
+		// achievement progress arrives often; redraw only when it changes which blocks are listed or refused
+		const gated = blocks.filter((block) => block.requirements !== undefined);
+		const gates = () =>
+			gated.map((block) => `${this.isVisible(block)}${this.refusalOf(block) !== undefined}`).join();
+		let shown = gates();
+		this.event.subscribeObservable(playerData.achievements, () => {
+			const now = gates();
+			if (now === shown) return;
+
+			shown = now;
+			this.refreshVisible();
+			this.create(this.selectedCategory.get(), false);
+		});
 
 		this.event.subscribe(this.gui.Content.SearchTextBox.Focused, () => {
 			if (!playerData.config.get().interface.searchBehaviour.resetOnSearch) return;
@@ -329,8 +348,18 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			}, true);
 	}
 
+	/** A grant or an achievement can list a block mid-session */
+	private refreshVisible() {
+		this.visibleBlocks = this.blocks.filter((block) => this.isVisible(block));
+		this.categories = Categories.createCategoryTreeFromBlocks(this.visibleBlocks);
+	}
+
+	private refusalOf(block: Block) {
+		return BlockLimits.refusalOf(block, this.requirementPlayer, this.playerData.data.get().blocks);
+	}
+
 	private isVisible(block: Block): boolean {
-		return !block.hidden && (!block.devOnly || this.canSeeDevOnly);
+		return !block.hidden && BlockLimits.isVisible(block, this.requirementPlayer, this.playerData.data.get().blocks);
 	}
 
 	private favoriteBlocks(): Block[] {
@@ -430,6 +459,21 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			return () => hold.held();
 		};
 
+		const showLock = (gui: { readonly CountText: TextLabel }) => {
+			gui.CountText.Text = "";
+			Element.create("ImageLabel", {
+				Name: "Lock",
+				Image: lockedIcon,
+				ImageColor3: gui.CountText.TextColor3,
+				BackgroundTransparency: 1,
+				AnchorPoint: new Vector2(1, 0.5),
+				Position: UDim2.fromScale(1, 0.5),
+				Size: UDim2.fromScale(0.8, 0.8),
+				SizeConstraint: Enum.SizeConstraint.RelativeYY,
+				Parent: gui.CountText,
+			});
+		};
+
 		const createBlockButton = (block: Block, activated: () => void) => {
 			const gui = this.blockTemplate();
 			const control = new BlockControl(gui, block);
@@ -439,6 +483,12 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 				activated();
 			});
 			this.list.add(control);
+			control.instance.LayoutOrder = idx++;
+
+			if (limitOf(block) <= 0 && !PlayerRank.isDev(Players.LocalPlayer)) {
+				showLock(gui);
+				return control;
+			}
 
 			const upd = () => {
 				if (profiling) debug.profilebegin("BlockSelection count");
@@ -451,7 +501,6 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			control.event.subscribe(this.plot.instance.ChildRemoved, upd);
 			upd();
 
-			control.instance.LayoutOrder = idx++;
 			return control;
 		};
 
@@ -463,6 +512,17 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 				),
 			);
 			this.list.add(control);
+
+			control.instance.LayoutOrder = idx++;
+			return control;
+		};
+
+		const createLockedBlockButton = (block: Block, text: string) => {
+			const gui = this.blockTemplate();
+			const control = new BlockControl(gui, block);
+			control.addButtonAction(() => this.popupController.showPopup(new AlertPopup(text, undefined, 0)));
+			this.list.add(control);
+			showLock(gui);
 
 			control.instance.LayoutOrder = idx++;
 			return control;
@@ -509,13 +569,15 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			if (!this.isVisible(block)) return;
 
 			const unavailable = !PlayerRank.isDev(Players.LocalPlayer) && limitOf(block) <= 0;
-			if (unavailable && block.secret) return;
+			const refusal = this.refusalOf(block);
 
 			let button: BlockControl;
 			if (unavailable && block.featured) {
 				if (!this.help.atLeast13.get()) return;
 
 				button = createFeaturedBlockButton(block);
+			} else if (refusal !== undefined) {
+				button = createLockedBlockButton(block, refusal);
 			} else {
 				button = createBlockButton(block, () => {
 					if (this.gui.Content.SearchTextBox.Text !== "") {

@@ -14,12 +14,28 @@
 // rbxtsc deletes every file in its outDir that has no source, so a wrong outDir deletes real files: an empty one
 // once took the repo root with it (2026-11-09). Every path below is checked before anything is written or removed.
 //
-//   node compile-check.js
+// While the watcher runs, its last cycle already is that compile: when one started after the newest source edit
+// and has closed, its result is reported instead, in well under a second. `--full` compiles regardless.
+//
+//   node compile-check.js [--full]
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { root, sources, closedCycleSince } = require("./dev-log");
 
-const root = path.resolve(__dirname, "..", "..", "..", "..");
+if (!process.argv.includes("--full")) {
+	const errors = closedCycleSince(Math.max(...sources().map((file) => fs.statSync(file).mtimeMs)));
+	if (errors === 0) {
+		console.log("rbxtsc accepts the tree: the watcher compiled every edit with 0 errors (--full to recompile).");
+		process.exit(0);
+	}
+	if (errors !== undefined) {
+		console.error(`rbxtsc refuses the tree: the watcher's last cycle found ${errors} error(s):`);
+		spawnSync(process.execPath, [path.join(__dirname, "dev-errors.js")], { stdio: "inherit" });
+		process.exit(1);
+	}
+}
+
 // inside the repo rather than the OS temp dir: Rojo `$path` entries are relative to the project file, and
 // the roblox-ts resolver mangles an absolute path outside the tree into a broken ../.. walk
 // per process, so agents running it at once do not delete each other's project mid-compile

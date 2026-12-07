@@ -1,6 +1,7 @@
 import { Players } from "@rbxts/services";
 
-export type PublicEffectKey = "publicSpeakers" | "publicTTS" | "publicParticles" | "publicTracers" | "publicLasers";
+export type PublicEffectKey =
+	"publicSpeakers" | "publicTTS" | "publicParticles" | "publicTracers" | "publicLasers" | "publicParachutes";
 
 type Stopper = (shouldStop: (block: BlockModel) => boolean) => void;
 
@@ -15,6 +16,7 @@ export namespace PublicEffects {
 		"publicParticles",
 		"publicTracers",
 		"publicLasers",
+		"publicParachutes",
 	];
 
 	const stoppers = new Map<PublicEffectKey, Stopper[]>();

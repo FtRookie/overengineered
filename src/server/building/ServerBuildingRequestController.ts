@@ -8,6 +8,7 @@ import { PlacementValidation } from "server/building/PlacementValidation";
 import { Kafka } from "server/kafka/Kafka";
 import { BlockManager } from "shared/building/BlockManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
+import type { AchievementController } from "server/AchievementController";
 import type { ServerSlotRequestController } from "server/building/ServerSlotRequestController";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
@@ -61,6 +62,7 @@ export class ServerBuildingRequestController extends Component {
 		@inject private readonly database: PlayerDatabase,
 		@inject private readonly playModes: PlayModeController,
 		@inject private readonly slotRequests: ServerSlotRequestController,
+		@inject private readonly achievements: AchievementController,
 	) {
 		super();
 
@@ -106,6 +108,7 @@ export class ServerBuildingRequestController extends Component {
 			blockList: this.blockList,
 			playerId: this.playerId,
 			limits: this.database.get(this.playerId).blocks,
+			achieved: (id) => this.achievements.completed(this.playerId, id),
 			plot,
 			joining: bplot,
 		});

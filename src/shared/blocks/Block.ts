@@ -3,7 +3,7 @@ import type { PonderBuilder } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, GenericBlockLogicCtor } from "shared/blockLogic/BlockLogic";
 import type { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import type { BlockCreation, BlockMirrorBehaviour } from "shared/blocks/BlockCreation";
-import type { BlockCost, BlockLimitFamily } from "shared/blocks/BlockLimits";
+import type { BlockCost, BlockLimitFamily, BlockLimits } from "shared/blocks/BlockLimits";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
 export type BlockCategoryPath = readonly string[];
@@ -93,9 +93,9 @@ export type BlockBuilder = {
 		impactHeatStrength?: number; // multiplier on heat generated from impact (0 = no heat, default 1)
 	};
 
-	readonly devOnly: boolean;
+	/** Who sees and may place the block; unset lets everyone. The `BlockLimits` helpers cover developers, grants and achievements */
+	readonly requirements?: BlockLimits.Requirements;
 	readonly logicPriority?: number;
-	readonly secret?: boolean; // Only shows if you have it
 	readonly featured?: boolean; // Generates a special button
 	readonly search?: BlockSearchInfo;
 

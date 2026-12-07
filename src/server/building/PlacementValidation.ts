@@ -1,4 +1,3 @@
-import { RunService } from "@rbxts/services";
 import { Objects } from "engine/shared/fixes/Objects";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockLimits } from "shared/blocks/BlockLimits";
@@ -85,6 +84,7 @@ export namespace PlacementValidation {
 		readonly blockList: BlockList;
 		readonly playerId: PlayerId;
 		readonly limits: PlayerBlockLimits | undefined;
+		readonly achieved: (achievementId: string) => boolean;
 		readonly plot: SharedPlot;
 		/** The plot the blocks join: its blocks count toward the limits and its uuids may not repeat. Undefined when
 		 *  the blocks replace everything on it, as an import does */
@@ -92,7 +92,7 @@ export namespace PlacementValidation {
 	};
 
 	/**
-	 * Everything a player may place, checked for a whole batch at once: each block's values, devOnly, the plot
+	 * Everything a player may place, checked for a whole batch at once: each block's values, requirements, the plot
 	 * bounds and uuids, then the family limits with the player's grants. The place remote and an import both go
 	 * through it, so a build shared as a code carries nothing the importer could not place themselves. A slot load
 	 * does not: grandfathered saves depend on blocks over today's limits
@@ -101,7 +101,8 @@ export namespace PlacementValidation {
 		blocks: readonly PlaceBlockRequest[],
 		context: BatchContext,
 	): string | undefined {
-		const { blockList, playerId, limits, plot, joining } = context;
+		const { blockList, playerId, limits, achieved, plot, joining } = context;
+		const player: BlockLimits.Player = { isDev: PlayerRank.isDevById(playerId), achieved };
 		for (const block of blocks) {
 			const b = blockList.blocks[block.id];
 			if (!b) return "Unknown block id";
@@ -109,9 +110,10 @@ export namespace PlacementValidation {
 			const validationError = validatePlace(block);
 			if (validationError !== undefined) return validationError;
 
-			if (b.devOnly && !RunService.IsStudio() && !PlayerRank.isDevById(playerId)) {
-				return `Unknown block id ${b.id}`;
-			}
+			if (!BlockLimits.isVisible(b, player, limits)) return `Unknown block id ${b.id}`;
+
+			const refusal = BlockLimits.refusalOf(b, player, limits);
+			if (refusal !== undefined) return refusal;
 
 			if (
 				!BuildingManager.serverBlockCanBePlacedAt(plot, b, block.location, block.scale ?? Vector3.one, playerId)

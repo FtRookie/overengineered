@@ -269,6 +269,32 @@ export class AgentClientCommands extends HostedService {
 
 				return block.Name;
 			},
+			// the tool at a hotbar slot (1-based, as its number key) or by its key, as "buildTool"; 0 unequips
+			openTool: (tool: number | string) => {
+				if (tool === 0) {
+					toolController.selectedTool.set(undefined);
+					return "none";
+				}
+
+				const keys = Objects.keys(buildingMode.tools);
+				const target = typeIs(tool, "number")
+					? toolController.tools.get()[tool - 1]
+					: buildingMode.tools[tool as (typeof keys)[number]];
+				if (!target) throw `no tool '${tool}': 1-${toolController.tools.get().size()} or ${keys.join(", ")}`;
+
+				toolController.selectedTool.set(target);
+				return keys.find((key) => buildingMode.tools[key] === target) ?? "selected";
+			},
+			// the build tool holding a block, as a click in its block list would; requirements are not checked here
+			selectBlock: (id: string) => {
+				const block = blockList.blocks[id as BlockId];
+				if (!block) throw `no block '${id}'`;
+
+				const tool = buildingMode.tools.buildTool;
+				toolController.selectedTool.set(tool);
+				tool.selectedBlock.set(block);
+				return block.displayName;
+			},
 			slots: () => playerData.slots.get(),
 			tutorials: () => tutorials.allTutorials.map((t) => t.name),
 			runTutorial: (name: string) => {
@@ -324,6 +350,17 @@ export class AgentClientCommands extends HostedService {
 				if (!response.success) throw response.message;
 
 				return response.models.map((m) => m.Name);
+			},
+			// what the delete tool sends, through the client's own delete operation; "all" clears the plot
+			remove: (uuids: readonly string[] | "all") => {
+				const target = plot();
+				const response = buildingMode.building.deleteOperation.execute({
+					plot: target,
+					blocks: uuids === "all" ? "all" : uuids.map((uuid) => target.getBlock(uuid as BlockUuid)),
+				});
+				if (!response.success) throw response.message;
+
+				return uuids === "all" ? "all" : uuids.size();
 			},
 			// what the wire tool sends: each output wired to an input, through the client's own connect operation
 			connect: (

@@ -1,4 +1,5 @@
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import type { BlockBuildersWithoutIdAndDefaults } from "shared/blocks/Block";
 
 const blocks: BlockBuildersWithoutIdAndDefaults = {
@@ -724,7 +725,7 @@ const random: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Makster",
 		description: "Crustacean Gaming",
 		limit: 0,
-		secret: true,
+		requirements: BlockLimits.grantedOnly,
 	},
 };
 

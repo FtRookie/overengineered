@@ -4,6 +4,7 @@ import { t } from "engine/shared/t";
 import { InstanceBlockLogic as InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -168,6 +169,6 @@ export const DevMeshBlock = {
 	displayName: "Mesh Block",
 	description: "A self contained SpecialMesh, developer use only",
 	search: { partialAliases: ["dev"] },
-	devOnly: true,
+	requirements: BlockLimits.developersOnly,
 	logic: { definition, ctor: Logic, events, immediate },
 } as const satisfies BlockBuilder;

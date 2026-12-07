@@ -48,6 +48,9 @@ export class PlayerSettingsGeneral extends ConfigControlList {
 				this.addToggle("Public lasers") //
 					.initToObjectPart(value, ["replication", "publicLasers"])
 					.setDescription("Allow others to see your lasers and see lasers of others (Laser pointer only)");
+				this.addToggle("Public parachutes") //
+					.initToObjectPart(value, ["replication", "publicParachutes"])
+					.setDescription("Allow others to see your parachutes and see parachutes of others");
 
 				const pvp = this.addToggle("PvP") //
 					.initToObjectPart(value, ["replication", "pvp"])

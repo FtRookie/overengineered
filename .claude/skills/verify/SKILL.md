@@ -16,7 +16,7 @@ The chain, in order:
 | Command | Proves | Touches `out/`? |
 |---|---|---|
 | `node .claude/skills/verify/scripts/wait-for-out.js` | the watcher compiled your edit (a file left stale is a file it refused) | reads |
-| `node .claude/skills/verify/scripts/compile-check.js` | `rbxtsc` accepts the whole tree, including what `tsc` never checks | no (scratch dir) |
+| `node .claude/skills/verify/scripts/compile-check.js` | `rbxtsc` accepts the whole tree, including what `tsc` never checks; reads the watcher's last cycle when it covers every edit, `--full` to recompile | no (scratch dir) |
 | `npx eslint --cache <files you edited>` | style and import order | no |
 | `npm run check` (or `npm test`) | the headless checks pass against the real compiled modules | reads |
 

@@ -17,6 +17,7 @@ import { ServerPlayerDataRemotesController } from "server/ServerPlayerDataRemote
 import { Smite } from "server/Smite";
 import { CustomRemotes } from "shared/Remotes";
 import { TagUtils } from "shared/utils/TagUtils";
+import type { AchievementController } from "server/AchievementController";
 import type { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import type { PlayerDatabase, PlayerDatabaseData } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
@@ -267,6 +268,7 @@ export class ServerPlayersController extends HostedService {
 						scope.resolve<SlotDatabase>(),
 						scope.resolve<DatabaseLoader>(),
 						scope.resolve<PlayModeController>(),
+						scope.resolve<AchievementController>(),
 					),
 				);
 

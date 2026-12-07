@@ -1,3 +1,4 @@
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BlockListBuilder } from "shared/blocks/BlockListBuilder";
 import { AESARadar } from "shared/blocks/blocks/AESARadar";
 import { AltimeterBlock } from "shared/blocks/blocks/AltimeterBlock";
@@ -310,7 +311,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 	for (const devBlock of weapons) {
 		blocksArr.push({
 			...devBlock,
-			devOnly: true,
+			requirements: BlockLimits.developersOnly,
 		});
 	}
 	blocksArr.push(DevMeshBlock);

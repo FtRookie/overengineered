@@ -40,6 +40,13 @@ export const MyBlock = {
 The worked example is the Corner Gearbox (`gearboxcorner`, `grouped/Gearboxes.ts`). The MCP commands are in
 [STUDIO_MCP.md](STUDIO_MCP.md).
 
+**Every new block:**
+
+- Give it a `WeldRegions` folder (**Weld regions**, below) rather than leaving it to the automatic ones.
+- Screenshot its appearance (`screen_capture`) and look at it before reporting the block as done.
+- A special sensor or a "hero block" (one a player builds a machine around) needs its own custom model. When the user
+  has not provided one, give it a placeholder model made of a plain Block, and say that it is a placeholder.
+
 **Where the model comes from.** `BlockCreation` walks `Placeable` in the asset tree. A model's lowercased name is its
 block id, and its folder path is its build-menu category (`Mechanics/Gearboxes/GearboxCorner.rbxmx` →
 `gearboxcorner` in Mechanics › Gearboxes). A new folder is a new category with no other registration.

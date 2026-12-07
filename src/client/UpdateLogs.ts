@@ -23,7 +23,7 @@ const logs: PreProcess[] = [
 	// {
 	// 	Header: "<b>Si vis pacem, Para bellum.</b>",
 	// 	Icon: "72678352495549",
-	// 	Date: "2026-06-01",
+	// 	Date: "2026-12-25",
 	// 	Content: `
 	// 	- Added PvP toggle
 	// 	- Added Cannons [ammo, loader, base, barrel]

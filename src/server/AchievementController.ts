@@ -58,6 +58,11 @@ class AchievementList extends HostedService {
 export class AchievementController extends HostedService {
 	private readonly sessions = new Map<number, Session>();
 
+	/** From the live session rather than the database, which is written once a minute; false until it loads */
+	completed(userId: number, achievementId: string): boolean {
+		return this.sessions.get(userId)?.get(achievementId)?.getData()?.completed === true;
+	}
+
 	constructor(@inject serverPlayersController: ServerPlayersController) {
 		super();
 

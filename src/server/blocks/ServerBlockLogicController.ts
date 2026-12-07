@@ -7,6 +7,7 @@ import { CameraBlockServerLogic } from "server/blocks/logic/CameraBlockServerLog
 import { DisconnectBlockServerLogic } from "server/blocks/logic/DisconnectBlockServerLogic";
 import { HandleBlockServerLogic } from "server/blocks/logic/HandleBlockServerLogic";
 import { LaserServerLogic } from "server/blocks/logic/LaserBlockServerLogic";
+import { ParachuteServerLogic } from "server/blocks/logic/ParachuteBlockServerLogic";
 import { ParticleServerLogic } from "server/blocks/logic/ParticleBlockServerLogic";
 import { PropellantBlockServerLogic } from "server/blocks/logic/PropellantBlocksServerLogic";
 import { ScreenServerLogic } from "server/blocks/logic/ScreenServerLogic";
@@ -88,6 +89,7 @@ export class ServerBlockLogicController extends HostedService {
 			tracerblock: TracerServerLogic,
 			textureblock: TextureBlockServerLogic,
 			laser: LaserServerLogic,
+			parachute: ParachuteServerLogic,
 			handle: HandleBlockServerLogic,
 			vehicleseat: SeatBlocksServerLogic,
 			...Objects.fromEntries(PassengerSeatBlocks.map((b) => [b.id, SeatBlocksServerLogic] as const)),

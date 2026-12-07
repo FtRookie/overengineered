@@ -9,9 +9,9 @@ import type { HeatSource } from "shared/HeatSources";
 const maxSeekerDistance = 2048;
 /** The weakest heat it locks on to: a source at full heat as far away as the seeker can see */
 const minReceived = 1 / (maxSeekerDistance * maxSeekerDistance);
-/** The sun counts as much as a source at full heat this many studs away */
-const sunEquivalentDistance = 300;
-const sunReceived = 1 / (sunEquivalentDistance * sunEquivalentDistance);
+/** The sun is seen as a source at full heat this many studs away, so only by a seeker that sees that far */
+const sunDistance = 1024;
+const sunReceived = 1 / (sunDistance * sunDistance);
 const sunHeat = 1;
 const sun = "sun";
 type Sighting = HeatSource | typeof sun;
@@ -141,8 +141,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 			const pivot = this.instance.GetPivot();
 			const origin = pivot.Position;
-			// the seeker looks along the block's up face, as placed
-			const forward = pivot.UpVector;
+			// out of the lens, which the model puts on the block's -X face
+			const forward = pivot.RightVector.mul(-1);
 
 			const previous = wasInView;
 			wasInView = inView;
@@ -155,7 +155,12 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 			// GetSunDirection keeps pointing at the sun after it sets, below the horizon (Creator Docs, Lighting)
 			const sunDirection = Lighting.GetSunDirection().Unit;
-			if (sunDirection.Y > 0 && sunDirection.Dot(forward) >= minDot) {
+			if (
+				sunDirection.Y > 0 &&
+				sunDistance <= maxDistance &&
+				sunDistance >= minDistance &&
+				sunDirection.Dot(forward) >= minDot
+			) {
 				inView.add(sun);
 				if (!wasInView.has(sun)) newcomer = true;
 				strongest = sun;
@@ -206,7 +211,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				heat = lastHeat;
 			}
 
-			let at = shown === sun ? origin.add(sunDirection.mul(maxDistance)) : shown?.part.Position;
+			let at = shown === sun ? origin.add(sunDirection.mul(sunDistance)) : shown?.part.Position;
 
 			// a pulsing IR Spotlight in view drowns out whatever it tracks: a random direction in the cone, at a random range
 			let jammed = false;
@@ -224,7 +229,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			if (jammed) {
 				const along = random.NextNumber(minDot, 1);
 				const around = random.NextNumber(0, 2 * math.pi);
-				const across = pivot.RightVector.mul(math.cos(around)).add(pivot.LookVector.mul(math.sin(around)));
+				const across = pivot.UpVector.mul(math.cos(around)).add(pivot.LookVector.mul(math.sin(around)));
 				const direction = forward.mul(along).add(across.mul(math.sqrt(1 - along * along)));
 				at = origin.add(direction.mul(random.NextNumber(minDistance, maxDistance)));
 				heat = 1;
@@ -247,7 +252,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("What it sees");
 		article.addBody(
-			"The Thermal Seeker looks in a cone straight out of its top face. It locks on to the strongest heat in that cone.",
+			"The Thermal Seeker looks in a cone straight out of its lens. It locks on to the strongest heat in that cone.",
 		);
 		article.addBody(
 			"These things are hot: burning blocks, players, rocket and jet engines that are running, motors and servos that are turning, and IR Spotlights that are on.",
@@ -266,10 +271,10 @@ const page = BlockCreation.page((article) => {
 			"Heat too faint to lock on to is not reported at all. A rocket engine at full throttle becomes too faint at 2048 studs, and anything cooler becomes too faint sooner.",
 		);
 		article.addBody(
-			"The sun is hot too. While the sun is up and in the cone, it counts as much as a rocket engine at full throttle 300 studs away. The seeker picks the sun over any heat that reaches it more weakly than that.",
+			`The sun is hot too. The seeker sees it as a rocket engine at full throttle ${sunDistance} studs away, so it only sees the sun while the sun is up, in the cone, and <b>Max Distance</b> is at least ${sunDistance}. Almost anything warm that is much closer counts for more.`,
 		);
 		article.addBody(
-			"When the seeker picks the sun, <b>Target Position</b> points toward the sun, <b>Max Distance</b> away, and <b>Heat Value</b> is 1.",
+			`When the seeker picks the sun, <b>Target Position</b> points toward the sun, ${sunDistance} studs away, and <b>Heat Value</b> is 1.`,
 		);
 		article.addHeader("Jamming");
 		article.addBody(

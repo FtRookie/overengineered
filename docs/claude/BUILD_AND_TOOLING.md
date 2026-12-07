@@ -273,9 +273,9 @@ line of that terminal, timestamped, into `.dev.log` at the repo root (truncated 
 
 | Command | What it does |
 |---|---|
-| `node .claude/skills/verify/scripts/wait-for-out.js` | Waits until every source has a fresher `.luau` twin; on timeout lists the stale files and prints the watcher's last compile cycle |
+| `node .claude/skills/verify/scripts/wait-for-out.js` | Waits until every source has a fresher `.luau` twin, or a watcher cycle that started after the newest edit has closed (an edit that emits nothing new leaves its twin alone); fails at once on a cycle with errors, and on timeout lists the stale files and prints the watcher's last compile cycle |
 | `node .claude/skills/verify/scripts/dev-errors.js` | Prints the last compile cycle from `.dev.log` (`--all` for rojo and asset output) |
-| `node .claude/skills/verify/scripts/compile-check.js` | Runs the real `rbxtsc` compile into a per-process scratch directory with a throwaway Rojo project, then deletes both; safe with the watcher up |
+| `node .claude/skills/verify/scripts/compile-check.js` | Reports the watcher's last cycle when it started after the newest edit and closed; otherwise, or with `--full`, runs the real `rbxtsc` compile into a per-process scratch directory with a throwaway Rojo project, then deletes both; safe with the watcher up |
 | `node .claude/skills/verify/scripts/probe.js -e '…'` | Runs a Luau snippet against `out/` with `load("shared/…")` |
 | `npm test` | Waits for the watcher's compile in flight (or builds once with no watcher), then runs `npm run check` |
 

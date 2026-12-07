@@ -14,6 +14,7 @@ import { SharedBuilding } from "shared/building/SharedBuilding";
 import { SharedPlots } from "shared/building/SharedPlots";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { SlotsMeta } from "shared/SlotsMeta";
+import type { AchievementController } from "server/AchievementController";
 import type { ExternalRead } from "server/database/ExternalDatabase";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
@@ -101,6 +102,7 @@ export class ServerSlotRequestController extends Component {
 		@inject readonly slots: SlotDatabase,
 		@inject readonly databaseLoader: DatabaseLoader,
 		@inject readonly playModeController: PlayModeController,
+		@inject readonly achievements: AchievementController,
 	) {
 		super();
 
@@ -585,6 +587,7 @@ export class ServerSlotRequestController extends Component {
 				blockList: this.blockList,
 				playerId: this.playerId,
 				limits: this.players.get(this.playerId).blocks,
+				achieved: (id) => this.achievements.completed(this.playerId, id),
 				plot: playerPlot,
 				joining: undefined,
 			});

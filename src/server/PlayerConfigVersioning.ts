@@ -450,6 +450,7 @@ const v26: UpdatablePlayerConfigVersion<PlayerConfigV26, PlayerConfigV26Prev> = 
 				publicParticles: prev.publicParticles ?? d.replication.config.publicParticles,
 				publicTracers: prev.publicTracers ?? d.replication.config.publicTracers,
 				publicLasers: d.replication.config.publicLasers,
+				publicParachutes: d.replication.config.publicParachutes,
 				enableProjectiles: prev.enableProjectiles ?? d.replication.config.enableProjectiles,
 				pvp: prev.pvp ?? d.replication.config.pvp,
 			},

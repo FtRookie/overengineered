@@ -3,6 +3,7 @@ import { Colors } from "engine/shared/Colors";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -508,7 +509,7 @@ export const SynthesizerBlock = {
 	search: {
 		partialAliases: ["printer", "fdm", "extruder", "pen", "draw"],
 	},
-	devOnly: true,
+	requirements: BlockLimits.developersOnly,
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

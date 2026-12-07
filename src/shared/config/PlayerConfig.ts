@@ -182,6 +182,7 @@ declare global {
 		readonly publicParticles: boolean;
 		readonly publicTracers: boolean;
 		readonly publicLasers: boolean;
+		readonly publicParachutes: boolean;
 		readonly enableProjectiles: boolean;
 		readonly pvp: boolean;
 	};
@@ -341,6 +342,7 @@ export const PlayerConfigDefinition = {
 			publicParticles: true as boolean,
 			publicTracers: true as boolean,
 			publicLasers: true as boolean,
+			publicParachutes: true as boolean,
 			enableProjectiles: true as boolean,
 			pvp: true as boolean,
 		},
