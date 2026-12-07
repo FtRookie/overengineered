@@ -311,7 +311,7 @@ export const ThermalSeekerBlock = {
 	...BlockCreation.defaults,
 	id: "thermalseeker",
 	displayName: "Thermal Seeker",
-	description: "Returns the position and heat of the hottest thing it sees",
+	description: "TEMPORARY MODEL - Returns the position and heat of the hottest thing it sees",
 	page,
 
 	logic: { definition, ctor: Logic },

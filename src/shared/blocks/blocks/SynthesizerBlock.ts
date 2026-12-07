@@ -509,7 +509,7 @@ export const SynthesizerBlock = {
 	search: {
 		partialAliases: ["printer", "fdm", "extruder", "pen", "draw"],
 	},
-	requirements: BlockLimits.developersOnly,
+	requirements: BlockLimits.achievements(["EVERY_MATERIAL"], 'Unlocked by the achievement "How did we get here?"'),
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

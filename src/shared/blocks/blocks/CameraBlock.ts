@@ -122,7 +122,14 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 	/** Whether the player is looking through this camera */
 	protected readonly viewing = new ObservableValue(false);
 
-	constructor(def: TDef, block: InstanceBlockLogicArgs, playerData: PlayerDataStorage, PlayerInfo: PlayerInfo) {
+	/** `tinted` false leaves Tint to the subclass */
+	constructor(
+		def: TDef,
+		block: InstanceBlockLogicArgs,
+		playerData: PlayerDataStorage,
+		PlayerInfo: PlayerInfo,
+		tinted = true,
+	) {
 		super(def, block);
 		// typed as the camera alone: a subclass adds inputs, and the camera reads only its own
 		const cameraLogic = this as unknown as CameraLogicBase<CameraDefinition>;
@@ -151,7 +158,7 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 		cameraLogic.onk(["brightness"], ({ brightness }) => (effect.Brightness = brightness));
 		cameraLogic.onk(["contrast"], ({ contrast }) => (effect.Contrast = contrast));
 		cameraLogic.onk(["saturation"], ({ saturation }) => (effect.Saturation = saturation));
-		cameraLogic.onk(["tint"], ({ tint }) => (effect.TintColor = tint));
+		if (tinted) cameraLogic.onk(["tint"], ({ tint }) => (effect.TintColor = tint));
 
 		const ticker = new Component();
 		ticker.onDisable(() => disable());

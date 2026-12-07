@@ -3,6 +3,7 @@ import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import { PublicEffects } from "shared/blocks/PublicEffects";
 import { Colors } from "shared/Colors";
 import { GameEnvironment } from "shared/data/GameEnvironment";
@@ -83,6 +84,8 @@ const tautFraction = 0.95; // of the line length
 // the solver holds, and the cubes fly apart
 const lineStretch = 0.02; // of the line length, under the load's own weight
 const maxLineLoad = 10; // times the load's own weight, shared across the lines
+const cubeLoadFraction = 0.005; // of the load's mass, per cube, so a heavy load still gets stiff lines
+const slowestStepRate = 60; // Hz; Adaptive stepping may run an assembly this slowly
 const detachedSeconds = 20; // a cut-away canopy drifts this long before it is removed
 
 // lines run along X with the apex at +X, the canopy opens across Y and Z
@@ -208,7 +211,7 @@ const editableLines: Lines = {
 
 let editableCanopies = 0;
 
-/** Undefined when the client is out of editable memory, at its cap, or the APIs are off */
+// undefined when the client is out of editable memory, at its cap, or the APIs are off
 const createEditableCanopy = (diameter: number, count: number): Canopy | undefined => {
 	if (editableCanopies >= maxEditableCanopies) return;
 	editableCanopies++;
@@ -294,7 +297,7 @@ const createEditableCanopy = (diameter: number, count: number): Canopy | undefin
 	};
 };
 
-/** The rotation turning `from` to point along `to` */
+// rotation turning `from` to point along `to`
 const turn = (from: Vector3, to: Vector3) => {
 	if (from.Magnitude < 1e-6 || to.Magnitude < 1e-6) return CFrame.identity;
 
@@ -433,12 +436,15 @@ const stepRig = (block: ParachuteModel, rig: Rig, deployment: Deployment, dt: nu
 	const load = rig.anchor.Parent?.IsA("BasePart") ? rig.anchor.Parent.AssemblyMass : rig.cubeMass;
 	const weight = load * Workspace.Gravity;
 	for (const line of rig.lines) {
-		const stiffness = weight / (rig.lines.size() * lineStretch * line.length);
+		// fixme: m·rate²/4 is an explicit integrator's stability bound, assumed for Roblox's spring; heavy loads thrashed without it
+		const stiffness = math.min(
+			weight / (rig.lines.size() * lineStretch * line.length),
+			(rig.cubeMass * slowestStepRate ** 2) / 4,
+		);
 		line.spring.Stiffness = stiffness;
 		line.spring.Damping = 2 * math.sqrt(stiffness * rig.cubeMass);
 		line.spring.MaxForce = (weight * maxLineLoad) / rig.lines.size();
-		// slack: no push
-		line.spring.FreeLength = math.min(line.hook.WorldPosition.sub(apex).Magnitude, line.length);
+		line.spring.Enabled = line.hook.WorldPosition.sub(apex).Magnitude > line.length; // slack: no push
 	}
 	let reach = 0;
 	for (let i = 0; i < count; i++) reach += rimPositions[i].sub(apex).Magnitude;
@@ -539,7 +545,6 @@ const step = (dt: number) => {
 const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 	const pack = block.Pack;
 	const diameter = deployment.diameter;
-	const radius = diameter / 2;
 	const count = rigShape().chains;
 
 	const canopy = createEditableCanopy(diameter, count) ?? createRigCanopy(diameter);
@@ -549,6 +554,7 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 		return;
 	}
 	const shape = canopy.lines;
+	const radius = diameter / 2;
 
 	const model = new Instance("Model");
 	model.Name = "Parachute";
@@ -572,7 +578,8 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 	const cubeSize = diameter * cubeFraction;
 	const packedRadius = radius * packedFraction;
 	const mouth = pack.CFrame.mul(new CFrame(apexX - cubeSize, 0, 0));
-	const density = math.clamp((cubeMassPerStud * diameter) / cubeSize ** 3, 0.01, 100);
+	const cubeMass = math.max(cubeMassPerStud * diameter, pack.AssemblyMass * cubeLoadFraction);
+	const density = math.clamp(cubeMass / cubeSize ** 3, 0.01, 100);
 
 	const rope = (from: Attachment, to: Attachment, length: number) => {
 		const constraint = new Instance("RopeConstraint");
@@ -594,7 +601,7 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 	};
 
 	// fixme: should be a Studio asset
-	const cube = (name: string, cframe: CFrame, linesLength: number) => {
+	const looseCube = (name: string, cframe: CFrame) => {
 		const part = new Instance("Part");
 		part.Name = name;
 		part.Size = Vector3.one.mul(cubeSize);
@@ -604,6 +611,11 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 		part.EnableFluidForces = false;
 		part.CustomPhysicalProperties = new PhysicalProperties(density, 2, 0, 100, 1); // max friction, outweighs the ground's
 		part.CFrame = cframe;
+		return part;
+	};
+
+	const cube = (name: string, cframe: CFrame, linesLength: number) => {
+		const part = looseCube(name, cframe);
 		part.Parent = model;
 
 		const hook = new Instance("Attachment");
@@ -653,15 +665,7 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 
 	// the lines keep their joined end, now on a loose part instead of the pack
 	const cutAway = () => {
-		const linesEnd = new Instance("Part");
-		linesEnd.Name = "LinesEnd";
-		linesEnd.Size = Vector3.one.mul(cubeSize);
-		linesEnd.Transparency = 1;
-		linesEnd.CanQuery = false;
-		linesEnd.CanTouch = false;
-		linesEnd.EnableFluidForces = false;
-		linesEnd.CustomPhysicalProperties = new PhysicalProperties(density, 2, 0, 100, 1);
-		linesEnd.CFrame = new CFrame(anchor.WorldPosition);
+		const linesEnd = looseCube("LinesEnd", new CFrame(anchor.WorldPosition));
 		if (pack.Parent) {
 			const apart = new Instance("NoCollisionConstraint");
 			apart.Part0 = pack;
@@ -740,13 +744,12 @@ const update = ({ block, action, size, color }: t.Infer<typeof updateEventType>)
 	task.spawn(() => deployCanopy(block, deployment)); // CreateMeshPartAsync yields; the synchronizer runs handlers inline
 };
 
-export type ParachuteBlockLogic = typeof Logic;
+const events = {
+	update: new BlockSynchronizer("b_parachute_update", updateEventType, update),
+} as const;
 
+export type { Logic as ParachuteBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, ParachuteModel> {
-	static readonly events = {
-		update: new BlockSynchronizer("b_parachute_update", updateEventType, update),
-	} as const;
-
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
@@ -764,10 +767,7 @@ class Logic extends InstanceBlockLogic<typeof definition, ParachuteModel> {
 			const action = deployed ? "detach" : "deploy";
 			if (deployed) detached = true;
 			deployed = true;
-			Logic.events.update.sendOrBurn(
-				{ block: this.instance, action, size: canopySize, color: canopyColor },
-				this,
-			);
+			events.update.sendOrBurn({ block: this.instance, action, size: canopySize, color: canopyColor }, this);
 		});
 	}
 }
@@ -779,6 +779,7 @@ export const ParachuteBlock = {
 	description: "Opens a canopy that slows the machine down; deploy again to cut it away",
 	search: { partialAliases: ["drag", "drop"] },
 	limitFamily: "parachutes",
+	requirements: BlockLimits.achievements(["FALLEN_STAR"], 'Unlocked by the achievement "Fallen Star"'),
 
-	logic: { definition, ctor: Logic, events: Logic.events },
+	logic: { definition, ctor: Logic, events },
 } as const satisfies BlockBuilder;

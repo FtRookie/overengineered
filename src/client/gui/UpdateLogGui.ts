@@ -26,6 +26,7 @@ type HaloLogDefinition = LogDefinition & {
 type ListDefinition = GuiObject & {
 	readonly LogTemplate: LogDefinition;
 	readonly Halo: HaloLogDefinition;
+	readonly HotStuff: LogDefinition;
 };
 
 // engine-side tweens, repeating and reversing until the popup is destroyed with them; each fades from the template's
@@ -57,6 +58,7 @@ export class UpdateLogsPopup extends PartialControl<UpdateLogsPopupParts> {
 
 			const logTemplate = this.asTemplate(this.parts.LogList.LogTemplate);
 			const haloTemplate = this.asTemplate(this.parts.LogList.Halo);
+			const hotStuffTemplate = this.asTemplate(this.parts.LogList.HotStuff);
 			const templates = this.parent(new Control(this.parts.LogList));
 
 			for (const log of updateLogs) {
@@ -65,6 +67,8 @@ export class UpdateLogsPopup extends PartialControl<UpdateLogsPopupParts> {
 					const halo = haloTemplate();
 					startPulse(halo);
 					gui = halo;
+				} else if (log.Effect === "HotStuff") {
+					gui = hotStuffTemplate();
 				} else {
 					gui = logTemplate();
 				}

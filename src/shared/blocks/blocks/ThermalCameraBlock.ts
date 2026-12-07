@@ -12,61 +12,30 @@ import type { BlockBuilder } from "shared/blocks/Block";
 import type { HeatSource } from "shared/HeatSources";
 
 const definition = {
-	inputOrder: [...cameraDefinition.inputOrder, "mode", "hotColor"],
+	inputOrder: [...cameraDefinition.inputOrder, "hotColor", "heatColored"],
 	input: {
 		...cameraDefinition.input,
-		mode: {
-			displayName: "Mode",
-			types: {
-				enum: {
-					config: "whiteHot",
-					elementOrder: ["whiteHot", "blackHot", "heatColored", "greenHot", "redHot"],
-					elements: {
-						whiteHot: { displayName: "White-hot", tooltip: "Hot things glow in the Hot Color on grey" },
-						blackHot: { displayName: "Black-hot", tooltip: "Hot things show black on light grey" },
-						heatColored: {
-							displayName: "Heat-colored",
-							tooltip: "Hot things go from red to yellow to white as they heat up, on purple",
-						},
-						greenHot: {
-							displayName: "Green-hot",
-							tooltip: "Bright green on dark green, as older thermal sights",
-						},
-						redHot: { displayName: "Red-hot", tooltip: "Bright red on dark red, as older thermal sights" },
-					},
-				},
-			},
-			connectorHidden: true,
-		},
 		hotColor: {
 			displayName: "Hot Color",
-			tooltip: "The color hot things glow in White-hot mode",
+			tooltip: "The color hot things glow in. Black on a white Tint shows them black-hot",
 			types: { color: { config: Colors.white } },
+		},
+		heatColored: {
+			displayName: "Heat Colored",
+			tooltip:
+				"Shows heat as red, then yellow, then white for the hottest, on a purple world. Overrides Tint and Hot Color",
+			connectorHidden: true,
+			types: { bool: { config: false } },
 		},
 	},
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
 
-type ThermalMode = keyof typeof definition.input.mode.types.enum.elements;
-
-/**
- * How each mode greys the world, saturation always -1, and the color hot things show in; without one, the Hot Color.
- * Heat-colored picks its hot color by heat instead.
- */
-const worldLooks: {
-	readonly [k in ThermalMode]: { brightness: number; contrast: number; tint: Color3; hot?: Color3 };
-} = {
-	whiteHot: { brightness: -0.1, contrast: 0.2, tint: Color3.fromRGB(150, 150, 150) },
-	blackHot: { brightness: 0.15, contrast: -0.1, tint: Color3.fromRGB(235, 235, 235), hot: Colors.black },
-	heatColored: { brightness: -0.15, contrast: 0.2, tint: Color3.fromRGB(110, 70, 170), hot: Colors.white },
-	greenHot: {
-		brightness: -0.2,
-		contrast: 0.35,
-		tint: Color3.fromRGB(70, 190, 80),
-		hot: Color3.fromRGB(200, 255, 170),
-	},
-	redHot: { brightness: -0.2, contrast: 0.35, tint: Color3.fromRGB(200, 60, 50), hot: Color3.fromRGB(255, 200, 170) },
-};
+/** The world in greys, with Tint taking this share of the picture's brightness */
+const worldShade = 0.6;
+const worldBrightness = -0.1;
+const worldContrast = 0.2;
+const heatColoredWorld = Color3.fromRGB(110, 70, 170);
 
 const heatPalette: readonly [heat: number, color: Color3][] = [
 	[0, Color3.fromRGB(140, 40, 160)],
@@ -97,12 +66,20 @@ const byHeat = (a: HeatSource, b: HeatSource) => a.heat > b.heat;
 const irBeamHalfAngle = math.rad(45);
 const irBeamRange = 1024;
 const irBeamMinDot = math.cos(irBeamHalfAngle);
-/** How far a steady IR Spotlight's beam is drawn, in studs; it fades out along the way */
-const irConeLength = 40;
-const irConeWidth = 2 * irConeLength * math.tan(irBeamHalfAngle);
+/** A steady IR Spotlight's beam is drawn as far as its Range and fades out along the way */
+const irConeSpread = math.tan(irBeamHalfAngle);
 const irConeFade = new NumberSequence(0.1, 1);
+const irConeBrightness = 3; // fixme: tuning value; white-hot looked dull at 1
 
-type Cone = { readonly beam: Beam; readonly from: Attachment; readonly to: Attachment; color?: Color3; seen: number };
+type Cone = {
+	readonly beam: Beam;
+	readonly light: SpotLight;
+	readonly from: Attachment;
+	readonly to: Attachment;
+	color?: Color3;
+	range?: number;
+	seen: number;
+};
 
 /** How strongly pulsing IR Spotlights facing the camera flood its picture, from 0 to 1: fully from halfway into a beam */
 const floodStrength = (camera: Camera, jammers: readonly HeatSource[]): number => {
@@ -133,15 +110,18 @@ class Logic extends CameraLogicBase<typeof definition> {
 		@inject playerInfo: PlayerInfo,
 		@inject blockList: BlockList,
 	) {
-		super(definition, block, playerData, playerInfo);
+		super(definition, block, playerData, playerInfo, false);
 		if (!RunService.IsClient()) return;
 
-		const modeCache = this.initializeInputCache("mode");
+		const tintCache = this.initializeInputCache("tint");
+		const heatColoredCache = this.initializeConfigCache("heatColored");
 		const hotColorCache = this.initializeInputCache("hotColor");
 
 		const world = Element.create("ColorCorrectionEffect", {
 			Enabled: false,
 			Saturation: -1,
+			Brightness: worldBrightness,
+			Contrast: worldContrast,
 			Name: `ThermalCamera_${block.instance}`,
 			Parent: Lighting,
 		});
@@ -169,24 +149,20 @@ class Logic extends CameraLogicBase<typeof definition> {
 		let frame = 0;
 		const removeCone = (part: BasePart, cone: Cone) => {
 			cone.beam.Destroy();
+			cone.light.Destroy();
 			cone.from.Destroy();
 			cone.to.Destroy();
 			cones.delete(part);
 		};
 		let release: (() => void) | undefined;
-		let shownMode: ThermalMode | undefined;
 
 		const sorted: HeatSource[] = [];
 		const update = () => {
-			const value = modeCache.tryGet() as ThermalMode | undefined;
-			const mode: ThermalMode = value !== undefined && worldLooks[value] !== undefined ? value : "whiteHot";
-			if (mode !== shownMode) {
-				shownMode = mode;
-				const look = worldLooks[mode];
-				world.Brightness = look.brightness;
-				world.Contrast = look.contrast;
-				world.TintColor = look.tint;
-			}
+			const heatColored = heatColoredCache.tryGet() === true;
+			const tint = heatColored
+				? heatColoredWorld
+				: (tintCache.tryGet() ?? Colors.white).Lerp(Colors.black, 1 - worldShade);
+			if (world.TintColor !== tint) world.TintColor = tint;
 
 			let sources = HeatSources.current();
 			if (sources.size() > maxHighlights) {
@@ -210,7 +186,7 @@ class Logic extends CameraLogicBase<typeof definition> {
 					highlights.push(highlight);
 				}
 
-				const color = mode === "heatColored" ? heatColor(source.heat) : (worldLooks[mode].hot ?? hotColor);
+				const color = heatColored ? heatColor(source.heat) : hotColor;
 				if (highlight.Adornee !== source.adornee) highlight.Adornee = source.adornee;
 				if (highlight.FillColor !== color) highlight.FillColor = color;
 				const transparency = 0.6 * (1 - source.heat);
@@ -222,7 +198,7 @@ class Logic extends CameraLogicBase<typeof definition> {
 				if (highlights[i].Enabled) highlights[i].Enabled = false;
 			}
 
-			const glow = worldLooks[mode].hot ?? hotColor;
+			const glow = heatColored ? Colors.white : hotColor;
 
 			// a steady IR Spotlight shows its beam; a pulsing one floods the picture instead
 			frame++;
@@ -232,29 +208,42 @@ class Logic extends CameraLogicBase<typeof definition> {
 				let cone = cones.get(source.part);
 				if (!cone) {
 					const from = Element.create("Attachment", { Name: "ThermalConeFrom", Parent: source.part });
-					const to = Element.create("Attachment", {
-						Name: "ThermalConeTo",
-						Position: new Vector3(0, 0, irConeLength),
-						Parent: source.part,
-					});
+					const to = Element.create("Attachment", { Name: "ThermalConeTo", Parent: source.part });
 					const beam = Element.create("Beam", {
 						Attachment0: from,
 						Attachment1: to,
 						FaceCamera: true,
 						Width0: source.part.Size.X,
-						Width1: irConeWidth,
 						LightInfluence: 0,
+						Brightness: irConeBrightness,
 						Transparency: irConeFade,
 						Parent: folder,
 					});
-					cone = { beam, from, to, seen: frame };
+					const light = Element.create("SpotLight", {
+						Name: "ThermalLight",
+						Face: Enum.NormalId.Back,
+						Angle: math.deg(2 * irBeamHalfAngle), // fixme: assumes Angle spans the whole cone; the Creator Docs do not say
+						Shadows: true,
+						Parent: source.part,
+					});
+					cone = { beam, light, from, to, seen: frame };
 					cones.set(source.part, cone);
 				}
 				cone.seen = frame;
 				if (cone.color !== glow) {
 					cone.color = glow;
 					cone.beam.Color = new ColorSequence(glow);
+					cone.light.Color = glow;
 				}
+				const range = source.range ?? 0;
+				if (cone.range !== range) {
+					cone.range = range;
+					cone.to.Position = new Vector3(0, 0, range);
+					cone.beam.Width1 = 2 * range * irConeSpread;
+					cone.light.Range = range;
+				}
+				const brightness = (source.brightness ?? 0) * 10; // as the lamps light theirs
+				if (cone.light.Brightness !== brightness) cone.light.Brightness = brightness;
 			}
 			for (const [part, cone] of cones) {
 				if (cone.seen !== frame) removeCone(part, cone);
@@ -287,7 +276,6 @@ class Logic extends CameraLogicBase<typeof definition> {
 				BackgroundTransparency: 1,
 				Parent: floodGui,
 			});
-			shownMode = undefined;
 			world.Enabled = true;
 			blur.Enabled = true;
 		});
@@ -322,18 +310,21 @@ const page = BlockCreation.page((article) => {
 			"Hot things are burning blocks, players, rocket and jet engines that are running, motors and servos that are turning, and IR Spotlights that are on. Engines get hotter the higher their throttle. Everything takes about 2 seconds to heat up and about 8 to cool down.",
 		);
 	}
-	article.addPage("Modes");
+	article.addPage("Colors");
 	{
-		article.addHeader("Mode");
-		article.addBody("<b>White-hot</b> shows hot things glowing in the <b>Hot Color</b>, white by default.");
-		article.addBody("<b>Black-hot</b> shows hot things in black on a light grey world.");
+		article.addHeader("Tint and Hot Color");
 		article.addBody(
-			"<b>Heat-colored</b> turns the world purple and colors hot things from red to yellow to white, hottest last.",
+			"<b>Tint</b> colors the grey world, and <b>Hot Color</b> is the color hot things glow in. Both are white by default.",
 		);
 		article.addBody(
-			"<b>Green-hot</b> and <b>Red-hot</b> look like older thermal sights: the world in dark green or dark red, and hot things glowing brighter in the same color.",
+			"A black Hot Color on a white Tint shows hot things in black. A green or red Tint with a light green or light red Hot Color looks like an older thermal sight.",
 		);
-		article.addBody("A lit IR Spotlight shows its beam as a cone in the hot color.");
+		article.addBody(
+			"<b>Heat Colored</b> replaces both: the world turns purple, and hot things show as red, then yellow, then white for the hottest.",
+		);
+		article.addBody(
+			"A lit IR Spotlight shows its beam as a cone in the hot color and lights up what it points at, as far as its Range.",
+		);
 		article.addBody(
 			"An IR Spotlight that is switched on and off quickly works differently. When it is on screen and points at the camera, it fills the picture with the hot color. The more directly it points at the camera, the stronger the color.",
 		);

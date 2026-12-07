@@ -4,6 +4,9 @@ import { SharedPlots } from "shared/building/SharedPlots";
 
 /** Set by the IR Spotlight on its lens on every client while it is lit */
 export const irLitAttribute = "irLit";
+/** Set by the IR Spotlight on its lens: its light's brightness and range as the lamps scale them, for a thermal view */
+export const irBrightnessAttribute = "irBrightness";
+export const irRangeAttribute = "irRange";
 
 /**
  * Heat each kind of source gives off at full output, from 0 to 1. None of it is simulated: every source reads only
@@ -45,6 +48,9 @@ export type HeatSource = {
 	jamming?: boolean;
 	/** Whether an IR Spotlight is on now; its heat lags behind */
 	lit?: boolean;
+	/** An IR Spotlight's light, as the lamps send theirs */
+	brightness?: number;
+	range?: number;
 };
 
 type Tracked = HeatSource & {
@@ -99,6 +105,10 @@ const classify = (model: BlockModel, blockList: BlockList, ownerId: number | und
 
 				source.jamming = switches.size() >= jammingSwitches;
 				source.lit = lit;
+				const brightness = lens.GetAttribute(irBrightnessAttribute);
+				const range = lens.GetAttribute(irRangeAttribute);
+				source.brightness = typeIs(brightness, "number") ? brightness : 0;
+				source.range = typeIs(range, "number") ? range : 0;
 				return lit ? heatOf.infrared : 0;
 			}),
 		};

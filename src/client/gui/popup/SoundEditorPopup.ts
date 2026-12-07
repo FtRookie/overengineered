@@ -1,4 +1,4 @@
-import { Players, SoundService, UserInputService } from "@rbxts/services";
+import { AssetService, Players, SoundService, UserInputService } from "@rbxts/services";
 import { NumberTextBoxControl } from "client/gui/controls/NumberTextBoxControl";
 import { SliderControlNullable } from "client/gui/controls/SliderControl";
 import { ToggleControlNullable } from "client/gui/controls/ToggleControl";
@@ -30,7 +30,12 @@ type SoundEditorPopupDefinition = GuiObject & {
 		};
 		readonly Content: GuiObject & {
 			readonly TextLabel: TextLabel;
-			readonly Template: GuiObject;
+			readonly Template: GuiObject & {
+				readonly Time: TextLabel;
+				readonly Play: TextButton;
+				readonly Select: GuiButton;
+				readonly Repeat: GuiButton;
+			};
 		};
 		readonly Template: GuiObject & {
 			readonly TextBox: TextBox;
@@ -74,6 +79,10 @@ export type SoundEditorFields = {
 	readonly volume?: SoundEditorField<number> & { readonly min: number; readonly max: number };
 	readonly loop?: SoundEditorField<boolean>;
 };
+
+/** Creator Store audio, as AudioPages lists it */
+type AudioResult = { readonly Id: number; readonly Title: string; readonly Duration: number };
+const searchPageSize = 30;
 
 const speedRange = { min: 0.1, max: 4, step: 0.01 };
 const regionStep = 0.01;
@@ -176,10 +185,6 @@ export class SoundEditorPopup extends Control<SoundEditorPopupDefinition> {
 		super(gui);
 
 		this.parent(new Control(gui.Sound.Heading.CloseButton).addButtonAction(() => this.hideThenDestroy()));
-
-		// fixme: no sound library yet; its category heading and entry template stay hidden until it has entries
-		gui.Sound.Content.TextLabel.Visible = false;
-		gui.Sound.Content.Template.Visible = false;
 
 		const preview = new Instance("Sound");
 		preview.Parent = SoundService;
@@ -344,6 +349,101 @@ export class SoundEditorPopup extends Control<SoundEditorPopupDefinition> {
 		this.event.subscribe(preview.Loaded, () => {
 			length.set(preview.TimeLength);
 			show();
+		});
+
+		const content = gui.Sound.Content;
+		const status = content.TextLabel;
+		status.Visible = false;
+		status.LayoutOrder = 1;
+		const entryTemplate = content.Template;
+		entryTemplate.Visible = false;
+
+		const searchBox = row.TextBox.Clone();
+		searchBox.Text = "";
+		searchBox.PlaceholderText = "Search sounds";
+		searchBox.AnchorPoint = new Vector2(1, 0.5);
+		searchBox.Position = new UDim2(1, -45, 0.5, 0);
+		searchBox.Size = new UDim2(0, 200, 0, 30);
+		searchBox.Parent = gui.Sound.Heading;
+		const search = this.parent(new TextBoxControl(searchBox));
+
+		const listen = new Instance("Sound");
+		listen.Parent = SoundService;
+		this.onDestroy(() => listen.Destroy());
+
+		const entries: Control[] = [];
+		const clearEntries = () => {
+			for (const entry of entries) entry.destroy();
+			entries.clear();
+			listen.Stop();
+		};
+
+		const showResults = (results: readonly AudioResult[] | undefined) => {
+			clearEntries();
+			status.Visible = results === undefined || results.size() === 0;
+			status.Text = results === undefined ? "Search failed, try again" : "No sounds found";
+			if (!results) return;
+
+			for (const result of results) {
+				const entry = entryTemplate.Clone();
+				entry.Visible = true;
+				entry.LayoutOrder = 2 + entries.size();
+				(entry.FindFirstChild("Name") as TextLabel).Text = result.Title;
+				entry.Time.Text = Strings.clockTime(result.Duration);
+				entry.Repeat.Visible = false;
+				entry.Parent = content;
+				const control = this.parent(new Control(entry));
+				entries.push(control);
+
+				const id = tostring(result.Id);
+				const play = control.parent(new Control(entry.Play));
+				play.addButtonAction(() => {
+					const soundId = `rbxassetid://${id}`;
+					if (listen.IsPlaying && listen.SoundId === soundId) {
+						listen.Stop();
+						return;
+					}
+					listen.SoundId = soundId;
+					listen.Play();
+				});
+				control.parent(new Control(entry.Select)).addButtonAction(() => submitId(id));
+			}
+		};
+
+		// AssetService allows few searches, so one runs only when the query changes and none is in flight
+		let searched = "";
+		let searching = false;
+		this.event.subscribe(search.submitted, (text) => {
+			const query = text.trim();
+			if (query === "" || query === searched || searching) return;
+
+			searched = query;
+			searching = true;
+			clearEntries();
+			status.Visible = true;
+			status.Text = "Searching...";
+
+			task.spawn(() => {
+				const params = new Instance("AudioSearchParams");
+				params.SearchKeyword = query;
+				// in the Creator Docs, missing from @rbxts/types
+				(params as AudioSearchParams & { MaxPageSize: number }).MaxPageSize = searchPageSize;
+
+				let results: readonly AudioResult[] | undefined;
+				try {
+					results = AssetService.SearchAudioAsync(
+						params,
+					).GetCurrentPage() as unknown as readonly AudioResult[];
+				} catch {
+					searched = "";
+				} finally {
+					params.Destroy();
+					searching = false;
+				}
+				if (this.isDestroyed()) return;
+
+				showResults(results);
+			});
 		});
 
 		applyPreview();

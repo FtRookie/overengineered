@@ -104,6 +104,7 @@ export const tipGroups = [
 			"Reset Window Properties in Settings, Interface puts windows back where they started.",
 			"Some achievements are hidden until you earn them.",
 			"Turn these tips off in Settings, Interface.",
+			"These tips can be read in the Help menu next to the Settings button",
 		],
 	},
 ] as const satisfies readonly TipEntry[];

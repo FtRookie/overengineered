@@ -1,7 +1,7 @@
 import { ContentProvider } from "@rbxts/services";
 
-/** How a log stands out in the list. Halo: a pulsing yellow glow around it */
-export type UpdateLogEffect = "Halo";
+/** How a log stands out in the list. Halo: a pulsing yellow glow around it. HotStuff: a background running from cold purple to white-hot */
+export type UpdateLogEffect = "Halo" | "HotStuff";
 
 type PreProcess = {
 	readonly Header: string;
@@ -34,6 +34,36 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Hot Stuff",
+		Effect: "HotStuff",
+		Date: "2026-12-07",
+		Content: `
+			- Added Thermal Camera: a camera that makes hot things stand out from a grey world
+			- ^^^^ Color it with Tint and Hot Color, or turn on Heat Colored
+			- Added Thermal Seeker: finds the hottest thing in front of it
+			- ^^^^ Rocket and jet engines, fire, players, and turning motors and servos give off heat; engines more at higher throttle
+			- Added IR Spotlight: a light only heat sensors can see
+			- ^^^^ Switch it on and off quickly to throw off Thermal Seekers, and blind Thermal Cameras it points at
+			- Added snapping to the middle of faces and edges in the Polygon tool, and to the lines through the middle of a face
+			- Added the Shaft to the Polygon tool's line blocks
+			- Added tips: one shows up in chat every 5 minutes, and all of them are in the Help menu under Tips
+			- ^^^^ Turn them off with Tips in chat in Settings, Interface
+			- Added Synthesizer: leaves a line behind it as it moves, like a 3D printer
+			- ^^^^ Only you can see the line
+			- ^^^^ Unlocked by a hidden achievement
+			- Added Parachute: opens a canopy that slows your build down, press again to cut it away
+			- ^^^^ Unlocked by the achievement Fallen Star: fall from space to the ground
+			- ^^^^ Turn off Public parachutes in Settings to hide other players' parachutes
+			- Added a sound editor to the Speaker: set the volume, speed and the part of the sound that plays
+			- ^^^^ Search the Creator Store for sounds by name
+			- Added a text size switch to the code editor, for touch screens
+			- The Edit tool now moves mirrored copies along with your edit, and puts them back if you cancel
+			- RAM now burns on an address that isn't a whole number, like any other invalid address
+			- Fixed other players seeing rocket engine flames at full length at any throttle
+			- Fixed jet engine start and shut-down sounds playing at the wrong volume
+		`,
+	},
+	{
 		Header: "Help Wanted",
 		Date: "2026-12-04",
 		Content: `
@@ -43,24 +73,12 @@ const logs: PreProcess[] = [
 			- Added /verify in chat: gives you a command to link your Roblox account in our Community Server
 			- Added Weld tool colors in Settings, for welded and unwelded wires
 			- Less lag from rocket engines
-			- Added Thermal Camera: a camera that makes hot things stand out from a grey world
-			- ^^^^ Choose White-hot, Black-hot or Heat-colored
-			- Added Thermal Seeker: finds the hottest thing in front of it
-			- ^^^^ Rocket and jet engines, fire, players, and turning motors and servos give off heat; engines more at higher throttle
-			- Added IR Spotlight: a light only heat sensors can see
-			- ^^^^ Switch it on and off quickly to throw off Thermal Seekers, and blind Thermal Cameras it points at
-			- Added snapping to the middle of faces and edges in the Polygon tool, and to the lines through the middle of a face
-			- Added the Shaft to the Polygon tool's line blocks
 			- Added Drag and Follow to the Handle's Drag Mode, now the default
 			- ^^^^ What you grab stays in front of you as you walk and turn
-			- Added tips: one shows up in chat every 5 minutes, and all of them are in the Help menu under Tips
-			- ^^^^ Turn them off with Tips in chat in Settings, Interface
 			- Fixed explosives released by a Disconnector or Propellant Charge sometimes not damaging other players or their builds
 			- Fixed clicking the knob of a toggle switch doing nothing
 			- Fixed the Polygon tool's Precision Mode removing a point when a shape can't be placed
 		`,
-		//	- Added Synthesizer: leaves a line behind it as it moves, like a 3D printer
-		//	- ^^^^ Only you can see the line
 	},
 	{
 		Header: "OE 4 DummiEZ",

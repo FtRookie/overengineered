@@ -12,6 +12,7 @@ import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedPlots } from "shared/building/SharedPlots";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { GameEnvironment } from "shared/data/GameEnvironment";
 import { Donations } from "shared/Donations";
 import { CustomRemotes } from "shared/Remotes";
 import { PartUtils } from "shared/utils/PartUtils";
@@ -578,6 +579,40 @@ class AchievementHeightRecord150k extends AchievementHeightRecord {
 class AchievementHeightRecord500k extends AchievementHeightRecord {
 	constructor(@inject player: Player) {
 		super(player, `Outer Spaced`, `Long trip home`, 500_000, true);
+	}
+}
+
+@injectable
+class AchievementFallenStar extends Achievement {
+	constructor(@inject player: Player) {
+		super(player, {
+			id: "FALLEN_STAR",
+			name: "Fallen Star",
+			description: "Fall from space to below 100 studs",
+			imageID: "105060915517150", // fixme: the height records' image as a placeholder
+		});
+
+		let modes: PlayModeController | undefined;
+		this.$onInjectAuto((playModeController: PlayModeController) => (modes = playModeController));
+
+		this.onEnable(() => {
+			// only a fall made in ride mode throughout: a respawn or a build mode teleport to the plot is not a descent
+			let fromSpace = false;
+			this.event.subscribe(player.CharacterAdded, () => (fromSpace = false));
+			this.event.subscribe(RunService.PostSimulation, () => {
+				if (modes?.getPlayerMode(player) !== "ride") {
+					fromSpace = false;
+					return;
+				}
+
+				const character = player.Character?.PrimaryPart;
+				if (!character) return;
+
+				const height = character.Position.Y - GameDefinitions.HEIGHT_OFFSET;
+				if (height >= GameEnvironment.ZeroGravityHeight) fromSpace = true;
+				else if (fromSpace && height < 100) this.set({ completed: true });
+			});
+		});
 	}
 }
 
@@ -1539,6 +1574,7 @@ export const allAchievements: readonly ConstructorOf<Achievement>[] = [
 	AchievementHeightRecord75k,
 	AchievementHeightRecord150k,
 	AchievementHeightRecord500k,
+	AchievementFallenStar,
 
 	AchievementSpeedRecord1k,
 	AchievementSpeedRecord5k,

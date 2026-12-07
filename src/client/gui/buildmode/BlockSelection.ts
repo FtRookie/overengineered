@@ -461,16 +461,24 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 
 		const showLock = (gui: { readonly CountText: TextLabel }) => {
 			gui.CountText.Text = "";
-			Element.create("ImageLabel", {
+			const lock = Element.create("Frame", {
 				Name: "Lock",
-				Image: lockedIcon,
-				ImageColor3: gui.CountText.TextColor3,
 				BackgroundTransparency: 1,
 				AnchorPoint: new Vector2(1, 0.5),
 				Position: UDim2.fromScale(1, 0.5),
-				Size: UDim2.fromScale(0.8, 0.8),
+				Size: UDim2.fromScale(1, 1),
 				SizeConstraint: Enum.SizeConstraint.RelativeYY,
 				Parent: gui.CountText,
+			});
+			Element.create("ImageLabel", {
+				Image: lockedIcon,
+				ImageColor3: gui.CountText.TextColor3,
+				ImageTransparency: gui.CountText.TextTransparency,
+				BackgroundTransparency: 1,
+				AnchorPoint: new Vector2(0.5, 0.5),
+				Position: UDim2.fromScale(0.5, 0.5),
+				Size: UDim2.fromScale(0.5, 0.5),
+				Parent: lock,
 			});
 		};
 

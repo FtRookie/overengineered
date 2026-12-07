@@ -2,6 +2,8 @@ import { Players } from "@rbxts/services";
 import { BlockPhotos } from "client/gui/help/BlockPhotos";
 import { HelpArticle } from "client/gui/help/HelpArticle";
 import { HelpBuilding, HelpGettingStarted, HelpTips, HelpWiring } from "client/gui/help/HelpGuides";
+import { CarTutorial } from "client/tutorial2/tutorials/CarTutorial";
+import { PlaneTutorial } from "client/tutorial2/tutorials/PlaneTutorial";
 import { AnimationWrapperComponent } from "engine/client/gui/AnimationWrapperComponent";
 import { ButtonControl } from "engine/client/gui/Button";
 import { ButtonAnimatedClickComponent } from "engine/client/gui/ButtonAnimatedClickComponent";
@@ -282,6 +284,8 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 			if (tutorials && isAdmin && !tutorials.allTutorials.isEmpty()) {
 				index.addChapter("Tutorials");
 				for (const tutorial of tutorials.allTutorials) {
+					if (tutorial === CarTutorial || tutorial === PlaneTutorial) continue; // fixme: not ready yet
+
 					const start = () => {
 						this.destroy();
 						task.spawn(() => tutorials.run(tutorial));

@@ -82,6 +82,7 @@ const definition = {
 	},
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
+export { definition as lampDefinition };
 
 type LampBlock = BlockModel & {
 	GlowingPart: BasePart & {

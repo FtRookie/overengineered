@@ -3,7 +3,8 @@ import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
-import { irLitAttribute } from "shared/HeatSources";
+import { lampDefinition } from "shared/blocks/blocks/grouped/LampBlocks";
+import { irBrightnessAttribute, irLitAttribute, irRangeAttribute } from "shared/HeatSources";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -14,6 +15,11 @@ const definition = {
 			tooltip: "Turns the infrared light on and off",
 			types: BlockConfigDefinitions.bool,
 		},
+		brightness: lampDefinition.input.brightness,
+		lightRange: {
+			...lampDefinition.input.lightRange,
+			types: { number: { ...lampDefinition.input.lightRange.types.number, config: 70 } },
+		},
 	},
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
@@ -21,18 +27,22 @@ const definition = {
 const litLens = Color3.fromRGB(70, 0, 0);
 const unlitLens = Color3.fromRGB(40, 10, 10);
 
-const update = ({ block, lit }: UpdateData) => {
+const update = ({ block, lit, brightness, range }: UpdateData) => {
 	const lens = block.FindFirstChild("GlowingPart");
 	if (!lens?.IsA("BasePart")) return;
 
 	lens.Color = lit ? litLens : unlitLens;
 	lens.Material = lit ? Enum.Material.Neon : Enum.Material.SmoothPlastic;
 	lens.SetAttribute(irLitAttribute, lit);
+	lens.SetAttribute(irBrightnessAttribute, brightness);
+	lens.SetAttribute(irRangeAttribute, range);
 };
 
 const updateEventType = t.interface({
 	block: t.instance("Model").nominal("blockModel"),
 	lit: t.boolean,
+	brightness: t.numberWithBounds(0, 100),
+	range: t.numberWithBounds(0, 100),
 });
 type UpdateData = t.Infer<typeof updateEventType>;
 
@@ -45,7 +55,17 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(args: InstanceBlockLogicArgs) {
 		super(definition, args);
 
-		this.onk(["enabled"], ({ enabled }) => events.update.sendOrBurn({ block: this.instance, lit: enabled }, this));
+		this.onk(["enabled", "brightness", "lightRange"], ({ enabled, brightness, lightRange }) =>
+			events.update.sendOrBurn(
+				{
+					block: this.instance,
+					lit: enabled,
+					brightness: brightness * 0.2, // as the lamps scale it
+					range: lightRange * 0.6, // as the lamps scale it
+				},
+				this,
+			),
+		);
 	}
 }
 
@@ -57,6 +77,9 @@ const page = BlockCreation.page((article) => {
 			"The IR Spotlight gives off no light you can see. While it is on, only its lens glows a faint dark red. To a Thermal Seeker or a Thermal Camera, it is as hot as a rocket engine at full throttle.",
 		);
 		article.addBody("<b>Enabled</b> turns it on and off.");
+		article.addBody(
+			"Through a Thermal Camera it lights up what it points at, like a Spotlight. <b>Brightness</b> sets how bright that light is, and <b>Range</b> how far it and its beam reach: 100 is 60 studs.",
+		);
 	}
 	article.addPage("Countermeasures");
 	{

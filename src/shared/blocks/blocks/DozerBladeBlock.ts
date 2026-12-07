@@ -1,6 +1,7 @@
 import { RunService, Workspace } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -252,6 +253,7 @@ export const DozerBladeBlock = {
 	displayName: "Dozer Blade",
 	description: "Pushes terrain out of the way. Classic terrain only",
 	search: { partialAliases: ["bulldozer", "excavator", "plow"] },
+	requirements: BlockLimits.developersOnly,
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;
