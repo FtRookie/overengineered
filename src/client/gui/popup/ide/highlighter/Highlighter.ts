@@ -22,17 +22,24 @@ function getLabelingInfo(textObject: TextBox) {
 	const src = Utility.convertTabsToSpaces(Utility.removeControlChars(textObject.Text));
 	const numLines = src.split("\n").size();
 
-	const textBounds = Utility.getTextBounds(textObject);
-	const textHeight = textBounds.Y / numLines;
+	// measured: TextBounds is current in the same step as a Text write and counts empty lines
+	const textHeight = textObject.TextBounds.Y / numLines;
+	const innerAbsoluteSize = Utility.getInnerAbsoluteSize(textObject);
+	// not laid out yet; the TextBounds and AbsoluteSize signals align the labels once it is
+	if (textHeight !== textHeight || innerAbsoluteSize.Y <= 0) return undefined;
 
 	return {
 		data,
 		textHeight,
-		innerAbsoluteSize: Utility.getInnerAbsoluteSize(textObject),
+		innerAbsoluteSize,
 		textColor: Theme.colors.iden!,
 		textFont: textObject.FontFace,
 		textSize: textObject.TextSize,
-		labelSize: new UDim2(1, 0, 0, math.ceil(textHeight)),
+		// height by scale like Position: an offset is multiplied by the UIScale above, and a label taller than its
+		// line reaches past the text and grows the AutomaticSize box it is positioned against.
+		// no width: one by scale widens the box when the box has a UIScale of its own (measured), and the text is
+		// drawn past the label's edge
+		labelSize: UDim2.fromScale(0, textHeight / innerAbsoluteSize.Y),
 	};
 }
 
@@ -48,6 +55,11 @@ function alignLabels(textObject: TextBox) {
 		lineLabel.Size = info.labelSize;
 		lineLabel.Position = UDim2.fromScale(0, (info.textHeight * (lineNumber - 1)) / info.innerAbsoluteSize.Y);
 	}
+}
+
+// a label kept past the last line holds its place, and stretches the AutomaticSize box the labels are positioned against
+function trimLabels(labels: TextLabel[], count: number) {
+	while (labels.size() > count) labels.pop()!.Destroy();
 }
 
 function populateLabels(textObject: TextBox) {
@@ -67,19 +79,14 @@ function populateLabels(textObject: TextBox) {
 
 	// shortcut empty textObjects
 	if (src === "") {
-		for (const label of lineLabels) {
-			// a comparison is faster than a wasteful property write
-			if (label.Text !== "") {
-				label.Text = "";
-			}
-		}
+		trimLabels(lineLabels, 0);
 		return;
 	}
 
 	const idenColor = Theme.colors.iden!;
 	const unknownColor = Theme.colors.unknown ?? idenColor;
 	const unknownTokens = data.unknownTokens;
-	const labelingInfo = getLabelingInfo(textObject)!;
+	const labelingInfo = getLabelingInfo(textObject);
 
 	const richTextBuffer: string[] = [];
 	let lineNumber = 1;
@@ -108,14 +115,16 @@ function populateLabels(textObject: TextBox) {
 				newLabel.Text = "";
 				newLabel.TextXAlignment = Enum.TextXAlignment.Left;
 				newLabel.TextYAlignment = Enum.TextYAlignment.Top;
-				newLabel.TextColor3 = labelingInfo.textColor;
-				newLabel.FontFace = labelingInfo.textFont;
-				newLabel.TextSize = labelingInfo.textSize;
-				newLabel.Size = labelingInfo.labelSize;
-				newLabel.Position = UDim2.fromScale(
-					0,
-					(labelingInfo.textHeight * (lineNumber - 1)) / labelingInfo.innerAbsoluteSize.Y,
-				);
+				newLabel.TextColor3 = idenColor;
+				newLabel.FontFace = textObject.FontFace;
+				newLabel.TextSize = textObject.TextSize;
+				if (labelingInfo !== undefined) {
+					newLabel.Size = labelingInfo.labelSize;
+					newLabel.Position = UDim2.fromScale(
+						0,
+						(labelingInfo.textHeight * (lineNumber - 1)) / labelingInfo.innerAbsoluteSize.Y,
+					);
+				}
 
 				newLabel.Parent = textObject.FindFirstChild("SyntaxHighlights");
 				lineLabels[lineNumber - 1] = newLabel;
@@ -149,12 +158,7 @@ function populateLabels(textObject: TextBox) {
 		lineLabels[lineNumber - 1].Text = richTextBuffer.join("");
 	}
 
-	// clear unused line labels
-	for (let l = lineNumber; l < lineLabels.size(); l++) {
-		if (lineLabels[l].Text !== "") {
-			lineLabels[l].Text = "";
-		}
-	}
+	trimLabels(lineLabels, lineNumber);
 }
 
 /**
@@ -242,6 +246,7 @@ export namespace Highlighter {
 		connections.push(textObject.GetPropertyChangedSignal("TextBounds").Connect(() => alignLabels(textObject)));
 		connections.push(textObject.GetPropertyChangedSignal("AbsoluteSize").Connect(() => alignLabels(textObject)));
 		connections.push(textObject.GetPropertyChangedSignal("FontFace").Connect(() => alignLabels(textObject)));
+		connections.push(textObject.GetPropertyChangedSignal("TextSize").Connect(() => alignLabels(textObject)));
 
 		populateLabels(textObject);
 		alignLabels(textObject);

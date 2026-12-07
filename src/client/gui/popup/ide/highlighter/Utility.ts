@@ -32,26 +32,4 @@ export namespace Utility {
 		}
 		return fullSize;
 	}
-
-	export function getTextBounds(textObject: TextBox): Vector2 {
-		if (textObject.ContentText === "") return Vector2.zero;
-
-		// TextBounds is computed lazily and can still reflect the previous text; wait until plausible
-		const numLines = textObject.ContentText.split("\n").size();
-		const minHeight = numLines * textObject.TextSize * 0.5;
-		let textBounds = textObject.TextBounds;
-
-		let attempts = 0;
-		while (textBounds.Y !== textBounds.Y || textBounds.Y < minHeight) {
-			attempts++;
-			if (attempts > 120) {
-				// layout never settled
-				if (textBounds.Y !== textBounds.Y) return Vector2.zero;
-				break;
-			}
-			task.wait();
-			textBounds = textObject.TextBounds;
-		}
-		return textBounds;
-	}
 }

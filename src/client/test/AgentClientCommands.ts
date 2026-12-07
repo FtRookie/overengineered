@@ -3,6 +3,7 @@ import { ExportCodeParts } from "client/controller/SaveImportController";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
+import { IDEPopup } from "client/gui/popup/IDEPopup";
 import { PlayerReportPopup } from "client/gui/popup/PlayerReportPopup";
 import { ReportSubmitPopup } from "client/gui/popup/ReportSubmitPopup";
 import { SurveyPopup } from "client/gui/popup/SurveyPopup";
@@ -280,6 +281,11 @@ export class AgentClientCommands extends HostedService {
 			// the copy popup an export code is shown in, holding `text`
 			showCopy: (text: string) => {
 				popupController.showPopup(new TextCopyPopup(text, "agent preview"));
+				return "shown";
+			},
+			// the Lua circuit's IDE holding `code`, with a save that goes nowhere
+			showIDE: (code: string) => {
+				popupController.showPopup(new IDEPopup(8192, code, () => {}));
 				return "shown";
 			},
 			// the /verify popup with a made-up code, so none is published
