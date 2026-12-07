@@ -1824,11 +1824,24 @@ const v37: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeo
 	},
 };
 
-//
+// v38 to v40 keep the version numbers in step with ftrookie/oe, so exported builds can move between the two games.
+// There each one marks saved blocks to keep a behaviour that game has since changed (PID integral gain, radar target
+// hold, gyroscope free axes, scaled weld regions); the blocks here still have the old behaviour, so nothing changes.
+const passThrough = <V extends number>(version: V) => ({
+	version,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV7>): SerializedBlocks<SerializedBlockV7> {
+		return { version: this.version, blocks: prev.blocks };
+	},
+});
+const v38: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeof v37> = passThrough(38);
+const v39: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeof v38> = passThrough(39);
+const v40: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeof v39> = passThrough(40);
 
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
+	...([v38, v39, v40] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 

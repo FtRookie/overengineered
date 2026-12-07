@@ -39,6 +39,25 @@ const forcePublicFetch = false;
 // should be the same as in `ExportSlotPopup.ts`
 const MAX_LISTALLOW = 100;
 
+// ftrookie/oe gyroscopes leave an axis with Update Angle off free, and its saves keep the older behaviour, which is the
+// one this game's gyroscope has, under these modes
+const legacyGyroModes: { readonly [k in string]?: string } = {
+	followAngleLegacy: "followAngle",
+	followCameraLegacy: "followCamera",
+	followCursorLegacy: "followCursor",
+};
+const fromLegacyGyroMode = (block: LatestSerializedBlock): LatestSerializedBlock => {
+	if (block.id !== "gyroscope") return block;
+
+	const mode = block.config?.gyroMode;
+	if (mode?.type !== "enum") return block;
+
+	const base = legacyGyroModes[mode.config];
+	if (base === undefined) return block;
+
+	return { ...block, config: { ...block.config, gyroMode: { ...mode, config: base } } };
+};
+
 function canonicalize(val: unknown): string {
 	if (val === undefined) return "n";
 	if (typeIs(val, "boolean")) return val ? "t" : "f";
@@ -386,7 +405,17 @@ function getSave(baseUrl: string, userId: number, slotIndex: number) {
 	return parseSave(body);
 }
 
-/** Unwraps the `{ data }` envelopes a database row holds a save in, bounded against junk */
+const maxZstdInflated = 33_554_432; // 32MiB, the ftrookie/oe backend's ZstdSave.MAX_INFLATED_BYTES
+
+/** A `{ zstd: "<base64>" }` row's save as JSON; throws on a frame that declares no size or one past the cap */
+function decodeZstd(base64: string): string {
+	const blob = EncodingService.Base64Decode(buffer.fromstring(base64));
+	const size = EncodingService.GetDecompressedBufferSize(blob, Enum.CompressionAlgorithm.Zstd);
+	if (size === undefined || size > maxZstdInflated) throw `Zstd save declares ${size ?? "no"} inflated size`;
+	return buffer.tostring(EncodingService.DecompressBuffer(blob, Enum.CompressionAlgorithm.Zstd));
+}
+
+/** Unwraps the `{ data }` and `{ zstd }` envelopes a database row holds a save in, bounded against junk */
 function parseSave(body: string): LatestSerializedBlocks | undefined {
 	const [ok, result] = pcall(() => {
 		let node: unknown = JSON.deserialize(body);
@@ -397,9 +426,13 @@ function parseSave(body: string): LatestSerializedBlocks | undefined {
 			}
 			if (!typeIs(node, "table")) return;
 
-			const tbl = node as { readonly blocks?: unknown; readonly data?: unknown };
+			const tbl = node as { readonly blocks?: unknown; readonly data?: unknown; readonly zstd?: unknown };
 			if (tbl.blocks !== undefined) {
 				return BlocksSerializer.jsonToObject(node as BlocksSerializer.JsonSerializedBlocks);
+			}
+			if (typeIs(tbl.zstd, "string")) {
+				node = JSON.deserialize(decodeZstd(tbl.zstd));
+				continue;
 			}
 			if (tbl.data === undefined) return;
 			node = tbl.data;
@@ -609,6 +642,7 @@ export class DatabaseLoader {
 	): { success: true; blocks: LatestSerializedBlocks["blocks"] } | { success: false; error: string } {
 		const cleanBlocks = (blockData: LatestSerializedBlocks) => {
 			blockData = BlocksSerializer.upgradeSave(blockData, this.blockList) as LatestSerializedBlocks;
+			blockData = { ...blockData, blocks: blockData.blocks.map(fromLegacyGyroMode) };
 			Filter.cleanup(
 				blockData.blocks.mapToMap((b) =>
 					$tuple((b as LatestSerializedBlock).uuid, b as Writable<LatestSerializedBlock>),

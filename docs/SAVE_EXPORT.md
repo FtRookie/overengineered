@@ -13,6 +13,8 @@ Exports are signed with this game's Ed25519 **private key**, a 64-character hex 
 - **Live servers** read it from the Roblox config value `PRIVATESAVETOKEN` (`ConfigService`), next to the existing `TOKEN`.
 - **Studio** reads `privatesavetoken` from the same hand-placed `ServerScriptService.TS.database.studiotoken` module that holds `writetoken`, falling back to `PRIVATESAVETOKEN`.
 
+`scripts/setup-save-export.ps1` sets it up: it generates the key, publishes it as `PRIVATESAVETOKEN` through the Open Cloud configs API (an API key with `universe:read` and `universe:write`), and prints the public key to give to other trusted games. Run again, it keeps an existing key.
+
 Without a key, exporting fails ("Failed to get private key"); importing codes from other trusted games still works. Changing the key invalidates every code already issued. Anyone holding the key can forge codes for this game, so treat it like `TOKEN`.
 
 Generate one with, for example, `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
