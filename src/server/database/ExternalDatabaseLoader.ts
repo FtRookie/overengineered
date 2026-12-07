@@ -18,12 +18,19 @@ type NumericString = `${number}`;
 // best to use `{github_username}/oe`
 const UNIQUE_GAME_ID = "ftrookie/oe";
 
-// A list of TRUSTED IDs, along with their associated database urls (from above)
-const TRUSTED_GAMES: Record<string, string> = {
-	"ftrookie/oe": "https://ftrookie.com/overengineered",
-	// NOE doesnt work for now, the database is not external.
-	// Do not uncomment until fixed (and until you trust NOE)
-	// "space-cee/oe": "https://api.space-cee.com/overengineered",
+/**
+ * Games whose codes are accepted: the database url a reference code is read from, and the game's Ed25519 public key (hex).
+ * Without a key, it is fetched from `${url}/saveexport_publickey`.
+ * `behaviourVersion` is the last save version whose block behaviour that game still has: its saves are upgraded as if
+ * saved there, so the later versions mark their blocks to keep the older behaviour.
+ */
+const TRUSTED_GAMES: Record<
+	string,
+	{ readonly url: string; readonly publicKey?: string; readonly behaviourVersion?: number }
+> = {
+	"ftrookie/oe": { url: "https://ftrookie.com/overengineered" },
+	// fixme: no2/noe has no key yet and its database serves none (404); paste its public key here once its PRIVATESAVETOKEN exists
+	"no2/noe": { url: "https://api.space-cee.com/overengineered", behaviourVersion: 37 },
 };
 
 // Skips the checksum, signature, and expiration checks when loading a save (for testing)
@@ -478,12 +485,15 @@ export class DatabaseLoader {
 		}
 
 		let publicKey: PublicKey;
+		const trusted = TRUSTED_GAMES[packet.payload.originGameId];
 		const localPublicKey = getGamePublicKey(); // derived from private key
 		if (packet.payload.originGameId === UNIQUE_GAME_ID && !forcePublicFetch && localPublicKey) {
 			publicKey = localPublicKey as PublicKey;
+		} else if (trusted.publicKey !== undefined) {
+			publicKey = trusted.publicKey;
 		} else {
 			// Fetch key from server
-			const url = TRUSTED_GAMES[packet.payload.originGameId];
+			const url = trusted.url;
 			$debug("Getting public key from:", `${url}/saveexport_publickey`);
 			const [ok, result] = pcall(() =>
 				HttpService.RequestAsync({ Method: "GET", Url: `${url}/saveexport_publickey` }),
@@ -576,7 +586,11 @@ export class DatabaseLoader {
 	getBlocksForPacket(
 		payload: GeneralSaveConfirmationPayload["payload"],
 	): { success: true; blocks: LatestSerializedBlocks["blocks"] } | { success: false; error: string } {
+		const behaviourVersion = TRUSTED_GAMES[payload.originGameId]?.behaviourVersion;
 		const cleanBlocks = (blockData: LatestSerializedBlocks) => {
+			if (behaviourVersion !== undefined && blockData.version > behaviourVersion) {
+				blockData = { ...blockData, version: behaviourVersion } as LatestSerializedBlocks;
+			}
 			blockData = BlocksSerializer.upgradeSave(blockData, this.blockList) as LatestSerializedBlocks;
 			Filter.cleanup(
 				blockData.blocks.mapToMap((b) =>
@@ -589,7 +603,7 @@ export class DatabaseLoader {
 		if (payload.body.mode === "reference") {
 			const ownerId = tonumber(payload.creatorId);
 			if (!ownerId) return { success: false, error: "Invalid creatorId" };
-			const databaseUrl = TRUSTED_GAMES[payload.originGameId];
+			const databaseUrl = TRUSTED_GAMES[payload.originGameId]?.url;
 			if (databaseUrl === undefined) {
 				warn("Invalid gameId");
 				return { success: false, error: `GameID "${payload.originGameId}" is not allowed` };
