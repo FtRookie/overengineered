@@ -1,0 +1,76 @@
+{
+	"keylamp": {
+		"about": "A key sensor wired to a lamp: the smallest wired build",
+		"blocks": {
+			"key": { "id": "keysensor", "at": [0, 0, 30] },
+			"lamp": { "id": "lamp", "at": [4, 0.5, 30] }
+		},
+		"wires": [{ "from": "key", "output": "result", "to": "lamp", "input": "enabled" }],
+		"try": [
+			["client", "ride"],
+			["sleep", 2500],
+			["client", "watchLogic", ["{lamp}"]],
+			["client", "tap", { "uuid": "{key}", "input": "key", "type": "bool", "value": true }],
+			["sleep", 800],
+			["client", "readLogic", 2]
+		],
+		"expect": "the lamp's enabled turns from false to true"
+	},
+	"hmg": {
+		"about": "Heavy Machine Gun (2A42) on an anchor, firing along +Z: receiver, barrel, muzzle",
+		"blocks": {
+			"anchor": { "id": "anchorblock", "at": [20, 0.5, 30] },
+			"receiver": { "id": "heavymachinegunreceiver", "at": [20, 2, 30], "yaw": 90 },
+			"barrel": { "id": "heavymachinegunbarrel", "at": [20, 2, 40.75], "yaw": 90 },
+			"muzzle": { "id": "heavymachinegunmuzzle", "at": [20, 2, 48], "yaw": 90 }
+		},
+		"try": [
+			["client", "ride"],
+			["sleep", 2500],
+			["client", "tap", { "uuid": "{receiver}", "input": "fireTrigger", "type": "bool", "value": true }]
+		],
+		"expect": "about 6.6 rounds a second under workspace.Projectiles (400 rpm); a projectile is a Model, read its first BasePart for where it is"
+	},
+	"cannon": {
+		"about": "Medium Cannon (L/44) on an anchor, firing along +Z: breech, bore evacuator, barrel, muzzle",
+		"blocks": {
+			"anchor": { "id": "anchorblock", "at": [40, 0.5, 30] },
+			"breech": { "id": "mediumcannonbreech", "at": [40, 2.5, 30], "yaw": 90 },
+			"evacuator": { "id": "mediumcannonboreevacuator", "at": [40, 2.5, 35.5], "yaw": 90 },
+			"barrel": { "id": "mediumcannonbarrel", "at": [40, 2.5, 38], "yaw": 90 },
+			"muzzle": { "id": "mediumcannonmuzzle", "at": [40, 2.5, 39.5], "yaw": 90 }
+		},
+		"try": [
+			["client", "ride"],
+			["sleep", 2500],
+			["client", "tap", { "uuid": "{breech}", "input": "fireTrigger", "type": "bool", "value": true }]
+		],
+		"expect": "one shell under workspace.Projectiles every 8 seconds"
+	},
+	"thermal": {
+		"about": "A thermal camera looking along +X at heat sources: rocket and jet on the ground, motor and IR spotlight on anchors",
+		"blocks": {
+			"camera": { "id": "thermalcamera", "at": [6, 1.5, 30], "rotation": [0, 0, -90] },
+			"rocket": { "id": "rocketengine", "at": [30, 1.5, 22] },
+			"jet": { "id": "jetenginecivil", "at": [30, 1.5, 30] },
+			"motorAnchor": { "id": "anchorblock", "at": [30, 0.5, 38] },
+			"motor": { "id": "motorblock", "at": [30, 2.5, 38] },
+			"irAnchor": { "id": "anchorblock", "at": [24, 0.5, 30] },
+			"ir": { "id": "irspotlight", "at": [24, 2.5, 30], "yaw": -90 }
+		},
+		"try": [
+			["client", "ride"],
+			["sleep", 2500],
+			["client", "tap", { "uuid": "{camera}", "input": "enabled", "type": "bool", "value": true }],
+			["client", "tap", { "uuid": "{rocket}", "input": "strength", "type": "number", "value": 0 }],
+			["client", "tap", { "uuid": "{rocket}", "input": "thrust", "type": "number", "value": 100 }],
+			["client", "tap", { "uuid": "{jet}", "input": "strength", "type": "number", "value": 0 }],
+			["client", "tap", { "uuid": "{jet}", "input": "thrust", "type": "number", "value": 100 }],
+			["client", "tap", { "uuid": "{motor}", "input": "rotationSpeed", "type": "number", "value": 20 }],
+			["client", "tap", { "uuid": "{ir}", "input": "enabled", "type": "bool", "value": true }]
+		],
+		"expect": "the view switches to the camera; every source heats up over about 2 s and stays where it was placed (strength 0 keeps the engines' flame and heat without their push)"
+	},
+	"car": { "about": "The Car tutorial's finished build", "tutorial": "Basics/car" },
+	"plane": { "about": "The Plane tutorial's finished build", "tutorial": "Basics/plane" }
+}

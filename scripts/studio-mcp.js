@@ -8,6 +8,8 @@
 //   node scripts/studio-mcp.js play | stop                      solo playtest in the edit window, as the agent's session
 //   node scripts/studio-mcp.js agent <command> ['<json arg>']   the game's server half, AgentCommands ('help' lists)
 //   node scripts/studio-mcp.js client <command> ['<json arg>'] [client target]  its client half, AgentClientCommands
+//   node scripts/studio-mcp.js assembly [name [dx,dy,dz] [--run]]  place a test build from scripts/assemblies.json, wired;
+//                                 --run then runs its try steps (none lists them)
 //   node scripts/studio-mcp.js plan <plan.json> [--out results.json]  a list of steps, results written after each
 //   node scripts/studio-mcp.js tool <name> ['<json>'] [target]  any MCP tool, studio_id and datamodel_type filled in
 //   node scripts/studio-mcp.js ui list|mark ['<query>'] [target]  on-screen buttons and boxes, numbered, with click points;
@@ -437,6 +439,49 @@ function print(res) {
 	}
 }
 
+// A named build placed on the agent's plot in build mode, its wires connected; prints each role's uuid and the build's
+// `try` steps (plan steps) with "{role}" replaced by that uuid, and with --run runs them. A tutorial entry places that
+// tutorial's finished build instead
+async function assembly(client, args) {
+	const run = args.includes("--run");
+	const [name, shift] = args.filter((a) => a !== "--run");
+	const all = JSON.parse(fs.readFileSync(path.join(__dirname, "assemblies.json"), "utf8"));
+	if (name === undefined || name === "list") {
+		for (const [key, entry] of Object.entries(all)) console.log(`${key.padEnd(14)} ${entry.about}`);
+		return;
+	}
+
+	const entry = all[name];
+	if (!entry) throw new Error(`no assembly '${name}': ${Object.keys(all).join(", ")}`);
+	if (entry.tutorial) return report(await bridge(client, "client", "placeFinished", entry.tutorial));
+
+	const offset = shift ? shift.split(",").map(Number) : [0, 0, 0];
+	const roles = Object.keys(entry.blocks);
+	const blocks = roles.map((role) => {
+		const block = entry.blocks[role];
+		return { ...block, at: block.at.map((v, i) => v + offset[i]) };
+	});
+	const placed = await bridge(client, "client", "place", blocks);
+	if (!placed.ok) return report(placed);
+
+	const uuids = Object.fromEntries(roles.map((role, i) => [role, placed.values[0][i]]));
+	if (entry.wires?.length) {
+		const wires = entry.wires.map((w) => ({ ...w, from: uuids[w.from], to: uuids[w.to] }));
+		const wired = await bridge(client, "client", "connect", wires);
+		if (!wired.ok) return report(wired);
+	}
+
+	console.log(JSON.stringify(uuids, undefined, 2));
+	const steps = JSON.parse(JSON.stringify(entry.try ?? []).replace(/\{(\w+)\}/g, (m, k) => uuids[k] ?? m));
+	if (run) {
+		await runPlan(client, steps, path.join(os.tmpdir(), "studio-mcp", `assembly-${name}.json`));
+	} else {
+		for (const [side, cmd, arg] of steps)
+			console.log(side === "sleep" ? `try: wait ${cmd} ms` : `try: ${side} ${cmd}${arg === undefined ? "" : ` '${JSON.stringify(arg)}'`}`);
+	}
+	if (entry.expect) console.log(`expect: ${entry.expect}`);
+}
+
 async function runPlan(client, steps, out) {
 	const results = [];
 	let broken = false;
@@ -475,7 +520,7 @@ async function runPlan(client, steps, out) {
 	console.log(`results: ${out}`);
 }
 
-const commands = ["studios", "luau", "console", "play", "stop", "agent", "client", "plan", "tool", "ui"];
+const commands = ["studios", "luau", "console", "play", "stop", "agent", "client", "assembly", "plan", "tool", "ui"];
 
 async function main() {
 	if (!commands.includes(command)) {
@@ -483,7 +528,7 @@ async function main() {
 			fs
 				.readFileSync(__filename, "utf8")
 				.split("\n")
-				.slice(4, 21)
+				.slice(4, 23)
 				.join("\n")
 				.replace(/^\/\/ ?/gm, ""),
 		);
@@ -508,6 +553,8 @@ async function main() {
 			report(await stop(client));
 		} else if (command === "agent" || command === "client") {
 			report(await bridge(client, command, rest[0], rest[1] ? JSON.parse(rest[1]) : undefined, rest[2]));
+		} else if (command === "assembly") {
+			await assembly(client, rest);
 		} else if (command === "plan") {
 			const at = rest.indexOf("--out");
 			const out = path.resolve(at >= 0 ? rest[at + 1] : path.join(os.tmpdir(), "studio-mcp", "results.json"));
