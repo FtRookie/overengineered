@@ -161,7 +161,7 @@ export class SettingsPopup extends Control<SettingsPopup2Definition> {
 				.addButton("tutorial", 98943721557973, () => content.set(PlayerSettingsTutorial))
 				.setButtonInteractable(mode === "build");
 			sidebar.addButton("donations", 114581487428395, () => content.set(PlayerSettingsDonations));
-			sidebar.addButton("credits", 78364064019512, () => content.set(PlayerSettingsCredits));
+			sidebar.addButton("credits", 139198295499377, () => content.set(PlayerSettingsCredits));
 
 			this.onEnable(() => content.set(PlayerSettingsGeneral));
 
