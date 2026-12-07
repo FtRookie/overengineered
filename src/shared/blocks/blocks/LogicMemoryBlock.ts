@@ -70,20 +70,22 @@ const page = BlockCreation.page((article) => {
 	article.addPage("Storing a value");
 	{
 		article.addHeader("Set and Value");
-		article.addBody("While Set is on, the cell stores Value and Result follows it as it changes.");
-		article.addBody("When Set turns off, Result keeps the last value it stored.");
-		article.addBody("Value needs a wire or a configured value, or Set stores nothing.");
+		article.addBody(
+			"While <b>Set</b> is on, the cell stores <b>Value</b>, and <b>Result</b> follows it as it changes.",
+		);
+		article.addBody("When <b>Set</b> turns off, <b>Result</b> keeps the last value it stored.");
+		article.addBody("<b>Value</b> needs a wire or a configured value, or <b>Set</b> stores nothing.");
 	}
 	article.addPage("Default value and Reset");
 	{
 		article.addHeader("Where it starts");
 		article.addBody(
-			"Every ride starts with Result at Default value. Nothing is kept between rides. (See Non-Volatile Memory Cell)",
+			"Each time you enter ride mode, <b>Result</b> starts at <b>Default value</b>. Nothing is kept from the last time. To keep a value, use the Non-Volatile Memory Cell instead.",
 		);
 		article.addBody(
-			"Reset puts Result back to Default value once, in the logic tick it turns on. If Set is also on in that tick, Reset wins.",
+			"<b>Reset</b> puts <b>Result</b> back to <b>Default value</b> once, in the logic tick it turns on. If <b>Set</b> is also on in that tick, <b>Reset</b> takes priority.",
 		);
-		article.addBody("Default value can only be set with the Configuring tool, not wired.");
+		article.addBody("<b>Default value</b> can only be set with the Configuring tool, not wired.");
 	}
 });
 

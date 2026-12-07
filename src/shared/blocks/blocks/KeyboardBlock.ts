@@ -101,7 +101,7 @@ const page = BlockCreation.page((article) => {
 		"Pressed is true when a key goes down and false when a key comes up. The other outputs describe that same key, so releasing one of two held keys makes Pressed false.",
 	);
 	article.addBody(
-		"Key name is the key's name, such as A, Space or LeftShift. Key text is the same, except that number keys, on the number pad too, give 0 to 9. Key id is the key's number code.",
+		"Key name is the key's name, such as A, Space or LeftShift. Key text is the same, except that number keys give 0 to 9. This includes the number pad keys. Key id is the key's number code.",
 	);
 	article.addBody(
 		"Only your own keyboard counts, and keys keep doing their usual job. Before the first key, the outputs have no value.",

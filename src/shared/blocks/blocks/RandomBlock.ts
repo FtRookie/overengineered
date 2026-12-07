@@ -74,7 +74,7 @@ const page = BlockCreation.page((article) => {
 		);
 		article.addBody("Max must be above Min. If Max is equal to Min or below it, the block burns.");
 		article.addBody(
-			"With vectors, each axis gets its own random number between the same axes of Min and Max. Every axis of Max must be above that axis of Min, or the block burns.",
+			"With vectors, each axis gets its own random number. For example, X is between the X of <b>Min</b> and the X of <b>Max</b>. Every axis of <b>Max</b> must be above the same axis of <b>Min</b>, or the block burns.",
 		);
 	}
 });

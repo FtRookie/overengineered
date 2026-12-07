@@ -425,23 +425,23 @@ const sliderPage = (travel: number, centered: boolean) =>
 			);
 			article.addBody("That distance follows the slider's scale along its length.");
 			article.addBody(
-				"<b>Position (%)</b> outputs where the carriage is right now, on the same scale, so it reads 100 once the carriage gets there.",
+				"<b>Position (%)</b> outputs where the carriage is now, on the same scale. For example, it outputs 100 when the carriage is at the 100 position.",
 			);
 			article.addBody(
-				"<b>Speed</b> is how fast the carriage moves, in studs per second. <b>Max Force</b> is the most force it uses, and <b>Responsiveness</b> how sharply it reaches the position. Scaling the slider up raises its force.",
+				"<b>Speed</b> is how fast the carriage moves, in studs per second. <b>Max Force</b> is the most force it uses, and <b>Responsiveness</b> is how sharply it reaches the position. Scaling the slider up raises its force.",
 			);
 			article.addBody("With <b>Powered</b> off, the carriage is not driven and slides freely.");
 		}
 		article.addPage("Infinite Torque");
 		{
-			article.addHeader("Moving at an exact speed");
+			article.addHeader("Moving without a force limit");
 			article.addBody(
-				"With <b>Infinite Torque</b> on, the carriage moves to Target Position whatever is attached, and Max Force does nothing.",
+				"With <b>Infinite Torque</b> on, the carriage moves to <b>Target Position (%)</b> whatever is attached, and <b>Max Force</b> does nothing.",
 			);
 			article.addBody(
-				"Each physics step it covers a share of the remaining distance set by Responsiveness, never faster than Speed. At Responsiveness 0 it does not move.",
+				"Each physics step, the carriage moves <b>Responsiveness</b> percent of the distance that is left, but never faster than <b>Speed</b>. This means it slows down as it gets close. At <b>Responsiveness</b> 0 it does not move.",
 			);
-			article.addBody("With Powered off in this mode, the carriage stays where it is.");
+			article.addBody("With <b>Powered</b> off in this mode, the carriage stays where it is.");
 		}
 	});
 const railPage = sliderPage(sliderWidth / 2, true);

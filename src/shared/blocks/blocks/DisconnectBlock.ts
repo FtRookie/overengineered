@@ -88,7 +88,7 @@ if (RunService.IsClient()) {
 const page = BlockCreation.page((article) => {
 	article.addPage("Disconnecting");
 	{
-		article.addHeader("Once per ride");
+		article.addHeader("Splitting the block in 2");
 		article.addBody(
 			"When <b>Disconnect</b> turns true, the two halves of the block come apart, and whatever is attached to each side goes with it.",
 		);

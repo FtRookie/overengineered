@@ -110,7 +110,7 @@ const seatPage = BlockCreation.page((article) => {
 			"<b>Occupied</b> is true while anyone sits in the seat. <b>Occupant Name</b> is that player's username, and has no value while the seat is empty.",
 		);
 		article.addBody(
-			"If your build has a Driver seat, your key controls work only while you sit in that one, not in a passenger seat.",
+			"If your build has a Driver seat, the keys you set on your blocks work only while you sit in the Driver seat. They do not work while you sit in a passenger seat.",
 		);
 	}
 }, "Passenger Seats");

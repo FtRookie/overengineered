@@ -242,33 +242,34 @@ class ShapedChargeLogic extends TNTLogicBase<typeof shapedChargeDefinition, Shap
 }
 
 const triggersPage = BlockCreation.page((article) => {
-	article.addPage("Going off");
+	article.addPage("Exploding");
 	{
-		article.addHeader("What sets it off");
+		article.addHeader("What makes it explode");
 		article.addBody("It explodes once, when <b>Explode</b> turns true.");
 		article.addBody(
 			`With <b>Impact</b> on, it also explodes when it hits something at ${impactDetonationSpeed} studs per second or faster.`,
 		);
 		article.addBody(
-			"It also explodes when it is destroyed, by damage or by another explosion, so charges near each other go off in a chain.",
+			"It also explodes when it is destroyed, by damage or by another explosion. So charges near each other explode one after another.",
 		);
 		article.addBody("<b>Flammable</b> lets the explosion set blocks on fire.");
 	}
 });
 
 const tntPage = BlockCreation.page((article) => {
+	triggersPage.write(article);
 	article.addPage("The blast");
 	{
 		article.addHeader("Radius and pressure");
 		article.addBody(
 			`<b>Explosion radius</b> is how far the blast reaches, in studs, up to ${TNT.maxRadius}. <b>Explosion pressure</b> is how strong it is, up to ${TNT.maxPressure}.`,
 		);
-		article.addBody("Damage and push are strongest at the centre and fade to nothing at the edge of the radius.");
+		article.addBody("Damage and push are strongest at the center and fade to nothing at the edge of the radius.");
 	}
-	triggersPage.write(article);
 }, "TNT");
 
 const shapedChargePage = BlockCreation.page((article) => {
+	triggersPage.write(article);
 	article.addPage("The blast");
 	{
 		article.addHeader("A cone out of the top");
@@ -282,7 +283,6 @@ const shapedChargePage = BlockCreation.page((article) => {
 			"The block's shape sets how wide the cone is. Scaling it wider widens the cone, and scaling it taller narrows it.",
 		);
 	}
-	triggersPage.write(article);
 });
 
 const logic: BlockLogicInfo = { definition, ctor: Logic };

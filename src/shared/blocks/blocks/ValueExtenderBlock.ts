@@ -104,10 +104,10 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Holding a change");
 		article.addBody(
-			"Wire a value into Value. When it changes, Result gives the new value for Duration, then has no value (AVAILABLELATER) until the next change.",
+			"Connect any wire to <b>Value</b>. When its value changes, <b>Result</b> gives the new value for <b>Duration</b>, then has no value (AVAILABLELATER) until the next change.",
 		);
-		article.addBody("Changes that arrive while a value is being held are skipped.");
-		article.addBody("The value Value has on the first logic tick counts as a change.");
+		article.addBody("While <b>Result</b> holds a value, the block skips any new changes.");
+		article.addBody("The first value <b>Value</b> gets also counts as a change.");
 	}
 	article.addPage("Ticks or seconds");
 	{

@@ -84,9 +84,7 @@ const page = BlockCreation.page((article) => {
 		"Value is a byte, from 0 to 255. It is shown as two hexadecimal digits, from 00 to FF. Digits 10 to 15 show as A to F.",
 	);
 	article.addBody("The left digit is Value divided by 16, rounded down. The right digit is the remainder.");
-	article.addBody(
-		"For example, 200 is 192 + 8. 192 is 12 sixteens, and 12 shows as C, so the left digit is C. The remainder 8 is just 8, so 200 shows C8.",
-	);
+	article.addBody("For example, 200 ÷ 16 is 12, remainder 8. 12 shows as C, so 200 shows C8.");
 	article.addBody("Every player sees it.");
 });
 

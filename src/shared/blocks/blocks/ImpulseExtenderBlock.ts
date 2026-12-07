@@ -72,10 +72,10 @@ const page = BlockCreation.page((article) => {
 	article.addPage("Extending");
 	{
 		article.addHeader("Make a short pulse longer");
-		article.addBody("Extended impulse is false until Input turns true.");
 		article.addBody(
-			"Each logic tick that Input is true starts the count again from New impulse length. Extended impulse turns false once the count runs out.",
+			"When <b>Input</b> is true, <b>Extended impulse</b> is true. Each logic tick that <b>Input</b> is true starts the count again from <b>New impulse length</b>. <b>Extended impulse</b> turns false once the count runs out.",
 		);
+		article.addBody("Before <b>Input</b> first turns true, <b>Extended impulse</b> is false.");
 	}
 	article.addPage("Ticks or seconds");
 	{

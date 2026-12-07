@@ -94,7 +94,7 @@ class Logic extends BlockLogic<typeof definition> {
 const page = BlockCreation.page((article) => {
 	article.addPage("Inputs");
 	{
-		article.addHeader("The inputs");
+		article.addHeader("Target direction and facing");
 		article.addBody(
 			"<b>VecToTarget</b> is the direction from you to the target in world space, such as the target's position minus your own. Its length does not matter.",
 		);
@@ -106,10 +106,10 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Two angles");
 		article.addBody(
-			"<b>X</b> is the angle left or right: 0 when the target is straight along Front, positive toward Right, negative toward the other side, and up to 180 when it is behind.",
+			"<b>X</b> is the angle left or right, from -180 to 180. It is 0 when the target is straight along Front. It is positive when the target is toward Right and negative when it is on the opposite side. When the target is straight behind, X is 180 or -180.",
 		);
 		article.addBody(
-			"<b>Y</b> is the angle up or down, from -90 to 90: negative when the target is toward Up, positive when it is below.",
+			"<b>Y</b> is the angle up or down, from -90 to 90. It is negative when the target is above you (toward Up) and positive when it is below.",
 		);
 		article.addBody("Both are in degrees. Turn off <b>ToDegree</b> with the Configuring tool to get radians.");
 	}

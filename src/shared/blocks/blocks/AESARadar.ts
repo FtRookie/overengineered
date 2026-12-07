@@ -536,37 +536,40 @@ const ponder = BlockCreation.ponder((p) => {
 const page = BlockCreation.page((article) => {
 	article.addPage("Aiming the beams");
 	article.addHeader("Direction inputs");
+	article.addBody("The radar sends out 4 beams. Each beam reports the position of the closest object it hits.");
 	article.addBody(
-		"Each Direction input aims one beam. Direction 1 gives Offset 1, Direction 2 gives Offset 2, and so on.",
+		"Each Direction input aims one beam. <b>Direction 1</b> gives <b>Offset 1</b>, <b>Direction 2</b> gives <b>Offset 2</b>, and so on.",
 	);
 	article.addBody(
-		"Directions use the radar's own axes. (0, 0, 1) aims straight up out of the radar as it is placed. The beam is limited to a 120° cone around that, so a direction more than 60° away is held at the edge.",
+		"In a Direction input, (0, 0, 1) aims straight up out of the radar as it is placed. The beam is limited to a 120° cone around that. A direction more than 60° away is held at the edge of the cone.",
 	);
 	article.addBody("A beam with Direction (0, 0, 0) is off.");
 
 	article.addPage("What it finds");
 	article.addHeader("The closest object in the beam");
 	article.addBody(
-		"A beam detects things from the radar out to Max Distance, in studs, up to 15000. Anything closer than Min Distance is filtered out. The beam widens a little with distance. If Max Distance is not above Min Distance, every beam is off.",
+		"A beam detects things from the radar out to <b>Max Distance</b>, in studs, up to 15000. Anything closer than <b>Min Distance</b> is filtered out. The beam gets a little wider with distance.",
+	);
+	article.addBody("If <b>Max Distance</b> is not above <b>Min Distance</b>, every beam is off.");
+	article.addBody(
+		"It finds blocks of every build, yours included, and players. The ground and the map are not detected. <b>Ignore Self</b> skips your own blocks and your own character.",
 	);
 	article.addBody(
-		"It finds blocks of every build, yours included, and players. The ground and the map are not detected. Ignore Self skips your own blocks and your own character.",
-	);
-	article.addBody(
-		"Cone Fidelity, from 3 to 8, sets at least how many times the beam is split. Higher values follow the widening beam more closely.",
+		"<b>Cone Fidelity</b>, from 3 to 8, sets the smallest number of pieces each beam is split into. Higher values follow the widening beam more closely.",
 	);
 
 	article.addPage("Offsets");
 	article.addHeader("Where the object is");
 	article.addBody(
-		"Each Offset is the position of the part its beam hit, measured from the radar. It uses world axes, or the radar's own axes with Object-Relative Output on.",
+		"Each Offset is the position of the part its beam hit, measured from the radar. It uses world axes, or the radar's own axes with <b>Object-Relative Output</b> on.",
 	);
 	article.addBody(
-		"In the radar's own axes, straight ahead is Y, not Z. To aim a beam at an Offset, give it (X, -Z, Y) of that Offset as its Direction.",
+		"In the radar's own axes, Y points straight up out of the radar, not Z as in the Direction inputs. To aim a beam at an Offset, give it (X, -Z, Y) of that Offset as its Direction.",
 	);
 	article.addBody(
-		"An Offset is (0, 0, 0) while its beam finds nothing. Hold Lost Target keeps a lost object's position for one more logic tick. Visibility shows the beams, to you only.",
+		"An Offset is (0, 0, 0) while its beam finds nothing. <b>Hold Lost Target</b> keeps a lost object's position for 1 more logic tick.",
 	);
+	article.addBody("<b>Visibility</b> shows the beams, to you only.");
 });
 
 export const AESARadar = {

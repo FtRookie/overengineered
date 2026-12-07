@@ -146,11 +146,13 @@ const romPage = BlockCreation.page((article) => {
 	article.addPage("Reading bytes");
 	{
 		article.addHeader("Four bytes at a time");
-		article.addBody("Fill in Byte Array with the Configuring tool. It holds up to 4096 bytes and cannot be wired.");
 		article.addBody(
-			"When Read turns on, Output 1 shows the byte at Address, and Outputs 2 to 4 the three bytes after it. While Read stays on, the outputs follow Address.",
+			"Fill in <b>Byte Array</b> with the Configuring tool. It holds up to 4096 bytes and cannot be wired.",
 		);
-		article.addBody("When Read is off, the outputs keep the last bytes read.");
+		article.addBody(
+			"When <b>Read</b> turns on, <b>Output 1</b> shows the byte at <b>Address</b>. <b>Output 2</b> to <b>Output 4</b> show the 3 bytes after it. While <b>Read</b> stays on, the outputs follow <b>Address</b>.",
+		);
+		article.addBody("When <b>Read</b> is off, the outputs keep the last bytes read.");
 	}
 	article.addPage("Addresses");
 	{
@@ -159,7 +161,8 @@ const romPage = BlockCreation.page((article) => {
 		article.addBody(
 			"Any address below 0 or above 4095 burns the block. Past the end of your data, the outputs read 0.",
 		);
-		article.addBody("Size shows how many bytes Byte Array holds.");
+		article.addBody("<b>Size</b> shows how many bytes <b>Byte Array</b> holds.");
+		article.addBody("ROM and ROM 16 share one limit: you can place 1 of either, not 1 of each.");
 	}
 });
 
@@ -181,12 +184,12 @@ const rom16Page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Four numbers at a time");
 		article.addBody(
-			"Fill in Word Array with the Configuring tool. It holds up to 2048 numbers from 0 to 65535 and cannot be wired.",
+			"Fill in <b>Word Array</b> with the Configuring tool. It holds up to 2048 numbers from 0 to 65535 and cannot be wired.",
 		);
 		article.addBody(
-			"When Read turns on, Output 1 shows the number at Address, and Outputs 2 to 4 the three after it. While Read stays on, the outputs follow Address.",
+			"When <b>Read</b> turns on, <b>Output 1</b> shows the number at <b>Address</b>. <b>Output 2</b> to <b>Output 4</b> show the 3 numbers after it. While <b>Read</b> stays on, the outputs follow <b>Address</b>.",
 		);
-		article.addBody("When Read is off, the outputs keep the last numbers read.");
+		article.addBody("When <b>Read</b> is off, the outputs keep the last numbers read.");
 	}
 	article.addPage("Addresses");
 	{
@@ -195,7 +198,8 @@ const rom16Page = BlockCreation.page((article) => {
 		article.addBody(
 			"Any address below 0 or above 2047 burns the block. Past the end of your data, the outputs read 0.",
 		);
-		article.addBody("Size shows how many numbers Word Array holds. ROM and ROM 16 share one limit per build.");
+		article.addBody("<b>Size</b> shows how many numbers <b>Word Array</b> holds.");
+		article.addBody("ROM and ROM 16 share one limit: you can place 1 of either, not 1 of each.");
 	}
 });
 

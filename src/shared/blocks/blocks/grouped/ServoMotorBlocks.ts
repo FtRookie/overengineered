@@ -418,7 +418,7 @@ const servoPage = BlockCreation.page((article) => {
 			`<b>Angular Speed</b> is how fast it turns there, in radians per second, up to ${servoDefinition.input.speed.types.number.clamp.max}.`,
 		);
 		article.addBody(
-			"<b>Max Torque</b> is the most torque it uses, and <b>Responsiveness</b> how sharply it reaches the angle. Scaling the servo up raises its torque.",
+			"<b>Max Torque</b> is the most torque it uses. <b>Responsiveness</b> is how sharply it reaches the angle. Scaling the servo up raises its torque.",
 		);
 		article.addBody("<b>Clutch release</b> stops the servo driving, so it swings freely.");
 		article.addBody("<b>Encoder</b> gives the servo's current angle in degrees.");

@@ -186,9 +186,9 @@ Logic.propel2c.invoked.Connect(({ block }) => {
 const page = BlockCreation.page((article) => {
 	article.addPage("Firing");
 	{
-		article.addHeader("Once per ride");
+		article.addHeader("One push each time in ride mode");
 		article.addBody(
-			"When <b>Propel</b> turns true, the top half of the charge comes loose and the charge gives a single push. It works once per ride.",
+			"When <b>Propel</b> turns true, the top half of the charge comes loose and the charge gives a single push. It works once each time you enter ride mode.",
 		);
 		article.addBody(
 			`<b>Force</b> sets how hard the push is, up to ${forceClamp.max}. Scaling the charge up multiplies it by how much its volume grew.`,

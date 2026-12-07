@@ -102,7 +102,7 @@ const page = BlockCreation.page((article) => {
 	article.addPage("When it updates");
 	article.addHeader("When mass is measured");
 	article.addBody(
-		"Mass is measured when ride mode starts, not every tick. It is measured again when a Disconnector or a Propellant Charge splits your machine, and when one of your motor, servo, hinge or turntable joints breaks.",
+		"Mass is measured when ride mode starts, not every tick. It is measured again when a Disconnector or a Propellant Charge splits your machine. It is also measured again when one of your motor, servo, hinge or turntable joints breaks.",
 	);
 });
 

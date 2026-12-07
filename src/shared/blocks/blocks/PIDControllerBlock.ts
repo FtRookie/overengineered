@@ -217,37 +217,46 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Target, current value and error");
 		article.addBody(
-			"Wire what you measure into <b>Current Value</b> and set where it should be in <b>Target value</b>. Target value minus Current Value is the error.",
+			"Wire what you measure into <b>Current Value</b> and set where it should be in <b>Target value</b>. <b>Target value</b> minus <b>Current Value</b> is the error.",
 		);
 		article.addBody(
-			"Each logic tick, <b>Output</b> is Proportional × error, plus the integral, minus Derivative × how fast Current Value is changing per second.",
+			"Each logic tick, <b>Output</b> is <b>Proportional</b> × error, plus the integral total, minus <b>Derivative</b> × how fast <b>Current Value</b> is changing per second.",
 		);
 		article.addBody(
-			"Any of these can be a vector. With a vector Target value, each axis gets its own controller, and a number gain applies to all three axes.",
+			"Any of these can be a vector. With a vector <b>Target value</b>, each axis gets its own controller, and a number gain applies to all 3 axes.",
 		);
 	}
 	article.addPage("The gains");
 	{
 		article.addHeader("What each gain does");
-		article.addBody("<b>Proportional</b> pushes harder the further Current Value is from the target.");
+		article.addBody("<b>Proportional</b> pushes harder the further <b>Current Value</b> is from the target.");
 		article.addBody(
-			"<b>Integral</b> adds up the error over time, so it removes a steady offset that Proportional alone leaves.",
+			"<b>Integral</b> adds up the error over time into the integral total. This removes a steady offset that <b>Proportional</b> alone leaves.",
 		);
 		article.addBody(
-			"<b>Derivative</b> works against fast movement of Current Value, which reduces overshoot. Changing the target does not make it jump.",
+			"<b>Derivative</b> works against fast movement of <b>Current Value</b>, which reduces overshoot. Changing the target does not make it jump.",
 		);
 	}
 	article.addPage("Integral borders");
 	{
 		article.addHeader("Limiting the integral");
 		article.addBody(
-			"The integral is held between <b>Min Integral border</b> and <b>Max Integral border</b>. With both at 0, which is the default, it has no limit. Keep Min at or below Max, or the block burns.",
+			"The integral total is held between <b>Min Integral border</b> and <b>Max Integral border</b>. With both at 0 (the default), it has no limit.",
 		);
+		article.addBody("Keep the Min border at or below the Max border, or the block burns.");
 		article.addBody("To turn the integral off, set <b>Integral</b> to 0.");
+		article.addBody("The <b>integral</b> output shows the integral total as it is now.");
+		article.addHeader("Integral Behaviour");
+		article.addBody("<b>Integral Behaviour</b> sets how the integral total is built. It is <b>New</b> by default.");
 		article.addBody(
-			"In <b>New</b> mode the borders limit how much the integral adds to Output, in Output's units. In <b>Legacy</b> mode they limit the summed error before it is multiplied by Integral, and Derivative reads the error, so a new target makes it jump.",
+			"In <b>New</b> mode, each logic tick adds <b>Integral</b> × error × the tick length in seconds to the total. The borders limit how much the total adds to <b>Output</b>, in Output's units.",
 		);
-		article.addBody("The <b>integral</b> output shows the integral as it is now.");
+		article.addBody(
+			"In <b>Legacy</b> mode, the total adds up the error alone and is multiplied by <b>Integral</b> afterwards. The borders limit the total before that multiplication.",
+		);
+		article.addBody(
+			"In <b>Legacy</b> mode, <b>Derivative</b> also reads how fast the error changes instead of <b>Current Value</b>. So a new target makes <b>Output</b> jump.",
+		);
 	}
 });
 

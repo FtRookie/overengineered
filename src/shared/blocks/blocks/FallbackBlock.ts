@@ -73,7 +73,7 @@ const page = BlockCreation.page((article) => {
 		article.addHeader("When Fallback value is used");
 		article.addBody("While Value has a value, Result gives it.");
 		article.addBody(
-			"When Value has no value (AVAILABLELATER or GARBAGE) or is NaN, Result gives Fallback value instead.",
+			"When Value has no value (AVAILABLELATER or GARBAGE) or is NaN (not a number), Result gives Fallback value instead.",
 		);
 		article.addBody("If Fallback value has no value either, Result uses the last Fallback value it had.");
 	}

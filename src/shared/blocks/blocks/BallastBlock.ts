@@ -84,7 +84,7 @@ const page = BlockCreation.page((article) => {
 			`<b>Density</b> is added on top of the density of the block's material, from ${densityClamp.min} to ${densityClamp.max}. A higher value makes the block heavier.`,
 		);
 		article.addBody(
-			"It can change in ride mode, so the machine can take on or drop weight. On a scaled block, the added density is multiplied by the scale of its volume.",
+			"It can change in ride mode, so the machine can take on or drop weight. On a scaled block, the added density is multiplied by how many times its volume grew. For example, scaling every side by 2 multiplies it by 8.",
 		);
 	}
 });

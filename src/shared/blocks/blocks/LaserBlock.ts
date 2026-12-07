@@ -560,28 +560,28 @@ const page = BlockCreation.page((article) => {
 		"The laser shoots straight out along the block's up axis, from its center. It ignores the laser block itself.",
 	);
 	article.addBody(
-		`Distance is how far the beam travelled to what it hit, in studs. It is -1 when the beam hits nothing within Max distance, which goes up to ${absoluteMaxDistance}.`,
+		`<b>Distance</b> is how far the beam traveled to what it hit, in studs. It is -1 when the beam hits nothing within <b>Max distance</b>, which goes up to ${absoluteMaxDistance}.`,
 	);
 	article.addBody(
-		"Target Color is the color of the part it hit, from 0 to 255 for red, green and blue. It is (0, 0, 0) when nothing is hit.",
+		"<b>Target Color</b> is the color of the part the beam hit, from 0 to 255 for red, green and blue. It is (0, 0, 0) when nothing is hit.",
 	);
 
 	article.addPage("Reflections");
 	article.addHeader("Bouncing off mirrors");
 	article.addBody(
-		"With Enable Reflections on, the beam bounces off Glass and mirror blocks on any build. Distance is then the whole path, every bounce added up, and Max distance limits the whole path.",
+		"With <b>Enable Reflections</b> on, the beam bounces off Glass and mirror blocks on any build. <b>Distance</b> is then the length of the whole path, with every bounce added up. <b>Max distance</b> limits the whole path.",
 	);
 	article.addBody(
-		`After a bounce, the beam can hit the laser block itself. If it bounces more than ${MAX_BEAM_COUNT} times, Distance is -1.`,
+		`After a bounce, the beam can hit the laser block itself. If it bounces more than ${MAX_BEAM_COUNT} times, <b>Distance</b> is -1.`,
 	);
 
 	article.addPage("Looks");
 	article.addHeader("Beam and dot");
 	article.addBody(
-		"The dot shows only while the beam hits something, and the beam only while it hits something or has bounced. Always visible shows them all the time, with the dot at the end of Max distance.",
+		"The dot shows only while the beam hits something. The beam shows only while it hits something or has bounced. With <b>Always visible</b> on, both show all the time, and the dot sits at the end of <b>Max distance</b>.",
 	);
 	article.addBody(
-		"Transparency applies to both the beam and the dot. Another player sees your laser only while Public lasers is on in your settings and in theirs.",
+		"<b>Transparency</b> applies to both the beam and the dot. Another player sees your laser only while Public lasers is on in your settings and in theirs.",
 	);
 });
 

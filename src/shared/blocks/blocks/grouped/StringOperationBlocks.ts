@@ -471,9 +471,11 @@ namespace StringCast {
 		article.addPage("Value to text");
 		{
 			article.addHeader("Any value as text");
-			article.addBody("<b>Result</b> is <b>Value</b> written out as text. True and false become true and false.");
 			article.addBody(
-				"Numbers are written with all their decimal places: 1 divided by 3 becomes 0.3333333333333333. Use Round first for a shorter number.",
+				"<b>Result</b> is <b>Value</b> written out as text. For example, the number 5 becomes the text 5, and the value true becomes the text true.",
+			);
+			article.addBody(
+				"Numbers are written with all their decimal places: 1 divided by 3 becomes 0.3333333333333333. Use the Round block first for a shorter number.",
 			);
 		}
 	});
@@ -597,8 +599,9 @@ namespace StringSplit {
 			);
 			article.addBody("For example, a,b,c split by a comma gives a at 0, b at 1 and c at 2.");
 			article.addBody(
-				"Two Split marks in a row leave an empty piece between them. An empty Split cuts after every character.",
+				"When Split appears twice with nothing between, the piece between them is empty text. For example, a,,b split by a comma gives a, empty text and b.",
 			);
+			article.addBody("An empty Split cuts after every character.");
 			article.addBody("An Index past the last piece, or an empty Text, gives empty text.");
 		}
 	});

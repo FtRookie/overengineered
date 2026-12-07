@@ -151,10 +151,10 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Values come out sorted");
 		article.addBody(
-			"When Enqueue turns on, Input is put in its sorted place. While Enqueue stays on, every change to Input adds it again.",
+			"When <b>Enqueue</b> turns on, <b>Input</b> is put in its sorted place. While <b>Enqueue</b> stays on, every change to <b>Input</b> adds it again.",
 		);
 		article.addBody(
-			"When Dequeue turns on, the first value in order is taken out and shown on Output. Turn Dequeue off and on again to take the next one.",
+			"When <b>Dequeue</b> turns on, the value at the front is taken out and shown on <b>Output</b>. With the default <b>Order</b>, that is the smallest value. Turn <b>Dequeue</b> off and on again to take the next one.",
 		);
 		article.addBody("Equal values come out in the order they went in.");
 	}
@@ -162,21 +162,22 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Ascending or Descending");
 		article.addBody(
-			"Ascending gives the smallest value first, Descending the largest. Order is set with the Configuring tool, not wired.",
+			"<b>Ascending</b> gives the smallest value first. <b>Descending</b> gives the largest value first. <b>Order</b> is set with the Configuring tool, not wired.",
 		);
-		article.addBody("Input takes numbers, bytes, text and vectors. Vectors are sorted by length.");
+		article.addBody("<b>Input</b> takes numbers, bytes, text and vectors. Vectors are sorted by length.");
 		article.addBody("Text is sorted by character code, so every uppercase letter comes before any lowercase one.");
 	}
 	article.addPage("Limits");
 	{
 		article.addHeader("Size, Clear and burning");
+		article.addBody("<b>Size</b> is the number of values held. The queue holds at most 255 values.");
 		article.addBody(
-			"Size is the number of values held. It holds at most 255; adding more burns the block, and so does dequeuing when it is empty.",
+			"Adding more than 255 values burns the block. Dequeuing when the queue is empty also burns it.",
 		);
 		article.addBody(
-			"When Clear turns on, everything is erased and Output loses its value (AVAILABLELATER). In one logic tick, Dequeue happens first, then Enqueue, then Clear.",
+			"When <b>Clear</b> turns on, everything is erased and <b>Output</b> has no value (AVAILABLELATER). In one logic tick, <b>Dequeue</b> happens first, then <b>Enqueue</b>, then <b>Clear</b>.",
 		);
-		article.addBody("Every ride starts with the queue empty.");
+		article.addBody("The queue is empty each time you enter ride mode.");
 	}
 });
 

@@ -112,27 +112,29 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("First in, first out");
 		article.addBody(
-			"When Enqueue turns on, Input is added to the back. While Enqueue stays on, every change to Input adds it again.",
+			"When <b>Enqueue</b> turns on, <b>Input</b> is added to the back. While <b>Enqueue</b> stays on, every change to <b>Input</b> adds it again.",
 		);
 		article.addBody(
-			"When Dequeue turns on, the oldest value is taken out and shown on Output. Turn Dequeue off and on again to take the next one.",
+			"When <b>Dequeue</b> turns on, the oldest value is taken out and shown on <b>Output</b>. Turn <b>Dequeue</b> off and on again to take the next one.",
 		);
-		article.addBody("Output keeps the last value taken out until the next Dequeue or Clear.");
+		article.addBody("<b>Output</b> keeps the last value taken out until the next <b>Dequeue</b> or <b>Clear</b>.");
 	}
 	article.addPage("Limits");
 	{
 		article.addHeader("Size, Clear and burning");
-		article.addBody("Size is the number of values held. It holds at most 255; adding more burns the block.");
-		article.addBody("Dequeuing when it is empty also burns the block.");
 		article.addBody(
-			"When Clear turns on, everything is erased and Output loses its value (AVAILABLELATER). In one logic tick, Dequeue happens first, then Enqueue, then Clear.",
+			"<b>Size</b> is the number of values held. The queue holds at most 255 values. Adding more burns the block.",
+		);
+		article.addBody("Dequeuing when the queue is empty also burns the block.");
+		article.addBody(
+			"When <b>Clear</b> turns on, everything is erased and <b>Output</b> has no value (AVAILABLELATER). In one logic tick, <b>Dequeue</b> happens first, then <b>Enqueue</b>, then <b>Clear</b>.",
 		);
 	}
-	article.addPage("Starting a ride");
+	article.addPage("Entering ride mode");
 	{
-		article.addHeader("Every ride starts empty");
-		article.addBody("Every ride starts with the queue empty and Output without a value.");
-		article.addBody("Input needs a wire or a configured value, or Enqueue adds nothing.");
+		article.addHeader("Starting empty");
+		article.addBody("Each time you enter ride mode, the queue is empty and <b>Output</b> has no value.");
+		article.addBody("<b>Input</b> needs a wire or a configured value, or <b>Enqueue</b> adds nothing.");
 	}
 });
 

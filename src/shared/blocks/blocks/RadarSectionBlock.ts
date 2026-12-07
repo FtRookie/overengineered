@@ -420,11 +420,11 @@ const radarOffsetPage = BlockCreation.page((article) => {
 	article.addPage("Offset");
 	article.addHeader("The closest object");
 	article.addBody(
-		"Offset is the position of the closest object in the area, measured from the radar. It uses world axes, or the radar's own axes with Object-Relative Output on, which is the default.",
+		"<b>Offset</b> is the position of the closest object in the area, measured from the radar. It uses the radar's own axes while <b>Object-Relative Output</b> is on, and world axes while it is off. It is on by default.",
 	);
-	article.addBody("Objects closer than Minimal Detection Distance, 5 studs by default, are skipped.");
+	article.addBody("Objects closer than <b>Minimal Detection Distance</b> (5 studs by default) are skipped.");
 	article.addBody(
-		"Offset is (0, 0, 0) when nothing is found. Hold Lost Target reports a lost object once more before that.",
+		"<b>Offset</b> is (0, 0, 0) when nothing is found. With <b>Hold Lost Target</b> on, the radar reports a lost object 1 more time first.",
 	);
 
 	article.addPage("Changing target");
@@ -432,17 +432,21 @@ const radarOffsetPage = BlockCreation.page((article) => {
 	article.addBody(
 		"While it has a target, the radar picks the closest object again when something enters the area, when the target leaves it, or every 5 seconds.",
 	);
-	article.addBody("An object already inside that moves closer does not take over before then.");
+	article.addBody(
+		"If an object already inside moves closer than the target, the radar does not switch to it until one of these happens.",
+	);
 });
 
 const radarSectionPage = BlockCreation.page((article) => {
 	article.addPage("Detection area");
 	article.addHeader("A box above the radar");
 	article.addBody(
-		`The radar watches a box that starts at the radar and reaches Max Distance studs straight up from it, as it is placed. Max Distance goes from 1 to ${maxRadarDistance}.`,
+		`The radar watches a box that starts at the radar and reaches <b>Max Distance</b> studs straight up from it, as it is placed. <b>Max Distance</b> goes from 1 to ${maxRadarDistance}.`,
 	);
-	article.addBody("Detection Area Size sets how wide the box is: about 4 studs at 1, up to about 220 studs at 5.");
-	article.addBody("Detection Area Visibility shows the box, to you only.");
+	article.addBody(
+		"<b>Detection Area Size</b> sets how wide the box is: about 4 studs at 1, up to about 220 studs at 5.",
+	);
+	article.addBody("<b>Detection Area Visibility</b> shows the box, to you only.");
 	radarOffsetPage.write(article);
 });
 
@@ -450,10 +454,10 @@ const radialRadarPage = BlockCreation.page((article) => {
 	article.addPage("Detection area");
 	article.addHeader("A sphere around the radar");
 	article.addBody(
-		`The radar watches a sphere centred on itself. Max Distance is the width of the sphere, so it reaches half that far in every direction. Max Distance goes from 1 to ${maxRadarDistance / 2}.`,
+		`The radar watches a sphere centered on itself. <b>Max Distance</b> is the width of the sphere, so it reaches half that far in every direction. <b>Max Distance</b> goes from 1 to ${maxRadarDistance / 2}.`,
 	);
-	article.addBody("Detection Area Size does nothing on this radar.");
-	article.addBody("Detection Area Visibility shows the sphere, to you only.");
+	article.addBody("<b>Detection Area Size</b> does nothing on this radar.");
+	article.addBody("<b>Detection Area Visibility</b> shows the sphere, to you only.");
 	radarOffsetPage.write(article);
 });
 

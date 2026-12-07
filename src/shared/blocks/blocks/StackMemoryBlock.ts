@@ -112,27 +112,29 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Last in, first out");
 		article.addBody(
-			"When Push turns on, Input is added to the top. While Push stays on, every change to Input adds it again.",
+			"When <b>Push</b> turns on, <b>Input</b> is added to the top. While <b>Push</b> stays on, every change to <b>Input</b> adds it again.",
 		);
 		article.addBody(
-			"When Pop turns on, the top value is taken off and shown on Output. Turn Pop off and on again to take the next one.",
+			"When <b>Pop</b> turns on, the top value is taken off and shown on <b>Output</b>. Turn <b>Pop</b> off and on again to take the next one.",
 		);
-		article.addBody("Output keeps the last popped value until the next Pop or Clear.");
+		article.addBody("<b>Output</b> keeps the last popped value until the next <b>Pop</b> or <b>Clear</b>.");
 	}
 	article.addPage("Limits");
 	{
 		article.addHeader("Size, Clear and burning");
-		article.addBody("Size is the number of values held. It holds at most 255; pushing more burns the block.");
-		article.addBody("Popping when it is empty also burns the block.");
 		article.addBody(
-			"When Clear turns on, everything is erased and Output loses its value (AVAILABLELATER). In one logic tick, Pop happens first, then Push, then Clear.",
+			"<b>Size</b> is the number of values held. The stack holds at most 255 values. Pushing more burns the block.",
+		);
+		article.addBody("Popping when the stack is empty also burns the block.");
+		article.addBody(
+			"When <b>Clear</b> turns on, everything is erased and <b>Output</b> has no value (AVAILABLELATER). In one logic tick, <b>Pop</b> happens first, then <b>Push</b>, then <b>Clear</b>.",
 		);
 	}
-	article.addPage("Starting a ride");
+	article.addPage("Entering ride mode");
 	{
-		article.addHeader("Every ride starts empty");
-		article.addBody("Every ride starts with the stack empty and Output without a value.");
-		article.addBody("Input needs a wire or a configured value, or Push adds nothing.");
+		article.addHeader("Starting empty");
+		article.addBody("Each time you enter ride mode, the stack is empty and <b>Output</b> has no value.");
+		article.addBody("<b>Input</b> needs a wire or a configured value, or <b>Push</b> adds nothing.");
 	}
 });
 

@@ -305,28 +305,31 @@ const page = BlockCreation.page((article) => {
 		`Place the block with its arrow pointing to the nose. In ride mode it steers the plane toward where your camera looks, aiming ${aimLift}° above the middle of your view.`,
 	);
 	article.addBody(
-		`To turn, it banks toward the direction you look, up to ${maxBank}°, then pulls the nose up through the bank. The Yaw keys add rudder on top of that.`,
+		`To turn, it banks toward the direction you look, up to ${maxBank}°, then pulls the nose up through the bank. The <b>Yaw</b> keys add rudder on top of that.`,
 	);
 	article.addBody(
-		"Pitch, Roll and Yaw are control surface angles in degrees, never past Max Deflection. They change smoothly. Throttle passes the Throttle input straight through.",
+		"<b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> output control surface angles in degrees, never past <b>Max Deflection</b>. They change smoothly. The <b>Throttle</b> output gives the <b>Throttle</b> input unchanged.",
 	);
 
 	article.addPage("Wiring servos");
 	article.addHeader("One output per surface");
 	article.addBody(
-		"Left Aileron and Right Aileron are both Roll, for a servo and its mirrored copy. Left Elevator is Pitch turned around and Right Elevator is Pitch, so a mirrored pair moves together. Rudder is Yaw turned around.",
+		"<b>Left Aileron</b> and <b>Right Aileron</b> both output <b>Roll</b>, for a servo and its mirrored copy. <b>Left Elevator</b> outputs <b>Pitch</b> times -1 and <b>Right Elevator</b> outputs <b>Pitch</b>, so a mirrored pair moves together. <b>Rudder</b> outputs <b>Yaw</b> times -1.",
 	);
 	article.addBody(
-		"These match servos placed as in the plane tutorial. If a surface moves the wrong way, wire Pitch, Roll or Yaw yourself and flip it.",
+		"These match servos placed as in the plane tutorial. If a surface moves the wrong way, wire <b>Pitch</b>, <b>Roll</b> or <b>Yaw</b> to it yourself and multiply the value by -1.",
 	);
 
 	article.addPage("Speed");
 	article.addHeader("Response");
 	article.addBody(
-		`At Response 100%, the surfaces steer at full strength up to ${fullSpeed} studs per second. Response scales that speed. Faster than it, steering gets gentler the faster you go.`,
+		`At <b>Response</b> 100%, the surfaces steer at full strength up to ${fullSpeed} studs per second. <b>Response</b> scales that speed, so at 200% it is ${fullSpeed * 2} studs per second. Above that speed, steering gets gentler as you go faster.`,
 	);
 	article.addBody(
-		`Above that speed it also slowly trims the elevator, up to half of Max Deflection, to hold the nose on the aim. Once the heading is within ${bankTrimWithin}° of the aim, it trims the bank too, up to ${maxBank / 2}°, to fly straight.`,
+		"Above that speed, the block also slowly adds an offset to the elevator angle to hold the nose on the aim. This offset is called trim. It is at most half of <b>Max Deflection</b>.",
+	);
+	article.addBody(
+		`When the heading is also within ${bankTrimWithin}° of the aim, the block adds trim to the bank too, up to ${maxBank / 2}°, so the plane flies straight.`,
 	);
 });
 

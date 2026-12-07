@@ -137,13 +137,13 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("What you can write");
 		article.addBody(
-			"Use + - * / for arithmetic, ^ for powers and % for the remainder. Brackets group parts of the formula.",
+			"Use + - * / for arithmetic, ^ for powers and % for the remainder. Parentheses group parts of the formula.",
 		);
 		article.addBody(
-			"Maths functions are called by name: sin, cos, tan, sqrt, abs, floor, ceil, min, max, clamp, log, exp and more, plus pi. Angles are in radians; deg and rad convert them.",
+			"Math functions are called by name: sin, cos, tan, sqrt, abs, floor, ceil, min, max, clamp, log, exp and more, plus pi. Angles are in radians. Use deg and rad to convert them.",
 		);
 		article.addBody(
-			"The expression must fit on one line. It is read once when the ride starts. One that cannot be read burns the block, and blocks wired to it get GARBAGE.",
+			"The expression must fit on 1 line. The block reads it once, when you enter ride mode. If the block cannot read it, the block burns and stops working. Blocks wired to it then get GARBAGE, which is an error value.",
 		);
 	}
 	article.addPage("Sums and integrals");

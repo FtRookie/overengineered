@@ -121,7 +121,7 @@ const page = BlockCreation.page((article) => {
 			"<b>Pressed</b> is true while you hold the chosen <b>Key</b>, and false when you let go. Only your own presses count.",
 		);
 		article.addBody(
-			"With switch mode on, each press turns Pressed on or off, and it stays that way until the next press. With reversed on, Pressed is true while the key is not held.",
+			"With <b>Switch</b> on, each press turns <b>Pressed</b> on or off, and it stays that way until the next press. With <b>Reversed</b> on, <b>Pressed</b> is true while the key is not held.",
 		);
 		article.addBody(
 			"On a touch device, a button named after the key appears on screen in ride mode. Blocks that use the same key share one button.",
@@ -131,10 +131,10 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Holding before it counts");
 		article.addBody(
-			"<b>Hold Threshold</b> is how many seconds the key has to be held before Pressed turns true. At 0, the default, it turns true straight away.",
+			"<b>Hold Threshold</b> is how many seconds the key has to be held before <b>Pressed</b> turns true. At 0, the default, it turns true straight away.",
 		);
 		article.addBody(
-			"Letting go before then starts the count again. In switch mode, the count starts when the key switches on.",
+			"Letting go before then starts the count again. With <b>Switch</b> on, the count starts when the key switches on.",
 		);
 	}
 	article.addPage("Seat and lamp");
@@ -144,7 +144,7 @@ const page = BlockCreation.page((article) => {
 			"If your build has a Driver seat, the key stops working once you leave the seat, and works again when you sit back in it.",
 		);
 		article.addBody(
-			"With the Logic Effects graphics setting on, the key on the block lights up while Pressed is true.",
+			"With the Logic Effects graphics setting on, the key on the block lights up while <b>Pressed</b> is true.",
 		);
 	}
 });

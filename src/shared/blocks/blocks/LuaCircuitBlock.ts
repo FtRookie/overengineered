@@ -445,7 +445,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Inputs, outputs and onTick");
 		article.addBody(
-			"Your code runs once when the ride starts. A function passed to <b>onTick(function(deltaTime, tick) ... end)</b> then runs every logic tick. deltaTime is the seconds since the previous tick, and tick is the tick number.",
+			"Your code runs once when you enter ride mode. A function passed to <b>onTick(function(deltaTime, tick) ... end)</b> then runs every logic tick. deltaTime is the seconds since the previous tick, and tick is the tick number.",
 		);
 		article.addBody(
 			"<b>getInput(n)</b> reads Input n, from 1 to 8, and returns nil while it has no value. Inputs can only be wired, not configured.",
@@ -457,6 +457,7 @@ const page = BlockCreation.page((article) => {
 	article.addPage("What the code can use");
 	{
 		article.addHeader("The sandbox");
+		article.addBody("Besides the functions on these pages, your code can use these names:");
 		article.addBody(
 			"math, string, table, bit32, buffer, utf8, coroutine, os, Vector2, Vector3, CFrame, Color3, BrickColor, Enum, Random, Ray, vector, DateTime, JSON.encode, JSON.decode, print, warn, error, assert, pcall, xpcall, type, typeof, tostring, tonumber, pairs, ipairs, next, select, time, rawget, rawset, rawequal, rawlen, setmetatable and getmetatable.",
 		);

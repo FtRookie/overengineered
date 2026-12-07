@@ -193,11 +193,11 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Strength");
 		article.addBody(
-			"<b>Strength</b> of both magnets adds up. The force is strongest up close and weakens with distance. Scaling a magnet up multiplies its Strength by its volume.",
+			"The <b>Strength</b> of both magnets is added together. The force is strongest up close and weakens with distance. Scaling a magnet up multiplies its <b>Strength</b> by its volume.",
 		);
 		article.addHeader("Range");
 		article.addBody(
-			"Two magnets reach each other within 10 studs times both their <b>Distance multipliers</b> multiplied together.",
+			"Two magnets act on each other only within a set range. The range is 10 studs, multiplied by the <b>Distance multiplier</b> of each magnet. For example, with multipliers of 2 and 3, the range is 60 studs.",
 		);
 	}
 });

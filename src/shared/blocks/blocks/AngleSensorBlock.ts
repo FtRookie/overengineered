@@ -67,7 +67,7 @@ const page = BlockCreation.page((article) => {
 		"Angle is how far the block has turned since ride mode started. It begins at (0, 0, 0), no matter how the block was placed.",
 	);
 	article.addBody(
-		"X, Y and Z are turns around the block's own X, Y and Z axes as they were at the start. They are worked out in Y, X, Z order, so X stays between -90° and 90° while Y and Z go from -180° to 180°.",
+		"X, Y and Z are turns around the block's own X, Y and Z axes as they were at the start. They are worked out in Y, X, Z order. Because of this, X stays between -90° and 90°, while Y and Z go from -180° to 180°.",
 	);
 	article.addBody("Unit switches Angle between radians and degrees.");
 

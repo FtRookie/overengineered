@@ -112,7 +112,7 @@ const page = BlockCreation.page((article) => {
 		"Locked Targets Amount is how many detection areas touch it. Target 1 Offset to Target 4 Offset give the positions of up to four of those radars, in no particular order. Unused ones are (0, 0, 0).",
 	);
 	article.addBody(
-		"Offsets are measured from this block. They use world axes, or this block's own axes with Object-Relative Output on, which is the default.",
+		"Offsets are measured from this block. With <b>Object-Relative Output</b> on, they use this block's own axes. With it off, they use world axes. It is on by default.",
 	);
 });
 

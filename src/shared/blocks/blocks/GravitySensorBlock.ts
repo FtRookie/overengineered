@@ -40,7 +40,7 @@ const page = BlockCreation.page((article) => {
 	article.addPage("Gravity");
 	article.addHeader("Weaker with height");
 	article.addBody(
-		"The value starts from the Gravity in your physics settings, which is the gravity at Altitude 0. It updates every frame.",
+		"<b>Acceleration (stud/s²)</b> is the gravity at the block's height. It updates every frame. At Altitude 0, it equals the Gravity in your physics settings.",
 	);
 	article.addBody(
 		`It drops by ${GameEnvironment.EarthGravity / GameEnvironment.ZeroGravityHeight} stud/s² for every stud of Altitude, and never goes below 0. At the default ${GameEnvironment.EarthGravity} stud/s², it reaches 0 at Altitude ${GameEnvironment.ZeroGravityHeight}.`,

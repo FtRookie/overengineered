@@ -347,9 +347,11 @@ const sqrtPage = BlockCreation.page((article) => {
 	article.addPage("Square root");
 	{
 		article.addHeader("Negative numbers");
-		article.addBody("A negative <b>Value</b> has no square root. <b>Result</b> then gives AVAILABLELATER.");
 		article.addBody(
-			"A vector is worked out on each axis. If any axis is below 0, all of Result is AVAILABLELATER.",
+			"A negative <b>Value</b> has no square root. Then <b>Result</b> has no value (AVAILABLELATER).",
+		);
+		article.addBody(
+			"A vector is worked out on each axis. If any axis is below 0, the whole Result has no value (AVAILABLELATER).",
 		);
 	}
 });
@@ -362,8 +364,9 @@ const lerpPage = BlockCreation.page((article) => {
 			"<b>Alpha</b> 0 gives <b>Value 1</b>, Alpha 1 gives <b>Value 2</b>, and 0.5 gives the point halfway between them.",
 		);
 		article.addBody(
-			"Numbers and vectors keep going past the ends: Alpha 2 is as far past Value 2 as Value 2 is from Value 1. For colours, keep Alpha from 0 to 1.",
+			"For numbers and vectors, Alpha can also be above 1 or below 0. For example, with Value 1 at 0 and Value 2 at 10, Alpha 2 gives 20 and Alpha -1 gives -10.",
 		);
+		article.addBody("For colors, keep Alpha from 0 to 1.");
 		article.addBody("Vectors are blended on each axis.");
 	}
 });
@@ -394,11 +397,10 @@ const modPage = BlockCreation.page((article) => {
 	{
 		article.addHeader("The remainder");
 		article.addBody(
-			"<b>Result</b> is what is left after taking as many whole <b>Modulo</b> as fit out of <b>Value</b>. 7 mod 3 gives 1, and 5.5 mod 2 gives 1.5.",
+			"<b>Result</b> is what is left over when you divide <b>Value</b> by <b>Modulo</b>. 7 mod 3 gives 1, and 5.5 mod 2 gives 1.5.",
 		);
-		article.addBody(
-			"The result always has the same sign as Modulo. -7 mod 3 gives 2, and 7 mod -3 gives -2. So it can wrap a value around: -1 mod 360 gives 359.",
-		);
+		article.addBody("Result always has the same sign as Modulo. -7 mod 3 gives 2, and 7 mod -3 gives -2.");
+		article.addBody("This keeps a value in a range. For example, -1 mod 360 gives 359.");
 		article.addBody("A Modulo of 0 burns the block.");
 		article.addBody("Two vectors work on each axis. If any axis of Modulo is 0, the block burns.");
 	}
@@ -410,7 +412,7 @@ const nsqrtPage = BlockCreation.page((article) => {
 		article.addHeader("Degree");
 		article.addBody("<b>Degree</b> 2 is a square root and 3 is a cube root.");
 		article.addBody(
-			"When there is no real answer, <b>Result</b> gives AVAILABLELATER. This includes any negative <b>Value</b> with a Degree like 2 or 3.",
+			"When there is no real answer, <b>Result</b> has no value (AVAILABLELATER). This includes any negative <b>Value</b> with a Degree like 2 or 3.",
 		);
 	}
 });
@@ -418,11 +420,16 @@ const nsqrtPage = BlockCreation.page((article) => {
 const powPage = BlockCreation.page((article) => {
 	article.addPage("Powers");
 	{
-		article.addHeader("When there is no answer");
+		article.addHeader("Value raised to Power");
 		article.addBody("<b>Result</b> is <b>Value</b> raised to <b>Power</b>.");
 		article.addBody(
-			"When the answer is not a normal number, Result gives AVAILABLELATER. That happens with 0 to a negative Power, a negative Value to a fractional Power, or an answer too large to store.",
+			"For a whole Power, this is Value multiplied by itself: Value 2 with Power 3 gives 2 × 2 × 2 = 8.",
 		);
+		article.addHeader("When there is no answer");
+		article.addBody(
+			"If the answer is not a real number, or is too large to store, Result has no value (AVAILABLELATER).",
+		);
+		article.addBody("This happens with 0 to a negative Power, or a negative Value to a fractional Power.");
 	}
 });
 
@@ -445,9 +452,9 @@ const equalityPage = BlockCreation.page((article) => {
 		article.addBody(
 			"<b>Equals</b> gives true when <b>Value 1</b> and <b>Value 2</b> are exactly the same. <b>Not Equals</b> gives the opposite.",
 		);
-		article.addBody("Vectors and colours are equal only when every part matches.");
+		article.addBody("Vectors and colors are equal only when every part matches.");
 		article.addBody(
-			"Numbers that come out of maths can differ by a tiny fraction: 0.1 + 0.2 is not exactly 0.3. Round them first, or compare with Less Than and Greater Than.",
+			"Numbers that come out of math can differ by a tiny fraction: 0.1 + 0.2 is not exactly 0.3. Round them first, or compare with Less Than and Greater Than.",
 		);
 	}
 }, "Equals and Not Equals");
@@ -455,19 +462,28 @@ const equalityPage = BlockCreation.page((article) => {
 const logPage = BlockCreation.page((article) => {
 	article.addPage("Logarithm");
 	{
+		article.addHeader("What a logarithm is");
+		article.addBody(
+			"<b>Result</b> is the power you raise <b>Base</b> to in order to get <b>Value</b>. For example, Value 8 with Base 2 gives 3, because 2 × 2 × 2 = 8.",
+		);
 		article.addHeader("Which numbers work");
-		article.addBody("<b>Value</b> must be above 0. Otherwise <b>Result</b> gives AVAILABLELATER.");
-		article.addBody("A <b>Base</b> of 1, or a Base below 0, also gives AVAILABLELATER.");
+		article.addBody("Value must be above 0. Otherwise Result has no value (AVAILABLELATER).");
+		article.addBody("A Base of 1, or a Base below 0, also gives Result no value.");
 	}
 });
 
 const logFixedBasePage = BlockCreation.page((article) => {
 	article.addPage("Logarithm");
 	{
-		article.addHeader("Which numbers work");
-		article.addBody("<b>Value</b> must be above 0. Otherwise <b>Result</b> gives AVAILABLELATER.");
+		article.addHeader("What a logarithm is");
+		article.addBody("<b>Result</b> is the power you raise the base to in order to get <b>Value</b>.");
 		article.addBody(
-			"A vector is worked out on each axis. If any axis is 0 or below, the whole Result is AVAILABLELATER.",
+			"Logarithm (10 base) uses 10 as the base, so Value 1000 gives 3. Logarithm (Natural) uses the number e, about 2.718, as the base.",
+		);
+		article.addHeader("Which numbers work");
+		article.addBody("Value must be above 0. Otherwise Result has no value (AVAILABLELATER).");
+		article.addBody(
+			"A vector is worked out on each axis. If any axis is 0 or below, the whole Result has no value (AVAILABLELATER).",
 		);
 	}
 }, "Logarithm (10 base and Natural)");
@@ -1311,10 +1327,12 @@ const inverseSinCosPage = BlockCreation.page((article) => {
 	article.addPage("Inverse sine and cosine");
 	{
 		article.addHeader("Value from -1 to 1");
-		article.addBody("<b>Value</b> must be from -1 to 1. Outside that, <b>Result</b> gives AVAILABLELATER.");
-		article.addBody("Result is an angle in radians. Use To degrees to turn it into degrees.");
 		article.addBody(
-			"A vector is worked out on each axis. If any axis is outside -1 to 1, the whole Result is AVAILABLELATER.",
+			"<b>Value</b> must be from -1 to 1. Outside that, <b>Result</b> has no value (AVAILABLELATER).",
+		);
+		article.addBody("Result is an angle in radians. Use the To degrees block to turn it into degrees.");
+		article.addBody(
+			"A vector is worked out on each axis. If any axis is outside -1 to 1, the whole Result has no value (AVAILABLELATER).",
 		);
 	}
 }, "Arcsine and Arccosine");
@@ -1327,8 +1345,9 @@ const atan2Page = BlockCreation.page((article) => {
 			"<b>Result</b> is the angle of the point (<b>X</b>, <b>Y</b>), measured from the positive X direction, in radians.",
 		);
 		article.addBody(
-			"Unlike Arctangent, it tells all four directions apart. The result is from -π to π: (1, 0) gives 0, (0, 1) gives π/2, and (-1, 0) gives π.",
+			"Unlike Arctangent, it uses the signs of X and Y, so (1, 1) and (-1, -1) give different angles.",
 		);
+		article.addBody("Result is from -π to π: (1, 0) gives 0, (0, 1) gives π/2, and (-1, 0) gives π.");
 		article.addBody("Note the input order: Y is the first input and X the second.");
 	}
 });
@@ -1590,8 +1609,9 @@ const orientationToDirectionPage = BlockCreation.page((article) => {
 		article.addHeader("Which way it faces");
 		article.addBody("<b>Orientation</b> is a rotation in radians around X, Y and Z.");
 		article.addBody(
-			"<b>Direction</b> is the way something turned by that rotation faces, one unit long. An orientation of (0, 0, 0) faces (0, 0, -1).",
+			"<b>Direction</b> is the way the front of an object faces after that rotation. It is always 1 long.",
 		);
+		article.addBody("An Orientation of (0, 0, 0) gives a Direction of (0, 0, -1).");
 		article.addBody("Direction To Orientation does the reverse.");
 	}
 });
@@ -1602,8 +1622,9 @@ const directionToOrientationPage = BlockCreation.page((article) => {
 		article.addHeader("A rotation that faces a direction");
 		article.addBody("<b>Direction</b> can be any length; only the way it points matters.");
 		article.addBody(
-			"<b>Orientation</b> is the rotation in radians around X, Y and Z that faces that way, with world up kept as up.",
+			"<b>Orientation</b> is the rotation in radians around X, Y and Z that turns the front of an object toward Direction.",
 		);
+		article.addBody("The object is not tilted to the side: its top stays as close to world up as it can.");
 		article.addBody("Orientation To Direction does the reverse.");
 	}
 });
@@ -1968,7 +1989,7 @@ const vec3 = {
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
 
 const colorCombinerPage = BlockCreation.page((article) => {
-	article.addPage("Mixing a colour");
+	article.addPage("Mixing a color");
 	{
 		article.addHeader("Red, green and blue");
 		article.addBody("<b>R</b>, <b>G</b> and <b>B</b> are the red, green and blue amounts, each from 0 to 255.");
@@ -1978,7 +1999,7 @@ const colorCombinerPage = BlockCreation.page((article) => {
 });
 
 const colorFromVectorPage = BlockCreation.page((article) => {
-	article.addPage("Vector to colour");
+	article.addPage("Vector to color");
 	{
 		article.addHeader("X, Y and Z are red, green and blue");
 		article.addBody("X is red, Y is green and Z is blue, each from 0 to 255.");
@@ -1988,22 +2009,22 @@ const colorFromVectorPage = BlockCreation.page((article) => {
 });
 
 const colorFromHexPage = BlockCreation.page((article) => {
-	article.addPage("Colour from text");
+	article.addPage("Color from text");
 	{
 		article.addHeader("Writing a HEX code");
 		article.addBody(
-			"<b>HEX</b> is a web colour code: six characters like FFAA00, or the three-character short form FA0, which means the same.",
+			"<b>HEX</b> is a web color code: six characters like FFAA00, or the three-character short form FA0, which means the same.",
 		);
 		article.addBody("A # in front is allowed, and upper or lower case both work.");
 	}
 });
 
 const colorToHexPage = BlockCreation.page((article) => {
-	article.addPage("Colour to text");
+	article.addPage("Color to text");
 	{
 		article.addHeader("The HEX code");
-		article.addBody("<b>Result</b> is the colour as six characters, like FFAA00, with no # in front.");
-		article.addBody("Color From HEX String turns it back into the same colour.");
+		article.addBody("<b>Result</b> is the color as six characters, like FFAA00, with no # in front.");
+		article.addBody("Color From HEX String turns it back into the same color.");
 	}
 });
 

@@ -123,7 +123,9 @@ const page = BlockCreation.page((article) => {
 	article.addPage("Square wave");
 	{
 		article.addHeader("A repeating pulse");
-		article.addBody("Output is true for High Level Length, then false for Low Level Length, and repeats.");
+		article.addBody(
+			"<b>Output</b> is true for <b>High Level Length</b>, then false for <b>Low Level Length</b>, and repeats.",
+		);
 		article.addBody(
 			"Lengths are in logic ticks, and a logic tick happens once every frame. The first logic tick starts with the true part.",
 		);
@@ -131,21 +133,23 @@ const page = BlockCreation.page((article) => {
 	article.addPage("Options");
 	{
 		article.addHeader("Invert and Single Pulse");
-		article.addBody("Invert swaps true and false on Output.");
+		article.addBody("<b>Invert</b> swaps true and false on <b>Output</b>.");
 		article.addBody(
-			"Single Pulse makes Output true for only one logic tick per cycle. The cycle still lasts both lengths together.",
+			"<b>Single Pulse</b> makes <b>Output</b> true for only 1 logic tick per cycle. The cycle still lasts both lengths together.",
 		);
 		article.addHeader("Lengths");
 		article.addBody(
-			"A negative length stops the block for the rest of the ride. If both lengths are 0, Output stops changing.",
+			"A negative length stops the block until you leave ride mode. If both lengths are 0, <b>Output</b> stops changing.",
 		);
 	}
 	article.addPage("In Seconds");
 	{
 		article.addHeader("Timing in seconds");
-		article.addBody("Turn on In Seconds to use seconds for both lengths. Single Pulse does nothing then.");
 		article.addBody(
-			"In seconds, Output has no value (AVAILABLELATER) for the first Low Level Length, then starts with the true part.",
+			"Turn on <b>In Seconds</b> to use seconds for both lengths. <b>Single Pulse</b> does nothing then.",
+		);
+		article.addBody(
+			"In seconds, <b>Output</b> has no value (AVAILABLELATER) for the first <b>Low Level Length</b>, then starts with the true part.",
 		);
 	}
 });

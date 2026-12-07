@@ -183,14 +183,14 @@ const page = BlockCreation.page((article) => {
 			`<b>Brightness</b> sets how bright the light is. <b>Range</b> sets how far it reaches: 100 lights up to 60 studs away.`,
 		);
 	}
-	article.addPage("Colour");
+	article.addPage("Color");
 	{
 		article.addHeader("Color Priority");
 		article.addBody(
-			"<b>Color Priority</b> picks the lamp's colour when it is on. Config uses <b>Color</b>. Paint uses the colour the lamp is painted. Mixed blends the two evenly. Multiplication multiplies them channel by channel, so white keeps the other colour.",
+			"<b>Color Priority</b> picks the lamp's color when it is on. <b>Config</b> uses <b>Color</b>. <b>Paint</b> uses the color the lamp is painted. <b>Mixed</b> blends the two evenly. <b>Multiplication</b> multiplies them channel by channel, so white keeps the other color.",
 		);
 		article.addBody(
-			"With <b>Brightness affects color</b> on, a lower Brightness also makes the colour darker. It goes from full colour at 80 down to a fifth of it at 0.",
+			"With <b>Brightness affects color</b> on, a lower <b>Brightness</b> also makes the color darker. It goes from full color at 80 down to a fifth of it at 0.",
 		);
 	}
 }, "Lamps");

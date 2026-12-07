@@ -72,11 +72,13 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("One tick of true");
 		article.addBody(
-			"Wire a true/false signal into Impulse. When it changes the way Type picks, Output is true for one logic tick, then false again.",
+			"Wire a true/false signal into <b>Impulse</b>. <b>Type</b> picks which change to react to. When that change happens, <b>Output</b> is true for 1 logic tick, then false again.",
 		);
-		article.addBody("Rise reacts to false turning true, Fall to true turning false, and Both to either.");
 		article.addBody(
-			"Output starts as false. The value Impulse has on the first logic tick does not count as a change.",
+			"<b>Rise</b> reacts to false turning true, <b>Fall</b> to true turning false, and <b>Both</b> to either.",
+		);
+		article.addBody(
+			"<b>Output</b> starts as false. The first value <b>Impulse</b> gets does not count as a change.",
 		);
 	}
 	article.addPage("Using it");

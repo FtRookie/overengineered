@@ -311,13 +311,13 @@ const proximityScannerPage = BlockCreation.page((article) => {
 	article.addPage("Proximity Scanner");
 	article.addHeader("Finding receivers");
 	article.addBody(
-		"The scanner connects to every Proximity Receiver on the same Frequency whose sphere, or the receiver itself, overlaps the scanner's sphere. It checks each logic tick.",
+		"The scanner connects to every Proximity Receiver on the same <b>Frequency</b> that overlaps the scanner's sphere. A receiver overlaps when its sphere does, or when the receiver block itself does. The scanner checks this each logic tick.",
 	);
 	article.addBody(
-		"Diameter sets the width of the sphere in studs, up to 2048. Frequency goes from 434 to 1500 and has to match exactly. Only receivers on your own build count.",
+		"<b>Diameter</b> sets the width of the sphere in studs, up to 2048. <b>Frequency</b> goes from 434 to 1500 and has to match exactly. Only receivers on your own build count.",
 	);
 	article.addBody(
-		"Connected is true while at least one receiver is connected, and false otherwise. Turning Enabled off drops every connection. Detection Area Visibility shows the sphere, to you only.",
+		"<b>Connected</b> is true while at least 1 receiver is connected, and false otherwise. Turning <b>Enabled</b> off drops every connection. <b>Detection Area Visibility</b> shows the sphere, to you only.",
 	);
 });
 
@@ -325,13 +325,13 @@ const proximityReceiverPage = BlockCreation.page((article) => {
 	article.addPage("Proximity Receiver");
 	article.addHeader("Found by scanners");
 	article.addBody(
-		"A Proximity Scanner on the same Frequency connects when its sphere overlaps this receiver's sphere or the receiver itself. Only scanners on your own build count.",
+		"A Proximity Scanner on the same <b>Frequency</b> connects when its sphere overlaps this receiver. It overlaps when it touches this receiver's sphere or the receiver block itself. Only scanners on your own build count.",
 	);
 	article.addBody(
-		"Diameter sets the width of the sphere in studs, up to 2048. Frequency goes from 434 to 1500 and has to match exactly.",
+		"<b>Diameter</b> sets the width of the sphere in studs, up to 2048. <b>Frequency</b> goes from 434 to 1500 and has to match exactly.",
 	);
 	article.addBody(
-		"Connected is true while at least one scanner is connected. Scanners is how many are connected. They start at false and 0.",
+		"<b>Connected</b> is true while at least 1 scanner is connected. <b>Scanners</b> is how many are connected. They start at false and 0.",
 	);
 });
 

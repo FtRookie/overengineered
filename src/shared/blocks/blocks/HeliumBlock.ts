@@ -89,7 +89,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Density");
 		article.addBody(
-			"The block lifts upwards. A lower <b>Density</b> lifts more. At ground level with the default gravity, a block at scale 1 lifts its own weight times 1.2 ÷ Density, so it rises below 1.2 and sinks above it.",
+			"The block pushes itself upward. A lower <b>Density</b> lifts more. At ground level with the default gravity, a block at scale 1 lifts its own weight times 1.2 ÷ <b>Density</b>. On its own, the block rises when <b>Density</b> is below 1.2 and sinks when it is above 1.2.",
 		);
 		article.addHeader("Height");
 		article.addBody(

@@ -101,21 +101,21 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("One interval");
 		article.addBody(
-			"Each Interval, in seconds, Output gives High Level for the first part and Low Level for the rest.",
+			"Each <b>Interval</b>, in seconds, <b>Output</b> gives <b>High Level</b> for the first part and <b>Low Level</b> for the rest.",
 		);
-		article.addBody("Duty Cycle sets how much of the Interval is high, from 0 to 100 percent.");
-		article.addBody("Pulse is true during the high part and false during the low part.");
+		article.addBody("<b>Duty Cycle</b> sets how much of the <b>Interval</b> is high, from 0 to 100 percent.");
+		article.addBody("<b>Pulse</b> is true during the high part and false during the low part.");
 	}
 	article.addPage("Timing");
 	{
-		article.addHeader("Counted from the start of the ride");
+		article.addHeader("Counted from the start of ride mode");
 		article.addBody(
-			"The Interval is counted in seconds from when you enter ride mode, so Logic overclock does not change it.",
+			"The <b>Interval</b> is counted in seconds from when you enter ride mode, so Logic overclock does not change it.",
 		);
 		article.addBody(
-			"While Enabled is false, Output gives Low Level and Pulse is false. Turning it back on does not restart the Interval.",
+			"While <b>Enabled</b> is false, <b>Output</b> gives <b>Low Level</b> and <b>Pulse</b> is false. Turning it back on does not restart the <b>Interval</b>.",
 		);
-		article.addBody("An Interval of 0 or less keeps Output at Low Level.");
+		article.addBody("An <b>Interval</b> of 0 or less keeps <b>Output</b> at <b>Low Level</b>.");
 	}
 });
 

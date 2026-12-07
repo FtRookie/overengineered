@@ -269,18 +269,18 @@ class Logic extends InstanceBlockLogic<typeof definition, RCSEngineModel> {
 }
 
 const page = BlockCreation.page((article) => {
-	article.addPage("Five nozzles");
+	article.addPage("5 nozzles");
 	{
 		article.addHeader("Direction");
 		article.addBody(
-			"The engine has five nozzles. <b>Direction</b> is a vector, and each axis drives its own nozzles, from -100 to 100 percent.",
+			"The engine has 5 nozzles. <b>Direction</b> is a vector, and each axis drives its own nozzles, from -100 to 100 percent.",
 		);
 		article.addBody(
 			"Positive X fires one nozzle and negative X another, and the same goes for Z. Y only fires one nozzle, for positive values; negative Y does nothing.",
 		);
 		article.addHeader("Force");
 		article.addBody(
-			"<b>Max Power</b> gives the force of one nozzle at 100. Scaling the engine up raises it, and so does a material with a density of 3 or more.",
+			"<b>Max Power</b> gives the force of one nozzle at 100 percent. Scaling the engine up raises it, and so does a material with a density of 3 or more.",
 		);
 	}
 	article.addPage("Trail");

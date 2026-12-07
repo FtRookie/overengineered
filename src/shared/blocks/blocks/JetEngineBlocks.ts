@@ -497,29 +497,29 @@ const jetPage = (peak: string, gone: string) =>
 		{
 			article.addHeader("Thrust and Strength");
 			article.addBody(
-				"The engine pushes with its full force times <b>Thrust</b> times <b>Strength</b>, both in percent.",
+				"The engine's push is its full force multiplied by <b>Thrust</b> and by <b>Strength</b>. Both are percentages.",
 			);
 			article.addBody(
-				"<b>Force</b> gives the full force at ground level while standing still. It does not change with Thrust. A heavier material raises it, and so does scaling the engine wider or taller, but not longer.",
+				"<b>Force</b> outputs the full force at ground level while standing still. It does not change with <b>Thrust</b>. A heavier material raises it. Scaling the engine wider or taller also raises it, but scaling it longer does not.",
 			);
 		}
 		article.addPage("Speed and height");
 		{
 			article.addHeader("Airspeed");
 			article.addBody(
-				`Thrust changes with how fast the engine moves forward. It rises to its most at about ${peak}, then falls to nothing at ${gone}. Scaling the engine longer raises both speeds.`,
+				`The engine's push changes with how fast the engine moves forward. The push is strongest at about ${peak}, then falls to 0 at ${gone}. Scaling the engine longer raises both speeds.`,
 			);
 			article.addBody("Moving sideways or backwards takes in less air, so the engine pushes less.");
 			article.addHeader("Height");
 			article.addBody(
-				`Thrust follows the air density, which thins out evenly to nothing at an altitude of ${GameEnvironment.ZeroAirHeight} studs. The air density setting changes it too.`,
+				`The push also follows the air density. Air density falls evenly to 0 at an altitude of ${GameEnvironment.ZeroAirHeight} studs. The air density setting changes it too.`,
 			);
 		}
 		article.addPage("Deflecting");
 		{
 			article.addHeader("Wings in the exhaust");
 			article.addBody(
-				"With <b>Deflectable</b> on, wing blocks of the same machine within one engine length behind the nozzle take thrust away from the engine.",
+				"With <b>Deflectable</b> on, wing blocks of the same machine within one engine length behind the nozzle reduce the engine's push.",
 			);
 			article.addBody(
 				`About ${WASH_TURN * 100}% of the force is redirected, so angled wings steer the push. Wings that block the exhaust completely stop it.`,

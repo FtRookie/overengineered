@@ -87,7 +87,7 @@ const page = BlockCreation.page((article) => {
 			`<b>Length</b> is how long the rope is, in studs, up to ${definition.input.length.types.number.clamp.max}. Its two ends can come closer together, but never further apart than that. It can be wired and changed in ride mode.`,
 		);
 		article.addBody(
-			"<b>Thickness</b> and <b>Color</b> only change how the rope looks. Color is rounded to the nearest BrickColor.",
+			"<b>Thickness</b> and <b>Color</b> only change how the rope looks. A rope can only use the colors in Roblox's fixed BrickColor list, so <b>Color</b> changes to the closest color in that list.",
 		);
 	}
 }, "Ropes");

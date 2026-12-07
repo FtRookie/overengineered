@@ -217,12 +217,26 @@ class Logic extends InstanceBlockLogic<typeof definition, WingBlock> {
 }
 
 const logic: BlockLogicInfo = { definition, ctor: Logic };
+
+const page = BlockCreation.page((article) => {
+	article.addPage("Stall angle");
+	{
+		article.addHeader("Angle of attack");
+		article.addBody(
+			"A wing's angle of attack is the angle between its flat face and the direction it moves through the air. Lift grows with it up to the stall angle. Past the stall angle, lift gets smaller.",
+		);
+		article.addBody("The stall angle depends on <b>Aerodynamics</b> in Settings, Physics:");
+		article.addBody("<b>Realistic</b>: 20°.");
+		article.addBody("<b>Simplified</b>: 45°. Past it, lift fades gradually instead of dropping suddenly.");
+	}
+});
 const list: BlockBuildersWithoutIdAndDefaults = {
 	wing1x1: {
 		displayName: "Wing Panel",
 		description: "A part with advanced aerodynamic properties",
 		limitFamily: "wing",
 		logic,
+		page,
 		mirror: { behaviour: "wedgeWing" },
 	},
 	wing1x2: {
@@ -231,6 +245,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		hidden: true,
 		limitFamily: "wing",
 		logic,
+		page,
 		mirror: { behaviour: "wedgeWing" },
 	},
 	wing1x3: {
@@ -239,6 +254,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		hidden: true,
 		limitFamily: "wing",
 		logic,
+		page,
 		mirror: { behaviour: "wedgeWing" },
 	},
 	wing1x4: {
@@ -247,6 +263,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		hidden: true,
 		limitFamily: "wing",
 		logic,
+		page,
 		mirror: { behaviour: "wedgeWing" },
 	},
 	wedgewing1x1: {
@@ -254,6 +271,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "A wedge shaped wing",
 		limitFamily: "wing",
 		logic,
+		page,
 		mirror: { behaviour: "wedgeWing" },
 	},
 	wedgewing1x2: {
@@ -262,6 +280,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		hidden: true,
 		limitFamily: "wing",
 		logic,
+		page,
 		mirror: { behaviour: "wedgeWing" },
 	},
 	wedgewing1x3: {
@@ -270,6 +289,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		hidden: true,
 		limitFamily: "wing",
 		logic,
+		page,
 		mirror: { behaviour: "wedgeWing" },
 	},
 	wedgewing1x4: {
@@ -278,6 +298,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		hidden: true,
 		limitFamily: "wing",
 		logic,
+		page,
 		mirror: { behaviour: "wedgeWing" },
 	},
 	wingrounding: {

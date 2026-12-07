@@ -307,10 +307,10 @@ const ledDisplayPage = (size: number) =>
 		article.addPage("Drawing pixels");
 		article.addHeader("One pixel at a time");
 		article.addBody(
-			`The display has ${size} by ${size} pixels. Position X and Position Y pick one, from 0 to ${size - 1}. X 0 is the left column and Y 0 is the top row of the picture.`,
+			`The display has ${size} by ${size} pixels. <b>Position X</b> and <b>Position Y</b> pick one, from 0 to ${size - 1}. X 0 is the left column and Y 0 is the top row of the picture.`,
 		);
 		article.addBody(
-			"While Update is true, the pixel at X and Y takes Color whenever X, Y, Color or Update changes. Color can be a color, or a vector with red, green and blue from 0 to 255.",
+			"While <b>Update</b> is true, the pixel at X and Y takes <b>Color</b> whenever X, Y, <b>Color</b> or <b>Update</b> changes. <b>Color</b> can be a color, or a vector with red, green and blue from 0 to 255.",
 		);
 		article.addBody(
 			`A position outside 0 to ${size - 1} is moved to the nearest edge. Every input is set through a wire.`,
@@ -319,10 +319,10 @@ const ledDisplayPage = (size: number) =>
 		article.addPage("Drawing it all at once");
 		article.addHeader("Hex String, Suspend drawing and Reset");
 		article.addBody(
-			`While Update is true, a wired Hex String sets every pixel at once. It needs exactly ${size * size * 6} characters: six hex digits, RRGGBB, per pixel, row by row from the top left.`,
+			`While <b>Update</b> is true, a wired <b>Hex String</b> sets every pixel at once. It needs exactly ${size * size * 6} characters: 6 hex digits (RRGGBB) per pixel, row by row from the top left.`,
 		);
 		article.addBody(
-			"While Suspend drawing is true, changes are held back and shown all at once when it turns false. When Reset turns true, every pixel turns black.",
+			"While <b>Suspend drawing</b> is true, changes are held back. They are shown all at once when it turns false. When <b>Reset</b> turns true, every pixel turns black.",
 		);
 		article.addBody("Every player sees the display. Colors are shown slightly less precisely than you set them.");
 	});

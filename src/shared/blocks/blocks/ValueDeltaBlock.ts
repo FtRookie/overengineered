@@ -123,7 +123,7 @@ const page = BlockCreation.page((article) => {
 			"Until a full Window has passed, Result compares with the value from the first logic tick, so it starts at 0.",
 		);
 		article.addBody(
-			"If Value or Window can never get a value (GARBAGE), the block stops for the rest of the ride.",
+			"If Value or Window can never get a value (GARBAGE), the block stops until you leave ride mode.",
 		);
 	}
 });

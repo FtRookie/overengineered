@@ -78,7 +78,7 @@ const page = BlockCreation.page((article) => {
 		);
 		article.addBody("In instant mode the number jumps to the key's value as soon as you press it.");
 		article.addBody(
-			"The mode also decides what happens when you let go of the key or press it again: the number stops where it is, goes back to the start value, or does nothing. A double press means pressing the same key a second time, at any later moment. It does not have to be quick.",
+			"The mode also decides what happens when you let go of the key or press it again. The number can stop where it is, go back to the start value, or do nothing. A double press means pressing the same key a second time, at any later moment. It does not have to be quick.",
 		);
 	}
 	article.addPage("Seat and touch");

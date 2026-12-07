@@ -337,13 +337,13 @@ class TurnTableMotorLogic extends TurnTableLogic_Base<typeof motorDefinition> {
 }
 
 const turnTableCommonPage = BlockCreation.page((article) => {
-	article.addPage("Encoder and breaking");
+	article.addPage("Encoder and breaking apart");
 	{
 		article.addHeader("Encoder");
 		article.addBody(
 			"<b>Encoder</b> gives how far the table has turned since ride mode started, in degrees, from -180 to 180.",
 		);
-		article.addHeader("Breaking");
+		article.addHeader("Breaking apart");
 		article.addBody(
 			"The table breaks if its two halves are forced more than 3 studs apart. Scaling its height scales that distance.",
 		);
@@ -373,7 +373,7 @@ const turnTableServoPage = BlockCreation.page((article) => {
 			`<b>Angular Speed</b> is how fast it turns there, in radians per second, up to ${servoDefinition.input.speed.types.number.clamp.max}.`,
 		);
 		article.addBody(
-			"<b>Max Torque</b> is the most torque it uses, and <b>Responsiveness</b> how sharply it reaches the angle. Scaling the table up raises its torque.",
+			"<b>Max Torque</b> is the most torque it uses. <b>Responsiveness</b> is how sharply it reaches the angle. Scaling the table up raises its torque.",
 		);
 	}
 	turnTableCommonPage.write(article);

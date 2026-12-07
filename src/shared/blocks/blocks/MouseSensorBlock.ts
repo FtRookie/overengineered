@@ -155,8 +155,12 @@ const page = BlockCreation.page((article) => {
 			"Position Z is the scroll wheel. It is 0 except on the frame the wheel turns, and its sign shows which way it turned.",
 		);
 		article.addBody(
-			"<b>Angle around the center</b> is the angle from the middle of the screen to the cursor. It is 0 straight to the right and grows going up, from -180 to 180 degrees (-π to π radians). It is measured in the 0 to 1 screen space, so the top right corner is always at 45 degrees, whatever the screen's shape. <b>Unit</b> picks degrees or radians for this output only.",
+			"<b>Angle around the center</b> is the angle from the middle of the screen to the cursor. It is 0 straight to the right and increases counterclockwise. It goes from -180 to 180 degrees (-π to π radians).",
 		);
+		article.addBody(
+			"The angle is measured in the 0 to 1 screen space. So the top right corner is always at 45 degrees, whatever the screen's shape.",
+		);
+		article.addBody("<b>Unit</b> picks degrees or radians for this output only.");
 	}
 	article.addPage("In the world");
 	{

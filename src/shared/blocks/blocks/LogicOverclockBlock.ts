@@ -61,20 +61,20 @@ const page = BlockCreation.page((article) => {
 			"A logic tick normally happens once every frame. This block changes that for your whole build.",
 		);
 		article.addBody(
-			"Speedup runs Multiplier logic ticks every frame. Slowdown runs one logic tick every Multiplier frames.",
+			"<b>Speedup</b> runs <b>Multiplier</b> logic ticks every frame. <b>Slowdown</b> runs 1 logic tick every <b>Multiplier</b> frames.",
 		);
-		article.addBody("Multiplier is a whole number from 1 to 1000000, and 1 is normal speed.");
+		article.addBody("<b>Multiplier</b> is a whole number from 1 to 1,000,000. At 1, logic runs at normal speed.");
 	}
 	article.addPage("What it changes");
 	{
 		article.addHeader("Ticks and seconds");
 		article.addBody(
-			"Anything counted in logic ticks runs faster with Speedup and slower with Slowdown, such as a Delay Block or Impulse Generator set to ticks.",
+			"Anything counted in logic ticks runs faster with <b>Speedup</b> and slower with <b>Slowdown</b>. For example, a Delay Block or Impulse Generator set to ticks.",
 		);
 		article.addBody("When those blocks are set to seconds, their timing keeps its real length.");
-		article.addHeader("Settings");
+		article.addHeader("Setting it up");
 		article.addBody(
-			"Type is set with the Configuring tool. Multiplier can be wired to change the speed in ride mode. Only one can be placed.",
+			"<b>Type</b> is set with the Configuring tool. <b>Multiplier</b> can be wired to change the speed in ride mode. You can place only 1 Logic overclock in a build.",
 		);
 	}
 });

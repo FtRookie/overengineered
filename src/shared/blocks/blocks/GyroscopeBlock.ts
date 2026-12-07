@@ -324,27 +324,27 @@ const page = BlockCreation.page((article) => {
 	article.addPage("Modes");
 	article.addHeader("What it turns toward");
 	article.addBody(
-		"Follow Angle turns the gyroscope to Target Angle, in degrees, in world axes. Follow Camera turns it to match your camera. Follow Cursor turns it to face where your cursor points.",
+		"<b>Follow Angle</b> turns the gyroscope to <b>Target Angle</b>, in degrees, in world axes. <b>Follow Camera</b> turns it to match your camera. <b>Follow Cursor</b> turns it to face where your cursor points.",
 	);
 	article.addBody(
-		"Velocity Angle does not hold an angle. Every frame it pushes the gyroscope to spin around its own right, up and front directions, as hard as the X, Y and Z of Target Angle say. Torque caps how hard the push is.",
+		"<b>Velocity Angle</b> does not hold an angle. Every frame, it pushes the gyroscope to spin around its own right, up and front directions. The X, Y and Z of <b>Target Angle</b> set how hard each push is. <b>Torque</b> sets the most the push can be.",
 	);
-	article.addBody("Target Angle is only used by Follow Angle and Velocity Angle.");
+	article.addBody("Only <b>Follow Angle</b> and <b>Velocity Angle</b> use <b>Target Angle</b>.");
 
 	article.addPage("Strength");
 	article.addHeader("Torque and Responsiveness");
 	article.addBody(
-		`In the follow modes, Torque, up to ${definition.input.torque.types.number.clamp.max}, is the most turning force the gyroscope can use. Responsiveness, from 0 to ${definition.input.responsiveness.types.number.clamp.max}, is how quickly it turns toward the target.`,
+		`In the follow modes, <b>Torque</b> is the most turning force the gyroscope can use. It goes up to ${definition.input.torque.types.number.clamp.max}. <b>Responsiveness</b> is how quickly the gyroscope turns toward the target. It goes from 0 to ${definition.input.responsiveness.types.number.clamp.max}.`,
 	);
-	article.addBody("Enable off stops the gyroscope completely.");
+	article.addBody("When <b>Enable</b> is false, the gyroscope stops working completely.");
 
 	article.addPage("Update Angle");
 	article.addHeader("Leaving axes free");
 	article.addBody(
-		"In the follow modes, an axis with its Update Angle switch off is left free to turn. With all three off, the gyroscope does nothing. In Velocity Angle, an axis switched off gets no push.",
+		"In the follow modes, an axis with its <b>Update Angle</b> switch off is free to turn. With all 3 off, the gyroscope does nothing. In <b>Velocity Angle</b>, an axis that is switched off gets no push.",
 	);
 	article.addBody(
-		"The Legacy modes keep how gyroscopes used to work. Follow Angle (Legacy) holds all three axes whatever the switches say. Follow Camera (Legacy) and Follow Cursor (Legacy) hold a switched off axis at 0 instead of leaving it free.",
+		"The Legacy modes keep how gyroscopes used to work. <b>Follow Angle (Legacy)</b> holds all 3 axes, whatever the switches say. <b>Follow Camera (Legacy)</b> and <b>Follow Cursor (Legacy)</b> hold a switched-off axis at 0 instead of leaving it free.",
 	);
 });
 

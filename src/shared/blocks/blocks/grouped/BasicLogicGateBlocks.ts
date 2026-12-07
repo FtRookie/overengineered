@@ -572,15 +572,15 @@ namespace Mux {
 		article.addPage("Choosing an input");
 		{
 			article.addHeader("State/Index picks the input");
-			article.addBody("When State/Index is false or 0, Output gives False Input.");
-			article.addBody("When State/Index is true or 1, Output gives True Input.");
+			article.addBody("When <b>State/Index</b> is false or 0, <b>Output</b> gives <b>False Input</b>.");
+			article.addBody("When State/Index is true or 1, Output gives <b>True Input</b>.");
 			article.addBody("Numbers below 0 count as 0, numbers above 1 count as 1, and fractions are rounded down.");
 		}
 		article.addPage("Missing values");
 		{
 			article.addHeader("When something has no value");
-			article.addBody("If the chosen input has no value, Output has none either (AVAILABLELATER).");
-			article.addBody("If State/Index has no value, Output keeps the last value it gave.");
+			article.addBody("If the chosen input has no value, <b>Output</b> has no value either (AVAILABLELATER).");
+			article.addBody("If <b>State/Index</b> has no value, Output keeps the last value it gave.");
 		}
 	});
 
@@ -588,15 +588,17 @@ namespace Mux {
 		article.addPage("Choosing an input");
 		{
 			article.addHeader("State/Index counts from 0");
-			article.addBody("0 gives Input 1, 1 gives Input 2, and so on up to 7, which gives Input 8.");
+			article.addBody(
+				"<b>State/Index</b> picks which input <b>Output</b> gives. 0 picks <b>Input 1</b>, 1 picks <b>Input 2</b>, and so on up to 7, which picks <b>Input 8</b>.",
+			);
 			article.addBody("False counts as 0 and true as 1. Fractions are rounded down.");
 			article.addBody("Numbers below 0 pick Input 1, and numbers above 7 pick Input 8.");
 		}
 		article.addPage("Missing values");
 		{
 			article.addHeader("When something has no value");
-			article.addBody("If the chosen input has no value, Output has none either (AVAILABLELATER).");
-			article.addBody("If State/Index has no value, Output keeps the last value it gave.");
+			article.addBody("If the chosen input has no value, <b>Output</b> has no value either (AVAILABLELATER).");
+			article.addBody("If <b>State/Index</b> has no value, Output keeps the last value it gave.");
 		}
 	});
 
@@ -848,18 +850,21 @@ namespace Demux {
 		article.addPage("Choosing an output");
 		{
 			article.addHeader("State/Index picks where Input goes");
-			article.addBody("When State/Index is false or 0, False Output gives the value of Input.");
-			article.addBody("When State/Index is true or 1, True Output gives it.");
+			article.addBody(
+				"When <b>State/Index</b> is false or 0, <b>False Output</b> gives the value of <b>Input</b>.",
+			);
+			article.addBody("When State/Index is true or 1, <b>True Output</b> gives the value of Input.");
 			article.addBody("Numbers below 0 count as 0, numbers above 1 count as 1, and fractions are rounded down.");
 		}
 		article.addPage("The other output");
 		{
-			article.addHeader("Default");
+			article.addHeader("The output that is not picked gives Default");
+			article.addBody("The output that is not picked gives the value of <b>Default</b>.");
 			article.addBody(
-				"The output that is not picked gives Default. If Default has no value, it gives none either (AVAILABLELATER).",
+				"If Default has no value, the output that is not picked has no value either (AVAILABLELATER).",
 			);
-			article.addBody("If Input has no value, both outputs give Default.");
-			article.addBody("If State/Index has no value, both outputs keep their last values.");
+			article.addBody("If <b>Input</b> has no value, both outputs give Default.");
+			article.addBody("If <b>State/Index</b> has no value, both outputs keep their last values.");
 		}
 	});
 
@@ -868,19 +873,20 @@ namespace Demux {
 		{
 			article.addHeader("State/Index counts from 0");
 			article.addBody(
-				"State/Index picks which output gives the value of Input. 0 picks Output 1, 1 picks Output 2, and so on up to 7, which picks Output 8.",
+				"<b>State/Index</b> picks which output gives the value of <b>Input</b>. 0 picks <b>Output 1</b>, 1 picks <b>Output 2</b>, and so on up to 7, which picks <b>Output 8</b>.",
 			);
 			article.addBody("False counts as 0 and true as 1. Fractions are rounded down.");
 			article.addBody("Numbers below 0 pick Output 1, and numbers above 7 pick Output 8.");
 		}
 		article.addPage("The other outputs");
 		{
-			article.addHeader("Default");
+			article.addHeader("The outputs that are not picked give Default");
+			article.addBody("Every output that is not picked gives the value of <b>Default</b>.");
 			article.addBody(
-				"Every output that is not picked gives Default. If Default has no value, they give none either (AVAILABLELATER).",
+				"If Default has no value, the outputs that are not picked have no value either (AVAILABLELATER).",
 			);
-			article.addBody("If Input has no value, all outputs give Default.");
-			article.addBody("If State/Index has no value, all outputs keep their last values.");
+			article.addBody("If <b>Input</b> has no value, all outputs give Default.");
+			article.addBody("If <b>State/Index</b> has no value, all outputs keep their last values.");
 		}
 	});
 
@@ -1004,28 +1010,36 @@ namespace ShiftRegisterOutput {
 		article.addPage("Shifting");
 		{
 			article.addHeader("One step every logic tick");
-			article.addBody("While Shift is true, the register takes the value of Input once every logic tick.");
 			article.addBody(
-				"The new value appears on Output 0. Every stored value moves to the next output, toward Output 7.",
+				"While <b>Shift</b> is true, the register takes the value of <b>Input</b> once every logic tick.",
+			);
+			article.addBody(
+				"The new value appears on <b>Output 0</b>. Every stored value moves to the next output, toward <b>Output 7</b>.",
 			);
 			article.addBody("Until a value reaches an output, that output has no value (AVAILABLELATER).");
 		}
 		article.addPage("Locking and chaining");
 		{
 			article.addHeader("Lock Outputs");
+			article.addBody("While <b>Lock Outputs</b> is true, <b>Output 0</b> to <b>Output 7</b> keep their values.");
 			article.addBody(
-				"While Lock Outputs is true, Output 0 to Output 7 keep their values, but shifting goes on inside. When it turns false, they show the stored values.",
+				"The register still takes a value from <b>Input</b> on every shift, and <b>Extender Output</b> still changes.",
+			);
+			article.addBody(
+				"When Lock Outputs turns false, Output 0 to Output 7 show the values stored at that moment.",
 			);
 			article.addHeader("More than 8 outputs");
 			article.addBody("The value pushed out past Output 7 goes to Extender Output.");
 			article.addBody(
-				"Wire Extender Output into the Input of another Shift Register (Output), and give both the same Shift signal.",
+				"Wire Extender Output into the Input of another Shift Register (Output), and give both the same <b>Shift</b> signal.",
 			);
 		}
 		article.addPage("One step per press");
 		{
 			article.addHeader("Holding Shift keeps shifting");
-			article.addBody("To shift once per button press, put a Signal Edge Detector between the button and Shift.");
+			article.addBody(
+				"To shift once per button press, put a Signal Edge Detector between the button and <b>Shift</b>.",
+			);
 		}
 	});
 
@@ -1139,24 +1153,31 @@ namespace ShiftRegisterInput {
 		article.addPage("Sending values out");
 		{
 			article.addHeader("Storing and sending values");
-			article.addBody("Set input 0 to input 7, then turn Lock Inputs on to store their values.");
 			article.addBody(
-				"While Shift is true, every logic tick sends the next stored value to Extender Output: input 0 first, then input 1, up to input 7.",
+				"Give <b>input 0</b> to <b>input 7</b> their values, then turn <b>Lock Inputs</b> on to store them.",
 			);
 			article.addBody(
-				"Each shift also stores Extender Input at the back, so 8 shifts later it comes out too. Wire another Shift Register (Input)'s Extender Output into Extender Input, give both the same Shift and Lock Inputs, and its values follow this one's.",
+				"While <b>Shift</b> is true, every logic tick sends the next stored value to <b>Extender Output</b>: input 0 first, then <b>input 1</b>, up to input 7.",
 			);
+			article.addHeader("More than 8 inputs");
+			article.addBody(
+				"Each shift also stores the value of <b>Extender Input</b> at the back, so it comes out 8 shifts later.",
+			);
+			article.addBody(
+				"Wire the Extender Output of another Shift Register (Input) into Extender Input. Give both blocks the same Shift and Lock Inputs.",
+			);
+			article.addBody("After this block sends its 8 values, it sends the 8 values of the other block.");
 		}
-		article.addPage("Details");
+		article.addPage("Without the lock and missing values");
 		{
 			article.addHeader("Without the lock");
 			article.addBody(
-				"While Lock Inputs is false, the stored values are taken again every logic tick, so each shift sends input 0.",
+				"While <b>Lock Inputs</b> is false, the block reads <b>input 0</b> to <b>input 7</b> again every logic tick, so each shift sends input 0.",
 			);
 			article.addHeader("Missing values");
-			article.addBody("Before the first shift, Extender Output has no value (AVAILABLELATER).");
+			article.addBody("Before the first shift, <b>Extender Output</b> has no value (AVAILABLELATER).");
 			article.addBody(
-				"An input with no value still takes its step, and Extender Output keeps its previous value for that tick.",
+				"If the next stored value is from an input with no value, the shift still happens, but Extender Output keeps its previous value for that tick.",
 			);
 		}
 	});
@@ -1244,9 +1265,11 @@ namespace Latches {
 		article.addPage("Toggling");
 		{
 			article.addHeader("Flips when Value turns true");
-			article.addBody("Result starts as false. Each time Value changes from false to true, Result flips.");
 			article.addBody(
-				"Holding Value true does nothing more. Turn it false and then true again to flip it again.",
+				"<b>Result</b> starts as false. Each time <b>Value</b> changes from false to true, Result flips.",
+			);
+			article.addBody(
+				"Holding Value true does nothing more. Turn Value false and then true again to flip Result again.",
 			);
 			article.addBody("If Value is already true on the first logic tick, Result flips to true right away.");
 		}
@@ -1256,19 +1279,24 @@ namespace Latches {
 		article.addPage("Set and reset");
 		{
 			article.addHeader("Set and Reset");
-			article.addBody("Turning Set true makes Set (Q) true and Unset (Q') false.");
-			article.addBody("Turning Reset true makes Set (Q) false and Unset (Q') true.");
+			article.addBody("Turning <b>Set</b> true makes <b>Set (Q)</b> true and <b>Unset (Q')</b> false.");
+			article.addBody("Turning <b>Reset</b> true makes Set (Q) false and Unset (Q') true.");
 			article.addBody("The latch keeps its state after both go back to false.");
 			article.addHeader("Both at once");
-			article.addBody("While Set and Reset are both true, both outputs have no value (AVAILABLELATER).");
+			article.addBody("When Set and Reset are both true, both outputs have no value (AVAILABLELATER).");
+			article.addBody(
+				"The outputs get a value again only when one of Set or Reset is true and the other is false. Turning both false does not give them a value.",
+			);
 		}
 		article.addPage("Start state");
 		{
 			article.addHeader("The state at the start");
 			article.addBody(
-				"Start state is the value Set (Q) has when you enter ride mode. It is set with the Configuring tool and cannot be wired.",
+				"<b>Start state</b> is the value <b>Set (Q)</b> has when you enter ride mode. You set it with the Configuring tool. It cannot be wired.",
 			);
-			article.addBody("If Set or Reset is true on the first logic tick, that wins over Start state.");
+			article.addBody(
+				"If <b>Set</b> or <b>Reset</b> is true on the first logic tick, it decides the outputs instead of Start state.",
+			);
 		}
 	});
 
