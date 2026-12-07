@@ -155,6 +155,15 @@ namespace Controllers {
 	export class Edit extends Component {
 		private submitted = false;
 		private readonly editor: BlockEditor;
+		private readonly mirrorMode: MirrorMode;
+		/** Found before anything moves: the preview moves them, so they are no longer where a reflection lands */
+		private readonly twins: readonly {
+			readonly block: BlockModel;
+			readonly source: BlockModel;
+			readonly combination: number;
+			readonly origPosition: CFrame;
+			readonly origScale: Vector3;
+		}[];
 
 		constructor(
 			private readonly tool: EditTool,
@@ -166,6 +175,18 @@ namespace Controllers {
 			@inject di: DIContainer,
 		) {
 			super();
+			this.mirrorMode = tool.mirrorMode.get();
+			const sources = selected.map((b) => ({
+				instance: b,
+				pivot: b.GetPivot(),
+				scale: BlockManager.manager.scale.get(b),
+			}));
+			this.twins = BuildingManager.getMirrorTwins(plot, sources, this.mirrorMode, blockList).map((twin) => ({
+				...twin,
+				origPosition: twin.block.GetPivot(),
+				origScale: BlockManager.manager.scale.get(twin.block) ?? Vector3.one,
+			}));
+
 			this.editor = this.parent(
 				di.resolveForeignClass(BlockEditor, [
 					[...selected],
@@ -182,6 +203,32 @@ namespace Controllers {
 
 			this.event.subscribe(this.editor.completed, () => this.destroy());
 			this.onDestroy(() => this.submit(true));
+
+			if (this.twins.isEmpty()) return;
+
+			// the twins follow the edit as it happens, as the edited blocks do; only a frame where a source moved or
+			// resized repositions them
+			const lastPivots = selected.map((b) => b.GetPivot());
+			const lastSizes = selected.map((b) => b.PrimaryPart!.Size);
+			this.event.subscribe(RunService.PreRender, () => {
+				let changed = false;
+				for (let i = 0; i < selected.size(); i++) {
+					const pivot = selected[i].GetPivot();
+					const size = selected[i].PrimaryPart!.Size;
+					if (pivot === lastPivots[i] && size === lastSizes[i]) continue;
+
+					lastPivots[i] = pivot;
+					lastSizes[i] = size;
+					changed = true;
+				}
+				if (!changed) return;
+
+				for (const twin of this.twinUpdates(this.editor.getUpdate())) {
+					twin.instance.PivotTo(twin.newPosition ?? twin.origPosition);
+					const template = this.blockList.blocks[BlockManager.manager.id.get(twin.instance)]!.model;
+					SharedBuilding.scale(twin.instance, template, twin.newScale ?? twin.origScale);
+				}
+			});
 		}
 
 		private submit(skipIfSame = true) {
@@ -224,17 +271,12 @@ namespace Controllers {
 
 		/** Moves each block's mirror twins to the same reflections of where the block went */
 		private twinUpdates(update: readonly ClientBuildingTypes.EditBlockInfo[]): ClientBuildingTypes.EditBlockInfo[] {
-			const mode = this.tool.mirrorMode.get();
+			const mode = this.mirrorMode;
 			const center = this.plot.instance.BuildingArea.GetPivot();
 			const bySource = new Map(update.map((u) => [u.instance, u] as const));
 
 			const result: ClientBuildingTypes.EditBlockInfo[] = [];
-			const sources = update.map((u) => ({
-				instance: u.instance,
-				pivot: u.origPosition,
-				scale: u.origScale ?? BlockManager.manager.scale.get(u.instance),
-			}));
-			for (const twin of BuildingManager.getMirrorTwins(this.plot, sources, mode, this.blockList)) {
+			for (const twin of this.twins) {
 				const source = bySource.get(twin.source)!;
 				const reflection = BuildingManager.getMirroredBlockCombinations(
 					center,
@@ -253,9 +295,9 @@ namespace Controllers {
 
 				result.push({
 					instance: twin.block,
-					origPosition: twin.block.GetPivot(),
+					origPosition: twin.origPosition,
 					newPosition: reflection.pos,
-					origScale: source.newScale && BlockManager.manager.scale.get(twin.block),
+					origScale: source.newScale && twin.origScale,
 					newScale: source.newScale && reflection.scale,
 				});
 			}
@@ -269,6 +311,11 @@ namespace Controllers {
 		cancel() {
 			this.submitted = true;
 			this.editor.cancel();
+			for (const twin of this.twins) {
+				twin.block.PivotTo(twin.origPosition);
+				const template = this.blockList.blocks[BlockManager.manager.id.get(twin.block)]!.model;
+				SharedBuilding.scale(twin.block, template, twin.origScale);
+			}
 		}
 	}
 
