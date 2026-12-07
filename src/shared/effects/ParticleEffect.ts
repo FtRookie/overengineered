@@ -37,6 +37,7 @@ export class ParticleEffect extends EffectBase<Args> {
 			);
 		}
 
+		if (lifetime) particle.Lifetime = lifetime;
 		if (isEnabled !== undefined) particle.Enabled = isEnabled;
 		if (acceleration !== undefined) particle.Acceleration = acceleration;
 		if (color) particle.Color = new ColorSequence(color);
