@@ -825,6 +825,7 @@ Per-axis `apply`, `with` and smallest/largest-axis methods on `Vector3`, and `ap
 - `Strings.sanitizeRichText(s: string): string`
 - `Strings.prettySecondsAgo(seconds: number): string`
 - `Strings.prettyTime(seconds: number): string`
+- `Strings.clockTime(seconds: number): string`
 - `Strings.parseDuration(input: string): number | undefined`
 - `Strings.prettyKMT(num: number): string`
 - `Strings.prettyKMB(num: number): string`

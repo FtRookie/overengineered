@@ -148,6 +148,13 @@ export namespace Strings {
 		return "0 sec";
 	}
 
+	/** `m:ss`, whole seconds rounded down, as a media player shows a track's position */
+	export function clockTime(seconds: number): string {
+		const min = math.floor(seconds / 60);
+		const sec = math.floor(seconds % 60);
+		return string.format("%d:%02d", min, sec);
+	}
+
 	const durationUnits: { readonly [k in string]: number } = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
 
 	/** Seconds in a duration like `30s`, `1m`, `30d`, `1w2d` or `1d 12h`; a bare number is seconds. Undefined if malformed. */

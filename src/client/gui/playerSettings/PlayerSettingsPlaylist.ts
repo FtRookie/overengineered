@@ -4,6 +4,7 @@ import { SliderControl } from "client/gui/controls/SliderControl";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { PartialControl } from "engine/client/gui/PartialControl";
+import { Strings } from "engine/shared/fixes/String.propmacro";
 import type { MusicController, MusicEntry } from "client/controller/sound/MusicController";
 import type {
 	ConfigControlListDefinition,
@@ -58,11 +59,6 @@ export type PlaylistGuiParts = {
 	};
 };
 
-const getFormattedTime = (seconds: number) => {
-	const min = math.floor(seconds / 60);
-	const sec = math.floor(seconds % 60);
-	return string.format("%d:%02d", min, sec);
-};
 @injectable
 export class PlaylistGui extends PartialControl<PlaylistGuiParts> {
 	constructor(gui: GuiObject, @inject musicController: MusicController, @inject playerData: PlayerDataStorage) {
@@ -154,7 +150,7 @@ export class PlaylistGui extends PartialControl<PlaylistGuiParts> {
 			}
 
 			const pos = playingSlider.value.get() * currentMusic.TimeLength;
-			this.parts.ProgressBars.PlayingBar.VolumeLabel.Text = `${getFormattedTime(pos)}/${getFormattedTime(currentMusic.TimeLength)} (${getFormattedTime(math.floor(currentMusic.TimeLength - pos))} left)`;
+			this.parts.ProgressBars.PlayingBar.VolumeLabel.Text = `${Strings.clockTime(pos)}/${Strings.clockTime(currentMusic.TimeLength)} (${Strings.clockTime(math.floor(currentMusic.TimeLength - pos))} left)`;
 		});
 
 		const playinLikeRn = musicController.trackChanged.get().nowPlaying?.track;

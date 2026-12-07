@@ -48,6 +48,7 @@ import { Colors } from "shared/Colors";
 import type { ColorChooserDefinition } from "client/gui/ColorChooser";
 import type { ConfigControlMultiDefinition } from "client/gui/configControls/ConfigControlMulti";
 import type { ConfigControlTemplateList } from "client/gui/configControls/ConfigControlsList";
+import type { ConfigControlSoundExtras } from "client/gui/configControls/ConfigControlSound";
 import type { ByteEditorDefinitionParts } from "client/gui/controls/ByteEditorControl";
 import type { CheckBoxControlDefinition } from "client/gui/controls/CheckBoxControl";
 import type { DropdownListDefinition } from "client/gui/controls/DropdownList";
@@ -913,6 +914,13 @@ namespace Controls {
 	>;
 	export type Args = {
 		travelTo(uuid: BlockUuid): void;
+		/** Another input of the same blocks, for a control whose editor also sets that input */
+		sibling(
+			key: string,
+		): { readonly definition: VisualBlockConfigDefinition; readonly configs: BlocksConfigPart } | undefined;
+		submitSibling(key: string, configs: BlocksConfigPart): void;
+		/** Rebuilds the rows, so they show what a control wrote to another input */
+		refresh(): void;
 	};
 
 	export const controls = {
@@ -1505,8 +1513,49 @@ class ConfigAutoValueWrapper extends Control<ConfigValueWrapperDefinition> {
 						const def = definition.types[stype];
 						if (!def) return;
 
-						return new ConfigControlSound(clone(templates.Sound), blockdef.displayName) //
-							.setValues(values);
+						return new ConfigControlSound(
+							clone(templates.Sound),
+							blockdef.displayName,
+							def.config,
+							(): ConfigControlSoundExtras => {
+								let siblingChanged = false;
+								const sibling = <K extends "number" | "bool">(key: string, valueType: K) => {
+									const found = args.sibling(key);
+									const sdef = found?.definition.types[valueType];
+									if (!found || !sdef) return;
+									if (asMap(found.configs).any((_, c) => c.type !== valueType)) return;
+
+									const parts = found.configs as OfBlocks<TypedConfigPart<K>>;
+									return {
+										def: sdef,
+										value: sameOrUndefinedBy(parts, (c) => c.config),
+										set: (value: Primitives[K]["config"]) => {
+											siblingChanged = true;
+											args.submitSibling(
+												key,
+												map(parts, (c) => ({ ...c, config: value })),
+											);
+										},
+									};
+								};
+
+								const volume = sibling("volume", "number");
+								const loop = sibling("loop", "bool");
+								return {
+									volume: volume && {
+										value: volume.value,
+										set: volume.set,
+										default: volume.def.config,
+										min: volume.def.clamp?.min ?? 0,
+										max: volume.def.clamp?.max ?? 10,
+									},
+									loop: loop && { value: loop.value, set: loop.set, default: loop.def.config },
+									closed: () => {
+										if (siblingChanged) args.refresh();
+									},
+								};
+							},
+						).setValues(values);
 					},
 					particle: (values, blockdef, stype) => {
 						const def = definition.types[stype];
@@ -1690,10 +1739,12 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 	readonly submitted = this._submitted.asReadonly();
 
 	private readonly children;
+	private configs: BlocksConfig;
+	private readonly recreate: () => void;
 
 	constructor(
 		gui: GuiObject,
-		definitions: VisualBlockConfigDefinitions,
+		private readonly definitions: VisualBlockConfigDefinitions,
 		configs: BlocksConfig,
 		order: readonly string[] | undefined,
 		wireTypes: WireTypes,
@@ -1701,6 +1752,7 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 	) {
 		super(gui);
 
+		this.configs = configs;
 		this.children = this.parent(new ComponentChildren().withParentInstance(gui));
 
 		if (order) {
@@ -1721,9 +1773,9 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 
 			for (const k of order ?? asMap(definitions).keys()) {
 				const definition = definitions[k];
-				if (definition.configHidden && !asMap(configs).any((uuid, c) => c[k].type === "wire")) continue;
+				if (definition.configHidden && !asMap(this.configs).any((uuid, c) => c[k].type === "wire")) continue;
 
-				const lconfigs = map(configs, (c) => c[k]);
+				const lconfigs = map(this.configs, (c) => c[k]);
 				const wrapper = this.children.add(
 					di.resolveForeignClass(ConfigAutoValueWrapper, [
 						template.Clone(),
@@ -1744,7 +1796,7 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 					let needsClearing = false;
 
 					try {
-						configs = map(configs, (c, uuid) => ({ ...c, [k]: v[uuid] }));
+						this.configs = map(this.configs, (c, uuid) => ({ ...c, [k]: v[uuid] }));
 
 						if (!definition.group) return;
 						const setType = firstValue(v)!.type;
@@ -1753,7 +1805,7 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 						const grouped = grouped2.get(definition.group) ?? [];
 						if (grouped.size() === 1) return;
 
-						configs = map(configs, (c) => {
+						this.configs = map(this.configs, (c) => {
 							const ret = { ...c };
 
 							for (const { key } of grouped) {
@@ -1771,20 +1823,35 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 							return ret;
 						});
 					} finally {
-						this._submitted.Fire(configs);
+						this._submitted.Fire(this.configs);
 					}
 
-					if (needsClearing) {
-						this.children.clear();
-						create();
-					}
+					if (needsClearing) this.refresh();
 				});
 			}
 		};
+		this.recreate = create;
 		create();
 	}
 
 	travelTo(uuid: BlockUuid): void {
 		this._travelledTo.Fire(uuid);
+	}
+
+	sibling(key: string) {
+		const definition = this.definitions[key];
+		if (!definition) return;
+
+		return { definition, configs: map(this.configs, (c) => c[key]) };
+	}
+	submitSibling(key: string, configs: BlocksConfigPart): void {
+		this.configs = map(this.configs, (c, uuid) => ({ ...c, [key]: configs[uuid] }));
+		this._submitted.Fire(this.configs);
+	}
+	refresh(): void {
+		if (this.isDestroying()) return;
+
+		this.children.clear();
+		this.recreate();
 	}
 }
