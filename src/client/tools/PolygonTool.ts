@@ -96,6 +96,82 @@ const snapToCorner = (target: BasePart, hitPos: Vector3): Vector3 | undefined =>
 	return isWithinSnapDistance(camera, best, hitPos) ? best : undefined;
 };
 
+type CenterlineSnap = { readonly position: Vector3; readonly line?: readonly [Vector3, Vector3] };
+
+/** Snaps to the hovered face's center and edge midpoints, the given midpoints, or the face's two centerlines */
+const snapToCenterline = (
+	hit: CursorHit,
+	normal: Vector3,
+	gridPos: Vector3,
+	midpoints: readonly Vector3[],
+): CenterlineSnap | undefined => {
+	const camera = Workspace.CurrentCamera;
+	if (!camera) return;
+
+	const near = (point: Vector3) => isWithinSnapDistance(camera, point, hit.position);
+	// measured to the cursor ray, since a drawn edge's midpoint can float off every surface
+	const eye = camera.CFrame.Position;
+	const look = hit.position.sub(eye).Unit;
+	const closestOnRay = (point: Vector3) => eye.add(look.mul(point.sub(eye).Dot(look)));
+	const nearest = (points: readonly Vector3[]) => {
+		let best: Vector3 | undefined;
+		let bestDist = math.huge;
+		for (const point of points) {
+			const onRay = closestOnRay(point);
+			const dist = point.sub(onRay).Magnitude;
+			if (dist >= bestDist || !isWithinSnapDistance(camera, point, onRay)) continue;
+
+			best = point;
+			bestDist = dist;
+		}
+		return best;
+	};
+
+	const target = hit.part;
+	const cf = target.CFrame;
+	const half = target.Size.div(2);
+	const n = cf.VectorToObjectSpace(normal);
+	const center = n.mul(half);
+
+	// a face that is not one of the bounding box's sides (a wedge's slope) has no box centerlines
+	const onBoxFace = !target.IsA("Terrain") && math.abs(cf.PointToObjectSpace(hit.position).sub(center).Dot(n)) < 0.05;
+	if (!onBoxFace) {
+		const point = nearest(midpoints);
+		return point && { position: point };
+	}
+
+	const axes = [Vector3.xAxis, Vector3.yAxis, Vector3.zAxis].filter((axis) => math.abs(axis.Dot(n)) < 0.5);
+	const faceCenter = cf.PointToWorldSpace(center);
+	const edgeMidpoints = axes.flatmap((axis) => {
+		const offset = axis.mul(half.Dot(axis));
+		return [cf.PointToWorldSpace(center.add(offset)), cf.PointToWorldSpace(center.sub(offset))];
+	});
+
+	const point = nearest([faceCenter, ...edgeMidpoints, ...midpoints]);
+	if (point) return { position: point };
+
+	let best: CenterlineSnap | undefined;
+	let bestDist = math.huge;
+	for (const axis of axes) {
+		const direction = cf.VectorToWorldSpace(axis);
+		const extent = half.Dot(axis);
+
+		const onLine = (p: Vector3) =>
+			faceCenter.add(direction.mul(math.clamp(p.sub(faceCenter).Dot(direction), -extent, extent)));
+		const hitOnLine = onLine(hit.position);
+		const dist = hitOnLine.sub(hit.position).Magnitude;
+		if (dist >= bestDist || !near(hitOnLine)) continue;
+
+		best = {
+			position: onLine(gridPos),
+			line: [faceCenter.sub(direction.mul(extent)), faceCenter.add(direction.mul(extent))],
+		};
+		bestDist = dist;
+	}
+
+	return best;
+};
+
 const getMouseTargetBlockPositionV3 = (
 	block: BlockModel,
 	rotation: CFrame,
@@ -915,6 +991,8 @@ interface CuratedBlock {
 
 // rope and cylinder run along their Y axis
 const yAlongLine = CFrame.Angles(math.pi / 2, 0, 0);
+// the shaft's union runs along its X axis
+const xAlongLine = CFrame.Angles(0, math.pi / 2, 0);
 
 // clamped to RopeBlocks' input ranges, which only the settings menu enforces
 const ropeMaxLength = 50;
@@ -938,6 +1016,7 @@ const curatedBlocks: readonly CuratedBlock[] = [
 	{ id: "scalabletruss2", fits: "line", lineTurn: yAlongLine },
 	{ id: "scalabletruss3", fits: "line", lineTurn: yAlongLine },
 	{ id: "chain", fits: "line", lineTurn: yAlongLine, tiled: true },
+	{ id: "shaft", fits: "line", lineTurn: xAlongLine },
 	// the suspension's plates face along Y; both joints' weld faces along Z
 	{ id: "suspensionblock", fits: "line", lineTurn: yAlongLine, wholeBlock: true },
 	{ id: "driveshaft", fits: "line", displayName: "Universal Joint", wholeBlock: true },
@@ -1058,6 +1137,22 @@ export class PolygonTool extends ToolBase {
 	private currentViewMode = 0;
 	private shapeView: Model | undefined = undefined; // preview of the shape being placed
 	private readonly normalIndicator: Part;
+	// fixme: should be a Studio asset
+	private readonly centerlineGuide = Element.create("Part", {
+		Name: "centerline",
+		Material: Enum.Material.SmoothPlastic,
+		Transparency: 0.6,
+		CanCollide: false,
+		CanQuery: false,
+		CanTouch: false,
+		Anchored: true,
+	});
+	private guideShown?: {
+		readonly from: Vector3;
+		readonly to: Vector3;
+		readonly size: number;
+		readonly color: Color3;
+	};
 
 	readonly pointsChange = new Signal();
 
@@ -1138,6 +1233,7 @@ export class PolygonTool extends ToolBase {
 			Parent: normalPart,
 		});
 		this.normalIndicator = normalPart;
+		this.onDisable(() => this.showGuide(undefined));
 
 		this.building = di.resolve<ClientBuilding>();
 		this.plot = this.targetPlot;
@@ -1745,12 +1841,40 @@ export class PolygonTool extends ToolBase {
 			this.shapeView = model;
 		}
 	}
+	private showGuide(line: readonly [Vector3, Vector3] | undefined) {
+		const guide = this.centerlineGuide;
+		if (!line) {
+			if (guide.Parent) guide.Parent = undefined;
+			return;
+		}
+
+		const [from, to] = line;
+		const shown = this.guideShown;
+		if (
+			guide.Parent &&
+			shown &&
+			shown.from === from &&
+			shown.to === to &&
+			shown.size === pointSize &&
+			shown.color === pointColor
+		) {
+			return;
+		}
+		this.guideShown = { from, to, size: pointSize, color: pointColor };
+
+		const width = pointSize / 4;
+		guide.Color = pointColor;
+		guide.Size = new Vector3(width, width, from.sub(to).Magnitude);
+		guide.CFrame = CFrame.lookAt(from.Lerp(to, 0.5), to);
+		guide.Parent = Workspace;
+	}
 	updateTargetPoint() {
 		// no target needed once the shape is complete
 		const points = this.placedPoints.get();
 		if (this.isComplete(points.size())) {
 			this.targetPoint?.Destroy();
 			this.targetPoint = undefined;
+			this.showGuide(undefined);
 			return;
 		}
 
@@ -1769,14 +1893,27 @@ export class PolygonTool extends ToolBase {
 			$warn("Target point does not exist!");
 			return;
 		}
-		const pos = getMouseTargetBlockPositionV3(
-			this.targetPoint as BlockModel,
-			new CFrame(),
-			Vector3.one.mul(0.25),
-			this.mode.gridEnabled.get(),
-			this.mode.moveGrid.get(),
-			info,
-		);
+		const hit = info ?? castCursor("world");
+		const gridPos =
+			hit &&
+			getMouseTargetBlockPositionV3(
+				this.targetPoint as BlockModel,
+				new CFrame(),
+				Vector3.one.mul(0.25),
+				this.mode.gridEnabled.get(),
+				this.mode.moveGrid.get(),
+				hit,
+			);
+		const positions = points.map((p) => p.position);
+		const drawnMidpoints: Vector3[] = [];
+		for (let i = 1; i < positions.size(); i++) drawnMidpoints.push(positions[i].Lerp(positions[i - 1], 0.5));
+		const snap =
+			hit && gridPos && !snapToCorner(hit.part, hit.position)
+				? snapToCenterline(hit, hitFaceNormal(hit), gridPos, drawnMidpoints)
+				: undefined;
+		this.showGuide(snap?.line);
+
+		const pos = snap?.position ?? gridPos;
 		if (pos) {
 			this.targetPointPosition = pos;
 			this.targetPoint.PivotTo(new CFrame(pos));
@@ -2035,6 +2172,7 @@ export class PolygonTool extends ToolBase {
 			this.targetPoint = undefined;
 		}
 		if (this.normalIndicator.Parent) this.normalIndicator.Parent = undefined; // hide the normal instead of deleting it
+		this.showGuide(undefined);
 		this.pointsChange.Fire();
 	}
 	pickBlock() {

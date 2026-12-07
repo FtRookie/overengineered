@@ -49,6 +49,8 @@ const logs: PreProcess[] = [
 			- ^^^^ Rocket and jet engines, fire, players, and turning motors and servos give off heat; engines more at higher throttle
 			- Added IR Spotlight: a light only heat sensors can see
 			- ^^^^ Switch it on and off quickly to throw off Thermal Seekers, and blind Thermal Cameras it points at
+			- Added snapping to the middle of faces and edges in the Polygon tool, and to the lines through the middle of a face
+			- Added the Shaft to the Polygon tool's line blocks
 			- Added Drag and Follow to the Handle's Drag Mode, now the default
 			- ^^^^ What you grab stays in front of you as you walk and turn
 			- Fixed explosives released by a Disconnector or Propellant Charge sometimes not damaging other players or their builds
