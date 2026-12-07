@@ -206,20 +206,23 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 		// √ so player scaling does not run away: X1 — M1.5/2.9, X2 — M2.1/4.1, X3 — M2.6/5.0.
 		this.exhaustSpeed = GameDefinitions.SPEED_OF_SOUND * profile.exhaustMach * math.sqrt(scale.X);
 
-		let playing: Sound = iSound;
+		// the start or shut sound over the idle hum, which keeps playing at the throttle's volume
+		let playing: Sound | undefined;
 		const stopOtherSoundAndPlayNewOne = (sound: Sound) => {
 			if (playing === sound) return;
 
-			this.soundEffect.send(this.instance.PrimaryPart!, {
-				sound: playing,
-				isPlaying: false,
-				volume: playing.Volume,
-			});
+			if (playing) {
+				this.soundEffect.send(this.instance.PrimaryPart!, {
+					sound: playing,
+					isPlaying: false,
+					volume: playing.Volume,
+				});
+			}
 
 			this.soundEffect.send(this.instance.PrimaryPart!, {
 				sound: sound,
 				isPlaying: true,
-				volume: playing.Volume,
+				volume: sound.Volume,
 			});
 
 			playing = sound;
@@ -425,7 +428,8 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 		this.onDisable(() => {
 			updateForce(0);
 			updateSound(0, 0, 0);
-			playing.Stop();
+			playing?.Stop();
+			iSound.Stop();
 		});
 	}
 
