@@ -78,7 +78,7 @@
           <token name="BottomSurface">0</token>
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
-            <X>83.5</X>
+            <X>83.6</X>
             <Y>-16376.162</Y>
             <Z>48</Z>
             <R00>0</R00>
@@ -147,7 +147,7 @@
           <token name="shape">1</token>
           <Vector3 name="size">
             <X>1.95</X>
-            <Y>1.95</Y>
+            <Y>1.75</Y>
             <Z>0.34213027</Z>
           </Vector3>
           <int64 name="SourceAssetId">-1</int64>
