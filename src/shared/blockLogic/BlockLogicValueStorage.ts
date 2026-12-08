@@ -232,16 +232,41 @@ export const UnsetBlockLogicValueStorage: ReadonlyLogicValueStorage<PrimitiveKey
 
 //
 
+type ConfigStorageOwner = { inputWritten(storage: unknown): void };
 const NewPrimitiveLogicValueStorage = <TType extends PrimitiveKeys>(valueType: TType) => {
 	return class extends LogicValueStorageContainer<TType> {
+		/**
+		 * Told the first time this is written to after it was made. A key control does that (`ClientMachine`),
+		 * and until then the value is the configured constant.
+		 */
+		owner?: ConfigStorageOwner;
+
 		constructor(config: Primitives[TType]["config"], definition: OmitOverUnion<Primitives[TType], "default">) {
 			super({ [valueType]: definition } as unknown as BlockLogicNoConfigDefinitionTypes<TType>);
 			this.set(valueType, config);
 		}
+
+		override set<TType2 extends TType>(valueType: TType2, value: Primitives[TType2]["default"]): void {
+			super.set(valueType, value);
+			this.written();
+		}
+		override unset(): void {
+			super.unset();
+			this.written();
+		}
+		private written() {
+			const owner = this.owner;
+			if (!owner) return;
+
+			this.owner = undefined;
+			owner.inputWritten(this);
+		}
 	};
 };
 
-type ConfigBackedLogicValueStorage<TType extends PrimitiveKeys> = ReadonlyLogicValueStorage<TType>;
+type ConfigBackedLogicValueStorage<TType extends PrimitiveKeys> = ReadonlyLogicValueStorage<TType> & {
+	owner?: ConfigStorageOwner;
+};
 type ConfigBackedLogicValueStorageCtor<TType extends PrimitiveKeys> = new (
 	config: Primitives[TType]["config"],
 	definition: OmitOverUnion<Primitives[TType], "default">,

@@ -71,6 +71,7 @@ export namespace PlacementValidation {
 		if (!finiteCFrame(block.location)) return "Invalid location";
 		if (block.uuid !== undefined && !typeIs(block.uuid, "string")) return "Invalid uuid";
 		if (block.collidable !== undefined && !typeIs(block.collidable, "boolean")) return "Invalid collidable";
+		if (block.unpainted !== undefined && !typeIs(block.unpainted, "boolean")) return "Invalid unpainted";
 		if (block.customData !== undefined && !typeIs(block.customData, "table")) return "Invalid custom data";
 		if (block.welds !== undefined && !typeIs(block.welds, "table")) return "Invalid welds";
 		return (

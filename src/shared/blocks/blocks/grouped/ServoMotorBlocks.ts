@@ -10,7 +10,7 @@ import { RemoteEvents } from "shared/RemoteEvents";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuildersWithoutIdAndDefaults } from "shared/blocks/Block";
 
-const servoDefinition = {
+export const servoDefinition = {
 	inputOrder: [
 		"speed",
 		"angle",

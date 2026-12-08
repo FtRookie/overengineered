@@ -104,7 +104,7 @@ class Logic extends BlockLogic<typeof definition> {
 			`;
 
 			try {
-				const [bytecode] = Modules.vLuau.luau_execute(expression, FunctionEnvironment.createSafeEnv());
+				const [bytecode] = Modules.vLuau().luau_execute(expression, FunctionEnvironment.createSafeEnv());
 				func = bytecode() as unknown as typeof func;
 			} catch (err) {
 				this.disableAndBurn();

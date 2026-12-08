@@ -24,6 +24,8 @@ export interface SliderControlConfig {
 	readonly max: number;
 	readonly step?: number;
 	readonly inputStep?: number;
+	/** The knob sits within the track: its edge, not its centre, reaches each end */
+	readonly withinTrack?: boolean;
 }
 
 /** Control that represents a number via a slider. */
@@ -56,7 +58,7 @@ class _SliderControl<TAllowNull extends boolean = false> extends PartialControl<
 		const { min, max, step, inputStep } = config;
 		this.inputStep = inputStep ?? step ?? 0.01;
 
-		this.progressBar = new ProgressBarControl(this.gui, min, max, step, this.parts);
+		this.progressBar = new ProgressBarControl(this.gui, min, max, step, this.parts, config.withinTrack);
 		this.progressBar.instance.Active = true;
 		this.add(this.progressBar);
 

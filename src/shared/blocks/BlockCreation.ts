@@ -85,11 +85,12 @@ export namespace BlockCreation {
 			const model = assets.get().get(block.id);
 			if (!model) throw `Block ${block.id} was not found in assets`;
 
-			const clone = model.model.Clone() as BlockModel;
-			clone.Name = block.id;
-			clone.Parent = folder;
+			// moved, not cloned: nothing reads the asset afterwards, and a copy left behind stays loaded on every machine
+			const instance = model.model as BlockModel;
+			instance.Name = block.id;
+			instance.Parent = folder;
 
-			return clone;
+			return instance;
 		}
 
 		export type PrefabName =

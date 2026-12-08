@@ -260,7 +260,6 @@ export namespace ParticleEmitter {
 	const ponder = BlockCreation.ponder((p) =>
 		p
 			.setTitle("Particle Emitter", "Emitting particles")
-			.setPlotSize(12)
 			.step(4, (s) =>
 				s
 					.placeBlock("bpe0", "particleemitter", new CFrame(4, 0, 0))

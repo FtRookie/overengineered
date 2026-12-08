@@ -34,5 +34,6 @@ export namespace Modules {
 		) => LuaTuple<[start: () => void, close: () => void]>;
 		create_settings: () => VLuauSettings;
 	};
-	export const vLuau = require(ReplicatedStorage.Modules.vLuau) as VLuau;
+	/** Required on first use, not at startup: its compiler holds 27 MB once loaded */
+	export const vLuau = () => require(ReplicatedStorage.Modules.vLuau) as VLuau;
 }

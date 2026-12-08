@@ -410,7 +410,6 @@ const ponder = BlockCreation.ponder((p) => {
 	let offset = Vector3.zero;
 
 	p.setTitle("AESA Radar", "A one-beam tracker")
-		.setPlotSize(14)
 		.step(6, (s) => {
 			target = undefined;
 			offset = Vector3.zero;

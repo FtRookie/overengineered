@@ -41,6 +41,14 @@ interface EditingBlock {
 	readonly origLocation: CFrame;
 	readonly origScale: Vector3;
 }
+interface Editing {
+	readonly blocks: readonly EditingBlock[];
+	readonly previews: readonly SharedBuilding.BlockPreview[];
+	/** Goes up each time the blocks are put somewhere else */
+	revision: number;
+	/** Where the blocks are now, as the bounds last given to `reposition` */
+	applied?: BB;
+}
 
 class HandleMovementController extends Component {
 	constructor(
@@ -140,15 +148,18 @@ class HandleMovementController extends Component {
 
 type EditMode = "move" | "rotate" | "scale";
 
-const repositionOne = (block: BlockModel, origModel: BlockModel, location: CFrame, scale: Vector3) => {
-	block.PivotTo(location);
-	SharedBuilding.scale(block, origModel, scale);
-};
 const almostSame = (left: number, right: number) => math.abs(left - right) < 0.0001;
-const reposition = (blocks: readonly EditingBlock[], originalBB: BB, currentBB: BB) => {
-	const scalediff = currentBB.originalSize.div(originalBB.originalSize);
+const reposition = (editing: Editing, originalBB: BB, currentBB: BB) => {
+	const applied = editing.applied;
+	if (applied && applied.center === currentBB.center && applied.originalSize === currentBB.originalSize) return;
+	editing.applied = currentBB;
+	editing.revision++;
 
-	for (const { block, origModel, origLocation, origScale } of blocks) {
+	const scalediff = currentBB.originalSize.div(originalBB.originalSize);
+	const locations: CFrame[] = [];
+	const scales: Vector3[] = [];
+
+	for (const { origLocation, origScale } of editing.blocks) {
 		const localToOriginalLocation = originalBB.center.ToObjectSpace(origLocation);
 
 		const newloc = currentBB.center.ToWorldSpace(
@@ -168,8 +179,11 @@ const reposition = (blocks: readonly EditingBlock[], originalBB: BB, currentBB: 
 		// on submit. Per block, since each carries its own starting scale.
 		newscale = newscale.apply((n) => math.clamp(n, BuildingManager.MinScale, BuildingManager.MaxScale));
 
-		repositionOne(block, origModel, newloc, newscale);
+		locations.push(newloc);
+		scales.push(newscale);
 	}
+
+	SharedBuilding.movePreviews(editing.previews, locations, scales);
 };
 
 interface EditComponent extends Component {
@@ -242,7 +256,7 @@ const createButtonSwitchList = <K extends string>(
 class MoveComponent extends Component implements EditComponent {
 	constructor(
 		handles: typeof ReplicatedStorage.Assets.Helpers.EditHandles,
-		blocks: readonly EditingBlock[],
+		editing: Editing,
 		originalBB: BB,
 		grid: ReadonlyObservableValue<MoveGrid>,
 		@inject plot: SharedPlot,
@@ -277,7 +291,7 @@ class MoveComponent extends Component implements EditComponent {
 			delta = grid.get().constrain(handles.GetPivot(), delta);
 
 			handles.PivotTo(bb.center.add(delta));
-			reposition(blocks, originalBB, BB.fromPart(handles));
+			reposition(editing, originalBB, BB.fromPart(handles));
 
 			updateFloatingText();
 		};
@@ -318,7 +332,7 @@ class MoveComponent extends Component implements EditComponent {
 				targetPosition = targetPosition.sub(new Vector3(0, 0.5, 0.5));
 
 				handles.PivotTo(bb.center.Rotation.add(targetPosition));
-				reposition(blocks, originalBB, (bb = BB.fromPart(handles)));
+				reposition(editing, originalBB, (bb = BB.fromPart(handles)));
 				updateFloatingText();
 			});
 
@@ -389,7 +403,7 @@ class MoveComponent extends Component implements EditComponent {
 						currentMovement = undefined;
 
 						bb = BB.fromPart(handles);
-						reposition(blocks, originalBB, bb);
+						reposition(editing, originalBB, bb);
 						visualizer.stop();
 					},
 				),
@@ -404,7 +418,7 @@ class MoveComponent extends Component implements EditComponent {
 class RotateComponent extends Component implements EditComponent {
 	constructor(
 		handles: typeof ReplicatedStorage.Assets.Helpers.EditHandles,
-		blocks: readonly EditingBlock[],
+		editing: Editing,
 		originalBB: BB,
 		grid: ReadonlyObservableValue<RotateGrid>,
 		@inject theme: Theme,
@@ -440,7 +454,7 @@ class RotateComponent extends Component implements EditComponent {
 			handles.PivotTo(bb.center.mul(CFrame.fromAxisAngle(Vector3.FromAxis(axis), roundedRelativeAngle)));
 			handles.Rotate.Center.PivotTo(bb.center.mul(CFrame.fromAxisAngle(Vector3.FromAxis(axis), relativeAngle)));
 
-			reposition(blocks, originalBB, BB.fromPart(handles));
+			reposition(editing, originalBB, BB.fromPart(handles));
 			updateFloatingText();
 		};
 
@@ -470,7 +484,7 @@ class RotateComponent extends Component implements EditComponent {
 				);
 				handles.Rotate.Center.PivotTo(handles.GetPivot());
 
-				reposition(blocks, originalBB, (bb = BB.fromPart(handles)));
+				reposition(editing, originalBB, (bb = BB.fromPart(handles)));
 				updateFloatingText();
 			});
 
@@ -487,7 +501,7 @@ class RotateComponent extends Component implements EditComponent {
 				handles.Rotate.Center.PivotTo(handles.GetPivot());
 
 				bb = BB.fromPart(handles);
-				reposition(blocks, originalBB, bb);
+				reposition(editing, originalBB, bb);
 			});
 		};
 		forEachHandle(sub);
@@ -502,7 +516,7 @@ class ScaleComponent extends Component implements EditComponent {
 
 	constructor(
 		handles: typeof ReplicatedStorage.Assets.Helpers.EditHandles,
-		blocks: readonly EditingBlock[],
+		editing: Editing,
 		originalBB: BB,
 		grid: ReadonlyObservableValue<ScaleGrid>,
 		@inject keybinds: Keybinds,
@@ -510,6 +524,7 @@ class ScaleComponent extends Component implements EditComponent {
 		@inject theme: Theme,
 	) {
 		super();
+		const blocks = editing.blocks;
 
 		const forEachHandle = (func: (handle: Handles) => void) => {
 			func(handles.Scale.XHandles);
@@ -622,7 +637,7 @@ class ScaleComponent extends Component implements EditComponent {
 					new CFrame(localPivot.add(localPivot.apply(math.sign).mul(handles.Size.div(-2)))),
 				),
 			);
-			reposition(blocks, originalBB, BB.fromPart(handles));
+			reposition(editing, originalBB, BB.fromPart(handles));
 
 			const overscaled = blocks.any(
 				(b) => b.block.PrimaryPart!.Size.div(b.origModel.PrimaryPart!.Size).findMax() > 512,
@@ -679,7 +694,7 @@ class ScaleComponent extends Component implements EditComponent {
 				pivot.CFrame = CFrame.identity;
 
 				bb = BB.fromPart(handles);
-				reposition(blocks, originalBB, bb);
+				reposition(editing, originalBB, bb);
 			});
 		});
 
@@ -702,7 +717,7 @@ class ScaleComponent extends Component implements EditComponent {
 					.add(grid.get().constrain(Vector3.zAxis, CFrame.identity, new Vector3(0, 0, target.Z)));
 
 				handles.Size = target;
-				reposition(blocks, originalBB, (bb = BB.fromPart(handles)));
+				reposition(editing, originalBB, (bb = BB.fromPart(handles)));
 				updateFloatingText();
 			});
 
@@ -772,7 +787,7 @@ export class BlockEditor extends Component {
 	private readonly _completed = new ArgsSignal<[state: "completed" | "cancelled"]>();
 	readonly completed = this._completed.asReadonly();
 
-	private readonly editBlocks: readonly EditingBlock[];
+	private readonly editing: Editing;
 	private readonly currentMode: ObservableValue<EditMode>;
 
 	private readonly moveGrid = new ObservableValue(MoveGrid.def);
@@ -866,7 +881,7 @@ export class BlockEditor extends Component {
 			);
 		}
 
-		this.editBlocks = blocks.map((b): EditingBlock => {
+		const editBlocks = blocks.map((b): EditingBlock => {
 			const origModel = blockList.blocks[BlockManager.manager.id.get(b)]!.model;
 			const scale = b.PrimaryPart!.Size.div(origModel.PrimaryPart!.Size);
 
@@ -877,6 +892,11 @@ export class BlockEditor extends Component {
 				origScale: scale,
 			};
 		});
+		this.editing = {
+			blocks: editBlocks,
+			previews: editBlocks.map((b) => SharedBuilding.preview(b.block, b.origModel)),
+			revision: 0,
+		};
 
 		const handles = ReplicatedStorage.Assets.Helpers.EditHandles.Clone();
 		handles.Parent = Interface.getPlayerGui();
@@ -1016,9 +1036,9 @@ export class BlockEditor extends Component {
 		handles.Size = bb.originalSize;
 
 		const modes: { readonly [k in EditMode]: () => Component } = {
-			move: () => di.resolveForeignClass(MoveComponent, [handles, this.editBlocks, bb, this.moveGrid]),
-			rotate: () => di.resolveForeignClass(RotateComponent, [handles, this.editBlocks, bb, this.rotateGrid]),
-			scale: () => di.resolveForeignClass(ScaleComponent, [handles, this.editBlocks, bb, this.scaleGrid]),
+			move: () => di.resolveForeignClass(MoveComponent, [handles, this.editing, bb, this.moveGrid]),
+			rotate: () => di.resolveForeignClass(RotateComponent, [handles, this.editing, bb, this.rotateGrid]),
+			scale: () => di.resolveForeignClass(ScaleComponent, [handles, this.editing, bb, this.scaleGrid]),
 		};
 
 		const container = this.parent(new ComponentChild<EditComponent>());
@@ -1043,8 +1063,12 @@ export class BlockEditor extends Component {
 		this.event.subscribeObservable(grids.scaleGrid, (grid) => this.scaleGrid.set(ScaleGrid.normal(grid)), true);
 	}
 
+	/** Goes up each time the blocks are put somewhere else */
+	getRevision(): number {
+		return this.editing.revision;
+	}
 	getUpdate(): readonly ClientBuildingTypes.EditBlockInfo[] {
-		return this.editBlocks.map((b): ClientBuildingTypes.EditBlockInfo => ({
+		return this.editing.blocks.map((b): ClientBuildingTypes.EditBlockInfo => ({
 			instance: b.block,
 			origPosition: b.origLocation,
 			newPosition: b.block.GetPivot(),
@@ -1054,8 +1078,14 @@ export class BlockEditor extends Component {
 	}
 
 	cancel() {
-		for (const { block, origModel, origLocation, origScale } of this.editBlocks) {
-			repositionOne(block, origModel, origLocation, origScale);
-		}
+		const { blocks, previews } = this.editing;
+		this.editing.applied = undefined;
+		this.editing.revision++;
+
+		SharedBuilding.movePreviews(
+			previews,
+			blocks.map((b) => b.origLocation),
+			blocks.map((b) => b.origScale),
+		);
 	}
 }

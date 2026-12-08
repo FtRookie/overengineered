@@ -43,6 +43,36 @@ What the rows mean, minus the 0.28 µs / 64 B baseline:
   measured about 2.8 µs per read, most likely because garbage collection costs more with the game's larger heap (not
   separately proven). Not re-measured since.
 
+### Unwired inputs since 2026-12-07
+
+The table above was measured when every key was fetched every tick, and it still describes a **wired** key. An
+unwired input's storage is the constant made from config, so `BlockLogic` now takes it as unchanged from the input
+cache without fetching it, and a change-only subscription (`on`, `onk`, `initializeInputCache`, the `*Recalc*`
+ones) whose keys are all unwired is skipped until an input cache is cleared (a subscription on the same block read
+`AVAILABLELATER` or `GARBAGE`) or an input is replaced. When the handlers run is unchanged.
+
+An input with an enabled key control is not constant: the control writes into that same storage (`ClientMachine`).
+The storage reports its first write to its block, which reads the input in full from then on.
+
+In Studio, a ride with one of every block (440, all unwired) went from about 300 to about 212 ms/s of client script
+time, and the input read itself from 59 to about 10 ms/s. The table above has not been re-measured there. The
+figures below are from Lune, headless, where only the ratios carry over: µs per tick, against 1.0–1.2 for an empty
+`onTicc`:
+
+| Style, all inputs unwired unless noted | before | after |
+|---|---|---|
+| `onk([1 key])` | 2.33 | 1.2 |
+| `onk([3 keys])` | 3.71 | 1.3 |
+| `on` (all 5 inputs) | 5.65 | 1.4 |
+| `initializeInputCache` + 1 `get()` per tick | 2.30 | 1.3–1.4 |
+| `onAlwaysInputs` (all 5 inputs) | 8.54 | 5.3 |
+| `on` (5 inputs), 1 of them on a storage that can change | 5.96 | 3.2 |
+| `onk([1 key])` on a wired input, source block included | 5.48 | 4.2 |
+
+`onAlwaysInputs` still builds its input object every tick, and a key that can change still costs a full read. A
+skipped subscription still writes one cache mark per key each tick. Memory is unchanged: a subscription record stays
+304 bytes, and a read allocates nothing.
+
 ## Choosing a method
 
 | The input is… | Use |

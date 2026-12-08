@@ -157,7 +157,7 @@ class Logic extends BlockLogic<typeof definition> {
 
 		let remainingCycles = cyclesPerTick;
 		let warnedThrottle = false;
-		const vmSettings = Modules.vLuau.create_settings();
+		const vmSettings = Modules.vLuau().create_settings();
 
 		// The interpreter runs user code as data, so a fault is raised by *its* Lua and reported at its source
 		// position — the "Fiu:906: attempt to call a nil value" a player can do nothing with. Error handling
@@ -424,7 +424,7 @@ class Logic extends BlockLogic<typeof definition> {
 			let bytecode: () => void;
 
 			try {
-				[bytecode, this.close] = Modules.vLuau.luau_execute(code, safeEnv, chunkName, vmSettings);
+				[bytecode, this.close] = Modules.vLuau().luau_execute(code, safeEnv, chunkName, vmSettings);
 			} catch (err) {
 				log(`Compilation error: ${tostring(err)}`, "error");
 				blinkRedLEDLoop();

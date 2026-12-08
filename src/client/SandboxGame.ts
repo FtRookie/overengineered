@@ -22,6 +22,7 @@ import { ObstaclesController } from "client/controller/ObstaclesController";
 import { OtherPlayersController } from "client/controller/OtherPlayersController";
 import { PublicEffectsController } from "client/controller/PublicEffectsController";
 import { RagdollController } from "client/controller/RagdollController";
+import { RankLabelController } from "client/controller/RankLabelController";
 import { SaveImportController } from "client/controller/SaveImportController";
 import { MusicController } from "client/controller/sound/MusicController";
 import { SoundMixer } from "client/controller/sound/SoundMixer";
@@ -167,6 +168,7 @@ export namespace SandboxGame {
 			.registerService(SoundMixer) //
 			.autoInit();
 		builder.services.registerService(ObstaclesController);
+		builder.services.registerService(RankLabelController);
 		ShowAdminGui.initializeIfAdminOrStudio(builder);
 
 		builder.services.registerService(DayCycleController);

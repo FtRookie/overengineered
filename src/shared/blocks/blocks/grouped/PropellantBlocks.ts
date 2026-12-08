@@ -93,12 +93,17 @@ const replicate = ({ block, willDisintegrate }: ReplicateData) => {
 	const colbox = block.FindFirstChild("ColBox") as BasePart | undefined;
 	if (!colbox) return;
 
+	// read before the weld goes
+	const anchored = colbox.AssemblyRootPart?.Anchored === true;
+
 	colbox.FindFirstChild("WeldTop")?.Destroy();
 	for (const decal of colbox.GetChildren()) {
 		if (decal.IsA("Decal")) decal.Transparency = 1; // hide decals or else forever death
 	}
 
-	if (!willDisintegrate) return;
+	// the sender's push on a half freed from an anchored assembly lands at the handoff, and goes to whatever is
+	// left of the assembly if the half is gone by then: the server destroys those, after the handoff
+	if (!willDisintegrate || anchored) return;
 	task.spawn(() => {
 		task.wait();
 		block.FindFirstChild("Top")?.Destroy();
@@ -132,13 +137,9 @@ class Logic extends InstanceBlockLogic<typeof definition, PropellantBlock> {
 		this.on(({ propel, force, symmetric, disintegrating }) => {
 			if (!propel) return;
 
-			// an anchored assembly is the server's, so a push from here would do nothing: the server pushes
-			// whatever half the break frees
-			const anchored = top.AssemblyRootPart?.Anchored === true;
-
 			// before the send, not after: sendOrBurn runs `replicate` locally and synchronously, and that is
-			// where WeldTop goes
-			if (!anchored) {
+			// where WeldTop goes. An anchored assembly has no velocity to keep
+			if (top.AssemblyRootPart?.Anchored !== true) {
 				PartUtils.pinAssemblyVelocity(top);
 				PartUtils.pinAssemblyVelocity(bottom);
 
@@ -162,16 +163,17 @@ class Logic extends InstanceBlockLogic<typeof definition, PropellantBlock> {
 			notifyAssemblySplit(this.instance);
 
 			// the impulse stays out of the synchronizer: only the owning client holds network ownership of
-			// these parts, so it is the only one whose push counts
-			if (!anchored) {
-				const impulse = math.max(1, scale) * force;
-				if (!symmetric) {
-					top.ApplyImpulse(top.CFrame.UpVector.mul(impulse));
-				} else {
-					top.ApplyImpulse(top.CFrame.UpVector.mul(impulse / 2));
-					bottom.ApplyImpulse(bottom.CFrame.UpVector.mul(impulse / 2));
-				}
-			}
+			// these parts, so it is the only one whose push counts. A half the break frees from an anchored
+			// assembly is the server's until the handoff, and the engine holds this push until then
+			const impulse = math.max(1, scale) * force;
+			const share = symmetric ? impulse / 2 : impulse;
+			const push = (half: BasePart) => {
+				// still welded to an anchored part
+				if (half.AssemblyRootPart?.Anchored === true) return;
+				half.ApplyImpulse(half.CFrame.UpVector.mul(share));
+			};
+			push(top);
+			if (symmetric) push(bottom);
 
 			this.disable();
 		});

@@ -14,6 +14,7 @@ import { ChatSensorBlock } from "shared/blocks/blocks/ChatSensorBlock";
 import { ClockTimeSensorBlock } from "shared/blocks/blocks/ClockTimeSensorBlock";
 import { ControllerBlock } from "shared/blocks/blocks/ControllerBlock";
 import { ControllerSensorBlock } from "shared/blocks/blocks/ControllerSensorBlock";
+import { ControlSurfaceBlock } from "shared/blocks/blocks/ControlSurfaceBlock";
 import { CounterBlock } from "shared/blocks/blocks/CounterBlock";
 import { CouplingBlock } from "shared/blocks/blocks/CouplingBlock";
 import { DelayBlock } from "shared/blocks/blocks/DelayBlock";
@@ -94,6 +95,7 @@ import { RandomBlock } from "shared/blocks/blocks/RandomBlock";
 import { RCSEngineBlock } from "shared/blocks/blocks/RCSEngineBlock";
 import { ReadonlyMemoryBlock, ReadonlyMemoryBlock16 } from "shared/blocks/blocks/ReadonlyMemoryBlocks";
 import { RelativeVectorBlock } from "shared/blocks/blocks/RelativeVectorBlock";
+import { RepeaterBlock } from "shared/blocks/blocks/RepeaterBlock";
 import { RocketBlocks } from "shared/blocks/blocks/RocketEngineBlocks";
 import { ScreenBlock } from "shared/blocks/blocks/ScreenBlock";
 import { SelfVectorToTarget } from "shared/blocks/blocks/SelfVectorToTargetBlock";
@@ -197,6 +199,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 
 		PistonBlock,
 		MotorBlock,
+		ControlSurfaceBlock,
 		RCSEngineBlock,
 		DisconnectBlock,
 		SuspensionBlock,
@@ -236,6 +239,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		ImpulseGeneratorBlock,
 		PwmBlock,
 		ImpulseExtenderBlock,
+		RepeaterBlock,
 		CounterBlock,
 		TpsCounterBlock,
 		PingSensor,

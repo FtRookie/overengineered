@@ -173,6 +173,11 @@ type PrecomputedInputKeys = {
 	readonly scratchValues: unknown[];
 	readonly scratchTypes: unknown[];
 	readonly scratchChanged: boolean[];
+	/**
+	 * The block's input epoch at which every key was a constant input held by both caches. While that epoch is
+	 * current a read finds nothing changed, so a subscription that only runs on a change is skipped.
+	 */
+	settledAt?: number;
 };
 const precomputeInputKeys = (keys: readonly (string | number | symbol)[]): PrecomputedInputKeys => {
 	const names: string[] = [];
@@ -190,6 +195,8 @@ const precomputeInputKeys = (keys: readonly (string | number | symbol)[]): Preco
 
 	return { keys: names, types, changed, ticks, scratchValues: [], scratchTypes: [], scratchChanged: [] };
 };
+/** What `BlockLogic.variableInputs` is until a block has such an input; never written to */
+const noVariableInputs = new Set<string>();
 
 const inputValuesToFullObject = <TDef extends BlockLogicBothDefinitions, K extends keyof TDef["input"] & string>(
 	ctx: BlockLogicTickContext,
@@ -202,10 +209,11 @@ const inputValuesToFullObject = <TDef extends BlockLogicBothDefinitions, K exten
 	inputCachePrev: { [k in string]: unknown },
 	inputCacheNext: { [k in string]: unknown },
 	returnUndefinedIfUnchanged: boolean,
+	variable: ReadonlySet<string>,
+	epoch: number,
 ): AllInputKeysToObject<TDef["input"], K> | BlockLogicValueResults | undefined => {
 	const keys = pkeys.keys;
-	const keyCount = keys.size();
-	if (keyCount === 0) {
+	if (keys.size() === 0) {
 		return {} as never;
 	}
 
@@ -213,9 +221,31 @@ const inputValuesToFullObject = <TDef extends BlockLogicBothDefinitions, K exten
 	const scratchTypes = pkeys.scratchTypes;
 	const scratchChanged = pkeys.scratchChanged;
 	let anyChanged = false;
+	let settled = true;
 
-	for (let i = 0; i < keyCount; i++) {
+	// the bound is keys.size() itself: with a local as the bound, rbxtsc emits a while loop instead of a numeric for
+	for (let i = 0; i < keys.size(); i++) {
 		const k = keys[i];
+		const typeKey = pkeys.types[i];
+		const tickKey = pkeys.ticks[i];
+
+		// A constant input returns one value all ride, and that value is all the caches ever hold for it. So when
+		// the previous cache holds a value, the input is unchanged: the unchanged case of the code below, unfetched.
+		const held = inputCachePrev[k];
+		if (held !== undefined && !variable.has(k)) {
+			scratchValues[i] = held;
+			scratchTypes[i] = inputCachePrev[typeKey];
+			scratchChanged[i] = false;
+
+			if (inputCacheNext[tickKey] !== ctx.tick) {
+				inputCacheNext[k] = held;
+				inputCacheNext[tickKey] = ctx.tick;
+				inputCacheNext[typeKey] = inputCachePrev[typeKey];
+			}
+			continue;
+		}
+		settled = false;
+
 		const value = inputs[k as K].get(ctx);
 		if (isCustomBlockLogicValueResult(value)) {
 			return value;
@@ -228,7 +258,6 @@ const inputValuesToFullObject = <TDef extends BlockLogicBothDefinitions, K exten
 			equalToPrev = inputCachePrev[k] === value.value;
 		}
 
-		const typeKey = pkeys.types[i];
 		const changed = !equalToPrev || inputCachePrev[typeKey] !== value.type;
 		anyChanged ||= changed;
 
@@ -236,7 +265,6 @@ const inputValuesToFullObject = <TDef extends BlockLogicBothDefinitions, K exten
 		scratchTypes[i] = value.type;
 		scratchChanged[i] = changed;
 
-		const tickKey = pkeys.ticks[i];
 		if (inputCacheNext[tickKey] !== ctx.tick) {
 			inputCacheNext[k] = value.value;
 			inputCacheNext[tickKey] = ctx.tick;
@@ -244,12 +272,13 @@ const inputValuesToFullObject = <TDef extends BlockLogicBothDefinitions, K exten
 		}
 	}
 
+	if (settled) pkeys.settledAt = epoch;
 	if (returnUndefinedIfUnchanged && !anyChanged) {
 		return undefined;
 	}
 
 	const input: { [k in string | number | symbol]: unknown } = {};
-	for (let i = 0; i < keyCount; i++) {
+	for (let i = 0; i < keys.size(); i++) {
 		input[keys[i]] = scratchValues[i];
 		input[pkeys.types[i]] = scratchTypes[i];
 		input[pkeys.changed[i]] = scratchChanged[i];
@@ -454,7 +483,11 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 
 			const storageCtor = LogicValueStorages[cfg.type];
 			const storage = new storageCtor(cfg.config as never, def as never);
-			this.replaceInput(key, storage);
+			storage.owner = this;
+			// Only an input's first storage counts as constant: nothing of the input can have been cached before it.
+			if (this._input[key] === UnsetBlockLogicValueStorage)
+				this._input[key as keyof TDef["input"]] = storage as never;
+			else this.replaceInput(key, storage);
 		}
 	}
 
@@ -467,6 +500,16 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 		}
 
 		this._input[key] = value;
+		if (this.variableInputs === noVariableInputs) this.variableInputs = new Set();
+		this.variableInputs.add(key as string);
+		this.inputEpoch++;
+	}
+	/** @deprecated Internal use only: a storage made from config was written to, so its input is no longer constant */
+	inputWritten(storage: unknown) {
+		for (const [key, input] of pairs(this._input)) {
+			if (input !== storage) continue;
+			this.replaceInput(key, input);
+		}
 	}
 
 	private calculatingRightNow = false;
@@ -576,6 +619,13 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 
 	private readonly inputCache1: { [k in string]: unknown } = {};
 	private readonly inputCache2: { [k in string]: unknown } = {};
+	/**
+	 * Inputs that are wired, were replaced, or had the storage made from config written to (a key control does
+	 * that). Every other input is constant: it is unset, or on that storage, which returns one value all ride.
+	 */
+	private variableInputs = noVariableInputs;
+	/** Raised when an input is replaced or an input cache is cleared: only then can a constant input read as changed again */
+	private inputEpoch = 0;
 	private executeFuncWithValues<TKeys extends keyof TDef["input"]>(
 		ctx: BlockLogicTickContext,
 		pkeys: PrecomputedInputKeys,
@@ -585,13 +635,28 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 	) {
 		// alternating between caches so that multiple calls to this in the same tick don't get stuck thinking the values aren't changed
 		const evenTick = ctx.tick % 2 === 0;
+		const cacheNext = evenTick ? this.inputCache2 : this.inputCache1;
+
+		const epoch = this.inputEpoch;
+		if (skipIfUnchanged && pkeys.settledAt === epoch) {
+			// Nothing to read, but a read also marks its inputs as cached this tick, and that mark is what keeps
+			// an input cleared later in the tick from being cached again before the next one.
+			for (const tickKey of pkeys.ticks) {
+				cacheNext[tickKey] = ctx.tick;
+			}
+
+			return;
+		}
+
 		const inputs = inputValuesToFullObject(
 			ctx,
 			this.input,
 			pkeys,
 			evenTick ? this.inputCache1 : this.inputCache2,
-			evenTick ? this.inputCache2 : this.inputCache1,
+			cacheNext,
 			skipIfUnchanged,
+			this.variableInputs,
+			epoch,
 		);
 
 		if (!inputs) return;
@@ -602,6 +667,7 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 				this.inputCache1[k] = undefined;
 				this.inputCache2[k] = undefined;
 			}
+			this.inputEpoch++;
 
 			return;
 		}

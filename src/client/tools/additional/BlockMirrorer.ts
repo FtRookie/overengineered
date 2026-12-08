@@ -46,26 +46,32 @@ export class BlockMirrorer extends Component {
 
 	updatePositions(plot: PlotModel, mode: MirrorMode) {
 		const blocks = this.blocks.get();
-
-		for (const [tracked, mirrored] of [...this.tracking]) {
-			if (!blocks.any((b) => b.model === tracked)) {
-				for (const [, mirrors] of pairs(mirrored)) {
-					for (const mirror of mirrors) {
-						mirror.Destroy();
-					}
-				}
-
-				this.tracking.delete(tracked);
-			}
+		const current = new Set<Model>();
+		for (const block of blocks) {
+			current.add(block.model);
 		}
 
+		for (const [tracked, mirrored] of [...this.tracking]) {
+			if (current.has(tracked)) continue;
+
+			for (const [, mirrors] of pairs(mirrored)) {
+				for (const mirror of mirrors) {
+					mirror.Destroy();
+				}
+			}
+
+			this.tracking.delete(tracked);
+		}
+
+		const center = plot.BuildingArea.GetPivot();
 		for (const block of blocks) {
+			const pivot = block.model.GetPivot();
 			const mirrored = BuildingManager.getMirroredBlocks(
-				plot.BuildingArea.GetPivot(),
-				{ id: block.id, pos: block.model.GetPivot(), scale: block.scale ?? Vector3.one },
+				center,
+				{ id: block.id, pos: pivot, scale: block.scale ?? Vector3.one },
 				mode,
 				this.blockList,
-			).filter((m) => m.pos.Position !== block.model.GetPivot().Position);
+			).filter((m) => m.pos.Position !== pivot.Position);
 
 			let tracked = this.tracking.get(block.model);
 			if (mirrored.size() === 0) {
@@ -104,7 +110,8 @@ export class BlockMirrorer extends Component {
 					track.push(instance);
 				}
 
-				track[types[id]!].PivotTo(mirror.pos);
+				const ghost = track[types[id]!];
+				if (ghost.GetPivot() !== mirror.pos) ghost.PivotTo(mirror.pos);
 				types[id]!++;
 			}
 

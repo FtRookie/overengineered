@@ -54,7 +54,7 @@ export class ExplosionEffect extends EffectBase<Args> {
 
 		this.playVisualEffect(host, radius ?? BASELINE_RADIUS);
 
-		Debris.AddItem(sound, sound.TimeLength);
+		Debris.AddItem(sound, sound.IsLoaded ? sound.TimeLength : Sound.unloadedLifetime);
 	}
 
 	private playVisualEffect(part: BasePart | Attachment, radius: number): void {

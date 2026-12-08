@@ -54,10 +54,25 @@ const initSpawnVehicle = () => {
 	}
 
 	BlocksSerializer.deserializeFromObject(vehicleSlot, plot, host.services.resolve<BlockList>());
-	ServerPartUtils.switchDescendantsAnchor(plotInstance.Blocks, false);
 
-	const machine = component.parent(host.services.resolveForeignClass(SM));
-	machine.init(plot.getBlockDatas());
+	// stays anchored, with no logic running, until a player walks up to it
+	const wakeDistance = 120; // studs; the nearest plot's spawn point is 169 away
+	const isNear = (player: Player) => {
+		const root = player.Character?.PrimaryPart;
+		return root !== undefined && root.Position.sub(plotInstance.Position).Magnitude < wakeDistance;
+	};
+	let awake = false;
+	const waiting = component.event.loop(1, () => {
+		if (awake) return waiting.Disconnect();
+		if (!Players.GetPlayers().any(isNear)) return;
+
+		awake = true;
+		ServerPartUtils.destroyBuildOnly(plotInstance.Blocks);
+		ServerPartUtils.switchDescendantsAnchor(plotInstance.Blocks, false);
+
+		const machine = component.parent(host.services.resolveForeignClass(SM));
+		machine.init(plot.getBlockDatas());
+	});
 };
 initSpawnVehicle();
 

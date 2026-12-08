@@ -1,8 +1,7 @@
-import { RunService, Workspace } from "@rbxts/services";
+import { RunService } from "@rbxts/services";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
-import { BlockManager } from "shared/building/BlockManager";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -115,19 +114,15 @@ type ProximityModel = BlockModel & {
 const update = new ArgsSignal<[receiver: ProximityReceiverBlock]>();
 const allReceivers = new Map<ProximityModel, ProximityReceiverBlock>();
 
-const receiverOverlapParams = new OverlapParams();
-receiverOverlapParams.CollisionGroup = "Blocks";
+/** Whether a sphere reaches the box of {@link part}, from the part's CFrame and Size alone */
+const sphereReachesPart = (center: Vector3, radius: number, part: BasePart): boolean => {
+	const offset = part.CFrame.PointToObjectSpace(center);
+	const half = part.Size.div(2);
+	const x = math.max(math.abs(offset.X) - half.X, 0);
+	const y = math.max(math.abs(offset.Y) - half.Y, 0);
+	const z = math.max(math.abs(offset.Z) - half.Z, 0);
 
-let receiverFilterStale = true;
-const refreshReceiverFilter = () => {
-	if (!receiverFilterStale) return;
-	receiverFilterStale = false;
-
-	const models: Instance[] = [];
-	for (const [model] of allReceivers) {
-		models.push(model);
-	}
-	receiverOverlapParams.IncludeInstances = models;
+	return x * x + y * y + z * z <= radius * radius;
 };
 
 abstract class LogicShared<T extends typeof definitionScanner | typeof definitionReceiver> extends InstanceBlockLogic<
@@ -246,21 +241,33 @@ class ProximityScannerBlock extends LogicShared<typeof definitionScanner> {
 		this.onTicc(() => {
 			if (!scanning) return;
 
+			const primary = this.instance.PrimaryPart;
+			if (!primary) return;
+
 			inside.clear();
 
-			// The detection spheres are CanQuery off, so a spatial query never returns them; both are true spheres,
-			// so their overlap is a distance check.
-			const center = sphere.Position;
+			// Both checks are maths on the blocks' own CFrames, measured in Studio on a build moving at speed:
+			// a detection sphere is a loose part and by the tick sits up to 16 studs off its block at 1000 studs/s,
+			// and a spatial query misses a part moving at 500 studs/s about once in 300 ticks.
+			const center = primary.Position;
 			const radius = sphere.Size.X / 2;
-			for (const [model] of allReceivers) {
-				const other = model.Sphere;
-				if (other.Position.sub(center).Magnitude <= radius + other.Size.X / 2) inside.add(model);
-			}
+			for (const [model, receiver] of allReceivers) {
+				const other = model.PrimaryPart;
+				if (!other) continue;
 
-			refreshReceiverFilter();
-			for (const part of Workspace.GetPartsInPart(sphere, receiverOverlapParams)) {
-				const model = BlockManager.tryGetBlockModelByPart(part);
-				if (model && allReceivers.has(model as ProximityModel)) inside.add(model as ProximityModel);
+				const distance = other.Position.sub(center).Magnitude;
+				if (distance <= radius + model.Sphere.Size.X / 2) {
+					inside.add(model);
+					continue;
+				}
+				if (distance > radius + receiver.bodyReach) continue;
+
+				for (const part of receiver.body) {
+					if (!sphereReachesPart(center, radius, part)) continue;
+
+					inside.add(model);
+					break;
+				}
 			}
 
 			for (const receiver of connected) {
@@ -277,19 +284,29 @@ class ProximityReceiverBlock extends LogicShared<typeof definitionReceiver> {
 	frequency?: number;
 	readonly connected = new Set<ProximityScannerBlock>();
 	readonly setOutput = new ArgsSignal<[]>();
+	/** The parts a scanner's sphere can touch: the queryable ones, so not the detection sphere or the collision box */
+	readonly body: readonly BasePart[];
+	/** How far from the block's position the farthest corner of {@link body} is */
+	readonly bodyReach: number;
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definitionReceiver, block);
 
-		this.onEnable(() => {
-			allReceivers.set(this.instance, this);
-			receiverFilterStale = true;
-		});
+		this.body = this.instance
+			.GetDescendants()
+			.filter((part): part is BasePart => part.IsA("BasePart") && part.CanQuery);
+		const origin = this.instance.PrimaryPart?.Position ?? this.instance.GetPivot().Position;
+		let bodyReach = 0;
+		for (const part of this.body) {
+			bodyReach = math.max(bodyReach, part.Position.sub(origin).Magnitude + part.Size.Magnitude / 2);
+		}
+		this.bodyReach = bodyReach;
+
+		this.onEnable(() => allReceivers.set(this.instance, this));
 		this.onDisable(() => {
 			// Undefined rather than an out-of-range number: `matches` treats it as pairing with nothing.
 			this.frequency = undefined;
 			update.Fire(this);
 			allReceivers.delete(this.instance);
-			receiverFilterStale = true;
 		});
 
 		const refreshOutputs = () => {

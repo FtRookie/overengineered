@@ -11,8 +11,10 @@ import { Component } from "engine/shared/component/Component";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { Element } from "engine/shared/Element";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { BB } from "engine/shared/fixes/BB";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { GameEnvironment } from "shared/data/GameEnvironment";
+import { Sound } from "shared/Sound";
 import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { DayCycleController } from "client/controller/DayCycleController";
@@ -69,6 +71,7 @@ template.Visible = false;
 /** Far above the map, so the box shares the world with nothing */
 const boxCenter = new CFrame(0, 20000, 0);
 const boxSize = 160;
+const plotMargin = 2; // studs of floor past the blocks on every side
 /** The speeds the speed button steps through, starting from normal */
 const timescales: readonly number[] = [1, 2, 0.5];
 
@@ -138,6 +141,7 @@ export class PonderScope {
 		const model = this.model(uid);
 		this.whenPlaced(uid, () => {
 			PartUtils.applyToAllDescendantsOfType("BasePart", model, (part) => {
+				if (part.HasTag(TagUtils.allTags.BUILD_ONLY)) return part.Destroy();
 				if (part.HasTag(TagUtils.allTags.ANCHORED)) return;
 				this.ponder.setPhysical(part);
 			});
@@ -178,11 +182,11 @@ export class PonderScope {
 		const block = this.ponder.blockList.blocks[id];
 		if (!block) throw `Unknown block ${id}`;
 
-		const base = this.ponder.base;
 		const model = block.model.Clone();
 		model.Name = uid;
 		for (const part of model.GetDescendants()) {
 			if (part.IsA("BasePart")) part.Anchored = true;
+			else if (part.IsA("Sound")) Sound.load(part);
 		}
 		// the primary part's half height once rotated, so a block on its side still rests on the floor
 		const size = model.PrimaryPart!.Size;
@@ -191,13 +195,8 @@ export class PonderScope {
 				math.abs(position.YVector.Y) * size.Y +
 				math.abs(position.ZVector.Y) * size.Z) /
 			2;
-		const lift = base.Size.Y / 2 + halfHeight;
-		model.PivotTo(
-			base
-				.GetPivot()
-				.ToWorldSpace(position)
-				.add(new Vector3(0, lift, 0)),
-		);
+		const lift = this.ponder.base.Size.Y / 2 + halfHeight;
+		model.PivotTo(this.ponder.origin.ToWorldSpace(position).add(new Vector3(0, lift, 0)));
 		model.Parent = this.ponder.world;
 
 		this.ponder.scene.onDestroy(() => model.Destroy());
@@ -380,7 +379,7 @@ export class PonderScope {
 
 		const line = this.stepClone(templates.Line);
 		const dot = this.stepClone(templates.Dot);
-		const world = this.ponder.base.GetPivot().PointToWorldSpace(at);
+		const world = this.ponder.origin.PointToWorldSpace(at);
 
 		this.ponder.onFrame(this.step, () => {
 			const point = this.ponder.project(world);
@@ -415,12 +414,6 @@ export class PonderBuilder {
 	setTitle(title: string, subtitle = ""): this {
 		this.ponder.instance.Header.Title.Text = title;
 		this.ponder.instance.Header.Subtitle.Text = subtitle;
-		return this;
-	}
-
-	setPlotSize(studs: number): this {
-		this.ponder.base.Size = new Vector3(studs, this.ponder.base.Size.Y, studs);
-		this.ponder.fitFloorCollider();
 		return this;
 	}
 
@@ -509,6 +502,8 @@ export class Ponder extends Control<PonderDefinition> {
 	/** How fast the ponder's clock runs against real time; the speed button steps through {@link timescales} */
 	readonly timescale = new ObservableValue(1);
 	readonly base: BasePart;
+	/** Where steps place from: the floor's centre as built, which {@link fitPlot} moves the floor away from */
+	readonly origin: CFrame;
 	/** Thick and unseen under the floor, so a part physics drives into the thin floor is stopped instead of passing through */
 	private readonly floorCollider: Part;
 	/** The black box the scene is built in, local to this client */
@@ -556,6 +551,7 @@ export class Ponder extends Control<PonderDefinition> {
 		this.base = floor.Clone();
 		this.base.Anchored = true;
 		this.base.PivotTo(boxCenter);
+		this.origin = this.base.GetPivot();
 		this.base.Parent = this.world;
 
 		this.floorCollider = Element.create("Part", {
@@ -590,6 +586,7 @@ export class Ponder extends Control<PonderDefinition> {
 		const start = () => {
 			if (started || !this.di || !this.isEnabled()) return;
 			started = true;
+			this.fitPlot();
 			this.restart();
 		};
 
@@ -657,8 +654,45 @@ export class Ponder extends Control<PonderDefinition> {
 		});
 	}
 
+	/**
+	 * Sizes the floor to every block the steps place, wherever the ponder's clock moves it, plus a margin. Physics does
+	 * not run during the pass, so a block physics moves is counted where it was placed.
+	 */
+	private fitPlot() {
+		let low = new Vector3(math.huge, math.huge, math.huge);
+		let high = low.mul(-1);
+		const measured = new Map<Model, CFrame>();
+		const measure = () => {
+			for (const [, model] of this.blocks) {
+				const primary = model.PrimaryPart!;
+				if (measured.get(model) === primary.CFrame) continue;
+				measured.set(model, primary.CFrame);
+
+				const box = BB.fromPart(primary).withCenter((center) => this.origin.ToObjectSpace(center));
+				const half = box.getRotatedSize().div(2);
+				low = low.Min(box.center.Position.sub(half));
+				high = high.Max(box.center.Position.add(half));
+			}
+		};
+
+		this.restart();
+		measure();
+		// a step that ends on a condition is given up to a minute of simulated time to end
+		for (let i = 0; i < 1800 * this.runner.count() && !this.runner.isFinished(); i++) {
+			this.runner.advance(1 / 30);
+			measure();
+		}
+		if (measured.isEmpty()) return;
+
+		const center = this.origin.PointToWorldSpace(low.add(high).div(2));
+		const side = math.max(high.X - low.X, high.Z - low.Z) + plotMargin * 2;
+		this.base.Size = new Vector3(side, this.base.Size.Y, side);
+		this.base.Position = new Vector3(center.X, this.base.Position.Y, center.Z);
+		this.fitFloorCollider();
+	}
+
 	/** Sizes the floor collider to the floor, with its top flush with the floor's */
-	fitFloorCollider() {
+	private fitFloorCollider() {
 		const thickness = 4;
 		const top = this.base.Position.Y + this.base.Size.Y / 2;
 		this.floorCollider.Size = new Vector3(this.base.Size.X, thickness, this.base.Size.Z);

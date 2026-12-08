@@ -10,6 +10,19 @@ interface ObjectData {
 	labels: TextLabel[]; // [lineNumber - 1]
 	lines: string[]; // [lineNumber - 1]
 	unknownTokens: ReadonlySet<string>; // identifiers not defined anywhere in the file — flagged red
+	diagnostics: ReadonlyMap<number, LineDiagnostic>; // by line number
+}
+
+/** A problem shown on its line: the line marked in its color, and the message after the code */
+export type LineDiagnostic = { readonly message: string; readonly color: Color3 };
+
+function withDiagnostic(data: ObjectData, lineNumber: number, code: string): string {
+	const diagnostic = data.diagnostics.get(lineNumber);
+	if (!diagnostic) return code;
+
+	const color = diagnostic.color.ToHex();
+	const message = Strings.sanitizeRichText(diagnostic.message);
+	return `<mark color="#${color}" transparency="0.85">${code}<font color="#${color}">    ${message}</font></mark>`;
 }
 
 const textObjectData = new Map<TextBox, ObjectData>();
@@ -134,7 +147,7 @@ function populateLabels(textObject: TextBox) {
 			// multiline token: flush the current line and move to the next
 			if (l > 0) {
 				if (lines[lineNumber - 1] !== previousLines[lineNumber - 1]) {
-					lineLabels[lineNumber - 1].Text = richTextBuffer.join("");
+					lineLabels[lineNumber - 1].Text = withDiagnostic(data, lineNumber, richTextBuffer.join(""));
 				}
 				lineNumber += 1;
 				table.clear(richTextBuffer);
@@ -155,7 +168,7 @@ function populateLabels(textObject: TextBox) {
 
 	// set the final line
 	if (richTextBuffer.size() > 0 && lineLabels[lineNumber - 1] !== undefined) {
-		lineLabels[lineNumber - 1].Text = richTextBuffer.join("");
+		lineLabels[lineNumber - 1].Text = withDiagnostic(data, lineNumber, richTextBuffer.join(""));
 	}
 
 	trimLabels(lineLabels, lineNumber);
@@ -194,6 +207,31 @@ export namespace Highlighter {
 		populateLabels(textObject);
 	}
 
+	/** Shows each problem on its line, by line number of the box's text, and re-renders only the lines whose problem changed */
+	export function setDiagnostics(textObject: TextBox, diagnostics: ReadonlyMap<number, LineDiagnostic>): void {
+		const data = textObjectData.get(textObject);
+		if (data === undefined) return;
+
+		const previous = data.diagnostics;
+		data.diagnostics = diagnostics;
+
+		const same = (a?: LineDiagnostic, b?: LineDiagnostic) => a?.message === b?.message && a?.color === b?.color;
+		let changed = false;
+		for (const lines of [previous, diagnostics]) {
+			for (const [lineNumber] of lines) {
+				if (same(previous.get(lineNumber), diagnostics.get(lineNumber))) continue;
+				if (lineNumber > data.lines.size()) continue;
+
+				data.lines[lineNumber - 1] = "\0";
+				changed = true;
+			}
+		}
+		if (!changed) return;
+
+		data.text = "\0";
+		populateLabels(textObject);
+	}
+
 	export function highlight(textObject: TextBox): () => void {
 		const existing = cleanups.get(textObject);
 		if (existing !== undefined) {
@@ -221,7 +259,13 @@ export namespace Highlighter {
 			lineFolder = newFolder;
 		}
 
-		textObjectData.set(textObject, { text: "", labels: [], lines: [], unknownTokens: new Set() });
+		textObjectData.set(textObject, {
+			text: "",
+			labels: [],
+			lines: [],
+			unknownTokens: new Set(),
+			diagnostics: new Map(),
+		});
 
 		const connections: RBXScriptConnection[] = [];
 		const cleanup = () => {

@@ -136,6 +136,7 @@ const BOOM_MASS_FALLOFF = 1;
 // A break-up hands every fragment a brand new AssemblyRootPart, so the per-assembly cooldown cannot see that
 // they were one craft a frame ago. This spacing is what keeps a shattering bomber to a crack and an echo.
 const BOOM_SPACING = 0.35; // seconds, across all assemblies
+const PART_LOOKUP_INTERVAL = 0.5; // seconds, give or take half
 
 /**
  * Sound emitted above Mach 1 is confined to a cone trailing the source, of half-angle `asin(c/V)` — ahead of
@@ -155,6 +156,8 @@ class SupersonicSoundEffect extends HostedService {
 			/** Effects suppressed while the sound is fully cut. Only ones this turned off are listed, so any that
 			 * were already disabled stay that way when it is restored */
 			suppressed?: SoundEffect[];
+			part?: BasePart; // the unanchored part it sits on, as of the last lookup
+			lookupAt?: number;
 		};
 		const tracked = new Map<Sound, CutState>();
 		const ALL_AUDIBLE = 0;
@@ -319,13 +322,26 @@ class SupersonicSoundEffect extends HostedService {
 			const listener = camera.CFrame.Position;
 
 			const booms = config.supersonicBooms;
+			const now = time();
 
 			for (const [sound, state] of tracked) {
-				const part = sound.Parent;
-				if (!part || !part.IsA("BasePart")) continue;
+				// Most sounds sit on anchored map parts, which never move. Which part a sound is on is looked up
+				// now and then, at times spread out so sounds added together are not all looked up in one frame.
+				if ((state.lookupAt ?? 0) <= now) {
+					state.lookupAt = now + PART_LOOKUP_INTERVAL * (0.5 + math.random());
 
-				const position = part.Position;
-				const velocity = part.AssemblyLinearVelocity;
+					const parent = sound.Parent;
+					state.part = parent?.IsA("BasePart") && !parent.Anchored ? parent : undefined;
+				}
+
+				const part = state.part;
+				const velocity = part?.AssemblyLinearVelocity;
+				if (!velocity || velocity.Magnitude <= GameDefinitions.SPEED_OF_SOUND) {
+					apply(sound, state, ALL_AUDIBLE);
+					continue;
+				}
+
+				const position = part!.Position;
 				const mask = coneMask(listener, position, velocity);
 
 				// The high band is the one that does not bend past the boundary, so it clearing while the
@@ -334,9 +350,7 @@ class SupersonicSoundEffect extends HostedService {
 					const prev = state.applied;
 					if (prev !== undefined && (prev & 1) !== 0 && (mask & 1) === 0) {
 						const distance = listener.sub(position).Magnitude;
-						if (distance < BOOM_RANGE && velocity.Magnitude > GameDefinitions.SPEED_OF_SOUND) {
-							boom(part, position, distance);
-						}
+						if (distance < BOOM_RANGE) boom(part!, position, distance);
 					}
 				}
 

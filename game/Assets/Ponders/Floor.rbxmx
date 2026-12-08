@@ -34,7 +34,7 @@
       <bool name="CastShadow">true</bool>
       <string name="CollisionGroup">Default</string>
       <int name="CollisionGroupId">0</int>
-      <Color3uint8 name="Color3uint8">12896464</Color3uint8>
+      <Color3uint8 name="Color3uint8">4077876</Color3uint8>
       <PhysicalProperties name="CustomPhysicalProperties">
         <CustomPhysics>false</CustomPhysics>
       </PhysicalProperties>
@@ -141,8 +141,8 @@
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
-        <float name="StudsPerTileU">2</float>
-        <float name="StudsPerTileV">2</float>
+        <float name="StudsPerTileU">8</float>
+        <float name="StudsPerTileV">8</float>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
           <uri>rbxassetid://6372755229</uri>
@@ -152,7 +152,7 @@
           </null>
         </Content>
         <string name="TexturePackMetadata"></string>
-        <float name="Transparency">0.8</float>
+        <float name="Transparency">0.6</float>
         <Vector2 name="UVOffset">
           <X>0</X>
           <Y>0</Y>

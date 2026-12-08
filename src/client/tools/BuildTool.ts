@@ -417,6 +417,11 @@ namespace Scene {
 				const mceLayer = this.parentGui(mainScreen.bottom.push());
 				const materialColorEditor = mceLayer.parent(MaterialColorEditControl.autoCreate());
 				materialColorEditor.autoSubscribe(tool.selectedMaterial, tool.selectedColor);
+				this.event.subscribeObservable(
+					playerData.config,
+					(config) => materialColorEditor.setInstanceVisibility(config.interface.buildPaint, "buildPaint"),
+					true,
+				);
 
 				materialColorEditor.materialPipette.onStart.Connect(disable);
 				materialColorEditor.materialPipette.onEnd.Connect(enable);
@@ -620,6 +625,7 @@ namespace SinglePlaceController {
 				id: g.id,
 				color: this.selectedColor.get(),
 				material: this.selectedMaterial.get(),
+				unpainted: this.tool.placesUnpainted(),
 				scale: this.blockScale.get(),
 				location: g.pos,
 				uuid: undefined,
@@ -757,6 +763,7 @@ namespace MultiPlaceController {
 		};
 		private fillRotationMode = 1;
 		private readonly building;
+		private readonly playerData;
 
 		protected constructor(
 			protected readonly pressPosition: Vector3,
@@ -771,6 +778,7 @@ namespace MultiPlaceController {
 		) {
 			super();
 			this.building = di.resolve<ClientBuilding>();
+			this.playerData = di.resolve<PlayerDataStorage>();
 			this.blockMirrorer = this.parent(di.resolveForeignClass(BlockMirrorer));
 			this.floatingText = this.parent(FloatingText.create(BlockGhoster.parent));
 
@@ -921,12 +929,14 @@ namespace MultiPlaceController {
 				locations.map((b) => [VectorUtils.roundVector3To(b.pos.Position, 0.001), b] as const),
 			).map((_, b) => b);
 
+			const unpainted = !this.playerData.config.get().interface.buildPaint;
 			const response = await this.building.placeOperation.execute({
 				plot: this.plot,
 				blocks: locations.map((loc): PlaceBlockRequest => ({
 					id: loc.id,
 					color: this.selectedColor,
 					material: this.selectedMaterial,
+					unpainted,
 					scale: this.blockScale,
 					location: loc.pos,
 					uuid: undefined,
@@ -1177,6 +1187,10 @@ export class BuildTool extends ToolBase {
 
 	placeBlock() {
 		return this.currentMode.get()?.place();
+	}
+	/** With the player's paint setting off, placed blocks keep their model's colors and materials */
+	placesUnpainted() {
+		return !this.di.resolve<PlayerDataStorage>().config.get().interface.buildPaint;
 	}
 	multiPlaceBlock() {
 		if (this.currentMode.get() instanceof MultiPlaceController.Base) {

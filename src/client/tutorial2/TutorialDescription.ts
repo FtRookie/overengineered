@@ -4,6 +4,8 @@ import type { LatestSerializedBlock } from "shared/building/BlocksSerializer";
 export interface TutorialDescription {
 	readonly name: string;
 	readonly description: string;
+	// a picture of the finished build for its help page, with its width over its height
+	readonly photo?: { readonly image: number; readonly aspect: number };
 	// `firstTime` when started for a player with no builds yet
 	readonly start: (tutorial: TutorialStarter, firstTime: boolean) => void;
 	// the build as the last step leaves it, plot-relative, its controls bound for `inputType`

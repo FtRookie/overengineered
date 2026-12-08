@@ -132,7 +132,8 @@ export class BuildingPlot extends ReadonlyPlot {
 
 		model.Name = uuid;
 
-		SharedBuilding.paint([model], data.color, data.material, true);
+		if (data.unpainted) SharedBuilding.placeUnpainted(model);
+		else SharedBuilding.paint([model], data.color, data.material, true);
 		model.Parent = this.instance;
 
 		// config store keys off the block's plot ancestor and uuid, so it must be written after parenting

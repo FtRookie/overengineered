@@ -14,7 +14,7 @@ type WeaponMarker = {
 	markerInstance: BasePart;
 	occupiedWith: {
 		module: WeaponModule | undefined;
-		block: PlacedBlockData | Block | undefined;
+		block: BlockModel | undefined;
 	};
 };
 
@@ -28,6 +28,7 @@ type RecalcOut = {
 
 const ROTATION_ALIGNMENT_DEGREES = 5; //
 const ROTATION_ALIGNMENT_COS = math.cos(math.rad(ROTATION_ALIGNMENT_DEGREES));
+const UPDATE_PASS_SECONDS = 0.1; // for one read of every local module's markers in ride mode
 
 // Constant apart from the filter, which is rewritten per call: ExcludeInstances is assigned a new array each
 // time, as the one read back is frozen and cannot be added to.
@@ -53,10 +54,14 @@ export class WeaponModule {
 
 	readonly block: Block;
 	readonly instance: BlockModel;
+	readonly uuid: BlockUuid;
 	readonly plot: SharedPlot;
 
 	readonly allMarkers = new Map<MarkerName, WeaponMarker>();
-	readonly markerOffsets = new Map<BasePart, CFrame>();
+	private readonly pinned: BasePart[] = [];
+	private readonly assetOffsets: CFrame[] = []; // each pinned marker from the block's pivot, in the unscaled asset
+	private offsets?: CFrame[]; // the same at the block's current scale
+	private pinnedAt?: CFrame;
 	private readonly dbgMarkers = new Map<MarkerName, string>(); //temp
 
 	pregeneratedCollection: ModuleCollection = new ModuleCollection(this);
@@ -65,6 +70,7 @@ export class WeaponModule {
 	constructor(placedBlock: PlacedBlockData, @inject blockList: BlockList, @inject plots: SharedPlots) {
 		this.block = blockList.blocks[placedBlock.id]!;
 		this.instance = placedBlock.instance;
+		this.uuid = placedBlock.uuid;
 		this.plot = plots.getPlotComponent(this.instance.Parent!.Parent as PlotModel);
 
 		const fm = (placedBlock.instance.WaitForChild("moduleMarkers")?.GetChildren() ?? []) as BasePart[];
@@ -91,32 +97,50 @@ export class WeaponModule {
 			});
 		}
 
-		// markers sit at their design offset now (build positions) — snapshot it for the ride re-pin
-		const pivot = this.instance.GetPivot();
-		for (const [_, o] of pairs(this.allMarkers)) {
-			this.markerOffsets.set(o.markerInstance, pivot.ToObjectSpace(o.markerInstance.CFrame));
+		// Where a marker belongs is read from the asset, not from the placed block: a block that arrives
+		// mid-ride has its markers wherever they were when the ride began.
+		const asset = this.block.model;
+		const assetPivot = asset.GetPivot();
+		const assetMarkers = asset.FindFirstChild("moduleMarkers");
+		for (const [name, marker] of this.allMarkers) {
+			const assetMarker = assetMarkers?.FindFirstChild(name);
+			if (!assetMarker?.IsA("BasePart")) continue;
+
+			this.pinned.push(marker.markerInstance);
+			this.assetOffsets.push(assetPivot.ToObjectSpace(assetMarker.CFrame));
 		}
+		this.instance.GetAttributeChangedSignal("scale").Connect(() => {
+			this.offsets = undefined;
+			this.pinnedAt = undefined;
+		});
 
 		if (this.block.weaponConfig) WeaponModule.allModules[placedBlock.uuid] = this;
 		this.parentCollection.init();
 	}
 
 	/**
-	 * Aligns the module markers with the block instance.
+	 * Adds the markers that have to move to stay on the block, and where to, for one BulkMoveTo.
 	 *
-	 * Unconditional rather than gated on the markers being anchored: anchoring happens in
-	 * setMarkersVisibility, which only runs for the LOCAL owner's collections, and a client-side Anchored write
-	 * does not replicate. A marker already in place writes nothing, which keeps this affordable for every module.
+	 * Not gated on the markers being anchored: anchoring happens in setMarkersVisibility, which only runs for the
+	 * LOCAL owner's collections, and a client-side Anchored write does not replicate. Nothing but this moves a
+	 * marker apart from its block (physics does not: on the server and for other players they stay where the ride
+	 * began), so a block that has not moved since the last call has its markers in place.
 	 */
-	repinMarkers() {
+	repinMarkers(parts: BasePart[], cframes: CFrame[]) {
 		const pivot = this.instance.GetPivot();
-		for (const [_, o] of pairs(this.allMarkers)) {
-			const off = this.markerOffsets.get(o.markerInstance);
-			if (off === undefined) continue;
+		if (pivot === this.pinnedAt) return;
+		this.pinnedAt = pivot;
 
-			const target = pivot.ToWorldSpace(off);
-			if (o.markerInstance.CFrame === target) continue;
-			o.markerInstance.PivotTo(target);
+		let offsets = this.offsets;
+		if (!offsets) {
+			// scaling a block moves each part out from the pivot and leaves its rotation
+			const scale = BlockManager.manager.scale.get(this.instance) ?? Vector3.one;
+			offsets = this.offsets = this.assetOffsets.map((offset) => offset.Rotation.add(offset.Position.mul(scale)));
+		}
+
+		for (let i = 0; i < offsets.size(); i++) {
+			parts.push(this.pinned[i]);
+			cframes.push(pivot.ToWorldSpace(offsets[i]));
 		}
 	}
 
@@ -168,10 +192,10 @@ export class WeaponModule {
 			marker.occupiedWith.module = undefined;
 
 			for (const t of touching) {
-				const touchingBlock = BlockManager.getBlockDataByPart(t); //get the first one
+				const touchingBlock = BlockManager.tryGetBlockModelByPart(t); //get the first one
 				marker.occupiedWith.block = touchingBlock;
 				if (!touchingBlock) continue;
-				const mod = WeaponModule.allModules[touchingBlock.uuid];
+				const mod = WeaponModule.allModules[BlockManager.manager.uuid.get(touchingBlock)];
 				if (!mod || mod.plot !== this.plot) continue;
 				const config = this.block.weaponConfig!.markers[k];
 
@@ -202,7 +226,7 @@ export class WeaponModule {
 			);
 
 			const off = this.instance.GetPivot().ToObjectSpace(marker.markerInstance.CFrame).Position;
-			const sig = `blk=${marker.occupiedWith.block?.id ?? "-"} mod=${marker.occupiedWith.module?.block.id ?? "-"} touched=[${touchedIds.join(",")}] ANY=[${anything.join(" ")}] localOffset=(${string.format("%.2f, %.2f, %.2f", off.X, off.Y, off.Z)}) size=${string.format("%.2f", marker.markerInstance.Size.X)}`;
+			const sig = `blk=${marker.occupiedWith.block ? BlockManager.manager.id.get(marker.occupiedWith.block) : "-"} mod=${marker.occupiedWith.module?.block.id ?? "-"} touched=[${touchedIds.join(",")}] ANY=[${anything.join(" ")}] localOffset=(${string.format("%.2f, %.2f, %.2f", off.X, off.Y, off.Z)}) size=${string.format("%.2f", marker.markerInstance.Size.X)}`;
 			if (this.dbgMarkers.get(k) !== sig) {
 				this.dbgMarkers.set(k, sig);
 				$log(`[wm] ${this.block.id}.${k} ${sig}`);
@@ -446,7 +470,7 @@ export class WeaponModuleSystem extends HostedService {
 		// the projectile visibility setting, read by WeaponProjectile.shouldSpawnFor
 		WeaponProjectile.playerData = playerData;
 
-		// only the edited plot; ride-mode collections recalc themselves each frame (PostSimulation below)
+		// only the edited plot; ride-mode collections recalc themselves each pass (PostSimulation below)
 		function updateAll(plot: SharedPlot) {
 			for (const [_, m] of pairs(WeaponModule.allModules)) {
 				if (m.plot !== plot) continue;
@@ -483,7 +507,7 @@ export class WeaponModuleSystem extends HostedService {
 		// the response — hence deciding on the first and acting on the second.
 		//
 		// Only weapon blocks are worth a rebuild. A non-weapon block moved into or out of a marker also
-		// changes the graph (see the fixme in recursivePath), but ride mode recalculates every frame, so the
+		// changes the graph (see the fixme in recursivePath), but ride mode recalculates every pass, so the
 		// staleness lasts no longer than build mode and costs nothing but marker visuals.
 		let editedPlot: SharedPlot | undefined;
 		this.event.subscribe(remotes.building.editBlocks.sent, ({ plot, blocks }) => {
@@ -518,14 +542,15 @@ export class WeaponModuleSystem extends HostedService {
 
 			this.event.subscribe(folder.ChildRemoved, (block) => {
 				const uuid = BlockManager.getBlockDataByBlockModel(block as BlockModel).uuid;
-				// drop it from its collection too, or the per-frame recalc keeps walking a dead module
+				// drop it from its collection too, or the ride-mode recalc keeps walking a dead module
 				WeaponModule.allModules[uuid]?.parentCollection.removeModules(WeaponModule.allModules[uuid]!);
 				delete WeaponModule.allModules[uuid];
 				updateAll(p);
 			});
 		}
 
-		const isLocalModule = (m: WeaponModule) => m.plot.ownerId.get() === Players.LocalPlayer.UserId;
+		const localUserId = Players.LocalPlayer.UserId;
+		const isLocalModule = (m: WeaponModule) => m.plot.ownerId.get() === localUserId;
 
 		// On ride enter, anchor+hide markers of EVERY local collection — including coreless ones (a lone
 		// lens), which have no emitter block and so were never anchored before and dropped to the floor.
@@ -542,25 +567,56 @@ export class WeaponModuleSystem extends HostedService {
 			}
 		});
 
+		const pinParts: BasePart[] = [];
+		const pinCFrames: CFrame[] = [];
 		const liveCollections = new Set<ModuleCollection>();
-		this.event.subscribe(RunService.PostSimulation, () => {
-			// An anchored part's CFrame set by a client doesn't replicate, so the owner's per-frame PivotTo
+		const pass: WeaponModule[] = []; // local modules still to read in the current pass
+		let passSize = 0;
+		let due = 0;
+		this.event.subscribe(RunService.PostSimulation, (dt) => {
+			// An anchored part's CFrame set by a client doesn't replicate, so the owner's per-frame move
 			// is local-only. EVERY client must re-pin anchored markers to its own replicated block, or
 			// remote players see lasers/effects frozen at the ride-start position.
+			pinParts.clear();
+			pinCFrames.clear();
 			for (const [_, m] of pairs(WeaponModule.allModules)) {
-				m.repinMarkers();
+				m.repinMarkers(pinParts, pinCFrames);
+			}
+			if (pinParts.size() !== 0) {
+				Workspace.BulkMoveTo(pinParts, pinCFrames, Enum.BulkMoveMode.FireCFrameChanged);
 			}
 
 			// The firing graph (outputs + recalc) is computed only by the local owner in ride mode, live so
-			// a lens/barrel added or shot off mid-ride takes effect.
-			if (playModeController.get() !== "ride") return;
+			// a lens/barrel added or shot off mid-ride takes effect. What a marker touches changes far slower
+			// than the frame rate, so the modules are read a few each frame, all of them once per pass, and the
+			// graph is recalculated when a pass ends.
+			if (playModeController.get() !== "ride") {
+				pass.clear();
+				return;
+			}
+
+			if (pass.size() === 0) {
+				for (const [_, m] of pairs(WeaponModule.allModules)) {
+					if (isLocalModule(m)) pass.push(m);
+				}
+
+				passSize = pass.size();
+				due = 0;
+				if (passSize === 0) return;
+			}
+
+			due += (passSize * dt) / UPDATE_PASS_SECONDS;
+			while (due >= 1 && pass.size() !== 0) {
+				due--;
+
+				const m = pass.pop()!;
+				if (WeaponModule.allModules[m.uuid] === m) m.update(); // unless removed during the pass
+			}
+			if (pass.size() !== 0) return;
 
 			liveCollections.clear();
 			for (const [_, m] of pairs(WeaponModule.allModules)) {
-				if (!isLocalModule(m)) continue;
-
-				m.update();
-				liveCollections.add(m.parentCollection);
+				if (isLocalModule(m)) liveCollections.add(m.parentCollection);
 			}
 			for (const c of liveCollections) c.recalc();
 		});

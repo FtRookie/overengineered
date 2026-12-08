@@ -64,7 +64,7 @@ export namespace Tests.ComponentDisablerTests {
 			expectEnabled(["item1", "item2"]);
 			expectDisabled(["item3"]);
 
-			disabler.enableOnly("item1", "item2");
+			disabler.disableOnly("item1", "item2");
 			expectEnabled(["item3"]);
 			expectDisabled(["item1", "item2"]);
 		});

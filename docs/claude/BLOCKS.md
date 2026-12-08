@@ -112,6 +112,7 @@ none.
 | `TRANSPARENT` | Material and transparency changes skip the part, and the build ghost keeps its transparency. Added automatically to every part with Transparency 1 |
 | `NONCOLLIDABLE` | The block collision toggle (`recollide`) leaves the part. Added automatically to every part with CanCollide off |
 | `ANCHORED` | The part stays anchored when ride mode unanchors the block |
+| `BUILDONLY` | The server destroys the part when a ride starts, for every player (`ServerPartUtils.destroyBuildOnly`); the plot rebuild on ride end brings it back. For build-time markers such as the Flat seat's and Control Surface's direction arrows. Weld nothing structural to such a part |
 | `ImpactStrong` | Doubles block health in `ServerBlockDamageController`, read from the block's primary part |
 | `ImpactProof` | The part never takes impact damage |
 | `OBSTACLEPROOF` | Kill planes (`KillPlane.ts`) ignore the part, so touching one does not break its joints |
@@ -162,7 +163,7 @@ and it is why `this.instance` is typed as your model while the constructor's `ar
 All block logic extends `BlockLogic<typeof definition>`. The entire logic is wired in the constructor — there are no lifecycle methods to override. The constructor uses protected methods to subscribe to inputs:
 
 - `onkRecalcInputs(keys, func, elseFunc?)` — fires when another block requests this block's output, but only when all listed inputs have valid values and at least one changed.
-- `initializeInputCache(key)` — returns an auto-updating `{ get, tryGet, getType, tryGetType }` for one input (fed by `onk`, i.e. every-tick-on-change). Read it inside an `onTicc`. **This is the preferred way for a side-effect block that must act every tick from its inputs** (e.g. a weapon firing while held): no `ctx`, no manual `this.input[key].get(ctx)` + sentinel handling. Use only in blocks **without** any `*Recalc*` subscription — it rides on `onk`, which can run before recalc. **For a `connectorHidden` (config-only) input, read it once with `onkFirstInputs([key], ({ key: value }) => (state = value))` into a closure `let`, not an input cache.** Such a value is set in build mode and is constant for the whole ride (the logic is re-instantiated on each ride enter), so a per-tick cache read is wasted work. Plain `onk` would deliver the first value too (first availability counts as a change against the empty input cache — both methods share the same read path in `executeFuncWithValues` and differ only in `skipIfUnchanged` and disconnection), but it keeps re-evaluating every tick for the rest of the ride — wasted work for a value that never changes again. `onkFirstInputs` fires once when the value first arrives and disconnects. Every config-read block in the repo (`FunctionBlock`, `LuaCircuitBlock`, `SuspensionBlock`, `KeySensorBlock`, …) uses it; store the value and read the closure variable each tick.
+- `initializeInputCache(key)` — returns an auto-updating `{ get, tryGet, getType, tryGetType }` for one input (fed by `onk`, i.e. every-tick-on-change). Read it inside an `onTicc`. **This is the preferred way for a side-effect block that must act every tick from its inputs** (e.g. a weapon firing while held): no `ctx`, no manual `this.input[key].get(ctx)` + sentinel handling. Use only in blocks **without** any `*Recalc*` subscription — it rides on `onk`, which can run before recalc. **For a `connectorHidden` (config-only) input, read it once with `onkFirstInputs([key], ({ key: value }) => (state = value))` into a closure `let`, not an input cache.** Such a value is set in build mode and is constant for the whole ride (the logic is re-instantiated on each ride enter), so a per-tick cache read is wasted work. Plain `onk` would deliver the first value too (first availability counts as a change against the empty input cache — both methods share the same read path in `executeFuncWithValues` and differ only in `skipIfUnchanged` and disconnection), but it stays subscribed for the rest of the ride. Since 2026-12-07 a subscription whose inputs are all unwired is skipped after its first read, which still writes one cache mark per key every tick, and reads in full again whenever one of the block's input caches is cleared — wasted work for a value that never changes again. `onkFirstInputs` fires once when the value first arrives and disconnects. Every config-read block in the repo (`FunctionBlock`, `LuaCircuitBlock`, `SuspensionBlock`, `KeySensorBlock`, …) uses it; store the value and read the closure variable each tick.
 - `initializeRecalcInputCache(key)` — same shape, but fed by `onkRecalcInputs` (recalc-only). Use with `onkRecalcInputs([], ...)` when you need inputs independently of each other (e.g. AND-gate that can short-circuit on `false` without both inputs being ready). Only for blocks **with** outputs — recalc never fires for an output-less block.
 - `onTicc` / `on` / `onk` — fire every tick (not on-demand); avoid for pure logic blocks.
 
@@ -297,6 +298,31 @@ For output types, use a plain string array — `types: ["bool"]`, `types: ["vect
 Block logic is effectively client-only at runtime, and only runs on the **owning player's client** — not on spectating clients. The server instantiates block logic solely for initialization and test plane purposes — no block in the codebase does meaningful work server-side (confirmed: zero `RunService.IsServer()` calls exist in any block file). Treat the owning client as the only real execution environment when writing block logic.
 
 Any handler that calls a client-only API — `C2SRemoteEvent.send()`, `Players.LocalPlayer`, machine state, etc. — must be registered **after** `if (!RunService.IsClient()) return`, or guard internally with the same check. Calling a client-only API on the server throws at runtime.
+
+## Sounds in a block model
+
+A Sound in a block model needs no code to load: a placed block is a clone the server made, so it arrives on every
+client with its `SoundId`. The client's own copy of the template is deferred (empty `SoundId`, the id in an
+attribute) until a block of that kind first appears, so a clone the client makes itself is silent: build-tool
+previews and tutorial targets stay that way, and `Ponder.placeBlock` calls `Sound.load` on each Sound of its clone.
+Anything else that clones a template on the client and plays its sound must do the same. Never read `TimeLength`
+before `IsLoaded`. The rules and the measurements behind them: "Sounds" in [PERFORMANCE.md](PERFORMANCE.md).
+
+## Positions read on the tick come from the block itself
+
+Measured in Studio on 2026-12-08 with the Proximity Scanner on a build moving at 100 to 2000 studs/s; the Creator
+Docs say neither.
+
+- **A loose part made to follow a block is not where the block is.** The scanner's detection sphere is unwelded and
+  moved onto its block before every physics step. By the logic tick it sat up to 1.25 studs off the block at 100
+  studs/s, 6 at 500 and 16 at 1000, ahead or behind, and on other passes not off at all. A check against it
+  connected receivers that were out of range for single ticks.
+- **A spatial query can miss a fast part.** With the sphere moved back onto the block right before the call,
+  `GetPartsInPart` and `GetPartBoundsInRadius` both missed a part 1 stud away on the same rigid build about once in
+  300 ticks at 500 studs/s. The same test computed from the part's `CFrame` and `Size` never missed.
+
+For a per-tick overlap between blocks, read `PrimaryPart.Position` and the parts' `CFrame`, and do the maths:
+`sphereReachesPart` in `ProximityBlocks.ts` is the worked example. Neither fault shows at rest.
 
 ## `static readonly` scope in blocks
 

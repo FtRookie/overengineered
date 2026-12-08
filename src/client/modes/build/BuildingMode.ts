@@ -248,6 +248,7 @@ export class BuildingMode extends PlayMode {
 	readonly shapeThickness = new NumberObservableValue<number>(0.5, 1e-3, 256);
 	readonly editMode = new ObservableValue<EditMode>("global");
 	readonly tools;
+	readonly grid;
 
 	private readonly actionController;
 	readonly building;
@@ -401,7 +402,7 @@ export class BuildingMode extends PlayMode {
 		});
 		this.onDestroy(() => sl2.Disconnect());
 
-		this.parent(di.resolve<GridController>());
+		this.grid = this.parent(di.resolve<GridController>());
 		this.parent(di.resolve<CenterOfMassController>());
 		this.parent(di.resolve<WeldVisualizerController>());
 

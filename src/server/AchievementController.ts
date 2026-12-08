@@ -1,12 +1,14 @@
 import { HostedService } from "engine/shared/di/HostedService";
+import { Achievement } from "server/Achievement";
 import { allAchievements } from "server/AchievementList";
 import { mergeAchievements } from "server/AchievementMerge";
 import { isNotAdmin_AutoBanned } from "server/BanAdminExploiter";
 import { CustomRemotes, playerLoadedOnce } from "shared/Remotes";
-import type { Achievement } from "server/Achievement";
 import type { Achievements } from "server/AchievementMerge";
 import type { ServerPlayersController } from "server/ServerPlayersController";
 import type { AchievementData } from "shared/AchievementData";
+
+const SAMPLE_INTERVAL = 0.2; // seconds
 
 const init = (list: AchievementList, player: Player, data: { readonly [x: string]: AchievementData } | undefined) => {
 	$log(`[ach] init start for ${player.Name}`);
@@ -76,6 +78,8 @@ export class AchievementController extends HostedService {
 
 			return { achievements };
 		});
+
+		this.event.loop(SAMPLE_INTERVAL, (delta) => Achievement.sampled.Fire(delta));
 
 		this.event.subscribe(CustomRemotes.achievements.update.sent, (player, data) => {
 			for (const [id, v] of pairs(data)) {

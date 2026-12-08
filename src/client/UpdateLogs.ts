@@ -34,6 +34,36 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Flaps Down",
+		Date: "2026-12-08",
+		Content: `
+			- Added Control Surface: a wing whose surface turns on a hinge, set to an angle like a servo
+			- ^^^^ Its angle makes no lift with realistic aerodynamics, only with Simplified aerodynamics
+			- Added a quadcopter tutorial: find it in the Help menu (F1) under Tutorials
+			- Added Repeater: sends a set number of pulses each time its input turns true
+			- ^^^^ Repeats sets how many pulses, High and Low how many ticks each one is on and off
+			- Flight Controller now steers only while you sit in the plane's driver seat
+			- ^^^^ Helps you take off: on the ground it lowers the ailerons as flaps and lifts the nose
+			- ^^^^ Goes to full throttle when the plane stalls
+			- ^^^^ Keeps turning the same way when you look behind the plane
+			- ^^^^ Trim now builds only in the air, and fades away when you slow down or land
+			- Fixed Flight Controller losing control when the plane banks past 90°
+			- Added Paint placed blocks to Settings, Interface: turn it off to place blocks in their own colors and materials
+			- The Lua editor now marks each problem on its own line, with the message beside it
+			- Added Thumb Inside Track to the GUI Slider: keeps the whole thumb inside the track
+			- The arrows on the Flat Seat and Control Surface now hide in ride mode
+			- Fixed tutorial steps sometimes showing on top of each other
+			- Fixed Propellant Charges not launching off anchored blocks
+			- Fixed Number to Byte giving a wrong result for -256, -512 and so on
+			- Fixed Byte Arithmetic Shift Right giving a wrong result for bytes of 128 and up
+			- Fixed Proximity Scanners connecting to or dropping Receivers for a moment on fast builds
+			- Less memory used: sounds load the first time they play, and the Lua Circuit loads only once you use one
+			- Optimized logic blocks, mirrored copies in the Edit tool, the mirror preview, Proximity Scanners and rainbow rank names
+			- Optimized moving, rotating and scaling many blocks in the Edit tool
+			- Less server lag from achievements and the vehicle at spawn
+		`,
+	},
+	{
 		Header: "Hot Stuff",
 		Effect: "HotStuff",
 		Date: "2026-12-07",

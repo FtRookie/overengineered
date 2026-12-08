@@ -49,7 +49,7 @@ export class ImpactSoundEffect extends EffectBase<Args> {
 			sound.Parent = part;
 			sound.Play();
 
-			Debris.AddItem(sound, sound.TimeLength / sound.PlaybackSpeed);
+			Debris.AddItem(sound, sound.IsLoaded ? sound.TimeLength / sound.PlaybackSpeed : Sound.unloadedLifetime);
 		}
 	}
 }

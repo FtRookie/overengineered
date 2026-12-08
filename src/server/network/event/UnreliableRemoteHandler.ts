@@ -450,6 +450,7 @@ export class UnreliableRemoteController extends HostedService {
 			for (const { block, distance } of affected) {
 				if (claimed.size() >= MAX_CLAIMED_BLOCKS) break;
 				if (!block.IsDescendantOf(Workspace)) continue;
+				if (distance !== distance) continue; // NaN, which the damage falloff would carry into the block's health
 
 				const own = player !== undefined && block.Parent?.Parent?.GetAttribute("ownerid") === player.UserId;
 				if (!own) {

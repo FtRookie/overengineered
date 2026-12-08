@@ -1,3 +1,4 @@
+import { Base64 } from "@rbxts/crypto";
 import { Players, Workspace } from "@rbxts/services";
 import { ExportCodeParts } from "client/controller/SaveImportController";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
@@ -23,7 +24,6 @@ import { LogicValueStorageContainer } from "shared/blockLogic/BlockLogicValueSto
 import { BlockManager } from "shared/building/BlockManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
-import Cryptography from "shared/utils/rbx-cryptography";
 import type { SaveImportController } from "client/controller/SaveImportController";
 import type { HelpArticle } from "client/gui/help/HelpArticle";
 import type { PopupController } from "client/gui/PopupController";
@@ -581,12 +581,9 @@ export class AgentClientCommands extends HostedService {
 
 				let code = exported.data;
 				if (arg.damageSignature) {
-					const base64 = Cryptography.Utilities.Base64;
-					const packet = JSON.deserialize<{ signature: string }>(
-						buffer.tostring(base64.Decode(buffer.fromstring(code))),
-					);
+					const packet = JSON.deserialize<{ signature: string }>(Base64.Decode(code));
 					packet.signature = "not base64!";
-					code = buffer.tostring(base64.Encode(buffer.fromstring(JSON.serialize(packet))));
+					code = Base64.Encode(JSON.serialize(packet));
 				}
 
 				const validated = slotRemotes.importSlotValidate.send({ payloadString: code });

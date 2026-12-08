@@ -251,6 +251,8 @@ declare global {
 		readonly favoriteBlocks: { readonly [id in BlockId]?: boolean };
 		readonly syntaxHighlight: boolean;
 		readonly unequipClearSelection: boolean;
+		/** The Building tool paints the blocks it places; off, they keep their model's colors and materials */
+		readonly buildPaint: boolean;
 		readonly searchBehaviour: SearchBehaviourConfiguration;
 		readonly beacons: BeaconsConfiguration;
 		readonly telemetry: TelemetryConfiguration;
@@ -407,6 +409,7 @@ export const PlayerConfigDefinition = {
 			favoriteBlocks: {} as InterfaceConfiguration["favoriteBlocks"],
 			syntaxHighlight: true as boolean,
 			unequipClearSelection: false as boolean,
+			buildPaint: true as boolean,
 			searchBehaviour: {
 				onSubmit: false as boolean,
 				delay: 0 as number,

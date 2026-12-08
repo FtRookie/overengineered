@@ -622,7 +622,6 @@ class DeveloperTestsTab extends ConfigControlList {
 					(p) =>
 						p
 							.setTitle("Physics", "Falling and welded blocks")
-							.setPlotSize(12)
 							.step(2, (s) => s.placeBlock("ledge", "block", new CFrame(-3, 0, 0)))
 							.step(6, (s) =>
 								s

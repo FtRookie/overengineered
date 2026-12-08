@@ -16,6 +16,8 @@ declare global {
 		readonly scale: Vector3 | undefined;
 		readonly welds?: BlockWelds;
 		readonly collidable?: boolean;
+		/** Placed without paint: the block keeps its model's own colors and materials until painted */
+		readonly unpainted?: boolean;
 	};
 
 	type PlacedBlockData<T extends BlockModel = BlockModel> = BlockDataBase & { readonly instance: T };
@@ -134,6 +136,10 @@ export namespace BlockManager {
 			set: (block, value) => block.SetAttribute("collidable", value),
 			get: (block) => block.GetAttribute("collidable") as boolean | undefined,
 		},
+		unpainted: {
+			set: (block, value) => block.SetAttribute("unpainted", value),
+			get: (block) => block.GetAttribute("unpainted") as boolean | undefined,
+		},
 	} satisfies { readonly [k in Exclude<keyof PlacedBlockData, "instance">]: Manager<PlacedBlockData[k]> };
 
 	export function getBlockDataByBlockModel(model: BlockModel): PlacedBlockData {
@@ -148,6 +154,7 @@ export namespace BlockManager {
 			scale: manager.scale.get(model),
 			welds: manager.welds.get(model),
 			collidable: manager.collidable.get(model),
+			unpainted: manager.unpainted.get(model),
 		};
 	}
 }

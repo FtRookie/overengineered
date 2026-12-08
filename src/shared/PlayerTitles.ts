@@ -16,6 +16,9 @@ const customTitles: Record<number, Info> = {
 } as const;
 
 export namespace PlayerTitles {
+	/** On a rank label whose colour cycles; each client animates the ones it finds */
+	export const cyclingLabelTag = "CyclingRankLabel";
+
 	/** Optionally colored chat prefix for the given player */
 	export function getPrefixFor(player: Player): string {
 		const customInfo = customTitles[player.UserId];

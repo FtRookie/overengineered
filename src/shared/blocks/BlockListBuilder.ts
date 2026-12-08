@@ -55,7 +55,12 @@ export namespace BlockListBuilder {
 				description: desc + ".", // Append period elsewise
 			};
 		};
-		builders = builders.map(process);
+		// one builder per id, the last of them: an id listed twice (the weapons, in testing) would otherwise be built
+		// twice, and its asset model is only there to take once
+		builders = builders
+			.map(process)
+			.mapToMap((b) => $tuple(b.id, b))
+			.values();
 
 		if (RunService.IsServer()) {
 			const colbox = new Instance("Part") as Part & { readonly WeldConstraint: WeldConstraint };

@@ -274,6 +274,20 @@ class HelpText extends Control<HelpTextDefinition> {
 	}
 }
 
+// a hidden ancestor or a disabled screen hides everything under it
+const isShown = (gui: GuiObject | undefined): gui is GuiObject => {
+	if (!gui?.FindFirstAncestorOfClass("PlayerGui")) return false;
+
+	let instance: Instance | undefined = gui;
+	while (instance) {
+		if (instance.IsA("GuiObject") && !instance.Visible) return false;
+		if (instance.IsA("LayerCollector") && !instance.Enabled) return false;
+		instance = instance.Parent;
+	}
+
+	return true;
+};
+
 export type { TutorialControllerGui };
 class TutorialControllerGui extends InstanceComponent<ScreenGui> {
 	private readonly scaled;
@@ -360,6 +374,53 @@ class TutorialControllerGui extends InstanceComponent<ScreenGui> {
 		});
 
 		return overlay;
+	}
+
+	/**
+	 * Outlines the first of {@link targets} that is on screen, following it as it moves, and nothing while none is.
+	 * Only the edges are drawn, so nothing covers the target and it stays clickable
+	 */
+	createPointer(targets: () => readonly (GuiObject | undefined)[], margin = 4) {
+		const thickness = 3;
+		const pointer = this.parent(new InstanceComponent(Element.create("Folder", { Name: "Pointer" })));
+		pointer.instance.Parent = this.instance;
+
+		const edges = [0, 1, 2, 3].map(() =>
+			Element.create("Frame", {
+				BorderSizePixel: 0,
+				BackgroundColor3: Colors.red,
+				ZIndex: 9999,
+				Visible: false,
+				Parent: pointer.instance,
+			}),
+		);
+		const place = (edge: Frame, x: number, y: number, width: number, height: number) => {
+			edge.Position = new UDim2(0, x, 0, y);
+			edge.Size = new UDim2(0, width, 0, height);
+		};
+
+		pointer.event.loop(0, () => {
+			const target = targets().find(isShown);
+			for (const edge of edges) edge.Visible = target !== undefined;
+			if (!target) return;
+
+			// the edges are inside this screen's UIScale, the target's absolute pixels are not
+			const scale = this.scaled.getScale();
+			const min = target.AbsolutePosition.sub(this.instance.AbsolutePosition)
+				.div(scale)
+				.sub(Vector2.one.mul(margin));
+			const size = target.AbsoluteSize.div(scale).add(Vector2.one.mul(margin * 2));
+
+			place(edges[0], min.X - thickness, min.Y - thickness, size.X + thickness * 2, thickness);
+			place(edges[1], min.X - thickness, min.Y + size.Y, size.X + thickness * 2, thickness);
+			place(edges[2], min.X - thickness, min.Y, thickness, size.Y);
+			place(edges[3], min.X + size.X, min.Y, thickness, size.Y);
+
+			const transparency = 0.25 + 0.25 * math.sin(os.clock() * 6);
+			for (const edge of edges) edge.BackgroundTransparency = transparency;
+		});
+
+		return pointer;
 	}
 
 	/** Creates a floating window with ability to add text, or a Next button */

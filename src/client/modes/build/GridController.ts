@@ -12,6 +12,9 @@ import type { ObservableValue } from "engine/shared/event/ObservableValue";
 
 @injectable
 export class GridController extends Component {
+	readonly button: GuiButton;
+	readonly rotateStepControl: GuiObject;
+
 	constructor(
 		moveGrid: ObservableValue<number>,
 		rotateGrid: ObservableValue<number>,
@@ -39,6 +42,8 @@ export class GridController extends Component {
 
 		const floatingScreen = this.parent(FloatingWindow.create(floatingGui));
 		floatingScreen.add(new GridEditorControl(floatingGui.Content, moveGrid, rotateGrid, shapeThickness, editMode));
+		this.button = gridButton.instance;
+		this.rotateStepControl = floatingGui.Content.Rotate.Control;
 		// Width only until the template drops AutomaticSize.Y, which refuses a vertical grab.
 		windowPositions.attach(this.event, floatingGui.TextLabel, floatingGui, "Grid", { min: new Vector2(150, 0) });
 	}

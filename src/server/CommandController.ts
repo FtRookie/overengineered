@@ -88,6 +88,11 @@ const announceArgs = t.interface({
 	display: t.union(t.const("chat"), t.const("popup"), t.const("both")).orUndefined(),
 	ttl: t.number.orUndefined(),
 });
+const sayArgs = t.interface({
+	name: t.string, // the staff member's Discord display name
+	text: t.string,
+	userId: t.number, // their linked Roblox account, the author the text filter judges it as
+});
 const kickArgs = t.interface({
 	userId: t.number,
 	reason: t.string.orUndefined(),
@@ -323,6 +328,14 @@ export class CommandController extends HostedService {
 
 				announcements.announce(args.text, args.display ?? "both", args.ttl);
 				return { outcome: "Success", response: `Shown to ${Players.GetPlayers().size()} player(s)` };
+			}),
+
+			say: withArgs(sayArgs, (args) => {
+				if (args.text.gsub("%s", "")[0] === "") return { outcome: "Fail", response: "missing text" };
+
+				const [ok, shown] = pcall(() => announcements.relay(args.name, args.text, args.userId));
+				if (!ok) return { outcome: "Fail", response: `the text filter refused it: ${shown}` };
+				return { outcome: "Success", response: shown };
 			}),
 
 			ping: () => {

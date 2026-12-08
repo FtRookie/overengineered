@@ -267,7 +267,7 @@ with `FindFirstChild(name, true)`.
 | Change play mode | `ReplicatedStorage.md_set:InvokeServer({ mode = "ride" \| "build" })` |
 | Report damage | `ReplicatedStorage.block_damage:FireServer({{ block = model, damage = { heatDamage, impactDamage, explosiveDamage, impulseHeat } }})` — `impulseHeat` is a boolean; any other shape kicks the sender |
 | Change a setting | `player_updsettings:FireServer({ replication = { pvp = false } })` — PvP is fixed at ride start, so re-ride (build, then ride) for it to apply |
-| Detonate own TNT | `ReplicatedStorage.explode:FireServer({ part, epicenter, affected = {}, at = workspace:GetServerTimeNow() })` |
+| Detonate own TNT | In ride mode, `studio-mcp.js client tap '{"uuid":…,"input":"explode","type":"bool","value":true}'`: the block's own logic, with the explosion, impact and fire effects played on the owner's client. The raw remote is `ReplicatedStorage.explode:FireServer({ part, epicenter, affected = {}, live = { radius, pressure, flammable }, at = workspace:GetServerTimeNow() })`; without `live` the payload fails its strict check and the sender is kicked |
 | Spawn a shell | `ReplicatedStorage.shell_spawn_c2s:FireServer({ originPart = marker, baseDamage = 0, modifiers, blast })` |
 | Claim a shell impact | `ReplicatedStorage.explode_at:FireServer({ position })` |
 | Place blocks (build mode) | `building_place:InvokeServer({ plot = <plot folder>, blocks = {{ id, location, color = { color, alpha }, material }} })` |

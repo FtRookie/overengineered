@@ -1,6 +1,7 @@
 export namespace TagUtils {
 	export const allTags = {
 		ANCHORED: "ANCHORED",
+		BUILD_ONLY: "BUILDONLY",
 
 		IMPACT_STRONG: "ImpactStrong",
 		IMPACT_UNBREAKABLE: "ImpactProof",

@@ -75,6 +75,10 @@ them for you.
   the first yield and cleared in `finally`. The client often updates its own state before the server answers (a new slot
   is listed immediately), so the server receives requests for things it has not recorded yet. Make the flaw happen
   in a closed test before fixing it.
+- **A template sound played directly is silent.** The client empties the `SoundId` of every block template and
+  effect sound until first use, so a Sound in the data model does not hold audio nobody has heard. Play one only
+  through `Sound.cloneRouted` or `Sound.load` (`shared/Sound.ts`), never preload sounds, and never take a lifetime
+  from `TimeLength` before `IsLoaded`: it reads 0, and `Debris.AddItem(sound, 0)` removes the sound unheard.
 - **Ignore whether `WRITETOKEN` is set.** Its presence is no reason to pause, ask, or avoid a playtest — placing
   blocks, configuring, riding and loading slots in Studio all go ahead as normal.
 
@@ -105,7 +109,7 @@ costs a silent bug, so err toward opening it.
 | [SAVE_DATA.md](docs/claude/SAVE_DATA.md) | **anything persisted or loaded** — slot blocks, player settings, serializers, schema or version changes, db/DataStore routing, the `.env`/`.studioconfig.json` keys |
 | [UTILITY_APIS.md](docs/claude/UTILITY_APIS.md) | **before writing any function or type helper at all.** The first place to look — most already exist, often under a name you would not guess. The propmacro index and every shared namespace |
 | [LUAU_GOTCHAS.md](docs/claude/LUAU_GOTCHAS.md) | **any TypeScript you write in this repo** — the full form of the Luau tripwires above, plus iteration patterns, compiler macros and `RunService` signal names |
-| [PERFORMANCE.md](docs/claude/PERFORMANCE.md) | **anything that is not one-shot code** — per-tick, per-frame, loops, or work that repeats at all. Allocation, closure capture, instance-property cost, change-gated rendering |
+| [PERFORMANCE.md](docs/claude/PERFORMANCE.md) | **anything that is not one-shot code** — per-tick, per-frame, loops, or work that repeats at all — **and anything required, created or loaded at startup, or any Sound**. Allocation, closure capture, instance-property cost, change-gated rendering, server work that belongs on the client, memory held for the session, deferred sounds |
 | [GUI_AND_INPUT.md](docs/claude/GUI_AND_INPUT.md) | **any GUI or input work at all** — keybinds, touch buttons, settings rows, block config controls, and what to leave alone unless the pattern is already established |
 | [BUILD_AND_TOOLING.md](docs/claude/BUILD_AND_TOOLING.md) | **before running or verifying anything**, and whenever a question about behaviour could be settled by executing it instead of reasoning about it. Checks, Studio tests, headless game code, the Rojo mapping |
 | [CODE_STYLE.md](docs/claude/CODE_STYLE.md) | **any code you write** — the per-construct conventions and the reasoning behind the rules above |

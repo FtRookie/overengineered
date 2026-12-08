@@ -11,6 +11,13 @@ export namespace ServerPartUtils {
 		});
 	}
 
+	/** Removes the parts that only mark something while building, such as a seat's direction arrow */
+	export function destroyBuildOnly(model: Instance) {
+		PartUtils.applyToAllDescendantsOfType("BasePart", model, (part) => {
+			if (part.HasTag(TagUtils.allTags.BUILD_ONLY)) part.Destroy();
+		});
+	}
+
 	export function switchDescendantsAero(model: Instance, enabled: boolean) {
 		PartUtils.applyToAllDescendantsOfType("BasePart", model, (part) => {
 			part.EnableFluidForces = enabled;

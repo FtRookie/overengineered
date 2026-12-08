@@ -1,4 +1,4 @@
-import { MessagingService, Players, RunService } from "@rbxts/services";
+import { MessagingService, Players, RunService, TextService } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { JSON } from "engine/shared/fixes/Json";
 import { Strings } from "engine/shared/fixes/String.propmacro";
@@ -10,6 +10,8 @@ const ANNOUNCE_TOPIC = "announcement"; // Admin-panel announcements relayed to e
 // Clamp text so the JSON payload stays well under the MessagingService 1 KiB limit (keys + originJobId + escaping).
 const MAX_TEXT = 400;
 const MAX_TTL = 3600;
+const MAX_RELAY_NAME = 32; // Discord's display name limit
+const MAX_RELAY_TEXT = 200; // Roblox chat's message limit
 
 /** Announcements arrive from the admin UI, a peer server and the bot; none is trusted to be sane. */
 const cleanText = (raw: string): string | undefined => {
@@ -128,6 +130,22 @@ export class AnnouncementController extends HostedService {
 	private restartText(): string {
 		const restart = this.restart!;
 		return `${restart.text} Servers restart in ${formatRemaining(restart.at - time())} — wrap up what you're doing.`;
+	}
+
+	/**
+	 * Shows a staff member's Discord message as `[name]: text`, both filtered as public chat written by their linked
+	 * Roblox account. Returns the line as shown; throws whatever the filter throws, and then shows nothing.
+	 */
+	relay(name: string, text: string, authorId: number): string {
+		const filter = (s: string) =>
+			TextService.FilterStringAsync(
+				s,
+				authorId,
+				Enum.TextFilterContext.PublicChat,
+			).GetNonChatStringForBroadcastAsync();
+		const line = `[${filter(name.sub(1, MAX_RELAY_NAME))}]: ${filter(text.sub(1, MAX_RELAY_TEXT))}`;
+		CustomRemotes.chat.systemMessage.send("everyone", Strings.sanitizeRichText(line));
+		return line;
 	}
 
 	/** Sends a formatted system message */

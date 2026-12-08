@@ -27,9 +27,17 @@ export type TutorialRecording<K extends string> = {
 	readonly diffs: { readonly [k in K]: readonly ChangeListEntry[] };
 };
 
+/** The UI a step points at, read every frame: the first of them on screen is outlined, none while it returns none */
+export type TutorialPointer = (mode: BuildingMode) => readonly (GuiObject | undefined)[];
+
 export type TutorialStep<K extends string> =
 	// a message to read, then Next; Skip counts as Next
-	| { readonly kind: "message"; readonly text: string; readonly hints?: readonly string[] }
+	| {
+			readonly kind: "message";
+			readonly text: string;
+			readonly hints?: readonly string[];
+			readonly point?: TutorialPointer;
+	  }
 	// done once the plot matches what a recorded change asks for; Skip sends what is still missing
 	| {
 			readonly kind: "goal";
@@ -38,14 +46,25 @@ export type TutorialStep<K extends string> =
 			readonly text: string;
 			readonly hints: readonly string[];
 			readonly modes?: readonly EditToolMode[];
+			readonly point?: TutorialPointer;
 	  }
 	// placing what a recorded change adds; deprecated 1xN blocks in it are placed as their base block, then stretched
 	// to their full size in a step of their own
-	| { readonly kind: "build"; readonly diff: K; readonly text: string; readonly hints: readonly string[] };
+	| {
+			readonly kind: "build";
+			readonly diff: K;
+			readonly text: string;
+			readonly hints: readonly string[];
+			readonly point?: TutorialPointer;
+	  };
 
 export namespace TutorialSteps {
-	export function message<K extends string>(text: string, hints?: readonly string[]): TutorialStep<K> {
-		return { kind: "message", text, hints };
+	export function message<K extends string>(
+		text: string,
+		hints?: readonly string[],
+		point?: TutorialPointer,
+	): TutorialStep<K> {
+		return { kind: "message", text, hints, point };
 	}
 	export function goal<K extends string>(
 		diff: K,
@@ -53,11 +72,17 @@ export namespace TutorialSteps {
 		text: string,
 		hints: readonly string[],
 		modes?: readonly EditToolMode[],
+		point?: TutorialPointer,
 	): TutorialStep<K> {
-		return { kind: "goal", diff, tools, text, hints, modes };
+		return { kind: "goal", diff, tools, text, hints, modes, point };
 	}
-	export function build<K extends string>(diff: K, text: string, hints: readonly string[]): TutorialStep<K> {
-		return { kind: "build", diff, text, hints };
+	export function build<K extends string>(
+		diff: K,
+		text: string,
+		hints: readonly string[],
+		point?: TutorialPointer,
+	): TutorialStep<K> {
+		return { kind: "build", diff, text, hints, point };
 	}
 
 	/** Every wire {@link change} connects */
@@ -135,12 +160,18 @@ export namespace TutorialSteps {
 					return scope.parent(box);
 				};
 
-				const message = (text: string, hints?: readonly string[]) => {
+				const pointAt = (scope: Component, point: TutorialPointer | undefined) => {
+					if (!point) return;
+					scope.parent(gui.createPointer(() => point(buildingMode)));
+				};
+
+				const message = (text: string, hints?: readonly string[], point?: TutorialPointer) => {
 					let pressed = false;
 					runner.add({
 						begin: (scope) => {
 							pressed = false;
 							say(scope, text, hints).withNext(() => (pressed = true));
+							pointAt(scope, point);
 						},
 						done: () => pressed,
 						skip: () => (pressed = true),
@@ -152,6 +183,7 @@ export namespace TutorialSteps {
 					text: string,
 					hints: readonly string[],
 					modes?: readonly EditToolMode[],
+					point?: TutorialPointer,
 				) => {
 					const requests = plot.requests(timeline.apply(change));
 					const guides = wireGuides(change);
@@ -159,6 +191,7 @@ export namespace TutorialSteps {
 						begin: (scope) => {
 							useTools(scope, enabled, modes);
 							say(scope, text, hints);
+							pointAt(scope, point);
 							for (const request of requests) request.begin(scope);
 
 							if (guides.isEmpty()) return;
@@ -171,7 +204,12 @@ export namespace TutorialSteps {
 						},
 					});
 				};
-				const build = (change: BuildingDiffChange, text: string, hints: readonly string[]) => {
+				const build = (
+					change: BuildingDiffChange,
+					text: string,
+					hints: readonly string[],
+					point?: TutorialPointer,
+				) => {
 					const { place: flat, rotate } = BuildingDiffer.splitTilted(change);
 					// a stretched block starts in its corner touching the build so far, so it is placed against it
 					const { place, stretch } = BuildingDiffer.splitScaled(
@@ -180,7 +218,7 @@ export namespace TutorialSteps {
 						timeline.centre(),
 						timeline.states(),
 					);
-					ask(place, [tools.buildTool], text, hints);
+					ask(place, [tools.buildTool], text, hints, undefined, point);
 					if (stretch) stretchStep(stretch);
 					if (rotate) rotateStep(rotate);
 				};
@@ -193,7 +231,25 @@ export namespace TutorialSteps {
 						const [, angle] = from.Rotation.ToObjectSpace(to.Rotation).ToAxisAngle();
 						degrees.add(math.round(math.deg(angle)));
 					}
-					const step = degrees.size() === 1 ? `${[...degrees][0]}` : "the angle shown";
+					const angle = degrees.size() === 1 ? [...degrees][0] : undefined;
+					const pointAtGrid: TutorialPointer = (mode) =>
+						mode.rotateGrid.get() === angle ? [] : [mode.grid.rotateStepControl, mode.grid.button];
+
+					if (angle !== undefined) {
+						runner.add({
+							begin: (scope) => {
+								useTools(scope, [tools.editTool]);
+								say(
+									scope,
+									`These blocks tilt by ${angle}°, so the edit tool should turn them in steps of ${angle}°.`,
+									["Press the grid button at the top right", `Set the rotation step to ${angle}`],
+								);
+								pointAt(scope, pointAtGrid);
+							},
+							done: () => buildingMode.rotateGrid.get() === angle,
+							skip: () => buildingMode.rotateGrid.set(angle),
+						});
+					}
 
 					ask(
 						change,
@@ -204,11 +260,14 @@ export namespace TutorialSteps {
 							`Press "Single Selection" on the right`,
 							"Select one of the highlighted blocks",
 							`Press "Rotate" on the bottom`,
-							`Press the grid button at the top right and set the rotation step to ${step}`,
+							angle === undefined
+								? "Press the grid button at the top right and set the rotation step to the angle shown"
+								: "",
 							"Drag the ring around its long side until it matches its outline",
 							"Do the same for every highlighted block",
 						],
 						["Rotate"],
+						pointAtGrid,
 					);
 				};
 				const stretchStep = (stretch: BuildingDiffChange) => {
@@ -230,11 +289,12 @@ export namespace TutorialSteps {
 
 				for (const step of steps) {
 					if (step.kind === "message") {
-						message(step.text, step.hints);
+						message(step.text, step.hints, step.point);
 					} else if (step.kind === "goal") {
-						ask(changeOf(recording, step.diff), step.tools(tools), step.text, step.hints, step.modes);
+						const change = changeOf(recording, step.diff);
+						ask(change, step.tools(tools), step.text, step.hints, step.modes, step.point);
 					} else {
-						build(changeOf(recording, step.diff), step.text, step.hints);
+						build(changeOf(recording, step.diff), step.text, step.hints, step.point);
 					}
 				}
 

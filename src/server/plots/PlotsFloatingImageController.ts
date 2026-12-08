@@ -37,15 +37,7 @@ class PlotFloatingImageController extends Component {
 			if (customRank) {
 				gui.RankLabel.Text = customRank;
 				if (PlayerTitles.doesPlotCycle(player)) {
-					task.spawn(() => {
-						while (gui && gui.FindFirstChild("RankLabel")) {
-							const t = 5;
-							const hue = (tick() % t) / t;
-							const colorrr = Color3.fromHSV(hue, 1, 1);
-							gui.RankLabel.TextColor3 = colorrr;
-							task.wait();
-						}
-					});
+					gui.RankLabel.AddTag(PlayerTitles.cyclingLabelTag);
 				}
 			}
 

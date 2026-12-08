@@ -27,9 +27,11 @@ class ComponentState {
 	/** @deprecated Internal use only */
 	protected selfDestroying = false;
 	private selfDestroyed = false;
+	// enabledState's value, kept as a field: enable() and disable() are its only writers
+	private selfEnabled = false;
 
 	isEnabled(): boolean {
-		return this.enabledState.get();
+		return this.selfEnabled;
 	}
 	isDestroying(): boolean {
 		return this.selfDestroying;
@@ -60,10 +62,12 @@ class ComponentState {
 
 	enable(): void {
 		if (this.selfDestroyed || this.isEnabled()) return;
+		this.selfEnabled = true;
 		this.enabledState.set(true);
 	}
 	disable(): void {
 		if (this.selfDestroyed || !this.isEnabled()) return;
+		this.selfEnabled = false;
 		this.enabledState.set(false);
 	}
 	destroy(): void {

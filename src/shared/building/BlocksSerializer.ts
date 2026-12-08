@@ -70,8 +70,11 @@ interface SerializedBlockV7 extends ReplaceWith<SerializedBlockV6, { readonly co
 	readonly welds?: BlockWelds;
 	readonly collidable?: boolean;
 }
+interface SerializedBlockV8 extends SerializedBlockV7 {
+	readonly unpainted?: boolean;
+}
 
-export type LatestSerializedBlock = SerializedBlockV7;
+export type LatestSerializedBlock = SerializedBlockV8;
 export type LatestSerializedBlocks = SerializedBlocks<LatestSerializedBlock>;
 
 export namespace Filter {
@@ -89,6 +92,9 @@ export namespace Filter {
 		}
 		if (block.connections && Objects.size(block.connections) === 0) {
 			delete block.connections;
+		}
+		if (!block.unpainted) {
+			delete block.unpainted;
 		}
 	}
 
@@ -1896,10 +1902,20 @@ const v40: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeo
 	},
 };
 
+// added unpainted: a block placed without paint, which keeps its model's colors and materials; saves before this have
+// none, and keep loading as white plastic
+const v41: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV8>, typeof v40> = {
+	version: 41,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV7>): SerializedBlocks<SerializedBlockV8> {
+		return { version: this.version, blocks: prev.blocks };
+	},
+};
+
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
-	...([v38, v39, v40] as const),
+	...([v38, v39, v40, v41] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 
@@ -1909,7 +1925,7 @@ const getVersion = (version: number) => versions.find((v) => v.version === versi
 export namespace BlocksSerializer {
 	export type JsonSerializedBlocks = SerializedBlocks<JsonBlock>;
 	type JsonBlock = ReplaceWith<
-		Omit<LatestSerializedBlock, "location" | "color" | "material" | "scale">,
+		Omit<LatestSerializedBlock, "location" | "color" | "material" | "scale" | "unpainted">,
 		{
 			readonly loc: SerializedCFrame;
 			readonly mat: SerializedEnum | undefined;
@@ -1917,6 +1933,7 @@ export namespace BlocksSerializer {
 			readonly scl: string | undefined;
 			readonly wld: string | undefined;
 			readonly cld: boolean | undefined;
+			readonly upt: boolean | undefined;
 		}
 	>;
 
@@ -1949,6 +1966,7 @@ export namespace BlocksSerializer {
 				scl: block.scale && JSON.serialize(block.scale),
 				wld: block.welds && JSON.serialize(block.welds),
 				cld: block.collidable,
+				upt: block.unpainted,
 			};
 		};
 
@@ -1993,6 +2011,7 @@ export namespace BlocksSerializer {
 				scale: block.scl ? JSON.deserialize(block.scl) : undefined,
 				welds: block.wld ? JSON.deserialize(block.wld) : undefined,
 				collidable: block.cld,
+				unpainted: block.upt,
 			};
 		};
 
@@ -2042,6 +2061,7 @@ export namespace BlocksSerializer {
 			scale: blockData.scale,
 			welds: blockData.welds,
 			collidable: blockData.collidable,
+			unpainted: blockData.unpainted,
 		};
 	}
 }

@@ -46,6 +46,9 @@ export class PlayerSettingsInterface extends ConfigControlList {
 			this.addToggle("Clear selection on unequip")
 				.setDescription("Deselects the current block when build tool is put away")
 				.initToObjectPart(value, ["interface", "unequipClearSelection"]);
+			this.addToggle("Paint placed blocks")
+				.setDescription("Off: the building tool places blocks in their own colors and materials")
+				.initToObjectPart(value, ["interface", "buildPaint"]);
 			this.addButton("Reset Window Properties", () => windowPositions?.resetAll()) //
 				.setDescription("Puts every movable window back to its starting position and size")
 				.button.setButtonText("Reset");

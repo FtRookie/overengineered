@@ -56,6 +56,7 @@ export class ManualBeacon extends Component {
 		this.billboard.Parent = Interface.getUnscaled();
 		this.billboard.Title.Text = name;
 		this.onEnabledStateChange((enabled) => (this.billboard.Visible = enabled), true);
+		this.onDestroy(() => this.billboard.Destroy());
 
 		this.onEnable(() => {
 			rendering.add(this);

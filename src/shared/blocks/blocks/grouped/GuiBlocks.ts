@@ -553,6 +553,7 @@ const definitionSlider = {
 		"startValue",
 		"springBack",
 		"vertical",
+		"thumbInside",
 		"text",
 		"rounding",
 		"position",
@@ -626,6 +627,12 @@ const definitionSlider = {
 		vertical: {
 			displayName: "Vertical",
 			tooltip: "Slides up and down instead, with the minimum at the bottom.",
+			types: BlockConfigDefinitions.bool,
+			connectorHidden: true,
+		},
+		thumbInside: {
+			displayName: "Thumb Inside Track",
+			tooltip: "Keeps the whole thumb inside the track, instead of its middle reaching each end.",
 			types: BlockConfigDefinitions.bool,
 			connectorHidden: true,
 		},
@@ -1427,12 +1434,14 @@ const createSlider = (Name: string, Parent: Instance): SliderGui => {
 	return track as SliderGui;
 };
 /** `fraction` 0-1 along the track; the thumb is a square as wide as the track is thick */
-const setSliderThumb = (gui: SliderGui, fraction: number, vertical: boolean) => {
+const setSliderThumb = (gui: SliderGui, fraction: number, vertical: boolean, inside: boolean) => {
 	const f = math.clamp(fraction, 0, 1);
+	const along = vertical ? 1 - f : f;
+	const anchor = inside ? along : 0.5;
 	gui.Thumb.SizeConstraint = vertical ? Enum.SizeConstraint.RelativeXX : Enum.SizeConstraint.RelativeYY;
 	gui.Thumb.Size = new UDim2(1, 0, 1, 0);
-	gui.Thumb.AnchorPoint = new Vector2(0.5, 0.5);
-	gui.Thumb.Position = vertical ? new UDim2(0.5, 0, 1 - f, 0) : new UDim2(f, 0, 0.5, 0);
+	gui.Thumb.AnchorPoint = vertical ? new Vector2(0.5, anchor) : new Vector2(anchor, 0.5);
+	gui.Thumb.Position = vertical ? new UDim2(0.5, 0, along, 0) : new UDim2(along, 0, 0.5, 0);
 };
 @injectable
 class GuiSliderLogic extends GuiLogic<typeof definitionSlider, SliderGui> {
@@ -1447,6 +1456,7 @@ class GuiSliderLogic extends GuiLogic<typeof definitionSlider, SliderGui> {
 		let startValue = definitionSlider.input.startValue.types.number.config;
 		let springBack = false;
 		let vertical = false;
+		let inside = false;
 		let value = startValue;
 
 		const set = (v: number) => {
@@ -1456,14 +1466,15 @@ class GuiSliderLogic extends GuiLogic<typeof definitionSlider, SliderGui> {
 			if (step > 0) snapped = math.clamp(min + math.round((snapped - min) / step) * step, low, high);
 
 			value = snapped;
-			setSliderThumb(track, fractionOf(value, min, max), vertical);
+			setSliderThumb(track, fractionOf(value, min, max), vertical, inside);
 			this.output.value.set("number", value);
 		};
 
-		this.onkFirstInputs(["startValue", "springBack", "vertical"], (inputs) => {
+		this.onkFirstInputs(["startValue", "springBack", "vertical", "thumbInside"], (inputs) => {
 			startValue = inputs.startValue;
 			springBack = inputs.springBack;
 			vertical = inputs.vertical;
+			inside = inputs.thumbInside;
 			set(startValue);
 		});
 		this.onk(["min", "max", "step"], (inputs) => {
@@ -1512,6 +1523,7 @@ const previewSlider = BlockCreation.preview(
 				BlockCreation.defaultIfWiredUnset(config.max, def.max.types.number.config),
 			),
 			BlockCreation.defaultIfWiredUnset(config.vertical, def.vertical.types.bool.config),
+			BlockCreation.defaultIfWiredUnset(config.thumbInside, def.thumbInside.types.bool.config),
 		);
 		gui.Thumb.BackgroundColor3 = BlockCreation.defaultIfWiredUnset(
 			config.thumbColor,

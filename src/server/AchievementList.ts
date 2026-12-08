@@ -1,4 +1,4 @@
-import { BadgeService, Players, RunService, Workspace } from "@rbxts/services";
+import { BadgeService, Players, Workspace } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { Instances } from "engine/shared/fixes/Instances";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
@@ -231,7 +231,7 @@ abstract class AchievementPlaytime extends Achievement<{ seconds_spent: number }
 		this.onEnable(() => {
 			// getData will return 0 or undefined if run before enable
 			let seconds_spent = this.getData()?.seconds_spent ?? 0;
-			this.event.subscribe(RunService.PostSimulation, (delta) => {
+			this.event.subscribe(Achievement.sampled, (delta) => {
 				seconds_spent += delta;
 				this.set({ progress: seconds_spent, seconds_spent });
 			});
@@ -543,7 +543,7 @@ abstract class AchievementHeightRecord extends Achievement<{ height_record: numb
 
 		this.onEnable(() => {
 			let height_record = this.getData()?.height_record ?? 0;
-			this.event.subscribe(RunService.PostSimulation, () => {
+			this.event.subscribe(Achievement.sampled, () => {
 				const character = player.Character?.PrimaryPart;
 				if (!character) return;
 
@@ -599,7 +599,7 @@ class AchievementFallenStar extends Achievement {
 			// only a fall made in ride mode throughout: a respawn or a build mode teleport to the plot is not a descent
 			let fromSpace = false;
 			this.event.subscribe(player.CharacterAdded, () => (fromSpace = false));
-			this.event.subscribe(RunService.PostSimulation, () => {
+			this.event.subscribe(Achievement.sampled, () => {
 				if (modes?.getPlayerMode(player) !== "ride") {
 					fromSpace = false;
 					return;
@@ -631,7 +631,7 @@ abstract class AchievementSpeedRecord extends Achievement<{ time_record: number 
 		this.onEnable(() => {
 			let counter = 0;
 			let time_record = this.getData()?.time_record ?? 0;
-			this.event.subscribe(RunService.PostSimulation, (delta) => {
+			this.event.subscribe(Achievement.sampled, (delta) => {
 				const character = player.Character?.PrimaryPart;
 				if (!character) return (counter = 0);
 
@@ -698,7 +698,7 @@ abstract class AchievementRotationalSpeedRecord extends Achievement<{ time_recor
 		this.onEnable(() => {
 			let counter = 0;
 			let time_record = this.getData()?.time_record ?? 0;
-			this.event.subscribe(RunService.PostSimulation, (delta) => {
+			this.event.subscribe(Achievement.sampled, (delta) => {
 				const character = player.Character?.PrimaryPart;
 				if (!character) return (counter = 0);
 				const speed = character.AssemblyAngularVelocity.Magnitude;
@@ -1132,7 +1132,7 @@ abstract class AchievementFindGetNearObject extends Achievement {
 		super(player, data);
 
 		let counter = 0;
-		this.event.subscribe(RunService.PostSimulation, (delta) => {
+		this.event.subscribe(Achievement.sampled, (delta) => {
 			const character = player.Character?.PrimaryPart;
 
 			if (!character || !targetObject) {
@@ -1225,7 +1225,7 @@ class BonkBonkByeBye extends Achievement {
 			}
 		});
 
-		this.event.subscribe(RunService.PostSimulation, () => {
+		this.event.subscribe(Achievement.sampled, () => {
 			if (!maxwell) return;
 
 			// this is how the game triggers *the screaming*

@@ -164,6 +164,7 @@ namespace Controllers {
 			readonly origPosition: CFrame;
 			readonly origScale: Vector3;
 		}[];
+		private readonly twinPreviews: readonly SharedBuilding.BlockPreview[];
 
 		constructor(
 			private readonly tool: EditTool,
@@ -186,6 +187,9 @@ namespace Controllers {
 				origPosition: twin.block.GetPivot(),
 				origScale: BlockManager.manager.scale.get(twin.block) ?? Vector3.one,
 			}));
+			this.twinPreviews = this.twins.map((twin) =>
+				SharedBuilding.preview(twin.block, blockList.blocks[BlockManager.manager.id.get(twin.block)]!.model),
+			);
 
 			this.editor = this.parent(
 				di.resolveForeignClass(BlockEditor, [
@@ -206,28 +210,19 @@ namespace Controllers {
 
 			if (this.twins.isEmpty()) return;
 
-			// the twins follow the edit as it happens, as the edited blocks do; only a frame where a source moved or
-			// resized repositions them
-			const lastPivots = selected.map((b) => b.GetPivot());
-			const lastSizes = selected.map((b) => b.PrimaryPart!.Size);
+			// the twins follow the edit as it happens, as the edited blocks do; only a frame where the editor moved or
+			// resized its blocks repositions them
+			let revision = this.editor.getRevision();
 			this.event.subscribe(RunService.PreRender, () => {
-				let changed = false;
-				for (let i = 0; i < selected.size(); i++) {
-					const pivot = selected[i].GetPivot();
-					const size = selected[i].PrimaryPart!.Size;
-					if (pivot === lastPivots[i] && size === lastSizes[i]) continue;
+				if (revision === this.editor.getRevision()) return;
+				revision = this.editor.getRevision();
 
-					lastPivots[i] = pivot;
-					lastSizes[i] = size;
-					changed = true;
-				}
-				if (!changed) return;
-
-				for (const twin of this.twinUpdates(this.editor.getUpdate())) {
-					twin.instance.PivotTo(twin.newPosition ?? twin.origPosition);
-					const template = this.blockList.blocks[BlockManager.manager.id.get(twin.instance)]!.model;
-					SharedBuilding.scale(twin.instance, template, twin.newScale ?? twin.origScale);
-				}
+				const updates = this.twinUpdates(this.editor.getUpdate());
+				SharedBuilding.movePreviews(
+					this.twinPreviews,
+					updates.map((twin) => twin.newPosition ?? twin.origPosition),
+					updates.map((twin, i) => twin.newScale ?? this.twins[i].origScale),
+				);
 			});
 		}
 
@@ -311,11 +306,11 @@ namespace Controllers {
 		cancel() {
 			this.submitted = true;
 			this.editor.cancel();
-			for (const twin of this.twins) {
-				twin.block.PivotTo(twin.origPosition);
-				const template = this.blockList.blocks[BlockManager.manager.id.get(twin.block)]!.model;
-				SharedBuilding.scale(twin.block, template, twin.origScale);
-			}
+			SharedBuilding.movePreviews(
+				this.twinPreviews,
+				this.twins.map((twin) => twin.origPosition),
+				this.twins.map((twin) => twin.origScale),
+			);
 		}
 	}
 

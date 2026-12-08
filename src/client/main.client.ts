@@ -10,9 +10,6 @@ import { CustomRemotes } from "shared/Remotes";
 task.spawn(() => {
 	const terrainModels = ReplicatedStorage.FindFirstChild("TerrainModels");
 	if (terrainModels) ContentProvider.PreloadAsync(terrainModels.GetDescendants());
-
-	const allSoundIDs = ReplicatedStorage.Assets.GetDescendants().filter((value) => value.IsA("Sound"));
-	ContentProvider.PreloadAsync(allSoundIDs);
 });
 
 const host = LoadingController.run("Initializing", () => {

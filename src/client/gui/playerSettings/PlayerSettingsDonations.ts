@@ -4,6 +4,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Donations } from "shared/Donations";
 import { CustomRemotes } from "shared/Remotes";
 import { ReplicatedAssets } from "shared/ReplicatedAssets";
+import { Sound } from "shared/Sound";
 import type {
 	ConfigControlListDefinition,
 	ConfigControlTemplateList,
@@ -24,6 +25,7 @@ export class PlayerSettingsDonations extends ConfigControlList {
 
 		const celebrate = () => {
 			for (const sound of fanfare) {
+				Sound.load(sound);
 				sound.TimePosition = 0;
 				sound.Play();
 			}

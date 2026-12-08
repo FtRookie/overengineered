@@ -22,6 +22,26 @@ export namespace SceneStep {
 	}
 }
 
+// one throwing handler would otherwise stop every later one, leaving the rest of the step on screen; a handler added
+// after the step ended (by a begin that yielded past it) would otherwise never run
+class StepScope extends Component {
+	override onDisable(func: () => void): void {
+		super.onDisable(() => StepScope.tryRun(func));
+	}
+	override onDestroy(func: () => void): void {
+		if (this.isDestroyed()) return func();
+		super.onDestroy(() => StepScope.tryRun(func));
+	}
+
+	private static tryRun(func: () => void): void {
+		try {
+			func();
+		} catch (err) {
+			$err(`Scene step teardown failed: ${err}`);
+		}
+	}
+}
+
 /** Runs scene steps one after another, the way a cutscene runs its beats */
 export class SceneRunner extends Component {
 	private readonly steps: SceneStep[] = [];
@@ -36,6 +56,9 @@ export class SceneRunner extends Component {
 	private scope?: Component;
 	private elapsed = 0;
 	private lastDone = false;
+	// set while a step begins, is asked or ends; one that yields holds the runner, so no other step starts meanwhile
+	private busy = false;
+	private restartPending = false;
 
 	/** `holdLast` keeps the last step and its scope once it is done, instead of ending it, so its state stays shown */
 	constructor(private readonly holdLast = false) {
@@ -59,14 +82,22 @@ export class SceneRunner extends Component {
 
 	/** Starts the first step and advances on every Heartbeat */
 	start(): void {
-		this.enter(0);
+		this.hold(() => this.enter(0));
 		this.event.subscribe(RunService.Heartbeat, (dt) => this.advance(dt));
 	}
 
-	/** Ends the running step and starts over from the first */
+	/** Ends the running step and starts over from the first; while a step is yielding, once it returns */
 	restart(): void {
-		this.scope?.destroy();
-		this.scope = undefined;
+		if (this.busy) {
+			this.restartPending = true;
+			return;
+		}
+
+		this.hold(() => this.restartNow());
+	}
+	private restartNow(): void {
+		this.restartPending = false;
+		this.endStep();
 		this.lastDone = false;
 		this.enter(0);
 	}
@@ -109,6 +140,29 @@ export class SceneRunner extends Component {
 	}
 
 	advance(dt: number): void {
+		if (this.busy) return;
+		this.hold(() => {
+			if (this.restartPending) this.restartNow();
+			this.step(dt);
+		});
+	}
+
+	private hold(func: () => void): void {
+		this.busy = true;
+		try {
+			func();
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	private endStep(): void {
+		const scope = this.scope;
+		this.scope = undefined;
+		scope?.destroy();
+	}
+
+	private step(dt: number): void {
 		this.elapsed += dt;
 		this._ticked.Fire(dt);
 
@@ -123,8 +177,7 @@ export class SceneRunner extends Component {
 				return;
 			}
 
-			this.scope?.destroy();
-			this.scope = undefined;
+			this.endStep();
 			this.enter(this.index + 1);
 		}
 	}
@@ -136,7 +189,7 @@ export class SceneRunner extends Component {
 			return;
 		}
 
-		this.scope = this.parent(new Component());
+		this.scope = this.parent(new StepScope());
 		this.elapsed = 0;
 		this._current.set(index + 1);
 		this.steps[index].begin?.(this.scope);

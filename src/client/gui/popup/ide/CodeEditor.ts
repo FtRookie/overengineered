@@ -20,6 +20,7 @@ import {
 } from "client/gui/popup/ide/LuaSource";
 import { Control } from "engine/client/gui/Control";
 import { Colors } from "shared/Colors";
+import type { LineDiagnostic } from "client/gui/popup/ide/highlighter/Highlighter";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 const closerOf: { readonly [k: string]: string | undefined } = { ["("]: ")", ["{"]: "}", ["["]: "]" };
@@ -31,6 +32,7 @@ export class CodeEditor extends Control<TextBox> {
 	private suppress = false;
 	private focused = false;
 	private highlightCleanup?: () => void;
+	private diagnostics: ReadonlyMap<number, LineDiagnostic> = new Map();
 	// removed by an on-type dedent, restored if the line grows past the closer ("end" -> "endpoint")
 	private dedentRestore?: { lineStart: number; removed: string };
 	// the last Ctrl+/ or Tab block, so repeated toggles survive the selection being destroyed
@@ -66,6 +68,7 @@ export class CodeEditor extends Control<TextBox> {
 					task.spawn(() => {
 						if (this.isDestroyed()) return;
 						this.highlightCleanup = Highlighter.highlight(this.gui);
+						Highlighter.setDiagnostics(this.gui, this.diagnostics);
 					});
 				});
 				this.onDestroy(() => this.highlightCleanup?.());
@@ -544,6 +547,12 @@ export class CodeEditor extends Control<TextBox> {
 	/** Flag these identifiers red; called from the debounced syntax check so names aren't reddened mid-type. */
 	setUnknownTokens(tokens: ReadonlySet<string>) {
 		Highlighter.setUnknownTokens(this.gui, tokens);
+	}
+
+	/** Problems by display line, as {@link getFoldOffsets} counts lines */
+	setDiagnostics(diagnostics: ReadonlyMap<number, LineDiagnostic>) {
+		this.diagnostics = diagnostics;
+		Highlighter.setDiagnostics(this.gui, diagnostics);
 	}
 
 	/** The code with all folds expanded — what must be saved and syntax-checked. */

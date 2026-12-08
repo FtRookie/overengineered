@@ -8,6 +8,10 @@ const profiling = RunService.IsStudio();
 
 type Logic = BlockLogic<BlockLogicFullBothDefinitions>;
 
+// module-level, so the tick allocates no closure per block
+const ticc = (block: Logic, ctx: BlockLogicTickContext) => block.ticc(ctx);
+const recalculate = (block: Logic, ctx: BlockLogicTickContext) => block.recalculate(ctx);
+
 export class BlockLogicRunner extends Component {
 	private readonly ticked = new ArgsSignal<[ctx: BlockLogicTickContext]>();
 
@@ -72,22 +76,20 @@ export class BlockLogicRunner extends Component {
 			for (const block of this.blocks) {
 				if (!block.isEnabled()) continue;
 
-				try {
-					block.ticc(ctx);
-				} catch (err) {
-					$warn(err);
-					block.disableAndBurn();
-				}
+				const [success, err] = pcall(ticc, block, ctx);
+				if (success) continue;
+
+				$warn(err);
+				block.disableAndBurn();
 			}
 			for (const register of this.registers) {
 				if (!register.isEnabled()) continue;
 
-				try {
-					register.recalculate(ctx);
-				} catch (err) {
-					$warn(err);
-					register.disableAndBurn();
-				}
+				const [success, err] = pcall(recalculate, register, ctx);
+				if (success) continue;
+
+				$warn(err);
+				register.disableAndBurn();
 			}
 			this.ticked.Fire(ctx);
 		};

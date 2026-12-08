@@ -386,7 +386,6 @@ const radarPonder = (
 	BlockCreation.ponder((p) =>
 		p
 			.setTitle(title, subtitle)
-			.setPlotSize(12)
 			.step(3, (s) => s.placeBlock("radar", id, new CFrame(-3, 0, 0)).highlightBlock("radar", intro))
 			.step(4, (s) => {
 				showArea(s.model("radar"), 10, definition.input.detectionSize.types.number.config);

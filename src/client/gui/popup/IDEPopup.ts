@@ -10,6 +10,7 @@ import { ancestry, scalesAbove } from "engine/client/gui/WindowGeometry";
 import { InputController } from "engine/client/InputController";
 import { Colors } from "shared/Colors";
 import type { ToggleControlDefinition } from "client/gui/controls/ToggleControl";
+import type { LineDiagnostic } from "client/gui/popup/ide/highlighter/Highlighter";
 import type { UnidentifiedToken } from "client/gui/popup/ide/LuaIdentifiers";
 import type { WindowPositionController } from "client/gui/WindowPositions";
 
@@ -134,9 +135,10 @@ export class IDEPopup extends Control<IDEPopupDefinition> {
 	}
 
 	/**
-	 * Android is reported to draw a focused TextBox's text without the UIScale above it (DevForum; not measured on a
-	 * device). With that scale cancelled inside the box and carried by TextSize and Size instead, the box is drawn the
-	 * same and has no scale left to be drawn without.
+	 * Android is reported to draw a focused TextBox's text without the UIScale above it (DevForum). A playtester's
+	 * recording from an Android phone on 2026-12-08 fits that: focused lines were 40 px apart with the switch off,
+	 * against 22.5 px unfocused, and 22.5 px with it on. With that scale cancelled inside the box and carried by
+	 * TextSize and Size instead, the box is drawn the same and has no scale left to be drawn without.
 	 */
 	private fitTextToScale() {
 		const tb = this.tb;
@@ -188,6 +190,7 @@ export class IDEPopup extends Control<IDEPopupDefinition> {
 				this.editor.setUnknownTokens(new Set(nextUnknown.map((t) => t.name)));
 			}
 			this.updateDisplay();
+			this.showDiagnostics();
 		});
 	}
 
@@ -247,6 +250,59 @@ export class IDEPopup extends Control<IDEPopupDefinition> {
 				real++;
 			}
 			this.gui.Content.Content.Rows.TextLabel.Text = str;
+			this.showDiagnostics();
 		}
+	}
+
+	/** The display line a real line is on: the fold's own line for a line hidden inside a fold */
+	private displayLine(real: number): number {
+		const offsets = this.editor.getFoldOffsets();
+		let display = 1;
+		let realAt = 1;
+		for (const fold of offsets) {
+			const before = fold.line - display;
+			if (real < realAt + before) break;
+
+			realAt += before;
+			display = fold.line;
+			if (real <= realAt + fold.hidden) return display;
+
+			realAt += fold.hidden + 1;
+			display++;
+		}
+
+		return display + (real - realAt);
+	}
+
+	/** The syntax error and the unknown globals on their own lines; a line with both is marked as the error */
+	private showDiagnostics() {
+		const problems = new Map<number, { messages: string[]; color: Color3 }>();
+		const add = (line: number, message: string, color: Color3) => {
+			const display = this.displayLine(line);
+			const problem = problems.get(display);
+			if (!problem) {
+				problems.set(display, { messages: [message], color });
+				return;
+			}
+			if (problem.messages.includes(message)) return;
+
+			problem.messages.push(message);
+			if (color === Colors.red) problem.color = color;
+		};
+
+		if (this.syntaxError !== undefined) {
+			const [line, message] = string.match(this.syntaxError, "^Line (%d+): (.*)$");
+			const lineNumber = tonumber(line);
+			if (lineNumber !== undefined && message !== undefined) add(lineNumber, tostring(message), Colors.red);
+		}
+		for (const token of this.unidentified) {
+			add(token.line, `Unknown global '${token.name}'`, Colors.orange);
+		}
+
+		const diagnostics = new Map<number, LineDiagnostic>();
+		for (const [line, problem] of problems) {
+			diagnostics.set(line, { message: problem.messages.join("  ·  "), color: problem.color });
+		}
+		this.editor.setDiagnostics(diagnostics);
 	}
 }
