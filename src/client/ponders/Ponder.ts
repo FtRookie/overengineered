@@ -75,7 +75,7 @@ const boxSize = 160;
 const plotMargin = 2; // studs of floor past the blocks on every side
 // the floor's border pulses once when the ponder ends, in and then out along a sine
 const glowInSeconds = 0.5;
-const glowOutSeconds = 1.5;
+const glowOutSeconds = 1;
 /** The speeds the speed button steps through, starting from normal */
 const timescales: readonly number[] = [1, 2, 0.5];
 const orbitFieldOfView = 35;
@@ -616,7 +616,7 @@ export class Ponder extends Control<PonderDefinition> {
 				CastShadow: false,
 				Material: Enum.Material.Neon,
 				// renders as the sky does at ClockTime 14, about (62, 156, 217) on screen: Neon brightens it non-linearly
-				Color: Color3.fromRGB(160, 160, 160), //Color3.fromRGB(73, 103, 129),
+				Color: Color3.fromRGB(75, 75, 75), //Color3.fromRGB(73, 103, 129),
 				Size: size,
 				CFrame: boxCenter.add(offset),
 				Parent: box,
