@@ -1,7 +1,7 @@
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
 import { BasicCarTutorial } from "client/tutorial/tutorials/BasicCarTutorial";
 import { BasicPlaneTutorial } from "client/tutorial/tutorials/BasicPlaneTutorial";
-import { NewBasicPlaneTutorial } from "client/tutorial/tutorials/NewBasicPlaneTutorial";
+import { PlaneTutorial } from "client/tutorial2/tutorials/PlaneTutorial";
 import type {
 	ConfigControlListDefinition,
 	ConfigControlTemplateList,
@@ -9,6 +9,7 @@ import type {
 import type { SettingsPopup } from "client/gui/popup/SettingsPopup";
 import type { TutorialDescriber } from "client/tutorial/TutorialController";
 import type { TutorialsService } from "client/tutorial/TutorialService";
+import type { TutorialService } from "client/tutorial2/TutorialService";
 import type { ObservableValue } from "engine/shared/event/ObservableValue";
 
 export class PlayerSettingsTutorial extends ConfigControlList {
@@ -22,8 +23,13 @@ export class PlayerSettingsTutorial extends ConfigControlList {
 					task.spawn(() => tutorialsService.run(di.resolveForeignClass(clazz)));
 					settingsPopup.destroy();
 				};
-				this.addButton("Basic plane", () => run(NewBasicPlaneTutorial)) //
-					.setDescription("Basic controls and mechanics");
+				const tutorials = di.tryResolve<TutorialService>();
+				if (tutorials) {
+					this.addButton("Basic plane", () => {
+						task.spawn(() => tutorials.run(PlaneTutorial));
+						settingsPopup.destroy();
+					}).setDescription("Basic controls and mechanics");
+				}
 				this.addButton("Basic car", () => run(BasicCarTutorial)) //
 					.setDescription("Basic controls and mechanics [2]");
 				this.addButton("Basic plane (old)", () => run(BasicPlaneTutorial)) //

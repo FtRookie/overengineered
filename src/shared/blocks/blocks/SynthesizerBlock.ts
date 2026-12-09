@@ -1,9 +1,13 @@
 import { Players, RunService, Workspace } from "@rbxts/services";
 import { Colors } from "engine/shared/Colors";
+import { Element } from "engine/shared/Element";
+import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
+import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockLimits } from "shared/blocks/BlockLimits";
+import { heatWorkAttribute } from "shared/HeatSources";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -20,6 +24,9 @@ const ownRecent = 3;
 const snapFraction = 0.1;
 // cos 30°: a bend sharper than this, made under a width from the last node, is laid up to its corner
 const turnCosine = math.cos(math.rad(30));
+// cubic studs of line laid per second, on a surface and in the air, above which the tip lays nothing until it slows down
+const surfaceRate = 50;
+const airRate = 10;
 
 const definition = {
 	inputOrder: ["extrude", "width", "shape", "color", "surface", "clear"],
@@ -115,11 +122,26 @@ const newSegment = () => {
 	return segment;
 };
 
+// the hotend is heated while Extrude is true, which every client is told so it can see the heat
+const hotendType = t.interface({
+	block: t.instance("Model").nominal("blockModel"),
+	heated: t.boolean,
+});
+const events = {
+	hotend: new BlockSynchronizer("b_synthesizer_hotend", hotendType, ({ block, heated }) =>
+		block.SetAttribute(heatWorkAttribute, heated ? 1 : 0),
+	),
+} as const;
+
 export type { Logic as SynthesizerBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 		if (!RunService.IsClient()) return;
+
+		this.onk(["extrude"], ({ extrude }) =>
+			events.hotend.sendOrBurn({ block: this.instance, heated: extrude }, this),
+		);
 
 		// the logic is built only when the machine is, on the switch from build mode to ride (RideMode.onSwitchFromPrev),
 		// so this refills the filament after every return to build mode
@@ -356,20 +378,51 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		let onSurfaces = true;
 		this.onkFirstInputs(["surface"], ({ surface }) => (onSurfaces = surface));
 
+		// How fast the tip moves over what it lays on, in studs per second, measured each physics step while extruding:
+		// the logic ticks out of step with physics, so one tick sees a varying number of steps of travel. Undefined until
+		// the first step has been measured
+		let speed: number | undefined;
+		// what the tip was over on the last tick; the speed is measured in its space, or in world space without one
+		let over: BasePart | undefined;
+		let measuring: RBXScriptConnection | undefined;
+		const nozzleOf = (primary: BasePart) => primary.Position.add(primary.CFrame.UpVector.mul(-primary.Size.Y / 2));
+		const inSpace = (point: Vector3, space: BasePart | undefined) =>
+			space ? space.CFrame.PointToObjectSpace(point) : point;
+		const startMeasuring = (primary: BasePart) => {
+			let space = over;
+			let at = inSpace(nozzleOf(primary), space);
+			measuring = RunService.PostSimulation.Connect((dt) => {
+				if (dt <= 0) return;
+
+				const here = inSpace(nozzleOf(primary), over);
+				if (over === space) speed = here.sub(at).Magnitude / dt;
+				space = over;
+				at = here;
+			});
+		};
+		const stopMeasuring = () => {
+			measuring?.Disconnect();
+			measuring = undefined;
+			speed = undefined;
+		};
+		this.onDisable(stopMeasuring);
+
 		this.onTicc(() => {
 			this.output.filament.set("number", (filamentUsed / filamentSegments) * 100);
 			if (!extrude.get() || filamentUsed >= filamentSegments) {
+				stopMeasuring();
 				finishLine();
 				return;
 			}
 
 			const primary = this.instance.PrimaryPart;
 			if (!primary) return;
+			if (!measuring) startMeasuring(primary);
 			if (base && !base.IsDescendantOf(Workspace)) endLine();
 
 			const thickness = width.tryGet() ?? defaultWidth;
 			const down = primary.CFrame.UpVector.mul(-1);
-			const nozzle = primary.Position.add(down.mul(primary.Size.Y / 2));
+			const nozzle = nozzleOf(primary);
 			let point = nozzle;
 			let surface: BasePart | undefined;
 			if (onSurfaces) {
@@ -418,6 +471,15 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 					point = from.add(down.mul(hit.Distance));
 				}
 			}
+
+			over = surface;
+			const across =
+				shape === Enum.PartType.Block ? thickness * thickness : math.pi * (thickness / 2) * (thickness / 2);
+			if (speed === undefined || across * speed > (onSurfaces ? surfaceRate : airRate)) {
+				finishLine();
+				return;
+			}
+
 			if (!last) {
 				base = surface && baseOf(surface);
 				last = node(point, thickness);
@@ -459,6 +521,129 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const ponder = BlockCreation.ponder((p) => {
+	const speed = 4; // studs per second along the path
+	const corners = [new Vector3(-4, 0, -4), new Vector3(4, 0, -4), new Vector3(4, 0, 4), new Vector3(-4, 0, 4)];
+	const orange = Color3.fromRGB(255, 150, 40);
+
+	/** What the block lays now; changed by the steps, read as it moves */
+	const pen = { extrude: false, width: defaultWidth, square: false, color: Colors.white };
+	let lift = 0;
+	/** The line being laid: its last node, and the piece lengthened while it keeps straight */
+	let last: Vector3 | undefined;
+	let run:
+		| {
+				readonly segment: Part;
+				readonly start: Vector3;
+				readonly direction: Vector3;
+				readonly width: number;
+				readonly color: Color3;
+		  }
+		| undefined;
+
+	const lay = (folder: Folder, point: Vector3) => {
+		const width = pen.width;
+		if (!last) {
+			const dot = newSegment();
+			dot.Shape = pen.square ? Enum.PartType.Block : Enum.PartType.Ball;
+			dot.Color = pen.color;
+			dot.Size = Vector3.one.mul(width);
+			dot.CFrame = new CFrame(point);
+			dot.Parent = folder;
+			last = point;
+			return;
+		}
+
+		const step = point.sub(last);
+		if (step.Magnitude < width) return;
+
+		const direction = step.Unit;
+		// a turn, or a new width or color, starts a new piece
+		if (!run || run.direction.Dot(direction) < turnCosine || run.width !== width || run.color !== pen.color) {
+			const segment = newSegment();
+			segment.Shape = pen.square ? Enum.PartType.Block : Enum.PartType.Cylinder;
+			segment.Color = pen.color;
+			segment.Parent = folder;
+			run = { segment, start: last, direction, width, color: pen.color };
+		}
+
+		// as the logic stretches a piece: along X, a quarter width past each end
+		const length = point.sub(run.start).Magnitude;
+		run.segment.Size = new Vector3(length + width / 2, width, width);
+		const centre = run.start.add(point).div(2);
+		run.segment.CFrame = CFrame.lookAt(centre, centre.add(direction)).mul(CFrame.Angles(0, math.pi / 2, 0));
+		last = point;
+	};
+
+	p.setTitle("Synthesizer", "Printing a line")
+		.step(4, (s) => {
+			pen.extrude = false;
+			pen.width = defaultWidth;
+			pen.square = false;
+			pen.color = Colors.white;
+			lift = 0;
+			last = run = undefined;
+			s.placeBlock("synth", "synthesizer", new CFrame(corners[0])).highlightBlock(
+				"synth",
+				"The Synthesizer lays a line behind the tip of its cone, like the head of a 3D printer",
+			);
+
+			const folder = Element.create("Folder", { Name: "Synthesized", Parent: s.ponder.world });
+			s.ponder.scene.onDestroy(() => folder.Destroy());
+
+			const synth = s.model("synth");
+			const start = s.at("synth");
+			const loop = corners.size() * 8;
+			let travelled = 0;
+			s.sceneLoop((dt) => {
+				if (!pen.extrude && last) last = run = undefined;
+				travelled = (travelled + dt * speed) % loop;
+				const side = math.floor(travelled / 8);
+				const from = corners[side];
+				const to = corners[(side + 1) % corners.size()];
+				const at = from.Lerp(to, (travelled % 8) / 8).sub(corners[0]);
+				synth.PivotTo(start.add(at).add(new Vector3(0, lift, 0)));
+
+				if (!pen.extrude) return;
+				const primary = synth.PrimaryPart!;
+				const down = primary.CFrame.UpVector.mul(-1);
+				const tip = primary.Position.add(down.mul(primary.Size.Y / 2));
+				// resting on what is under the tip, as the logic lays it
+				lay(folder, tip.sub(down.mul(pen.width / 2)));
+			});
+		})
+		.step(6, (s) => {
+			pen.extrude = true;
+			s.configure("synth", { extrude: { type: "bool", config: true } }).highlightBlock(
+				"synth",
+				"While Extrude is true it lays a line as it moves. Each line starts with a dot",
+			);
+		})
+		.step(4, (s) => {
+			pen.extrude = false;
+			s.configure("synth", { extrude: { type: "bool", config: false } }).highlightBlock(
+				"synth",
+				"With Extrude false it moves without laying anything",
+			);
+		})
+		.step(8, (s) => {
+			pen.extrude = true;
+			pen.width = 1;
+			pen.square = true;
+			pen.color = orange;
+			s.configure("synth", {
+				extrude: { type: "bool", config: true },
+				width: { type: "number", config: 1 },
+				shape: { type: "enum", config: "square" },
+				color: { type: "color", config: orange },
+			}).highlightBlock("synth", "Width, Shape and Color change the line laid from then on");
+		})
+		.step(8, (s) => {
+			lift = 1;
+			s.text("A line already laid is a surface too: one width higher, the next pass lays a layer on top");
+		});
+});
+
 const page = BlockCreation.page((article) => {
 	article.addPage("Depositing a line");
 	{
@@ -492,6 +677,9 @@ const page = BlockCreation.page((article) => {
 		article.addBody(
 			`All your synthesizers share enough filament for ${filamentSegments} pieces of line each ride. A straight stretch counts as one piece. Once it runs out, no more line is laid until the next ride.`,
 		);
+		article.addBody(
+			`Each synthesizer lays at most ${surfaceRate} cubic studs of line per second on a surface, and ${airRate} in the air with <b>On Surfaces</b> off. Moving faster than that, it lays nothing until it slows down. On a surface, the speed counted is the speed over that surface.`,
+		);
 		article.addBody("<b>Filament Used</b> gives how much has been laid, from 0 to 100 percent.");
 		article.addBody(
 			"<b>Clear</b> removes the whole line when it turns true, but the filament it used stays used. Leaving ride mode removes the line too.",
@@ -504,12 +692,15 @@ export const SynthesizerBlock = {
 	id: "synthesizer",
 	displayName: "Synthesizer",
 	description: "Deposits a line behind itself while moving, like the head of a 3D printer. Only you can see it",
-	//page,
+	page,
+	ponder,
 	limit: 20,
 	search: {
-		partialAliases: ["printer", "fdm", "extruder", "pen", "draw"],
+		partialAliases: ["printer", "fdm", "extruder", "pen", "draw", "3d"],
 	},
 	requirements: BlockLimits.achievements(["EVERY_MATERIAL"], 'Unlocked by the achievement "How did we get here?"'),
 
-	logic: { definition, ctor: Logic },
+	heat: { kind: "work", generation: 0.4, max: 0.4 },
+
+	logic: { definition, ctor: Logic, events },
 } as const satisfies BlockBuilder;

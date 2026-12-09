@@ -6,6 +6,7 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import { Colors } from "shared/Colors";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import type { ManualBeacon } from "client/gui/Beacon";
+import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -69,6 +70,12 @@ type BeaconBlock = BlockModel & {
 	LED: BasePart;
 };
 
+/** The light flashes in the marker color once every this many seconds, fading to black */
+const blinkSeconds = 1;
+const startColor = Colors.black;
+const blinkProgress = (timePassed: number) => 1 - timePassed / blinkSeconds;
+const blinkColor = (timePassed: number, color: Color3) => startColor.Lerp(color, blinkProgress(timePassed));
+
 const updateEventType = t.interface({
 	block: t.instance("Model").nominal("blockModel").as<BeaconBlock>(),
 	color: t.color,
@@ -93,8 +100,6 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		super(definition, block);
 
 		let timePassed = 0;
-		const maxTimeInSeconds = 1;
-		const startColor = Colors.black;
 
 		const en = this.initializeInputCache("enabled");
 		const mc = this.initializeInputCache("markerColor");
@@ -127,12 +132,10 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				return updateColor(startColor);
 			}
 
-			timePassed = (timePassed + seconds) % maxTimeInSeconds;
-			const progress = 1 - timePassed / maxTimeInSeconds;
+			timePassed = (timePassed + seconds) % blinkSeconds;
+			if (!blinkProgress(timePassed)) return;
 
-			if (!progress) return;
-
-			updateColor(startColor.Lerp(mc.tryGet() ?? startColor, progress));
+			updateColor(blinkColor(timePassed, mc.tryGet() ?? startColor));
 		});
 
 		this.onk(["text", "enabled"], ({ text, enabled }) => {
@@ -140,10 +143,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		});
 
 		this.onk(["markerColor"], ({ markerColor }) => {
-			if (this.beaconInstance === undefined) return;
-			this.beaconInstance.billboard.Title.TextColor3 = markerColor;
-			this.beaconInstance.billboard.ImageLabel.ImageColor3 = markerColor;
-			this.beaconInstance.billboard.Distance.TextColor3 = markerColor;
+			this.beaconInstance?.setColor(markerColor);
 		});
 
 		const positionCache = this.initializeInputCache("position");
@@ -170,6 +170,91 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		this.beaconInstance.setEnabled(enabled);
 	}
 }
+
+const ponder = BlockCreation.ponder((p) => {
+	const showUpDistance = 6;
+	const baseColor = Color3.fromRGB(255, 150, 40);
+	let enabled = true;
+	let color = definition.input.markerColor.types.color.config;
+	let marker: ManualBeacon | undefined;
+	const youAt = new Vector3(12, 0, 0);
+	/** fixme: shown as the Position config, but relative to the floor, not the world coordinates a GPS gives */
+	const spot = new Vector3(6, 0, -3);
+
+	/** Walks the block standing in for the player by `by` over `seconds` of this step */
+	const walk = (s: PonderScope, by: Vector3, seconds: number) => {
+		const you = s.model("you");
+		const from = you.GetPivot();
+		s.ponder.runner.tween(s.step, seconds, (alpha) => you.PivotTo(from.add(by.mul(alpha))));
+	};
+
+	p.setTitle("Beacon", "A marker on your screen")
+		.step(4, (s) => {
+			enabled = true;
+			color = definition.input.markerColor.types.color.config;
+			s.placeBlock("beacon", "beacon", CFrame.identity).highlightBlock(
+				"beacon",
+				"While Enabled is on, its light flashes in Marker Color once a second",
+			);
+
+			const led = s.model<BeaconBlock>("beacon").LED;
+			let timePassed = 0;
+			s.sceneLoop((dt) => {
+				timePassed = (timePassed + dt) % blinkSeconds;
+				led.Color = enabled ? blinkColor(timePassed, color) : startColor;
+			});
+		})
+		.step(6, (s) => {
+			s.placeBlock("you", "block", new CFrame(youAt)).text(
+				"This block stands in for you",
+				youAt.add(Vector3.yAxis),
+			);
+			const you = s.model("you");
+			for (const part of you.GetDescendants()) {
+				if (part.IsA("BasePart")) part.Color = Color3.fromRGB(90, 160, 255);
+			}
+
+			marker = s.beaconMarker(definition.input.text.types.string.config, () => you.GetPivot().Position);
+			marker.position = s.at("beacon").Position;
+			marker.setColor(color);
+			marker.showUpDistance = definition.input.showUpDistance.types.number.config;
+
+			s.text("In ride mode, the marker shows its Text and how far you are from it", new Vector2(0.5, 0.2));
+		})
+		.step(7, (s) => {
+			s.configure("beacon", { showUpDistance: { type: "number", config: showUpDistance } }).highlightBlock(
+				"beacon",
+				"Show Up Distance hides the marker while you are closer than that",
+			);
+			marker!.showUpDistance = showUpDistance;
+			walk(s, new Vector3(-9, 0, 0), 4);
+		})
+		.step(6, (s) => {
+			color = baseColor;
+			s.configure("beacon", {
+				text: { type: "string", config: "Base" },
+				markerColor: { type: "color", config: baseColor },
+			}).highlightBlock("beacon", "Text and Marker Color change the marker, and the light flashes in that color");
+			marker!.billboard.Title.Text = "Base";
+			marker!.setColor(baseColor);
+			walk(s, new Vector3(9, 0, 3), 3);
+		})
+		.step(6, (s) => {
+			s.configure("beacon", { position: { type: "vector3", config: spot } })
+				.highlightBlock("beacon")
+				.text("Any Position other than 0, 0, 0 moves the marker to that spot, in the same coordinates as a GPS")
+				.text("The spot Position marks", spot);
+			marker!.position = s.ponder.origin.PointToWorldSpace(spot);
+		})
+		.step(5, (s) => {
+			enabled = false;
+			marker!.billboard.Visible = false;
+			s.configure("beacon", { enabled: { type: "bool", config: false } }).highlightBlock(
+				"beacon",
+				"With Enabled off, the marker is hidden and the light stays off",
+			);
+		});
+});
 
 const page = BlockCreation.page((article) => {
 	article.addPage("The marker");
@@ -205,5 +290,6 @@ export const BeaconBlock = {
 	description: "Switchable marker. Only you can see it. Shows itself if its position input is [0, 0, 0]",
 
 	logic: { definition, ctor: Logic, events },
+	ponder,
 	page,
 } as const satisfies BlockBuilder;

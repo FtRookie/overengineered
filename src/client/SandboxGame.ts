@@ -60,6 +60,7 @@ import { TutorialServiceInitializer } from "client/tutorial/TutorialService";
 import { CarTutorial } from "client/tutorial2/tutorials/CarTutorial";
 import { PlaneTutorial } from "client/tutorial2/tutorials/PlaneTutorial";
 import { QuadcopterTutorial } from "client/tutorial2/tutorials/QuadcopterTutorial";
+import { SuspensionCarTutorial } from "client/tutorial2/tutorials/SuspensionCarTutorial";
 import { TutorialServiceInitializer as Tutorial2ServiceInitializer } from "client/tutorial2/TutorialService";
 import { InputController } from "engine/client/InputController";
 import { Keybinds } from "engine/client/Keybinds";
@@ -304,7 +305,7 @@ export namespace SandboxGame {
 
 			Tutorial2ServiceInitializer.initialize(builder, {
 				// RadarTrackerTutorial and TrainTutorial come back once their steps are recorded
-				tutorials: [PlaneTutorial, CarTutorial, QuadcopterTutorial],
+				tutorials: [PlaneTutorial, CarTutorial, QuadcopterTutorial, SuspensionCarTutorial],
 				tutorialToRunWhenNoSlots: undefined,
 				finishedBuildWhenNoSlots: PlaneTutorial,
 			});

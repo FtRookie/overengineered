@@ -7,6 +7,7 @@ import { BlockLimits } from "shared/blocks/BlockLimits";
 import { PublicEffects } from "shared/blocks/PublicEffects";
 import { Colors } from "shared/Colors";
 import { GameEnvironment } from "shared/data/GameEnvironment";
+import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -642,6 +643,12 @@ const sendPose = (block: ParachuteModel, rig: Rig) => {
 let stepping: RBXScriptConnection | undefined;
 const step = (dt: number) => {
 	for (const [block, deployment] of deployments) {
+		// fixme: live clients reach here with the Pack gone and its Destroying unfired; how it leaves is unconfirmed
+		if (!block.FindFirstChild("Pack")) {
+			stowCanopy(block);
+			continue;
+		}
+
 		const rig = rigs.get(block);
 		if (!rig) continue;
 
@@ -952,6 +959,134 @@ class Logic extends InstanceBlockLogic<typeof definition, ParachuteModel> {
 	}
 }
 
+const ponder = BlockCreation.ponder((p) => {
+	const height = 16;
+	// the smallest canopy, so its lines fit the scene
+	const diameter = sizeClamp.min;
+	const radius = diameter / 2;
+	const lineLength = diameter * lineDiameters;
+	// fixme: scripted, not the block's drag or the game's gravity; picked so the fall can be followed in the scene
+	const openSpeed = 2;
+	const fillSeconds = 1;
+	const gravity = 10;
+	/** Packs turned so the canopy leaves upward, out of the pack's -X face */
+	const packUp = CFrame.Angles(0, 0, -math.pi / 2);
+
+	/** A crate with a pack on top, falling as one; `drop` moves it down, never below the floor */
+	const load = (s: PonderScope, crate: string, pack: string) => {
+		const crateAt = s.at(crate);
+		const packAt = s.at(pack);
+		let fallen = 0;
+		return (by: number) => {
+			fallen = math.min(fallen + by, height);
+			s.model(crate).PivotTo(crateAt.sub(new Vector3(0, fallen, 0)));
+			s.model(pack).PivotTo(packAt.sub(new Vector3(0, fallen, 0)));
+			return fallen >= height;
+		};
+	};
+
+	/**
+	 * Far enough back to show the loads and the open canopy above them, which the ponder's own view, framed on the
+	 * floor, cuts off
+	 */
+	const view = (s: PonderScope) => {
+		const yaw = math.rad(145);
+		const pitch = math.rad(10);
+		const focus = s.ponder.origin.Position.add(new Vector3(0, height, 0));
+		const eye = focus.add(
+			new Vector3(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch)).mul(85),
+		);
+		const frame = CFrame.lookAt(eye, focus);
+		s.lookThrough(() => frame, 35);
+	};
+
+	let cut: (() => void) | undefined;
+
+	p.setTitle("Parachute", "Slowing a fall")
+		.step(4, (s) => {
+			cut = undefined;
+			view(s);
+			s.placeBlock("crateLeft", "block", new CFrame(-10, height, 0))
+				.placeBlock("packLeft", "parachute", new CFrame(-10, height + 2, 0).mul(packUp))
+				.placeBlock("crateRight", "block", new CFrame(10, height, 0))
+				.placeBlock("packRight", "parachute", new CFrame(10, height + 2, 0).mul(packUp))
+				.highlightBlock("packRight", "The Parachute opens a canopy when Deploy turns true, P by default");
+		})
+		.step(3.5, (s) => {
+			view(s);
+			s.configure("packRight", { deploy: { type: "bool", config: true } }).text(
+				"Deploying opens the canopy, which slows the fall. The other one is never deployed",
+			);
+
+			const dropLeft = load(s, "crateLeft", "packLeft");
+			let leftSpeed = 0;
+			s.sceneLoop((dt) => {
+				leftSpeed += gravity * dt;
+				if (dropLeft(leftSpeed * dt)) leftSpeed = 0;
+			});
+
+			const canopy = createRigCanopy(diameter);
+			const cloth = canopy.part;
+			cloth.Color = definition.input.canopyColor.types.color.config;
+			cloth.Anchored = true;
+			cloth.CanCollide = false;
+			cloth.CanQuery = false;
+			cloth.CanTouch = false;
+			cloth.Parent = s.ponder.world;
+			s.ponder.scene.onDestroy(() => canopy.destroy());
+
+			const shape = canopy.lines;
+			const count = rigShape().chains;
+			const rim: Vector3[] = [];
+			const dropRight = load(s, "crateRight", "packRight");
+			const pack = s.model<ParachuteModel>("packRight").Pack;
+			let speed = 0;
+			let out = 0; // how far the canopy has left the pack, along the lines
+			let filled = 0;
+			let detachedApex: Vector3 | undefined;
+			cut = () => (detachedApex = pack.CFrame.PointToWorldSpace(new Vector3(apexX, 0, 0)));
+
+			s.sceneLoop((dt) => {
+				const attached = detachedApex === undefined;
+				if (attached && out >= lineLength * tautFraction) filled = math.min(filled + dt / fillSeconds, 1);
+				const eased = filled * filled * (3 - 2 * filled); // smoothstep, as the canopy fills
+				const open = packedFraction + (1 - packedFraction) * eased;
+
+				speed += gravity * dt;
+				if (attached) speed += (openSpeed - speed) * (1 - math.exp(-dt * 8 * eased));
+				if (dropRight(speed * dt)) speed = 0;
+
+				// out of the pack at the eject speed, until the lines are taut
+				const rimRadius = radius * open;
+				const reach = math.sqrt(lineLength ** 2 - rimRadius ** 2);
+				out = math.min(out + ejectSpeed * dt, reach);
+
+				if (detachedApex) detachedApex = detachedApex.add(new Vector3(3, -openSpeed, 0).mul(dt));
+				const frame = pack.CFrame;
+				const apex = detachedApex ?? frame.PointToWorldSpace(new Vector3(apexX, 0, 0));
+				const axis = Vector3.yAxis;
+				const center = apex.add(axis.mul(out));
+				for (let i = 0; i < count; i++) {
+					const around = (i / count) * 2 * math.pi;
+					rim[i] = center
+						.add(frame.UpVector.mul(math.cos(around) * rimRadius))
+						.add(frame.ZVector.mul(math.sin(around) * rimRadius));
+				}
+				const dome = rimRadius * (shape.crownLineRadii - math.sqrt(shape.lineRadii ** 2 - 1));
+				canopy.pose({ apex, rim, center, crown: center.add(axis.mul(dome)), axis });
+			});
+		})
+		.step(5, (s) => {
+			cut?.();
+			view(s);
+			s.text("Deploying again cuts the canopy away, and the load falls");
+		})
+		.step(4, (s) => {
+			view(s);
+			s.highlightBlock("packRight", "Canopy Size, Canopy Color and Canopy Image set how the canopy looks");
+		});
+});
+
 export const ParachuteBlock = {
 	...BlockCreation.defaults,
 	id: "parachute",
@@ -962,4 +1097,5 @@ export const ParachuteBlock = {
 	requirements: BlockLimits.achievements(["FALLEN_STAR"], 'Unlocked by the achievement "Fallen Star"'),
 
 	logic: { definition, ctor: Logic, events },
+	ponder,
 } as const satisfies BlockBuilder;

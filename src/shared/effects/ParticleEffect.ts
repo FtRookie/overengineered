@@ -15,6 +15,8 @@ type Args = {
 	readonly lifetime?: NumberRange;
 	readonly color?: Color3;
 	readonly colorSequence?: ColorSequence;
+	/** Seconds after which each client disables the particle itself, so the effect does not wait on a second, droppable send */
+	readonly duration?: number;
 };
 @injectable
 export class ParticleEffect extends EffectBase<Args> {
@@ -25,7 +27,16 @@ export class ParticleEffect extends EffectBase<Args> {
 		ParticleEffect.instance = this;
 	}
 
-	override justRun({ particle, isEnabled, acceleration, color, scale, lifetime, colorSequence }: Args): void {
+	override justRun({
+		particle,
+		isEnabled,
+		acceleration,
+		color,
+		scale,
+		lifetime,
+		colorSequence,
+		duration,
+	}: Args): void {
 		if (!particle || !particle.Parent) return;
 
 		const part = particle.Parent;
@@ -42,5 +53,10 @@ export class ParticleEffect extends EffectBase<Args> {
 		if (acceleration !== undefined) particle.Acceleration = acceleration;
 		if (color) particle.Color = new ColorSequence(color);
 		if (colorSequence) particle.Color = colorSequence;
+
+		if (duration === undefined) return;
+		task.delay(duration, () => {
+			if (particle.Parent) particle.Enabled = false;
+		});
 	}
 }

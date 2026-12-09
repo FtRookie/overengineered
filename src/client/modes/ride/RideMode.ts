@@ -1,15 +1,19 @@
 import { ClientMachine } from "client/blocks/ClientMachine";
+import { ClientTelemetry } from "client/ClientTelemetry";
 import { SoundController } from "client/controller/SoundController";
 import { RideModeScene } from "client/gui/ridemode/RideModeScene";
 import { LogControl } from "client/gui/static/LogControl";
+import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { PlayMode } from "client/modes/PlayMode";
 import { RideToBuildModeSlotScheduler } from "client/modes/ride/RideToBuildModeSlotScheduler";
+import { Action } from "engine/client/Action";
 import { Interface } from "engine/client/gui/Interface";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Colors } from "engine/shared/Colors";
 import { BlockManager } from "shared/building/BlockManager";
 import { CustomRemotes } from "shared/Remotes";
 import { PartUtils } from "shared/utils/PartUtils";
+import type { PopupController } from "client/gui/PopupController";
 import type { RideModeSceneDefinition } from "client/gui/ridemode/RideModeScene";
 import type { PlayerInfo } from "engine/shared/PlayerInfo";
 import type { SharedPlot } from "shared/building/SharedPlot";
@@ -17,6 +21,8 @@ import type { ExplosionEffect } from "shared/effects/ExplosionEffect";
 
 @injectable
 export class RideMode extends PlayMode {
+	readonly openUpdateLogsAction = this.parent(new Action());
+
 	// bad code
 	static runWithoutLogicThisTime = false;
 
@@ -30,8 +36,14 @@ export class RideMode extends PlayMode {
 		@inject private readonly explosion: ExplosionEffect,
 		@inject private readonly plot: SharedPlot,
 		@inject private readonly di: DIContainer,
+		@inject popupController: PopupController,
 	) {
 		super();
+
+		this.openUpdateLogsAction.subscribe(() => {
+			ClientTelemetry.featureUsed("update_log");
+			popupController.showPopup(new UpdateLogsPopup());
+		});
 
 		this.di = di = di.beginScope((builder) => {
 			builder.registerSingletonValue(this);

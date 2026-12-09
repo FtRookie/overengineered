@@ -312,6 +312,110 @@ const definitionButton = {
 	},
 } satisfies BlockLogicFullBothDefinitions;
 
+const definitionTextBox = {
+	inputOrder: [
+		"visible",
+		"rounding",
+		"placeholder",
+		"position",
+		"size",
+		"anchor",
+		"rotation",
+		"textColor",
+		"textTransparency",
+		"backgroundColor",
+		"backgroundTransparency",
+		"zIndex",
+	],
+	input: {
+		visible: {
+			displayName: "Visible",
+			types: {
+				bool: { config: true },
+			},
+		},
+		rounding: {
+			displayName: "Rounding",
+			tooltip: "How round the corners are; 0.5 is fully round.",
+			types: {
+				number: { config: 0, clamp: { showAsSlider: true, min: 0, max: 0.5, step: 0.01 } },
+			},
+		},
+		placeholder: {
+			displayName: "Placeholder",
+			tooltip: "Shown in the box while it is empty",
+			types: {
+				string: { config: "Type here" },
+			},
+		},
+		position: {
+			displayName: "Position",
+			unit: "Relative Vector3 (0-1)",
+			types: {
+				vector3: { config: new Vector3(0.5, 0.5) },
+			},
+		},
+		size: {
+			displayName: "Size",
+			unit: "Relative Vector3 (0-1)",
+			types: {
+				vector3: { config: new Vector3(0.2, 0.06) },
+			},
+		},
+		anchor: {
+			displayName: "Anchor",
+			unit: "Relative Vector3 (0-1)",
+			types: {
+				vector3: { config: new Vector3(0.5, 0.5) },
+			},
+		},
+		rotation: {
+			displayName: "Rotation",
+			unit: "degrees",
+			types: {
+				number: { config: 0 },
+			},
+		},
+		textColor: {
+			displayName: "Text Color",
+			types: {
+				color: { config: Colors.white },
+			},
+		},
+		textTransparency: {
+			displayName: "Text Transparency",
+			types: {
+				number: { config: 0 },
+			},
+		},
+		backgroundColor: {
+			displayName: "Background Color",
+			types: {
+				color: { config: Colors.black },
+			},
+		},
+		backgroundTransparency: {
+			displayName: "Background Transparency",
+			types: {
+				number: { config: 0 },
+			},
+		},
+		zIndex: {
+			displayName: "Z Index",
+			types: {
+				number: { config: 0 },
+			},
+		},
+	},
+	output: {
+		text: {
+			displayName: "Text",
+			tooltip: "What was typed, sent when you press Enter or click away from the box",
+			types: ["string"],
+		},
+	},
+} satisfies BlockLogicFullBothDefinitions;
+
 const definitionSwitch = {
 	inputOrder: [
 		"visible",
@@ -1223,6 +1327,71 @@ const previewButton = BlockCreation.preview(
 
 //
 
+const createTextBox = (Name: string, Parent: Instance) => {
+	const box = Element.create("TextBox", {
+		Name,
+		Font: Enum.Font.Ubuntu,
+		TextColor3: Colors.white,
+		PlaceholderColor3: Color3.fromRGB(150, 150, 150),
+		TextScaled: true,
+		ClearTextOnFocus: false,
+		BackgroundTransparency: 0,
+		Text: "",
+		BorderSizePixel: 0,
+		Parent,
+	});
+	Element.create("UICorner", { CornerRadius: new UDim(0, 0), Parent: box });
+	return box;
+};
+@injectable
+class GuiTextBoxLogic extends GuiLogic<typeof definitionTextBox, TextBox> {
+	constructor(block: BlockLogicArgs, @inject screen: MainScreenLayout) {
+		super(definitionTextBox, block, screen, createTextBox);
+		if (!RunService.IsClient()) return;
+
+		const box = this.gui;
+		this.onk(["placeholder"], ({ placeholder }) => (box.PlaceholderText = placeholder));
+		this.onk(["textColor"], ({ textColor }) => (box.TextColor3 = textColor));
+		this.onk(["textTransparency"], ({ textTransparency }) => (box.TextTransparency = textTransparency));
+		this.onk(["backgroundColor"], ({ backgroundColor }) => (box.BackgroundColor3 = backgroundColor));
+		this.onk(
+			["backgroundTransparency"],
+			({ backgroundTransparency }) => (box.BackgroundTransparency = backgroundTransparency),
+		);
+
+		box.FocusLost.Connect(() => this.output.text.set("string", box.Text));
+		this.output.text.set("string", "");
+	}
+}
+const previewTextBox = BlockCreation.preview(
+	definitionTextBox,
+	(parent) => createTextBox("BlockGuiPreview", parent),
+	(box, config) => {
+		const def = definitionTextBox.input;
+		previewShared(box, config, definitionTextBox);
+		box.PlaceholderText = BlockCreation.defaultIfWiredUnset(
+			config.placeholder,
+			def.placeholder.types.string.config,
+		);
+		box.TextEditable = false;
+		box.TextColor3 = BlockCreation.defaultIfWiredUnset(config.textColor, def.textColor.types.color.config);
+		box.TextTransparency = BlockCreation.defaultIfWiredUnset(
+			config.textTransparency,
+			def.textTransparency.types.number.config,
+		);
+		box.BackgroundColor3 = BlockCreation.defaultIfWiredUnset(
+			config.backgroundColor,
+			def.backgroundColor.types.color.config,
+		);
+		box.BackgroundTransparency = BlockCreation.defaultIfWiredUnset(
+			config.backgroundTransparency,
+			def.backgroundTransparency.types.number.config,
+		);
+	},
+);
+
+//
+
 type SwitchGui = TextButton & { Thumb: Frame };
 
 const createSwitch = (Name: string, Parent: Instance): SwitchGui => {
@@ -1791,6 +1960,14 @@ export const GuiBlocks = [
 		description: "Places a button on your screen",
 		logic: { definition: definitionButton, ctor: GuiButtonLogic, preview: previewButton },
 		modelSource: model("BUTTON"),
+	},
+	{
+		...BlockCreation.defaults,
+		id: "guitextbox",
+		displayName: "GUI Text Box",
+		description: "Places a box on your screen that outputs the text you type into it",
+		logic: { definition: definitionTextBox, ctor: GuiTextBoxLogic, preview: previewTextBox },
+		modelSource: model("INPUT"),
 	},
 	{
 		...BlockCreation.defaults,

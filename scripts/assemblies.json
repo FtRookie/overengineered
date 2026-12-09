@@ -16,6 +16,20 @@
 		],
 		"expect": "the lamp's enabled turns from false to true"
 	},
+	"textbox": {
+		"about": "A GUI Text Box wired to a GUI Text, which shows what was typed",
+		"blocks": {
+			"box": { "id": "guitextbox", "at": [0, 0, 30] },
+			"label": { "id": "guitext", "at": [4, 0, 30] }
+		},
+		"wires": [{ "from": "box", "output": "text", "to": "label", "input": "text" }],
+		"try": [
+			["client", "ride"],
+			["sleep", 2500],
+			["client", "watchLogic", ["{box}", "{label}"]]
+		],
+		"expect": "after typing into the box and pressing Enter, the label shows the text"
+	},
 	"hmg": {
 		"about": "Heavy Machine Gun (2A42) on an anchor, firing along +Z: receiver, barrel, muzzle",
 		"blocks": {

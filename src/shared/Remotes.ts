@@ -218,6 +218,8 @@ export type ServerRosterEntry = {
 	readonly pingMs?: number;
 	/** its physics ran well under its usual rate over the last minute */
 	readonly highLoad: boolean;
+	/** who is on it, as many as fit in its announcement; absent from a server older than the field */
+	readonly names?: readonly string[];
 };
 
 /** The admin panel's commands and the shape of their arguments, checked on the server before a handler runs */

@@ -1346,6 +1346,45 @@ class AchievementTutorial extends Achievement {
 	}
 }
 
+// the names of the tutorials players can start, as the client's TutorialDescription.name gives them
+const allTutorials = ["Basics/plane", "Vehicles/quadcopter", "Vehicles/suspension car"];
+
+@injectable
+class AchievementAllTutorials extends Achievement<{ tutorials_finished: string[] }> {
+	constructor(@inject player: Player) {
+		super(player, {
+			id: "ALL_TUTORIALS_FINISHED",
+			name: "Booksmart",
+			description: "Finish every tutorial.",
+			max: allTutorials.size(),
+			units: "precise",
+		});
+
+		this.onEnable(() => {
+			const finished = new Set(this.getData()?.tutorials_finished ?? []);
+			const record = () => {
+				const tutorials_finished = [...finished];
+				this.set({ progress: tutorials_finished.size(), tutorials_finished });
+			};
+			// a merge after a lost session keeps the larger progress, not the union's size
+			if (finished.size() !== (this.getData()?.progress ?? 0)) record();
+
+			let running: string | undefined;
+
+			this.event.subscribe(CustomRemotes.tutorial.progress.invoked, (sender, { tutorial }) => {
+				if (sender !== player) return;
+				running = tutorial;
+			});
+			this.event.subscribe(CustomRemotes.tutorial.finished.invoked, (sender) => {
+				if (sender !== player || running === undefined || !allTutorials.includes(running)) return;
+
+				finished.add(running);
+				record();
+			});
+		});
+	}
+}
+
 @injectable
 class AchievementBlocksPlaced_100 extends AchievementBlocksPlacedPlaceholder {
 	constructor(@inject player: Player, @inject plot: PlayerDataStorageRemotesBuilding) {
@@ -1602,6 +1641,7 @@ export const allAchievements: readonly ConstructorOf<Achievement>[] = [
 	AchievementMassSensor1M,
 
 	AchievementTutorial,
+	AchievementAllTutorials,
 	AchievementBlocksPlaced_100,
 	AchievementBlocksPlaced_1K,
 	AchievementBlocksPlaced_10K,

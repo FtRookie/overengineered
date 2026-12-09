@@ -308,12 +308,14 @@ const page = BlockCreation.page((article) => {
 }, "Rocket Engines");
 
 const logic: BlockLogicInfo = { definition: rocketEngineLogicDefinition, ctor: Logic };
+const heat = { kind: "rocket", generation: 1, max: 1 } as const;
 const list: BlockBuildersWithoutIdAndDefaults = {
 	rocketengine: {
 		limitFamily: "engine",
 		displayName: "Rocket Engine",
 		description: "Engines your rocket into the space and onto the ground",
 		page,
+		heat,
 		logic,
 		mirror: {
 			behaviour: "offset180",
@@ -325,6 +327,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Small Rocket Engine",
 		description: "Engines your rocket into the space and onto the ground, but smaller",
 		page,
+		heat,
 		logic,
 		mirror: {
 			behaviour: "offset180",

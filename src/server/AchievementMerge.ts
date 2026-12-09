@@ -7,7 +7,7 @@ type Stats = AchievementData & { readonly [stat in string]: unknown };
 // a new cumulative stat must be listed here, or recovery keeps only the session's count
 const summedStats = ["seconds_spent", "placedBlocks", "chunks_generated"];
 const bestStats = ["height_record", "time_record"];
-const unionStats = ["checkpoints_finished"];
+const unionStats = ["checkpoints_finished", "tutorials_finished"];
 
 const num = (value: unknown) => (typeIs(value, "number") ? value : 0);
 const strings = (value: unknown): string[] => (typeIs(value, "table") ? [...(value as string[])] : []);

@@ -2,6 +2,7 @@ import { RunService, Workspace } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import type { CursorService } from "client/CursorService";
+import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 const defaultEnableAngleBool = {
@@ -320,6 +321,88 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 	}
 }
 
+const ponder = BlockCreation.ponder((p) => {
+	const machine = ["left", "middle", "right", "gyro"];
+	const rings = ["ringX", "ringY", "ringZ"] as const;
+	/** Each ring's rotation as placed, read before anything turns it */
+	const ringsPlaced = new Map<(typeof rings)[number], CFrame>();
+	/**
+	 * Turns the whole machine by `rotation` about `about`, from where it was placed; the rings take `ringRotation`
+	 * about the gyroscope's centre, as the logic sets them to the target whatever the frame does
+	 */
+	const pose = (s: PonderScope, about: CFrame, rotation: CFrame, ringRotation: CFrame) => {
+		const turn = about.mul(rotation).mul(about.Inverse());
+		for (const uid of machine) s.model(uid).PivotTo(turn.mul(s.at(uid)));
+
+		const gyro = s.model<GyroBlockModel>("gyro");
+		const center = gyro.Base.Position;
+		for (const ring of rings) {
+			gyro.Model[ring].CFrame = new CFrame(center).mul(ringRotation).mul(ringsPlaced.get(ring)!);
+		}
+	};
+	/** The bottom edge of the row on the far side, which it tips over */
+	const tipEdge = (s: PonderScope) => new CFrame(s.at("middle").PointToWorldSpace(new Vector3(0, -1, 1)));
+
+	p.setTitle("Gyroscope", "Holding an angle")
+		.step(4, (s) => {
+			s.placeBlock("left", "block", new CFrame(-2, 0, 0))
+				.placeBlock("middle", "block", new CFrame(0, 0, 0))
+				.placeBlock("right", "block", new CFrame(2, 0, 0))
+				.placeBlock("gyro", "gyroscope", new CFrame(0, 2, 0), {
+					gyroMode: { type: "enum", config: "followAngle" },
+				})
+				.highlightBlock("gyro", "The Gyroscope turns whatever it is built on toward an angle");
+
+			const gyro = s.model<GyroBlockModel>("gyro");
+			for (const ring of rings) ringsPlaced.set(ring, s.at("gyro", gyro.Model[ring]).Rotation);
+		})
+		.step(4, (s) => {
+			s.configure("gyro", { enabled: { type: "bool", config: false } }).highlightBlock(
+				"gyro",
+				"With Enable off it does nothing, and the machine tips over",
+			);
+
+			let time = 0;
+			s.loop((dt) => {
+				time += dt;
+				const fall = math.min(time / 0.8, 1);
+				pose(s, tipEdge(s), CFrame.Angles(math.rad(70) * fall * fall, 0, 0), CFrame.identity);
+			});
+		})
+		.step(5, (s) => {
+			s.configure("gyro", { enabled: { type: "bool", config: true } }).highlightBlock(
+				"gyro",
+				"Follow Angle turns it back to Target Angle, here (0, 0, 0)",
+			);
+
+			let time = 0;
+			s.loop((dt) => {
+				time += dt;
+				const rise = math.min(time / 1.5, 1);
+				const left = 1 - (1 - rise) * (1 - rise) * (1 - rise);
+				pose(s, tipEdge(s), CFrame.Angles(math.rad(70) * (1 - left), 0, 0), CFrame.identity);
+			});
+		})
+		.step(10, (s) => {
+			s.configure("gyro", { gyroMode: { type: "enum", config: "followCamera" } }).highlightBlock(
+				"gyro",
+				"Follow Camera turns it to match your camera: drag the view to turn it",
+			);
+
+			let yaw = 0;
+			s.loop((dt) => {
+				const look = Workspace.CurrentCamera!.CFrame.LookVector;
+				const target = math.atan2(-look.X, -look.Z);
+				// the shorter way round, so it never spins the long way past the half turn
+				const delta = ((target - yaw + math.pi) % (2 * math.pi)) - math.pi;
+				yaw += delta * (1 - math.exp(-dt * 4));
+
+				const rotation = CFrame.Angles(0, yaw, 0);
+				pose(s, new CFrame(s.at("middle").Position), rotation, rotation);
+			});
+		});
+});
+
 const page = BlockCreation.page((article) => {
 	article.addPage("Modes");
 	article.addHeader("What it turns toward");
@@ -356,5 +439,6 @@ export const GyroscopeBlock = {
 	limit: 40,
 
 	logic: { definition, ctor: Logic },
+	ponder,
 	page,
 } as const satisfies BlockBuilder;

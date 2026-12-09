@@ -34,14 +34,14 @@ export namespace PonderAnimation {
 		},
 	};
 
-	/** Falls the last stud and a half into place while fading in */
+	/** Falls from the sky into place, fading in as it falls */
 	export const drop: PonderAnimation = {
-		duration: 0.35,
+		duration: 0.6,
 		direction: Enum.EasingDirection.Out,
 		style: Enum.EasingStyle.Quad,
 		begin: (model, final) => {
 			const parts = visibleParts(model);
-			const height = 1.5;
+			const height = 12;
 			return (alpha) => {
 				model.PivotTo(final.add(new Vector3(0, height * (1 - alpha), 0)));
 				setFade(parts, alpha);
@@ -50,8 +50,8 @@ export namespace PonderAnimation {
 	};
 
 	/**
-	 * Plays `animation` on `model`, which is at its final placement, on the runner's clock and owned by `scope`;
-	 * `finished` runs once the model is in place
+	 * Plays `animation` on `model`, which is at its final placement, on the runner's clock and owned by `scope`,
+	 * after `delay` seconds hidden at its start; `finished` runs once the model is in place
 	 */
 	export function play(
 		runner: SceneRunner,
@@ -59,8 +59,14 @@ export namespace PonderAnimation {
 		model: Model,
 		animation: PonderAnimation,
 		finished?: () => void,
+		delay = 0,
 	) {
 		const apply = animation.begin(model, model.GetPivot());
-		runner.tween(scope, animation.duration, apply, animation.style, animation.direction, finished);
+		const start = () =>
+			runner.tween(scope, animation.duration, apply, animation.style, animation.direction, finished);
+		if (delay <= 0) return start();
+
+		apply(0);
+		runner.tween(scope, delay, () => {}, undefined, undefined, start);
 	}
 }

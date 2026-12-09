@@ -62,13 +62,15 @@ export class LogicVisualizer extends Component {
 				case "bool":
 					formatted = applyColor(formatted, (value === true ? config.true : config.false).color.ToHex());
 					break;
+				// a config curve stores a NumberSequence or ColorSequence under these types, shown uncolored
 				case "number": {
-					formatted = applyColor(formatted, colorNumber(value as number));
+					if (!typeIs(value, "number")) break;
+					formatted = applyColor(formatted, colorNumber(value));
 					break;
 				}
 				case "color": {
-					if (!config.colorAsColor) break;
-					formatted = applyColor(formatted, (value as Color3).ToHex());
+					if (!config.colorAsColor || !typeIs(value, "Color3")) break;
+					formatted = applyColor(formatted, value.ToHex());
 					break;
 				}
 				case "vector3": {

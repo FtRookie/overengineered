@@ -39,6 +39,7 @@ const COMMAND_TOPIC = "COMMAND"; // Commands come in from this channel (OpenClou
 const BOT_URL = "https://bot.ftrookie.com"; // docs/GAME_INTEGRATION.md
 
 const ANNOUNCE_INTERVAL = 45;
+const MESSAGE_LIMIT = 1000; // MessagingService's 1 kB message size limit
 const ROSTER_TTL = ANNOUNCE_INTERVAL * 3; // Three missed announces before a peer is presumed gone
 const ANNOUNCE_DEBOUNCE = 1; // Announce self only once per peer discovery
 const MAX_HANDLED = 200; // Max size of the Command ID dedupe array
@@ -244,6 +245,7 @@ const rosterAnnounce = t.interface({
 	pingMs: t.number.orUndefined(),
 	highLoad: t.boolean.orUndefined(),
 	kind: t.union(t.const("public"), t.const("private"), t.const("reserved")).orUndefined(),
+	names: t.array(t.string).orUndefined(),
 });
 type RosterAnnounce = t.Infer<typeof rosterAnnounce>;
 
@@ -281,6 +283,7 @@ export class CommandController extends HostedService {
 			readonly pingMs?: number;
 			readonly highLoad: boolean;
 			readonly kind?: ServerKind;
+			readonly names?: readonly string[];
 		}
 	>();
 	/** Stores acknowledgements per command uuid in case of a command re-issue */
@@ -505,6 +508,7 @@ export class CommandController extends HostedService {
 					pingMs: peer.pingMs,
 					highLoad: peer.highLoad ?? false,
 					kind: peer.kind,
+					names: peer.names,
 				});
 				if (isNew) this.queueAnnounce();
 			}),
@@ -518,6 +522,7 @@ export class CommandController extends HostedService {
 	private announceSelf() {
 		if (!this.commandsAlive) return;
 		const health = this.kafka.health();
+		const names: string[] = [];
 		const payload: RosterAnnounce = {
 			jobId: game.JobId,
 			players: Players.GetPlayers().size(),
@@ -525,7 +530,16 @@ export class CommandController extends HostedService {
 			pingMs: health.pingMsMedian,
 			highLoad: health.highLoad,
 			kind: serverType(),
+			names,
 		};
+		// a message is at most 1 kB, so a full server lists only the names that fit; players stays the true count
+		for (const player of Players.GetPlayers()) {
+			names.push(player.Name);
+			if (JSON.serialize(payload).size() <= MESSAGE_LIMIT) continue;
+
+			names.pop();
+			break;
+		}
 		pcall(() => MessagingService.PublishAsync(ROSTER_TOPIC, JSON.serialize(payload)));
 	}
 
@@ -564,17 +578,18 @@ export class CommandController extends HostedService {
 				pingMs: health.pingMsMedian,
 				highLoad: health.highLoad,
 				kind: serverType(),
+				names: Players.GetPlayers().map((p) => p.Name),
 			},
 		];
 
-		for (const [jobId, { lastSeen, players, region, pingMs, highLoad, kind }] of this.roster) {
+		for (const [jobId, { lastSeen, players, region, pingMs, highLoad, kind, names }] of this.roster) {
 			if (now - lastSeen > ROSTER_TTL) {
 				this.roster.delete(jobId);
 				continue;
 			}
 
 			// sent as an age: time() is each server's own uptime, so a raw lastSeen would mean nothing to the client
-			alive.push({ jobId, secondsAgo: now - lastSeen, players, region, pingMs, highLoad, kind });
+			alive.push({ jobId, secondsAgo: now - lastSeen, players, region, pingMs, highLoad, kind, names });
 		}
 
 		return alive;

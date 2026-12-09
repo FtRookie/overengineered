@@ -7,7 +7,7 @@ import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shar
 import type { BlockBuilder } from "shared/blocks/Block";
 
 const definition = {
-	inputOrder: ["throttleInput", "yawInput", "maxAngle", "response"],
+	inputOrder: ["throttleInput", "topSpeed", "yawInput", "maxAngle", "response"],
 	outputOrder: [
 		"throttle",
 		"leftAileron",
@@ -23,7 +23,8 @@ const definition = {
 		throttleInput: {
 			displayName: "Throttle",
 			unit: "Percentage",
-			tooltip: "Hold the keys to raise or lower it; it stays where you let go.",
+			tooltip:
+				"The speed to hold, as a share of Top Speed. Hold the keys to raise or lower it; it stays where you let go.",
 			types: {
 				number: {
 					config: 0,
@@ -53,6 +54,22 @@ const definition = {
 								{ key: "LeftControl", value: 0 },
 							],
 						},
+					},
+				},
+			},
+			connectorHidden: true,
+		},
+		topSpeed: {
+			displayName: "Top Speed",
+			unit: "Studs per second",
+			tooltip: "The speed held at 100% Throttle. Set it near the fastest your plane flies.",
+			types: {
+				number: {
+					config: 400,
+					clamp: {
+						showAsSlider: true,
+						min: 50,
+						max: 2000,
 					},
 				},
 			},
@@ -190,23 +207,17 @@ const yawGain = 0.1;
 const rollGain = 0.5;
 const dampingGain = 0.2;
 /** Degrees of bank wanted per degree the aim is off the heading, less per degree per second the heading already turns */
-const bankPerHeading = 1;
+const bankPerHeading = 1.5;
 const bankPerHeadingRate = 1;
-const maxBank = 60;
-/**
- * Studs per second, at 100% Response, up to which the gains apply in full; faster, they shrink with speed to the power of
- * 1.5. Measured on
- * the tutorial plane: in proportion to speed its roll shook apart above 700 studs per second, and with the square of
- * speed, the force on the surfaces, it no longer held its heading
- */
+/** Studs per second, at 100% Response, up to which the gains apply in full; faster, they shrink with speed */
 const fullSpeed = 100;
 /** Degrees per second the elevator trim moves per degree the nose is off the aim, while the gains are scaled down */
 const trimRate = 0.5;
 /** Degrees per second the bank trim moves per degree the heading is off the aim, once within bankTrimWithin of it */
 const bankTrimRate = 0.5;
 const bankTrimWithin = 15;
-/** Degrees the aim sits above the camera's view, since the camera looks down on the plane from behind */
-const aimLift = 10;
+/** Studs along the camera's view to the point the plane steers toward */
+const aimDistance = 1000;
 /** Seconds for pitch, roll and yaw to cover 63% of a change: a low-pass filter on the surfaces */
 const smoothing = 0.05;
 /** Degrees per second the aileron trim moves per degree the bank is off what is wanted, while the gains are scaled down */
@@ -218,16 +229,62 @@ const sideLatch = 135;
 /** Studs below the controller the ground is looked for, and studs above its height at rest over which take-off help fades */
 const groundProbe = 50;
 const takeoffFade = 10;
-/** Shares of Max Deflection on the ground: both ailerons down as flaps, and the elevators up to lift the nose */
+/** Share of Max Deflection both ailerons tilt down by on the ground, as flaps */
 const takeoffFlap = 0.5;
-const takeoffPull = 0.6;
-/** Studs per second below which the angle of attack is not read: the airflow is too slow to mean anything */
-const stallMinSpeed = 10;
-/** Angles of attack in degrees past which the wings count as stalled, for each aerodynamics setting */
-const realisticStallAngle = 20;
-const simplifiedStallAngle = 45;
-/** Seconds the throttle stays full after the wings last stalled */
-const stallHold = 1.5;
+/** Throttle percent per stud per second short of the target speed, and per second per stud per second it stays short */
+const speedGain = 2;
+const speedTrimRate = 0.5;
+/** Throttle percent per second the output can move */
+const throttleSlew = 50;
+/** Most degrees the nose is aimed above or below the aim to keep the flight path on it */
+const pathTrimMax = 15;
+
+/** What differs between the aerodynamics modes, which put different forces on the same plane */
+type Tuning = {
+	/**
+	 * Powers of speed the gains shrink by above the full-strength speed: roll and yaw, then pitch. Measured on the
+	 * tutorial plane with simplified wings: in proportion to speed its roll shook apart above 700 studs per second, and
+	 * with the square of speed it no longer held its heading
+	 */
+	readonly authorityPower: number;
+	readonly pitchAuthorityPower: number;
+	/** Elevator degrees per degree per second the nose rises or falls */
+	readonly pitchDamping: number;
+	/**
+	 * Degrees per second the nose is aimed higher per degree the flight path is below the aim, up to pathTrimMax: the
+	 * angle the wings need to fly where the nose points
+	 */
+	readonly pathTrimRate: number;
+	readonly maxBank: number;
+	/** Share of Max Deflection the elevators lift the nose by on the ground, and the degrees it rises before that fades */
+	readonly takeoffPull: number;
+	readonly takeoffRotate: number;
+	/** Full throttle on the ground whatever the Throttle, so a plane that lifts off only near its top speed still does */
+	readonly takeoffFullThrottle: boolean;
+};
+const tunings: { readonly [k in "simplified" | "realistic"]: Tuning } = {
+	simplified: {
+		authorityPower: 1.5,
+		pitchAuthorityPower: 1,
+		pitchDamping: dampingGain,
+		pathTrimRate: 0,
+		maxBank: 45,
+		takeoffPull: 0.6,
+		takeoffRotate: 8,
+		takeoffFullThrottle: false,
+	},
+	// fixme: first values, tuned on the tutorial plane only
+	realistic: {
+		authorityPower: 1.5,
+		pitchAuthorityPower: 1,
+		pitchDamping: dampingGain * 3,
+		pathTrimRate: 0.5,
+		maxBank: 35,
+		takeoffPull: 0.6,
+		takeoffRotate: 6,
+		takeoffFullThrottle: true,
+	},
+};
 
 /** One surface's controller: P on the error and D on the turn rate shrink with speed, I holds a trim at any speed */
 class SurfacePid {
@@ -278,10 +335,25 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs, @tryInject playerData?: PlayerDataStorage) {
 		super(definition, block);
 
+		// physics settings are locked during a ride, so the mode read at the start holds for all of it
+		const simplified = playerData?.config.get().environment.physics.simplified_aerodynamics ?? true;
+		const {
+			authorityPower,
+			pitchAuthorityPower,
+			pitchDamping,
+			pathTrimRate,
+			maxBank,
+			takeoffPull,
+			takeoffRotate,
+			takeoffFullThrottle,
+		} = tunings[simplified ? "simplified" : "realistic"];
+
 		let maxAngle = 30;
 		this.onkFirstInputs(["maxAngle"], (inputs) => (maxAngle = inputs.maxAngle));
 		let fullAuthoritySpeed = fullSpeed;
 		this.onkFirstInputs(["response"], (inputs) => (fullAuthoritySpeed = (fullSpeed * inputs.response) / 100));
+		let topSpeed = definition.input.topSpeed.types.number.config;
+		this.onkFirstInputs(["topSpeed"], (inputs) => (topSpeed = inputs.topSpeed));
 
 		const throttle = this.initializeInputCache("throttleInput");
 		const yaw = this.initializeInputCache("yawInput");
@@ -289,15 +361,10 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 		if (!RunService.IsClient()) return;
 
-		const stallAngle = playerData?.config.get().environment.physics.simplified_aerodynamics
-			? simplifiedStallAngle
-			: realisticStallAngle;
-
-		const pitchPid = new SurfacePid(pullGain, trimRate, dampingGain);
+		const pitchPid = new SurfacePid(pullGain, trimRate, pitchDamping);
 		const rollPid = new SurfacePid(rollGain, rollTrimRate, dampingGain);
 		const yawPid = new SurfacePid(yawGain, 0, dampingGain);
 		const headingSide = new AimSide();
-		const pitchSide = new AimSide();
 		const yawSide = new AimSide();
 
 		const groundParams = new RaycastParams();
@@ -307,6 +374,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		groundParams.ExcludeInstances = ignored;
 		const groundDown = new Vector3(0, -groundProbe, 0);
 		let restHeight: number | undefined;
+		let restNose = 0;
 
 		const isInDriverSeat = () => {
 			const seat = Players.LocalPlayer.Character?.FindFirstChildOfClass("Humanoid")?.SeatPart;
@@ -321,7 +389,19 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		let yawAngle = 0;
 		let flap = 0;
 		let bankTrim = 0;
-		let stalledFor = 0;
+		let throttleOutput = 0;
+		let speedTrim = 0;
+		let takeoffSpeed: number | undefined;
+		let pathTrim = 0;
+
+		/** The throttle that holds `target`, moving at most throttleSlew per second */
+		const holdSpeed = (target: number, speed: number, dt: number) => {
+			const shortfall = target - speed;
+			speedTrim = math.clamp(speedTrim + speedTrimRate * shortfall * dt, 0, 100);
+			const wanted = math.clamp(speedTrim + speedGain * shortfall, 0, 100);
+			throttleOutput += math.clamp(wanted - throttleOutput, -throttleSlew * dt, throttleSlew * dt);
+			return throttleOutput;
+		};
 
 		this.onTicc(({ dt }) => {
 			const camera = Workspace.CurrentCamera;
@@ -329,42 +409,45 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const velocity = this.instance.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
 			const spin = this.instance.PrimaryPart?.AssemblyAngularVelocity ?? Vector3.zero;
 			const speed = velocity.Magnitude;
-			const authority = math.min(1, (fullAuthoritySpeed / math.max(speed, 1)) ** 1.5);
+			const authority = math.min(1, (fullAuthoritySpeed / math.max(speed, 1)) ** authorityPower);
+			// pitch keeps more of its strength at speed than roll and yaw do, so the nose follows the aim first
+			const pitchAuthority = math.min(1, (fullAuthoritySpeed / math.max(speed, 1)) ** pitchAuthorityPower);
 			const clamp = (angle: number) => math.clamp(angle, -maxAngle, maxAngle);
 			const follow = 1 - math.exp(-dt / smoothing);
-			const throttleInput = throttle.tryGet() ?? 0;
+			const targetSpeed = ((throttle.tryGet() ?? 0) / 100) * topSpeed;
 
 			if (!isInDriverSeat()) {
 				pitchPid.update(0, 0, dt, 0, maxAngle, false);
 				rollPid.update(0, 0, dt, 0, maxAngle, false);
 				bankTrim *= math.exp(-dt / trimUnwind);
-				stalledFor = 0;
 				roll -= roll * follow;
 				pitch -= pitch * follow;
 				yawAngle -= yawAngle * follow;
 				flap -= flap * follow;
-				this.setSurfaces(throttleInput, pitch, roll, yawAngle, flap);
+				this.setSurfaces(holdSpeed(targetSpeed, speed, dt), pitch, roll, yawAngle, flap);
 				return;
 			}
 
 			// 1 resting on the ground, fading to 0 as the plane climbs away from it
 			const ground = Workspace.Raycast(pivot.Position, groundDown, groundParams);
-			if (ground && restHeight === undefined && speed < 2) restHeight = ground.Distance;
+			if (ground && restHeight === undefined && speed < 2) {
+				restHeight = ground.Distance;
+				restNose = math.deg(math.asin(pivot.LookVector.Y));
+			}
 			const onGround = ground ? math.clamp(1 - (ground.Distance - (restHeight ?? 0)) / takeoffFade, 0, 1) : 0;
 			const flying = onGround === 0;
+			if (flying) takeoffSpeed ??= speed;
 
 			const aim = camera
-				? camera.CFrame.mul(CFrame.Angles(math.rad(aimLift), 0, 0)).LookVector
+				? camera.CFrame.Position.add(camera.CFrame.LookVector.mul(aimDistance)).sub(pivot.Position).Unit
 				: pivot.LookVector;
 
 			const forward = aim.Dot(pivot.LookVector);
-			const up = aim.Dot(pivot.UpVector);
 			const right = aim.Dot(pivot.RightVector);
 
-			// positive bank is the right wing down and positive climb the nose up, the same senses as the outputs
+			// positive bank is the right wing down, the same sense as the outputs
 			const bank = math.deg(math.atan2(-pivot.RightVector.Y, pivot.UpVector.Y));
 			const bankRate = math.deg(spin.Dot(pivot.LookVector));
-			const climbRate = math.deg(spin.Dot(pivot.RightVector));
 			const turnRate = math.deg(-spin.Dot(pivot.UpVector));
 
 			// bank towards the aim's compass direction; the pull below then turns the plane through the bank
@@ -389,29 +472,38 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				);
 
 			const rollTarget = rollPid.update(wantedBank - bank, bankRate, dt, authority, maxAngle, building);
-			const pitchError = pitchSide.unwrap(math.deg(math.atan2(up, forward)));
-			const pitchAim = pitchPid.update(pitchError, climbRate, dt, authority, maxAngle, building);
+			// the nose follows the aim's height above the horizon only, so the turn comes from the bank and stays wide
+			const aimElevation = math.deg(math.asin(aim.Y));
+			if (flying && speed > 1) {
+				const pathError = aimElevation - math.deg(math.asin(velocity.Unit.Y));
+				pathTrim = math.clamp(pathTrim + pathTrimRate * pathError * dt, -pathTrimMax, pathTrimMax);
+			} else {
+				pathTrim *= math.exp(-dt / trimUnwind);
+			}
+			const pitchError = aimElevation + pathTrim - math.deg(math.asin(pivot.LookVector.Y));
+			const elevationRate = math.deg(spin.Cross(pivot.LookVector).Y);
+			const pitchAim = pitchPid.update(pitchError, elevationRate, dt, pitchAuthority, maxAngle, building);
 			// the scaled-down pull cannot lift the nose at take-off speed, so the elevators are held up until airborne
-			const pitchTarget = clamp((1 - onGround) * pitchAim + onGround * takeoffPull * maxAngle);
+			// the pull eases off as the nose comes up, as a fixed pull at the speed realistic wings lift off at flips the plane
+			const rotated = math.deg(math.asin(pivot.LookVector.Y)) - restNose;
+			const takeoffAim =
+				takeoffPull * maxAngle * math.clamp(1 - rotated / takeoffRotate, 0, 1) - dampingGain * elevationRate;
+			const pitchTarget = clamp((1 - onGround) * pitchAim + onGround * takeoffAim);
 			const sideslip = yawSide.unwrap(math.deg(math.atan2(right, forward)));
 			const yawTarget = clamp(
 				((yaw.tryGet() ?? 0) / 100) * maxAngle +
 					yawPid.update(sideslip, turnRate, dt, authority, maxAngle, false),
 			);
 
-			// the airflow from below at more than the stall angle: full throttle until it has been gone for a while
-			const angleOfAttack =
-				speed > stallMinSpeed
-					? math.deg(math.atan2(-velocity.Dot(pivot.UpVector), velocity.Dot(pivot.LookVector)))
-					: 0;
-			stalledFor = flying && math.abs(angleOfAttack) > stallAngle ? stallHold : math.max(stalledFor - dt, 0);
-
 			roll += (rollTarget - roll) * follow;
 			pitch += (pitchTarget - pitch) * follow;
 			yawAngle += (yawTarget - yawAngle) * follow;
 			flap += (onGround * takeoffFlap * maxAngle - flap) * follow;
 
-			this.setSurfaces(stalledFor > 0 ? 100 : throttleInput, pitch, roll, yawAngle, flap);
+			// in the air, never slower than the plane left the ground at, so cutting the throttle cannot stall it
+			const groundSpeed = takeoffFullThrottle && targetSpeed > 0 ? math.huge : targetSpeed;
+			const heldSpeed = flying ? math.max(targetSpeed, takeoffSpeed ?? 0) : groundSpeed;
+			this.setSurfaces(holdSpeed(heldSpeed, speed, dt), pitch, roll, yawAngle, flap);
 		});
 	}
 
@@ -435,13 +527,13 @@ const page = BlockCreation.page((article) => {
 	article.addPage("Steering");
 	article.addHeader("Steering with the camera");
 	article.addBody(
-		`Place the block with its arrow pointing to the nose. In ride mode, while you sit in the plane's driver seat, it steers the plane toward where your camera looks, aiming ${aimLift}° above the middle of your view.`,
+		`Place the block with its arrow pointing to the nose. In ride mode, while you sit in the plane's driver seat, it steers the plane toward the point ${aimDistance} studs ahead of your camera, in the middle of your view.`,
 	);
 	article.addBody(
-		`To turn, it banks toward the direction you look, up to ${maxBank}°, then pulls the nose up through the bank. The <b>Yaw</b> keys add rudder on top of that. When you look behind the plane, it keeps turning the way it started.`,
+		`To turn, it banks toward the direction you look, up to ${tunings.simplified.maxBank}° (${tunings.realistic.maxBank}° with realistic aerodynamics), and lets the bank carry it round in a wide turn while the nose holds the height you aim at. The <b>Yaw</b> keys add rudder on top of that. When you look behind the plane, it keeps turning the way it started.`,
 	);
 	article.addBody(
-		"<b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> output control surface angles in degrees, never past <b>Max Deflection</b>. They change smoothly. The <b>Throttle</b> output gives the <b>Throttle</b> input unchanged, except in a stall.",
+		"<b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> output control surface angles in degrees, never past <b>Max Deflection</b>. They change smoothly. The <b>Throttle</b> output is set to hold the speed you ask for.",
 	);
 	article.addBody("Out of the seat, the surfaces return to the middle.");
 
@@ -463,17 +555,23 @@ const page = BlockCreation.page((article) => {
 		"Above that speed, in the air, the block also slowly adds an offset to the elevator and aileron angles to hold the plane on the aim. This offset is called trim. It is at most half of <b>Max Deflection</b>, and it slowly returns to zero when the plane is slower, on the ground or not driven.",
 	);
 	article.addBody(
-		`When the heading is also within ${bankTrimWithin}° of the aim, the block adds trim to the bank too, up to ${maxBank / 2}°, so the plane flies straight.`,
+		`When the heading is also within ${bankTrimWithin}° of the aim, the block adds trim to the bank too, up to half the most it banks, so the plane flies straight.`,
 	);
 
-	article.addPage("Take-off and stalls");
+	article.addPage("Take-off and throttle");
 	article.addHeader("Take-off");
 	article.addBody(
-		`On the ground, the ailerons tilt down by ${takeoffFlap * 100}% of <b>Max Deflection</b> and the elevators lift the nose by ${takeoffPull * 100}%, with the wings held level. Both fade out over the first ${takeoffFade} studs of height.`,
+		`On the ground, the ailerons tilt down by ${takeoffFlap * 100}% of <b>Max Deflection</b> and the elevators lift the nose by up to ${tunings.simplified.takeoffPull * 100}%, easing off as it rises ${tunings.simplified.takeoffRotate}° (${tunings.realistic.takeoffRotate}° with realistic aerodynamics), with the wings held level. Both fade out over the first ${takeoffFade} studs of height.`,
 	);
-	article.addHeader("Stalls");
+	article.addHeader("Holding speed");
 	article.addBody(
-		`When the air meets the wings at more than ${realisticStallAngle}° (${simplifiedStallAngle}° with simplified aerodynamics), the wings stall. The block then sets <b>Throttle</b> to 100% until ${stallHold} seconds after the stall ends.`,
+		"The <b>Throttle</b> input is the speed to hold, as a share of <b>Top Speed</b>. The block raises the <b>Throttle</b> output when the plane is slower than that and lowers it when faster, gradually, so the engines never jump straight to full power.",
+	);
+	article.addBody(
+		`Once in the air, it never holds less than the speed the plane left the ground at, so lowering the throttle cannot slow it into a stall. It changes the output by at most ${throttleSlew}% per second.`,
+	);
+	article.addBody(
+		"With realistic aerodynamics, a plane can need close to its top speed to leave the ground, so on the ground the block gives full throttle whenever <b>Throttle</b> is above 0.",
 	);
 });
 

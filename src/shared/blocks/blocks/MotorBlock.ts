@@ -287,6 +287,7 @@ export const MotorBlock = {
 	...BlockCreation.defaults,
 	id: "motorblock",
 	limitFamily: "hinge",
+	heat: { kind: "rotor", part: "Attach", generation: 0.03, max: 0.3 },
 	displayName: "Motor",
 	description: "Rotates attached blocks. For unpowered rotation, use the Hinge block.",
 	page,

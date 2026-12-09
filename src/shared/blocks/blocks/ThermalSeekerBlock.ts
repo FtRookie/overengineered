@@ -1,9 +1,14 @@
 import { Lighting, Players, RunService } from "@rbxts/services";
+import { Element } from "engine/shared/Element";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
-import { HeatSources } from "shared/HeatSources";
+import { dataToString } from "shared/blocks/blocks/ScreenBlock";
+import { heatOf, HeatSources } from "shared/HeatSources";
+import { VectorUtils } from "shared/utils/VectorUtils";
+import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
+import type { ScreenBlockModel } from "shared/blocks/blocks/ScreenBlock";
 import type { HeatSource } from "shared/HeatSources";
 
 const maxSeekerDistance = 2048;
@@ -247,6 +252,170 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+/** A flat beam between two points that always faces the camera, owned by the ponder's scene */
+const ponderBeam = (s: PonderScope, color: Color3, transparency: number) => {
+	const anchor = Element.create("Part", {
+		Anchored: true,
+		CanCollide: false,
+		CanQuery: false,
+		CanTouch: false,
+		Transparency: 1,
+		CFrame: s.ponder.origin,
+		Parent: s.ponder.world,
+	});
+	s.ponder.scene.onDestroy(() => anchor.Destroy());
+
+	const from = Element.create("Attachment", { Parent: anchor });
+	const to = Element.create("Attachment", { Parent: anchor });
+	const beam = Element.create("Beam", {
+		Attachment0: from,
+		Attachment1: to,
+		FaceCamera: true,
+		LightEmission: 0.5,
+		Color: new ColorSequence(color),
+		Transparency: new NumberSequence(transparency),
+		Segments: 1,
+		Parent: anchor,
+	});
+	return { beam, from, to };
+};
+
+const ponder = BlockCreation.ponder((p) => {
+	const maxDistance = 16;
+	const fieldOfView = definition.input.fieldOfView.types.number.config;
+	const fires: string[] = [];
+	let relative = true;
+
+	/** A burning block that slides from `from` to `to`, placed without an animation as the loop moves it at once */
+	const slideIn = (s: PonderScope, uid: string, from: Vector3, to: Vector3) => {
+		s.placeBlock(uid, "block", new CFrame(from), {}, false).burn(uid);
+		fires.push(uid);
+
+		const model = s.model(uid);
+		const start = s.at(uid);
+		let time = 0;
+		s.sceneLoop((dt) => {
+			time += dt;
+			model.PivotTo(start.add(to.sub(from).mul(math.min(time / 2.5, 1))));
+		});
+	};
+
+	p.setTitle("Thermal Seeker", "Locking on to heat")
+		.step(4, (s) => {
+			fires.clear();
+			relative = true;
+			s.placeBlock("seeker", "thermalseeker", new CFrame(-6, 0, 0).mul(CFrame.Angles(0, math.pi, 0)), {
+				maxDistance: { type: "number", config: maxDistance },
+			}).highlightBlock("seeker", "The Thermal Seeker locks on to the hottest thing it sees");
+		})
+		.step(5, (s) => {
+			const pivot = s.at("seeker");
+			const forward = pivot.RightVector.mul(-1);
+			const cone = ponderBeam(s, Color3.fromRGB(255, 170, 60), 0.75);
+			cone.from.WorldPosition = pivot.Position.add(forward);
+			cone.to.WorldPosition = pivot.Position.add(forward.mul(maxDistance));
+			cone.beam.Width0 = 0.2;
+			cone.beam.Width1 = 2 * (maxDistance - 1) * math.tan(math.rad(fieldOfView / 2));
+			s.text("It looks in a cone out of its lens: Field Of View sets how wide, Max Distance how far");
+		})
+		.step(5, (s) => {
+			// turned so their text reads from the camera as the ponder opens
+			s.placeBlock("position", "screen", new CFrame(-6, 0, -4).mul(CFrame.Angles(0, math.rad(-35), 0)))
+				.placeBlock("heat", "screen", new CFrame(-3, 0, -4).mul(CFrame.Angles(0, math.rad(-35), 0)))
+				.createMarker("positionOut", "seeker", "output", "position")
+				.createMarker("heatOut", "seeker", "output", "heat")
+				.createMarker("positionIn", "position", "input", "data")
+				.createMarker("heatIn", "heat", "input", "data")
+				.connectMarkers("positionOut", "positionIn")
+				.connectMarkers("heatOut", "heatIn")
+				.text("Target Position and Heat Value report what it locks on to");
+
+			const positionLabel = s.model<ScreenBlockModel>("position").Part.SurfaceGui.TextLabel;
+			const heatLabel = s.model<ScreenBlockModel>("heat").Part.SurfaceGui.TextLabel;
+			const lockColor = Color3.fromRGB(255, 40, 40);
+			const lock = ponderBeam(s, lockColor, 0);
+			lock.beam.Width0 = 0.4;
+			lock.beam.Width1 = 0.4;
+			lock.beam.LightEmission = 1;
+			const outline = Element.create("Highlight", {
+				FillTransparency: 1,
+				OutlineColor: lockColor,
+				DepthMode: Enum.HighlightDepthMode.AlwaysOnTop,
+				Enabled: false,
+				Parent: s.ponder.world,
+			});
+			s.ponder.scene.onDestroy(() => outline.Destroy());
+
+			let lockedPosition = Vector3.zero;
+			let lockedHeat = 0;
+			s.readout("Target Position", () => {
+				const p = VectorUtils.roundVector3(lockedPosition).add(Vector3.zero);
+				return `${p.X}, ${p.Y}, ${p.Z}`;
+			}).readout("Heat Value", () => tostring(lockedHeat));
+
+			const pivot = s.at("seeker");
+			const origin = pivot.Position;
+			const forward = pivot.RightVector.mul(-1);
+			const minDot = math.cos(math.rad(fieldOfView / 2));
+			const minDistance = definition.input.minimalDistance.types.number.config;
+			s.sceneLoop(() => {
+				// as the logic picks: the most heat reaching it, falling with the square of the distance, in the cone and range
+				let target: BasePart | undefined;
+				let strongest = minReceived;
+				for (const uid of fires) {
+					const part = s.model(uid).PrimaryPart!;
+					const offset = part.Position.sub(origin);
+					const distance = offset.Magnitude;
+					if (distance < minDistance || distance > maxDistance) continue;
+					if (offset.Unit.Dot(forward) < minDot) continue;
+
+					const received = heatOf.fire / (distance * distance);
+					if (received <= strongest) continue;
+					strongest = received;
+					target = part;
+				}
+
+				lock.beam.Enabled = target !== undefined;
+				lock.from.WorldPosition = origin.add(forward);
+				if (target) lock.to.WorldPosition = target.Position;
+				outline.Adornee = target?.Parent;
+				outline.Enabled = target !== undefined;
+
+				// as the logic reports it: along the seeker's own axes, or with Object-Relative Output off, along the world's
+				lockedPosition = !target
+					? Vector3.zero
+					: relative
+						? pivot.PointToObjectSpace(target.Position)
+						: target.Position.sub(origin);
+				lockedHeat = target ? heatOf.fire : 0;
+				positionLabel.Text = dataToString(lockedPosition);
+				heatLabel.Text = dataToString(lockedHeat);
+			});
+		})
+		.step(7, (s) => {
+			slideIn(s, "fire1", new Vector3(8, 0, -9), new Vector3(8, 0, 0));
+			s.text("A fire comes into the cone, and it locks on");
+		})
+		.step(8, (s) => {
+			slideIn(s, "fire2", new Vector3(2, 0, 9), new Vector3(2, 0, 1));
+			s.text("Heat falls with the square of the distance, so the nearer fire counts for more");
+		})
+		.step(6, (s) => {
+			relative = false;
+			s.configure("seeker", { relativePositioning: { type: "bool", config: false } }).highlightBlock(
+				"seeker",
+				"With Object-Relative Output off, Target Position is the offset from the seeker along the world's axes",
+			);
+		})
+		.step(6, (s) => {
+			relative = true;
+			s.configure("seeker", { relativePositioning: { type: "bool", config: true } }).highlightBlock(
+				"seeker",
+				"With it on, the same offset is along the seeker's own axes, so it turns with the seeker",
+			);
+		});
+});
+
 const page = BlockCreation.page((article) => {
 	article.addPage("Seeking heat");
 	{
@@ -255,7 +424,7 @@ const page = BlockCreation.page((article) => {
 			"The Thermal Seeker looks in a cone straight out of its lens. It locks on to the strongest heat in that cone.",
 		);
 		article.addBody(
-			"These things are hot: burning blocks, players, rocket and jet engines that are running, motors and servos that are turning, and IR Spotlights that are on.",
+			"These things are hot: burning blocks, players, rocket and jet engines that are running, motors and servos that are turning, Synthesizers that are extruding, and IR Spotlights that are on.",
 		);
 		article.addBody(
 			"Engines get hotter the higher their throttle. Everything takes about 2 seconds to heat up and about 8 seconds to cool down.",
@@ -313,6 +482,7 @@ export const ThermalSeekerBlock = {
 	displayName: "Thermal Seeker",
 	description: "TEMPORARY MODEL - Returns the position and heat of the hottest thing it sees",
 	page,
+	ponder,
 
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

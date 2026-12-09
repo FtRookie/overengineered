@@ -56,6 +56,13 @@ export type TutorialStep<K extends string> =
 			readonly text: string;
 			readonly hints: readonly string[];
 			readonly point?: TutorialPointer;
+	  }
+	// setting the build tool's mirror planes to `mode`; Skip sets them
+	| {
+			readonly kind: "mirror";
+			readonly mode: MirrorMode;
+			readonly text: string;
+			readonly hints: readonly string[];
 	  };
 
 export namespace TutorialSteps {
@@ -83,6 +90,13 @@ export namespace TutorialSteps {
 		point?: TutorialPointer,
 	): TutorialStep<K> {
 		return { kind: "build", diff, text, hints, point };
+	}
+	export function mirror<K extends string>(
+		mode: MirrorMode,
+		text: string,
+		hints: readonly string[],
+	): TutorialStep<K> {
+		return { kind: "mirror", mode, text, hints };
 	}
 
 	/** Every wire {@link change} connects */
@@ -270,6 +284,21 @@ export namespace TutorialSteps {
 						pointAtGrid,
 					);
 				};
+				const mirrorStep = (mode: MirrorMode, text: string, hints: readonly string[]) => {
+					const matches = () => {
+						const current = buildingMode.mirrorMode.get();
+						return current.x === mode.x && current.y === mode.y && current.z === mode.z;
+					};
+					runner.add({
+						begin: (scope) => {
+							// the mirror button shows only while a tool that mirrors is selected
+							useTools(scope, [tools.buildTool]);
+							say(scope, text, hints);
+						},
+						done: matches,
+						skip: () => buildingMode.mirrorMode.set(mode),
+					});
+				};
 				const stretchStep = (stretch: BuildingDiffChange) => {
 					ask(
 						stretch,
@@ -290,6 +319,8 @@ export namespace TutorialSteps {
 				for (const step of steps) {
 					if (step.kind === "message") {
 						message(step.text, step.hints, step.point);
+					} else if (step.kind === "mirror") {
+						mirrorStep(step.mode, step.text, step.hints);
 					} else if (step.kind === "goal") {
 						const change = changeOf(recording, step.diff);
 						ask(change, step.tools(tools), step.text, step.hints, step.modes, step.point);
@@ -340,7 +371,7 @@ export namespace TutorialSteps {
 	): readonly LatestSerializedBlock[] {
 		const timeline = new TutorialTimeline();
 		for (const step of steps) {
-			if (step.kind === "message") continue;
+			if (step.kind === "message" || step.kind === "mirror") continue;
 			timeline.apply(changeOf(recording, step.diff));
 		}
 

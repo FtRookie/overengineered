@@ -99,6 +99,7 @@ export const IRSpotlightBlock = {
 	displayName: "IR Spotlight",
 	description: "An infrared light that heat sensors see and eyes do not",
 	limitFamily: "lamp",
+	heat: { kind: "infrared", generation: 1, max: 1 },
 	page,
 	search: { partialAliases: ["infrared", "flare", "countermeasure", "ircm"] },
 

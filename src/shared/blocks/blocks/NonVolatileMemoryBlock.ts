@@ -2,6 +2,7 @@ import { Objects } from "engine/shared/fixes/Objects";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { memoryCellPonder } from "shared/blocks/blocks/LogicMemoryBlock";
 import { BlockManager } from "shared/building/BlockManager";
 import type { RideToBuildModeSlotScheduler } from "client/modes/ride/RideToBuildModeSlotScheduler";
 import type { AllInputKeysToObject, BlockLogicArgs, BlockLogicFullBothDefinitions } from "shared/blockLogic/BlockLogic";
@@ -131,6 +132,23 @@ export const NonVolatileMemoryBlock = {
 	displayName: "Non-Volatile Memory Cell",
 	description: "Saves the given value. This value will be available even in new sessions and after mode switching.",
 	page,
+	ponder: memoryCellPonder("nonvolatilememory", "Non-Volatile Memory Cell", (p, show, held) =>
+		p
+			.step(6, (s) => {
+				s.text(
+					`Back in build mode, the last value stored with Set, ${held}, is saved into the block. Reset does not change it`,
+					new Vector2(0.5, 0.2),
+				);
+				show(s, undefined);
+			})
+			.step(6, (s) => {
+				s.text(
+					`The next ride starts with Result at the saved ${held}, not at Default value`,
+					new Vector2(0.5, 0.2),
+				);
+				show(s, held);
+			}),
+	),
 
 	logic: { definition, ctor: Logic },
 	modelSource: {

@@ -7,25 +7,43 @@ export const irLitAttribute = "irLit";
 /** Set by the IR Spotlight on its lens: its light's brightness and range as the lamps scale them, for a thermal view */
 export const irBrightnessAttribute = "irBrightness";
 export const irRangeAttribute = "irRange";
+/** Set on its model by a block whose heat is of the `work` kind, on every client: the work it is doing now */
+export const heatWorkAttribute = "heatWork";
 
 /**
- * Heat each kind of source gives off at full output, from 0 to 1. None of it is simulated: every source reads only
- * what every client can see of it (a flame, an engine's sound, a spinning rotor, a fire effect), so a machine looks
- * as hot to the other players as to its owner.
+ * Heat of the sources that are not blocks, from 0 to 1. None of the heat is simulated: every source reads only what
+ * every client can see of it (a flame, an engine's sound, a spinning rotor, a fire effect), so a machine looks as hot
+ * to the other players as to its owner.
  */
-const heatOf = {
-	rocket: 1,
-	jet: 0.8,
+export const heatOf = {
 	fire: 0.7,
 	character: 0.3,
-	rotor: 0.3,
-	infrared: 1,
 } as const;
 
-/** A rotor reaches its full heat at this many radians per second against its base */
-const rotorFullSpeed = 10;
-/** The jet engines' sound volume at full thrust, `maxSoundVolume` in JetEngineBlocks */
-const jetFullVolume = 0.5;
+/**
+ * How a block gives off heat, set as `heat` on its definition: `generation` heat for each unit of the work its kind
+ * reads, up to `max`, from 0 to 1. Each kind reads:
+ * - `rocket`: the ParticleEmitter `EffectEmitter.Fire`, its plume's lifetime as a fraction of the template's
+ * - `jet`: the `Idle` sound under the `TurbineShaft` part, its volume
+ * - `rotor`: the model's child named `part` turning against its `Base` part, in radians per second
+ * - `infrared`: the `GlowingPart` lens, 1 while an IR Spotlight lights it and 0 while not
+ * - `work`: the model's PrimaryPart, by the number the block sets as {@link heatWorkAttribute} on its model
+ */
+export type BlockHeat = {
+	/** heat per unit of work */
+	readonly generation: number;
+	readonly max: number;
+} & (
+	| { readonly kind: "rocket" }
+	| { readonly kind: "jet" }
+	| { readonly kind: "rotor"; readonly part: string }
+	| { readonly kind: "infrared" }
+	| { readonly kind: "work" }
+);
+
+/** Heat a block gives off while doing `work`, as its {@link BlockHeat} reads it */
+export const heatAt = (heat: BlockHeat, work: number): number => math.min(heat.max, heat.generation * work);
+
 /** Switches on or off within one second at which an IR Spotlight jams thermal seekers */
 const jammingSwitches = 8;
 /** Heat gets 95% of the way to a source's output in about 3 of these: 2 seconds to heat up, 8 to cool down */
@@ -61,7 +79,7 @@ type Tracked = HeatSource & {
  * Heat that follows `output` with a delay, so a source warms up and cools off; the first reading is taken as it is.
  * An output of undefined has nothing to measure yet and leaves the heat where it is.
  */
-const lagged = (output: (dt: number) => number | undefined): ((dt: number) => number) => {
+export const lagged = (output: (dt: number) => number | undefined): ((dt: number) => number) => {
 	let heat: number | undefined;
 	return (dt) => {
 		const target = output(dt);
@@ -79,96 +97,133 @@ const lagged = (output: (dt: number) => number | undefined): ((dt: number) => nu
 	};
 };
 
-const classify = (model: BlockModel, blockList: BlockList, ownerId: number | undefined): Tracked | undefined => {
-	if (BlockManager.manager.id.get(model) === "irspotlight") {
-		const lens = model.FindFirstChild("GlowingPart");
-		if (!lens?.IsA("BasePart")) return;
+const infrared = (model: BlockModel, ownerId: number | undefined, heat: BlockHeat): Tracked | undefined => {
+	const lens = model.FindFirstChild("GlowingPart");
+	if (!lens?.IsA("BasePart")) return;
 
-		let lit = false;
-		const switches: number[] = [];
-		const source: Tracked = {
-			adornee: model,
-			part: lens,
-			ownerId,
-			heat: 0,
-			infrared: true,
-			jamming: false,
-			lit: false,
-			sample: lagged(() => {
-				const now = os.clock();
-				const isLit = lens.GetAttribute(irLitAttribute) === true;
-				if (isLit !== lit) {
-					lit = isLit;
-					switches.push(now);
-				}
-				while (switches.size() > 0 && now - switches[0] > 1) switches.remove(0);
+	let lit = false;
+	const switches: number[] = [];
+	const source: Tracked = {
+		adornee: model,
+		part: lens,
+		ownerId,
+		heat: 0,
+		infrared: true,
+		jamming: false,
+		lit: false,
+		sample: lagged(() => {
+			const now = os.clock();
+			const isLit = lens.GetAttribute(irLitAttribute) === true;
+			if (isLit !== lit) {
+				lit = isLit;
+				switches.push(now);
+			}
+			while (switches.size() > 0 && now - switches[0] > 1) switches.remove(0);
 
-				source.jamming = switches.size() >= jammingSwitches;
-				source.lit = lit;
-				const brightness = lens.GetAttribute(irBrightnessAttribute);
-				const range = lens.GetAttribute(irRangeAttribute);
-				source.brightness = typeIs(brightness, "number") ? brightness : 0;
-				source.range = typeIs(range, "number") ? range : 0;
-				return lit ? heatOf.infrared : 0;
-			}),
-		};
-		return source;
-	}
+			source.jamming = switches.size() >= jammingSwitches;
+			source.lit = lit;
+			const brightness = lens.GetAttribute(irBrightnessAttribute);
+			const range = lens.GetAttribute(irRangeAttribute);
+			source.brightness = typeIs(brightness, "number") ? brightness : 0;
+			source.range = typeIs(range, "number") ? range : 0;
+			return heatAt(heat, lit ? 1 : 0);
+		}),
+	};
+	return source;
+};
 
-	const rocket = model.FindFirstChild("EffectEmitter")?.FindFirstChild("Fire");
-	if (rocket?.IsA("ParticleEmitter")) {
-		const id = BlockManager.manager.id.get(model);
-		const template = blockList.blocks[id]?.model.FindFirstChild("EffectEmitter")?.FindFirstChild("Fire") as
-			ParticleEmitter | undefined;
-		// the plume's life is the asset's times √(smallest scale) times the throttle (RocketEngineBlocks)
-		const scale = math.sqrt(BlockManager.manager.scale.get(model)?.findMin() ?? 1);
-		const fullLifetime = (template?.Lifetime.Max ?? rocket.Lifetime.Max) * scale;
-		const part = rocket.Parent as BasePart;
+const rocket = (model: BlockModel, ownerId: number | undefined, heat: BlockHeat, block: Block): Tracked | undefined => {
+	const fire = model.FindFirstChild("EffectEmitter")?.FindFirstChild("Fire");
+	if (!fire?.IsA("ParticleEmitter")) return;
 
-		return {
-			adornee: model,
-			part,
-			ownerId,
-			heat: 0,
-			sample: lagged(() =>
-				rocket.Enabled && fullLifetime > 0
-					? heatOf.rocket * math.clamp(rocket.Lifetime.Max / fullLifetime, 0, 1)
-					: 0,
-			),
-		};
-	}
+	const template = block.model.FindFirstChild("EffectEmitter")?.FindFirstChild("Fire") as ParticleEmitter | undefined;
+	// the plume's life is the asset's times √(smallest scale) times the throttle (RocketEngineBlocks)
+	const scale = math.sqrt(BlockManager.manager.scale.get(model)?.findMin() ?? 1);
+	const fullLifetime = (template?.Lifetime.Max ?? fire.Lifetime.Max) * scale;
 
+	return {
+		adornee: model,
+		part: fire.Parent as BasePart,
+		ownerId,
+		heat: 0,
+		sample: lagged(() => (fire.Enabled && fullLifetime > 0 ? heatAt(heat, fire.Lifetime.Max / fullLifetime) : 0)),
+	};
+};
+
+const jet = (model: BlockModel, ownerId: number | undefined, heat: BlockHeat): Tracked | undefined => {
 	const shaft = model.FindFirstChild("TurbineShaft");
 	const idle = shaft?.FindFirstChild("Idle");
-	if (shaft?.IsA("BasePart") && idle?.IsA("Sound")) {
-		return {
-			adornee: model,
-			part: shaft,
-			ownerId,
-			heat: 0,
-			sample: lagged(() => (idle.Playing ? heatOf.jet * math.clamp(idle.Volume / jetFullVolume, 0, 1) : 0)),
-		};
-	}
+	if (!shaft?.IsA("BasePart") || !idle?.IsA("Sound")) return;
 
+	return {
+		adornee: model,
+		part: shaft,
+		ownerId,
+		heat: 0,
+		sample: lagged(() => (idle.Playing ? heatAt(heat, idle.Volume) : 0)),
+	};
+};
+
+const rotor = (
+	model: BlockModel,
+	ownerId: number | undefined,
+	heat: BlockHeat,
+	partName: string,
+): Tracked | undefined => {
 	const base = model.FindFirstChild("Base");
-	const attach = model.FindFirstChild("Attach");
-	if (base?.IsA("BasePart") && attach?.IsA("BasePart") && base.FindFirstChildOfClass("HingeConstraint")) {
-		let previous: CFrame | undefined;
-		return {
-			adornee: model,
-			part: attach,
-			ownerId,
-			heat: 0,
-			sample: lagged((dt) => {
-				const relative = base.CFrame.ToObjectSpace(attach.CFrame);
-				const last = previous;
-				previous = relative;
-				if (!last || dt <= 0) return undefined;
+	const part = model.FindFirstChild(partName);
+	if (!base?.IsA("BasePart") || !part?.IsA("BasePart")) return;
 
-				const [, angle] = last.ToObjectSpace(relative).ToAxisAngle();
-				return heatOf.rotor * math.clamp(math.abs(angle) / dt / rotorFullSpeed, 0, 1);
-			}),
-		};
+	let previous: CFrame | undefined;
+	return {
+		adornee: model,
+		part,
+		ownerId,
+		heat: 0,
+		sample: lagged((dt) => {
+			const relative = base.CFrame.ToObjectSpace(part.CFrame);
+			const last = previous;
+			previous = relative;
+			if (!last || dt <= 0) return undefined;
+
+			const [, angle] = last.ToObjectSpace(relative).ToAxisAngle();
+			return heatAt(heat, math.abs(angle) / dt);
+		}),
+	};
+};
+
+const work = (model: BlockModel, ownerId: number | undefined, heat: BlockHeat): Tracked | undefined => {
+	const part = model.PrimaryPart;
+	if (!part) return;
+
+	return {
+		adornee: model,
+		part,
+		ownerId,
+		heat: 0,
+		sample: lagged(() => {
+			const doing = model.GetAttribute(heatWorkAttribute);
+			return heatAt(heat, typeIs(doing, "number") ? doing : 0);
+		}),
+	};
+};
+
+const classify = (model: BlockModel, blockList: BlockList, ownerId: number | undefined): Tracked | undefined => {
+	const block = blockList.blocks[BlockManager.manager.id.get(model)];
+	const heat = block?.heat;
+	if (!block || !heat) return;
+
+	switch (heat.kind) {
+		case "infrared":
+			return infrared(model, ownerId, heat);
+		case "rocket":
+			return rocket(model, ownerId, heat, block);
+		case "jet":
+			return jet(model, ownerId, heat);
+		case "rotor":
+			return rotor(model, ownerId, heat, heat.part);
+		case "work":
+			return work(model, ownerId, heat);
 	}
 };
 

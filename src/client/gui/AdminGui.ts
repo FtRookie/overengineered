@@ -1,5 +1,6 @@
 import { Players } from "@rbxts/services";
 import { FlyController } from "client/controller/FlyController";
+import { SpectateController } from "client/controller/SpectateController";
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
 import { SavePopup } from "client/gui/popup/SavePopup";
 import { Content, Sidebar } from "client/gui/popup/SettingsPopup";
@@ -60,6 +61,7 @@ export class ShowAdminGui extends HostedService {
 		if (!PlayerRank.isDev(Players.LocalPlayer) && !PlayerRank.isMod(Players.LocalPlayer)) return;
 		host.services.registerService(this);
 		host.services.registerService(FlyController);
+		host.services.registerService(SpectateController);
 	}
 	avatarMimic = new ObservableValue<boolean>(true);
 	useExternal = new ObservableValue<boolean>(false);
@@ -224,6 +226,18 @@ class DeveloperModerationTab extends ConfigControlList {
 					.setDescription("Record keeping")
 					.initToObservable(preasonv);
 
+				this.addButton("Spectate", () => {
+					const player = Players.GetPlayerByUserId(getNumberID(pid.get()));
+					if (!player) {
+						LogControl.instance.addLine(`${pid.get()} is not in this server`, Colors.red);
+						return;
+					}
+
+					adminPopup.hideThenDestroy();
+					di.resolve<SpectateController>().target.set(player);
+				})
+					.setDescription("Follows the target with your camera; switch players with the bar at the bottom")
+					.button.setButtonText("Spectate");
 				this.addButton("Kick", () => {
 					report(`Kicked ${pid.get()}`, () =>
 						sendAdminCommand("kick", {
@@ -398,7 +412,10 @@ class DeveloperServersTab extends ConfigControlList {
 							: `${players} · Announced ${Strings.prettySecondsAgo(server.secondsAgo)}`;
 						const region = regionLabelOf(server.region);
 						const kind = server.kind === undefined ? "" : `${kindLabels[server.kind]} · `;
-						row.setDescription(`${kind}${region !== undefined ? `${region} · ${details}` : details}`);
+						const names = server.names && server.names.size() > 0 ? `\n${server.names.join(", ")}` : "";
+						row.setDescription(
+							`${kind}${region !== undefined ? `${region} · ${details}` : details}${names}`,
+						);
 						row.button.setButtonText(isSelf ? "Current" : "Join");
 						if (isSelf) row.button.setButtonInteractable(false);
 					}

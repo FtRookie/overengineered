@@ -454,6 +454,7 @@ const servoPage = BlockCreation.page((article) => {
 const list: BlockBuildersWithoutIdAndDefaults = {
 	servomotorblock: {
 		limitFamily: "hinge",
+		heat: { kind: "rotor", part: "Attach", generation: 0.03, max: 0.3 },
 		displayName: "Servo",
 		description: "Turns to the configured angle",
 		page: servoPage,
@@ -469,6 +470,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	},
 	sidewaysservo: {
 		limitFamily: "hinge",
+		heat: { kind: "rotor", part: "Attach", generation: 0.03, max: 0.3 },
 		displayName: "Sideways servo",
 		description: "Servo but sideways and with some degree of freedom",
 		page: servoPage,

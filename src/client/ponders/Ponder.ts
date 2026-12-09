@@ -1,4 +1,5 @@
 import { GuiService, Lighting, ReplicatedStorage, RunService, UserInputService, Workspace } from "@rbxts/services";
+import { ManualBeacon } from "client/gui/Beacon";
 import { MultiBlockConfigControl } from "client/gui/BlockConfigControls";
 import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
@@ -74,6 +75,10 @@ const boxSize = 160;
 const plotMargin = 2; // studs of floor past the blocks on every side
 /** The speeds the speed button steps through, starting from normal */
 const timescales: readonly number[] = [1, 2, 0.5];
+const orbitFieldOfView = 35;
+const ponderFireAttribute = "ponderFire";
+const readoutListName = "Readouts";
+const placementStagger = 0.2;
 
 /**
  * What one ponder step can show. Blocks, markers and wires stay until the ponder restarts; highlights and text last
@@ -101,6 +106,9 @@ class PonderMarker extends MarkerWireVisualizer.Marker {
 }
 
 export class PonderScope {
+	/** Blocks this step has placed with an animation, each landing {@link placementStagger} after the one before */
+	private animatedPlacements = 0;
+
 	constructor(
 		readonly ponder: Ponder,
 		readonly step: Component,
@@ -207,10 +215,19 @@ export class PonderScope {
 		if (animation) {
 			const waiting: (() => void)[] = [];
 			this.ponder.settling.set(uid, waiting);
-			PonderAnimation.play(this.ponder.runner, this.ponder.scene, model, animation, () => {
-				this.ponder.settling.delete(uid);
-				for (const func of waiting) func();
-			});
+			const delay = this.animatedPlacements * placementStagger;
+			this.animatedPlacements++;
+			PonderAnimation.play(
+				this.ponder.runner,
+				this.ponder.scene,
+				model,
+				animation,
+				() => {
+					this.ponder.settling.delete(uid);
+					for (const func of waiting) func();
+				},
+				delay,
+			);
 		}
 		return this;
 	}
@@ -316,9 +333,81 @@ export class PonderScope {
 		};
 		this.ponder.configs.set(input.uid, { ...this.ponder.configs.get(input.uid), [input.key]: wired });
 
-		// the wire tool's own wire, at its thickness for an unscaled marker
-		const wire = this.ponder.scene.parent(MarkerWireVisualizer.Wire.create(0.15, output.at, input.at));
-		wire.colors.set([wireColor]);
+		// the wire tool's own wire, at its thickness for an unscaled marker, once both ends have landed
+		this.whenPlaced(output.uid, () =>
+			this.whenPlaced(input.uid, () => {
+				const wire = this.ponder.scene.parent(MarkerWireVisualizer.Wire.create(0.15, output.at, input.at));
+				wire.colors.set([wireColor]);
+			}),
+		);
+		return this;
+	}
+
+	/** Sets the block on fire with the game's fire effect, without its sounds, until {@link putOut} */
+	burn(uid: string): this {
+		const part = this.model(uid).PrimaryPart!;
+		for (const effect of ReplicatedStorage.Assets.Effects.Fire.GetChildren()) {
+			if (effect.IsA("Sound")) continue;
+			const clone = effect.Clone();
+			clone.SetAttribute(ponderFireAttribute, true);
+			clone.Parent = part;
+		}
+		return this;
+	}
+	/** Stops the block's fire from {@link burn}: no new flames, and the ones already shown fade out as they would */
+	putOut(uid: string): this {
+		for (const effect of this.model(uid).PrimaryPart!.GetChildren()) {
+			if (effect.GetAttribute(ponderFireAttribute) !== true) continue;
+			if (effect.IsA("ParticleEmitter")) effect.Enabled = false;
+			else if (effect.IsA("Light")) effect.Enabled = false;
+		}
+		return this;
+	}
+
+	/**
+	 * A ride mode beacon marker, measured from `from` instead of the player's character, which is far from the scene.
+	 * It is left out of the game's own beacon rendering and drawn after the camera moves each frame, while its billboard
+	 * is visible; it lasts until the ponder restarts.
+	 */
+	beaconMarker(text: string, from: () => Vector3): ManualBeacon {
+		const marker = new ManualBeacon(text);
+		this.ponder.scene.onDestroy(() => marker.destroy());
+		marker.billboard.Visible = true;
+
+		// the game's own gui for it is hidden with the rest of the HUD while a ponder is open
+		const hud = marker.billboard.FindFirstAncestorOfClass("ScreenGui")!;
+		const gui = Element.create("ScreenGui", {
+			Name: "PonderBeacon",
+			IgnoreGuiInset: hud.IgnoreGuiInset,
+			ScreenInsets: hud.ScreenInsets,
+			DisplayOrder: hud.DisplayOrder,
+			ZIndexBehavior: hud.ZIndexBehavior,
+			ResetOnSpawn: false,
+			Parent: hud.Parent,
+		});
+		marker.billboard.Parent = gui;
+		this.ponder.scene.onDestroy(() => gui.Destroy());
+
+		const view = () => {
+			const camera = Workspace.CurrentCamera!;
+			return $tuple(camera, camera.ViewportSize);
+		};
+		this.ponder.onFrame(this.ponder.scene, () => {
+			if (marker.billboard.Visible) marker.render(from(), view);
+		});
+		return marker;
+	}
+
+	/** Changes what the block's config shows, from this step on: `config` replaces the keys it names */
+	configure(uid: string, config: PlacedBlockConfig): this {
+		if (!this.ponder.blocks.has(uid)) throw `Unknown block ${uid}`;
+		this.ponder.configs.set(uid, { ...this.ponder.configs.get(uid), ...config });
+		return this;
+	}
+
+	/** Shows the scene from `cframe`, read every frame, until this step ends; dragging does not turn it meanwhile */
+	lookThrough(cframe: () => CFrame, fieldOfView: number): this {
+		this.ponder.lookThrough(this.step, cframe, fieldOfView);
 		return this;
 	}
 
@@ -398,9 +487,51 @@ export class PonderScope {
 		return this;
 	}
 
-	private stepClone<T extends GuiObject>(object: T): T {
+	/**
+	 * A row in a list at the right edge of the screen, kept for the rest of the scene (or only this step), showing
+	 * `name` and `value()` as it changes: for values the blocks' own screens show too small to read, or inputs the
+	 * scene sets. Rows stack in the order they are added.
+	 */
+	readout(name: string, value: () => string, onlyThisStep = false): this {
+		const scope = onlyThisStep ? this.step : this.ponder.scene;
+		const overlay = this.ponder.instance.Overlay;
+		let list = overlay.FindFirstChild(readoutListName) as Frame | undefined;
+		if (!list) {
+			const created = Element.create("Frame", {
+				Name: readoutListName,
+				AnchorPoint: new Vector2(1, 0),
+				Position: new UDim2(1, -32, 0.3, 0),
+				AutomaticSize: Enum.AutomaticSize.XY,
+				BackgroundTransparency: 1,
+				Parent: overlay,
+			});
+			Element.create("UIListLayout", {
+				SortOrder: Enum.SortOrder.LayoutOrder,
+				HorizontalAlignment: Enum.HorizontalAlignment.Right,
+				Padding: new UDim(0, 8),
+				Parent: created,
+			});
+			this.ponder.scene.onDestroy(() => created.Destroy());
+			list = created;
+		}
+
+		const row = this.stepClone(this.ponder.instance.Templates.Callout, scope);
+		row.LayoutOrder = list.GetChildren().size();
+		row.Parent = list;
+		row.Visible = true;
+		row.TextLabel.RichText = true;
+
+		this.ponder.onFrame(scope, () => {
+			const text = `<font transparency="0.4">${name}</font>   <b>${value()}</b>`;
+			if (row.TextLabel.Text !== text) row.TextLabel.Text = text;
+		});
+
+		return this;
+	}
+
+	private stepClone<T extends GuiObject>(object: T, scope: Component = this.step): T {
 		const clone = this.ponder.overlayClone(object);
-		this.step.onDestroy(() => clone.Destroy());
+		scope.onDestroy(() => clone.Destroy());
 		return clone;
 	}
 }
@@ -539,6 +670,7 @@ export class Ponder extends Control<PonderDefinition> {
 	private readonly camera = Workspace.CurrentCamera!;
 	private yaw = math.rad(145);
 	private pitch = math.rad(30);
+	private view?: { readonly cframe: () => CFrame; readonly fieldOfView: number };
 
 	constructor(readonly blockList: BlockList) {
 		const gui = template.Clone();
@@ -569,7 +701,7 @@ export class Ponder extends Control<PonderDefinition> {
 		const cameraType = camera.CameraType;
 		const fieldOfView = camera.FieldOfView;
 		camera.CameraType = Enum.CameraType.Scriptable;
-		camera.FieldOfView = 35;
+		camera.FieldOfView = orbitFieldOfView;
 		this.onDestroy(() => {
 			camera.CameraType = cameraType;
 			camera.FieldOfView = fieldOfView;
@@ -587,6 +719,7 @@ export class Ponder extends Control<PonderDefinition> {
 			if (started || !this.di || !this.isEnabled()) return;
 			started = true;
 			this.fitPlot();
+			this.markSections(this.instance.Progress.Track);
 			this.restart();
 		};
 
@@ -934,17 +1067,43 @@ export class Ponder extends Control<PonderDefinition> {
 		this.event.subscribeObservable(this.timescale, (scale) => (buttons.SpeedButton.Text = `${scale}x`), true);
 	}
 
+	/** A tick on the progress bar where each step after the first begins */
+	private markSections(track: PonderDefinition["Progress"]["Track"]) {
+		const count = this.runner.count();
+		for (let i = 1; i < count; i++) {
+			Element.create("Frame", {
+				Name: `SectionMark${i}`,
+				AnchorPoint: new Vector2(0.5, 0.5),
+				Position: UDim2.fromScale(i / count, 0.5),
+				Size: new UDim2(0, 3, 0, 16),
+				BackgroundColor3: Color3.fromRGB(255, 255, 255),
+				BorderSizePixel: 0,
+				ZIndex: track.Filled.ZIndex + 1,
+				Parent: track,
+			});
+		}
+	}
+
 	private initProgress(track: GuiObject) {
 		const progress = this.instance.Progress;
 
 		let seeking = false;
 		const seek = (x: number) => this.seek((x - track.AbsolutePosition.X) / track.AbsoluteSize.X);
+		/** A press this close to a section mark, in pixels, starts that section */
+		const snapPixels = 10;
 
 		this.event.subscribe(progress.InputBegan, (input) => {
 			const inputType = input.UserInputType;
 			if (inputType !== Enum.UserInputType.MouseButton1 && inputType !== Enum.UserInputType.Touch) return;
 
 			seeking = true;
+			const count = this.runner.count();
+			const pixels = (input.Position.X - track.AbsolutePosition.X) * count;
+			const nearest = math.round(pixels / track.AbsoluteSize.X);
+			if (count > 0 && math.abs(pixels - nearest * track.AbsoluteSize.X) <= snapPixels * count) {
+				this.seek(nearest / count);
+				return;
+			}
 			seek(input.Position.X);
 		});
 		this.event.subscribe(UserInputService.InputChanged, (input) => {
@@ -986,7 +1145,23 @@ export class Ponder extends Control<PonderDefinition> {
 		});
 	}
 
+	/** Shows the scene from `cframe` until `scope` is destroyed */
+	lookThrough(scope: Component, cframe: () => CFrame, fieldOfView: number) {
+		const view = { cframe, fieldOfView };
+		this.view = view;
+		scope.onDestroy(() => {
+			if (this.view === view) this.view = undefined;
+		});
+	}
+
 	private updateCamera() {
+		const fieldOfView = this.view?.fieldOfView ?? orbitFieldOfView;
+		if (this.camera.FieldOfView !== fieldOfView) this.camera.FieldOfView = fieldOfView;
+		if (this.view) {
+			this.camera.CFrame = this.view.cframe();
+			return;
+		}
+
 		const size = this.base.Size;
 		const distance = math.max(size.X, size.Z) * 2.3 + 4;
 		const focus = this.base.Position.add(new Vector3(0, 1, 0));

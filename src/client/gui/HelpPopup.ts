@@ -298,6 +298,7 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 										capped: true,
 									});
 								}
+								if (tutorial.about !== undefined) this.addBody(tutorial.about);
 								this.addBody("Starting a tutorial clears your plot. Save your build first.");
 								this.addButton("Start", start);
 							}

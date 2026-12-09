@@ -218,6 +218,7 @@ declare global {
 		readonly distanceFactor: number;
 		readonly supersonicScaling: boolean;
 		readonly supersonicBooms: boolean;
+		readonly loudWarning: boolean;
 	};
 	type TouchButtonPositionsConfiguration = {
 		readonly [action in string]: {
@@ -390,6 +391,7 @@ export const PlayerConfigDefinition = {
 			distanceFactor: GameDefinitions.METERS_TO_STUDS as number,
 			supersonicScaling: true as boolean,
 			supersonicBooms: true as boolean,
+			loudWarning: true as boolean,
 		} as SoundConfiguration,
 	},
 	keybinds: {

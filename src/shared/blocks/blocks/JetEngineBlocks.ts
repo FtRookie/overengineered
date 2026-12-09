@@ -32,6 +32,8 @@ const WASH_CUTOFF = 0.01;
  * how much of it turns. 0 makes a panel a pure airbrake, 1 a perfect vane.
  */
 const WASH_TURN = 0.3;
+/** The engine sound's volume at full thrust */
+const maxSoundVolume = 0.5;
 
 const definition = {
 	inputOrder: ["thrust", "strength", "deflectable"],
@@ -170,9 +172,6 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 
 		let playerData: PlayerDataStorage | undefined;
 		this.$onInjectAuto((data?: PlayerDataStorage) => (playerData = data));
-
-		// const
-		const maxSoundVolume = 0.5;
 
 		// vals
 		const thrust = this.initializeInputCache("thrust");
@@ -529,6 +528,7 @@ const jetPage = (peak: string, gone: string) =>
 const civilPage = jetPage("Mach 0.4", "Mach 1.5");
 const militaryPage = jetPage("Mach 1.1", "Mach 2.9");
 
+const heat = { kind: "jet", generation: 0.8 / maxSoundVolume, max: 0.8 } as const;
 const search = { partialAliases: ["turbine", "engine", "military", "civil", "engine", "afterburner"] };
 const civilLogic: BlockLogicInfo = { definition, ctor: CivilJet };
 const militaryLogic: BlockLogicInfo = { definition, ctor: MilitaryJet };
@@ -538,6 +538,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Civil Jet Engine",
 		description: "Engines your jet or whatever",
 		page: civilPage,
+		heat,
 		logic: civilLogic,
 		search,
 	},
@@ -546,6 +547,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Military Jet Engine (Old Model)",
 		description: "Long live military jet engine! ",
 		hidden: true,
+		heat,
 		logic: militaryLogic,
 		search,
 	},
@@ -554,6 +556,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Military Jet Engine",
 		description: "Engines your jet or whatever (military grade)",
 		page: militaryPage,
+		heat,
 		logic: militaryLogic,
 		search,
 	},

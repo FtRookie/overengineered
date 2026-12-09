@@ -5,7 +5,7 @@ import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { TutorialStep } from "client/tutorial2/TutorialSteps";
 
 type DiffName = keyof (typeof QuadcopterTutorialDiffs)["diffs"];
-const { message, goal, build } = TutorialSteps;
+const { message, goal, build, mirror } = TutorialSteps;
 
 const wireHints = (desktop: boolean) => [
 	"Select the wire tool",
@@ -35,6 +35,11 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 			`Select "Block"`,
 			"Place all the highlighted blocks",
 		]),
+		mirror(
+			{ x: 0, z: 0 },
+			"The four corners of a quadcopter are the same, so turn on mirroring: each block you place is copied to the other corners.",
+			["Select the build tool", "Press the mirror button at the top right", "Turn on X and Z, both at 0"],
+		),
 		build("motors", "A motor at each corner, facing up, turns a propeller.", [
 			"Select the build tool",
 			`Select "Motor"`,
@@ -58,6 +63,10 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 		message(
 			"Now the circuit. To climb, tilt and turn, the four motors have to change speed together, each a little differently. The circuit works out each motor's speed from your keys.",
 		),
+		mirror({}, "The circuit is different on each side, so turn mirroring off again.", [
+			"Press the mirror button at the top right",
+			"Turn off X and Z",
+		]),
 		build(
 			"controls",
 			"Four Controllers turn your keys into numbers: one each for climbing, pitch, roll and turning.",

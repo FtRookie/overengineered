@@ -1,9 +1,11 @@
 import { RunService } from "@rbxts/services";
+import { Element } from "engine/shared/Element";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic as InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockBackedInputLogicValueStorage } from "shared/blockLogic/BlockLogicValueStorage";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuildersWithoutIdAndDefaults, BlockLogicInfo } from "shared/blocks/Block";
 
@@ -118,6 +120,15 @@ function colorsToPackedBuffer(pixels: Color3[]): buffer {
 	}
 
 	return output;
+}
+
+/** Writes an RRGGBB hex string per pixel, X first from the top left, into `pixels`; a chunk that is not hex is skipped */
+function applyHex(pixels: Color3[], hex: string, size: number) {
+	for (let i = 0; i < size * size; i++) {
+		const packed = tonumber(hex.sub(i * 6 + 1, i * 6 + 6), 16);
+		if (packed === undefined) continue;
+		pixels[i] = Color3.fromRGB((packed >> 16) & 0xff, (packed >> 8) & 0xff, packed & 0xff);
+	}
 }
 
 type LedDisplayModel = BlockModel & {
@@ -260,14 +271,7 @@ abstract class LedDisplayBlockLogic extends InstanceBlockLogic<LedDisplayDefinit
 			if (!(this.input.hex instanceof BlockBackedInputLogicValueStorage)) return;
 			if (hex.size() !== size * size * 6) return;
 
-			// RRGGBB hex string per pixel, X first
-			// first 6 char = (1,1,hexclr)
-			for (let i = 0; i < size * size; i++) {
-				const packed = tonumber(hex.sub(i * 6 + 1, i * 6 + 6), 16);
-				if (packed === undefined) continue;
-				renderBuffer[i] = Color3.fromRGB((packed >> 16) & 0xff, (packed >> 8) & 0xff, packed & 0xff);
-			}
-
+			applyHex(renderBuffer, hex, size);
 			syncPending = true;
 		});
 
@@ -326,6 +330,172 @@ const ledDisplayPage = (size: number) =>
 		);
 		article.addBody("Every player sees the display. Colors are shown slightly less precisely than you set them.");
 	});
+const ledDisplayPonder = (id: BlockId, title: string, size: number) =>
+	BlockCreation.ponder((p) => {
+		const baseColor = (size === 8 ? definition8 : definition16).input.color.types.color.config;
+		const pixels: Color3[] = [];
+		/** Shows `pixels` on the display through the same payload the logic sends */
+		const draw = (s: PonderScope) =>
+			update({
+				block: s.model<LedDisplayModel>("display"),
+				baseColor,
+				size,
+				pixels: colorsToPackedBuffer(pixels),
+			});
+		const fill = (color: Color3) => {
+			for (let i = 0; i < size * size; i++) pixels[i] = color;
+		};
+
+		// both diagonals, one pixel at a time
+		const path: Vector2[] = [];
+		for (let i = 0; i < size; i++) path.push(new Vector2(i, i));
+		for (let i = 0; i < size; i++) path.push(new Vector2(size - 1 - i, i));
+		const drawSeconds = 5;
+
+		// a gradient, with the first pixel white so its six digits, FFFFFF, are easy to find on the display
+		let hex = "";
+		for (let y = 0; y < size; y++) {
+			for (let x = 0; x < size; x++) {
+				const r = math.floor((x * 255) / (size - 1));
+				const g = math.floor((y * 255) / (size - 1));
+				hex += x === 0 && y === 0 ? "FFFFFF" : string.format("%02X%02X%02X", r, g, 128);
+			}
+		}
+
+		/** The Hex String laid out as the display's pixels, each cell its six digits on its own color */
+		const hexMatrix = (s: PonderScope) => {
+			const cell = size === 8 ? new Vector2(76, 30) : new Vector2(46, 19);
+			const frame = Element.create("Frame", {
+				AnchorPoint: new Vector2(1, 0.5),
+				Position: new UDim2(1, -32, 0.5, 0),
+				AutomaticSize: Enum.AutomaticSize.XY,
+				BackgroundColor3: Color3.fromRGB(20, 20, 24),
+				BackgroundTransparency: 0.15,
+				Parent: s.ponder.instance.Overlay,
+			});
+			s.step.onDestroy(() => frame.Destroy());
+			Element.create("UIPadding", {
+				PaddingTop: new UDim(0, 8),
+				PaddingBottom: new UDim(0, 8),
+				PaddingLeft: new UDim(0, 8),
+				PaddingRight: new UDim(0, 8),
+				Parent: frame,
+			});
+			Element.create("UIListLayout", {
+				Padding: new UDim(0, 6),
+				SortOrder: Enum.SortOrder.LayoutOrder,
+				Parent: frame,
+			});
+			Element.create("TextLabel", {
+				AutomaticSize: Enum.AutomaticSize.XY,
+				BackgroundTransparency: 1,
+				Font: Enum.Font.Code,
+				TextSize: 18,
+				TextColor3: Color3.fromRGB(230, 230, 230),
+				RichText: true,
+				Text: `Hex String, ${hex.size()} characters. The first 6, <font color="#FFD84A"><b>${hex.sub(1, 6)}</b></font>, are pixel X 0, Y 0`,
+				LayoutOrder: 0,
+				Parent: frame,
+			});
+
+			const grid = Element.create("Frame", {
+				Size: UDim2.fromOffset(size * (cell.X + 2), size * (cell.Y + 2)),
+				BackgroundTransparency: 1,
+				LayoutOrder: 1,
+				Parent: frame,
+			});
+			Element.create("UIGridLayout", {
+				CellSize: UDim2.fromOffset(cell.X, cell.Y),
+				CellPadding: UDim2.fromOffset(2, 2),
+				SortOrder: Enum.SortOrder.LayoutOrder,
+				Parent: grid,
+			});
+			for (let i = 0; i < size * size; i++) {
+				const digits = hex.sub(i * 6 + 1, i * 6 + 6);
+				const color = Color3.fromHex(digits);
+				const label = Element.create("TextLabel", {
+					BackgroundColor3: color,
+					BorderSizePixel: 0,
+					Font: Enum.Font.Code,
+					TextSize: size === 8 ? 17 : 12,
+					TextColor3:
+						color.R * 0.3 + color.G * 0.6 + color.B * 0.1 > 0.5 ? new Color3(0, 0, 0) : new Color3(1, 1, 1),
+					Text: digits,
+					LayoutOrder: i,
+					Parent: grid,
+				});
+				if (i === 0)
+					Element.create("UIStroke", { Color: Color3.fromRGB(255, 216, 74), Thickness: 2, Parent: label });
+			}
+		};
+
+		p.setTitle(title, "Drawing pixels")
+			.step(4, (s) => {
+				s.placeBlock("display", id, CFrame.identity).highlightBlock(
+					"display",
+					`The ${title} has ${size} by ${size} pixels, all black at first`,
+				);
+				fill(baseColor);
+				draw(s);
+			})
+			.step(4, (s) =>
+				s
+					.createMarker("x", "display", "input", "posx")
+					.createMarker("y", "display", "input", "posy")
+					.createMarker("color", "display", "input", "color")
+					.createMarker("update", "display", "input", "update")
+					.text("Every input is set through a wire"),
+			)
+			.step(drawSeconds + 2, (s) => {
+				s.text(
+					"While Update is true, the pixel at Position X and Y takes Color. X 0 is the left column, Y 0 the top row",
+				);
+				let time = 0;
+				let drawn = 0;
+				let last: Vector2 | undefined;
+				let lastColor = baseColor;
+				s.readout("Position X", () => (last ? tostring(last.X) : "-"), true)
+					.readout("Position Y", () => (last ? tostring(last.Y) : "-"), true)
+					.readout(
+						"Color",
+						() => {
+							const hexColor = lastColor.ToHex().upper();
+							return `<font color="#${hexColor}">■</font> #${hexColor}`;
+						},
+						true,
+					)
+					.readout("Update", () => "true", true);
+				s.loop((dt) => {
+					time += dt;
+					const count = math.min(math.floor((time / drawSeconds) * path.size()), path.size());
+					if (count === drawn) return;
+
+					for (let i = drawn; i < count; i++) {
+						const at = path[i];
+						last = at;
+						lastColor = Color3.fromHSV(i / path.size(), 1, 1);
+						pixels[at.X + at.Y * size] = lastColor;
+					}
+					drawn = count;
+					draw(s);
+				});
+			})
+			.step(10, (s) => {
+				applyHex(pixels, hex, size);
+				draw(s);
+				hexMatrix(s);
+				s.text(
+					`A wired Hex String sets every pixel at once: 6 hex digits (RRGGBB) per pixel, row by row from the top left`,
+					new Vector2(0.5, 0.12),
+				);
+			})
+			.step(4, (s) => {
+				fill(baseColor);
+				draw(s);
+				s.readout("Reset", () => "true", true).text("When Reset turns true, every pixel resets to #000000");
+			});
+	});
+
 const ledDisplay8Page = ledDisplayPage(8);
 const ledDisplay16Page = ledDisplayPage(16);
 
@@ -334,6 +504,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Display",
 		description: "Simple 8x8 pixel display. Wonder what can you do with it..",
 		page: ledDisplay8Page,
+		ponder: ledDisplayPonder("leddisplay", "Display", 8),
 		limit: 256,
 		logic: { definition: definition8, ctor: LedLogic8, events } as BlockLogicInfo,
 	},
@@ -341,6 +512,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Display16",
 		description: "A 16x16 pixel display, with big screen comes great lagginess.",
 		page: ledDisplay16Page,
+		ponder: ledDisplayPonder("leddisplay16", "Display16", 16),
 		limit: 256,
 		logic: { definition: definition16, ctor: LedLogic16, events } as BlockLogicInfo,
 	},

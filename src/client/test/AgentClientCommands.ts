@@ -22,8 +22,10 @@ import { Objects } from "engine/shared/fixes/Objects";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { LogicValueStorageContainer } from "shared/blockLogic/BlockLogicValueStorage";
 import { BlockManager } from "shared/building/BlockManager";
+import { BuildingManager } from "shared/building/BuildingManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
+import { VectorUtils } from "shared/utils/VectorUtils";
 import type { SaveImportController } from "client/controller/SaveImportController";
 import type { HelpArticle } from "client/gui/help/HelpArticle";
 import type { PopupController } from "client/gui/PopupController";
@@ -296,6 +298,12 @@ export class AgentClientCommands extends HostedService {
 				return block.displayName;
 			},
 			slots: () => playerData.slots.get(),
+			loadSlot: (index: number) => {
+				const response = playerData.loadPlayerSlot(index);
+				if (!response.success) throw response.message;
+
+				return plot().getBlocks().size();
+			},
 			tutorials: () => tutorials.allTutorials.map((t) => t.name),
 			runTutorial: (name: string) => {
 				tutorials.run(tutorialNamed(name));
@@ -323,12 +331,12 @@ export class AgentClientCommands extends HostedService {
 					readonly yaw?: number;
 					readonly rotation?: readonly [number, number, number];
 					readonly config?: PlacedBlockConfig;
+					readonly mirror?: boolean;
 				}[],
 			) => {
 				const target = plot();
-				const response = buildingMode.building.placeOperation.execute({
-					plot: target,
-					blocks: blocks.map((b) => ({
+				const requests = blocks.flatmap((b) => {
+					const request: PlaceBlockRequest = {
 						id: b.id as BlockId,
 						location: target.origin
 							.mul(new CFrame(b.at[0], b.at[1], b.at[2]))
@@ -345,7 +353,28 @@ export class AgentClientCommands extends HostedService {
 						config: b.config,
 						uuid: undefined,
 						scale: undefined,
-					})),
+					};
+					if (!b.mirror) return [request];
+
+					// the copies the build tool's mirror ghosts add
+					const copies = BuildingManager.getMirroredBlocks(
+						target.instance.BuildingArea.GetPivot(),
+						{ id: request.id, pos: request.location, scale: Vector3.one },
+						buildingMode.mirrorMode.get(),
+						blockList,
+					);
+					return [
+						request,
+						...copies.map((m): PlaceBlockRequest => ({ ...request, id: m.id, location: m.pos })),
+					];
+				});
+
+				// deduplicated by position, as BuildTool.place does
+				const response = buildingMode.building.placeOperation.execute({
+					plot: target,
+					blocks: new Map(
+						requests.map((b) => [VectorUtils.roundVector3To(b.location.Position, 0.001), b] as const),
+					).map((_, b) => b),
 				});
 				if (!response.success) throw response.message;
 
@@ -427,6 +456,8 @@ export class AgentClientCommands extends HostedService {
 				playerData.sendPlayerConfig({ character: { sprintSpeed } });
 				return sprintSpeed;
 			},
+			setConfig: (config: Parameters<typeof playerData.sendPlayerConfig>[0]) =>
+				playerData.sendPlayerConfig(config),
 			// the ids the help menu lists under Blocks
 			// 40 at a time from `from`, so the text fits in one reply
 			pages: (from?: number) =>
@@ -460,8 +491,22 @@ export class AgentClientCommands extends HostedService {
 			ponder: (id: string) => {
 				const block = blockList.blocks[id];
 				if (!block) throw `no block '${id}'`;
+				if (!block.ponder) throw `block '${id}' has no ponder`;
+
+				// destroyed now, not after its hide animation, so an open ponder gives the camera back before the next
+				// one saves it to restore
+				for (const popup of popupController.getShown()) {
+					if (popup instanceof Ponder) popup.destroy();
+				}
 				if (!Ponder.open(block, blockList, popupController)) throw `block '${id}' has no ponder`;
 				return "opened";
+			},
+			// what the pause button does, on every open ponder
+			ponderPaused: (paused: boolean) => {
+				for (const popup of popupController.getShown()) {
+					if (popup instanceof Ponder) popup.isPaused.set(paused);
+				}
+				return paused ? "paused" : "playing";
 			},
 			// a ponder whose builder throws, as a broken ponder definition does: what it leaves behind
 			ponderFailing: () => {

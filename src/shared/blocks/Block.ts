@@ -4,6 +4,7 @@ import type { BlockLogicFullBothDefinitions, GenericBlockLogicCtor } from "share
 import type { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import type { BlockCreation, BlockMirrorBehaviour } from "shared/blocks/BlockCreation";
 import type { BlockCost, BlockLimitFamily, BlockLimits } from "shared/blocks/BlockLimits";
+import type { BlockHeat } from "shared/HeatSources";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
 export type BlockCategoryPath = readonly string[];
@@ -92,6 +93,8 @@ export type BlockBuilder = {
 		forcedDamageThreshold?: number; // % from max health
 		impactHeatStrength?: number; // multiplier on heat generated from impact (0 = no heat, default 1)
 	};
+	/** What thermal views see of the block; unset gives off no heat of its own */
+	readonly heat?: BlockHeat;
 
 	/** Who sees and may place the block; unset lets everyone. The `BlockLimits` helpers cover developers, grants and achievements */
 	readonly requirements?: BlockLimits.Requirements;

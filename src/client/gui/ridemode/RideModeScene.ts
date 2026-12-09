@@ -1,5 +1,4 @@
 import { RunService, UserInputService, Workspace } from "@rbxts/services";
-import { AeroReadout, AeroVisualizer } from "client/blocks/AeroVisualizer";
 import { LoadingController } from "client/controller/LoadingController";
 import { LocalPlayerController } from "client/controller/LocalPlayerController";
 import { Freecam } from "client/Freecam";
@@ -8,6 +7,7 @@ import { CheckBoxControl } from "client/gui/controls/CheckBoxControl";
 import { FormattedLabelControl } from "client/gui/controls/FormattedLabelControl";
 import { ProgressBarControl } from "client/gui/controls/ProgressBarControl";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
+import { RideAeroController } from "client/gui/ridemode/RideAeroController";
 import { TouchModeButtonControl } from "client/gui/ridemode/TouchModeButtonControl";
 import { LogControl } from "client/gui/static/LogControl";
 import { requestMode } from "client/modes/PlayModeRequest";
@@ -28,7 +28,6 @@ import { Signal } from "engine/shared/event/Signal";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { BeaconBlock } from "shared/blocks/blocks/BeaconBlock";
-import { WingBlocks } from "shared/blocks/blocks/grouped/WingsBlocks";
 import { RocketBlocks } from "shared/blocks/blocks/RocketEngineBlocks";
 import { VehicleSeatBlock } from "shared/blocks/blocks/VehicleSeatBlock";
 import { GameDefinitions } from "shared/data/GameDefinitions";
@@ -47,7 +46,6 @@ import type { ReadonlyComponentChildren } from "engine/shared/component/Componen
 import type { InstanceComponent } from "engine/shared/component/InstanceComponent";
 import type { GenericBlockLogic } from "shared/blockLogic/BlockLogic";
 import type { BeaconBlockLogic } from "shared/blocks/blocks/BeaconBlock";
-import type { WingsBlockLogic } from "shared/blocks/blocks/grouped/WingsBlocks";
 import type { RocketBlockLogic } from "shared/blocks/blocks/RocketEngineBlocks";
 
 type RideModeControlsDefinition = GuiObject & {
@@ -351,6 +349,10 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		});
 		this.parent(mainScreen.top.main.addButton("Sit", { iconId: 15568720419 })) //
 			.subscribeToAction(this.sitAction)
+			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
+
+		this.parent(mainScreen.top.main.addButton("Update Logs", { iconId: 87846110657364 })) //
+			.subscribeToAction(mode.openUpdateLogsAction)
 			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 
 		this.parent(mainScreen.addTopRightButton("EditControls", 18474772799))
@@ -705,86 +707,14 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		);
 	}
 
-	/** Physics settings are locked during a ride, so the aerodynamics mode read at the start holds for all of it */
 	private initAeroController(machine: ClientMachine) {
-		const component = this.currentAero.set(new Component());
+		this.currentAero.clear();
 		this.aeroVisible.set(false);
 
-		const wingLogic = WingBlocks[0].logic!.ctor;
-		const surfaces = machine.blocks
-			.getAll()
-			.filter((b): b is WingsBlockLogic => b instanceof wingLogic)
-			.map((b) => b.instance.WingSurface);
-
-		// simplified wings carry their own forces; the realistic modes are Roblox fluid forces on the whole vehicle
-		const simplified = this.playerData.config.get().environment.physics.simplified_aerodynamics;
-		const available = simplified ? surfaces.size() > 0 : machine.blocks.getAll().size() > 0;
-		this.aeroAvailable.set(available);
-		if (!available) return;
-
-		const template = Interface.getInterface<{
-			Floating: {
-				AeroDebug: GuiObject & {
-					readonly TextLabel: GuiObject;
-					readonly Tint: GuiObject & { readonly Control: CheckBoxControlDefinition };
-					readonly Values: GuiObject & { readonly Control: CheckBoxControlDefinition };
-					readonly Readout: GuiObject & { readonly Text: TextLabel };
-					readonly Pressure: GuiObject & { readonly Control: CheckBoxControlDefinition };
-				};
-			};
-		}>().Floating.AeroDebug;
-		const gui = template.Clone();
-
-		const window = component.parent(new Control(gui));
-		window.instance.Parent = template.Parent;
-		this.windowPositions.attach(window.event, gui.TextLabel, gui, "AeroVisualizer", { min: new Vector2(150, 0) });
-		window.event.subscribeObservable(this.aeroVisible, (visible) => (gui.Visible = visible), true);
-
-		const checked = (control: CheckBoxControl) =>
-			window.event.addObservable(control.value.fReadonlyCreateBased((v) => v === true));
-
-		gui.Tint.Visible = simplified;
-		gui.Values.Visible = simplified;
-		gui.Readout.Visible = !simplified;
-		gui.Pressure.Visible = !simplified;
-
-		if (!simplified) {
-			const pressure = checked(window.add(new CheckBoxControl(gui.Pressure.Control)));
-			const parts = () => {
-				const result: BasePart[] = [];
-				for (const block of machine.blocks.getAll()) {
-					const primary = block.instance?.PrimaryPart;
-					if (primary) result.push(primary);
-				}
-				return result;
-			};
-
-			const readout = component.parent(new ComponentChild(true));
-			window.event.subscribeObservable(
-				this.aeroVisible,
-				(visible) => {
-					if (visible) readout.set(new AeroReadout(parts, gui.Readout.Text, pressure));
-					else readout.clear();
-				},
-				true,
-			);
-			return;
-		}
-
-		const tint = checked(window.add(new CheckBoxControl(gui.Tint.Control)));
-		const values = checked(window.add(new CheckBoxControl(gui.Values.Control)));
-
-		const visualizer = component.parent(new ComponentChild(true));
-		const update = () => {
-			const shown = tint.get() || values.get();
-			if (shown && !visualizer.get()) {
-				visualizer.set(new AeroVisualizer(surfaces, tint, values));
-			} else if (!shown) {
-				visualizer.clear();
-			}
-		};
-		window.event.subscribeObservable(tint, update);
-		window.event.subscribeObservable(values, update);
+		const aero = this.currentAero.set(
+			new RideAeroController(machine, this.aeroVisible, this.playerData, this.windowPositions),
+		);
+		this.aeroAvailable.set(aero.available);
 	}
 
 	private readonly current = this.parent(new ComponentChild(true));

@@ -2,6 +2,7 @@ import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -77,6 +78,55 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const ponder = BlockCreation.ponder((p) => {
+	/** Sets the display's configured Value and shows it, as the display's synchronizer does */
+	const show = (s: PonderScope, value: number) => {
+		s.configure("display", { value: { type: "byte", config: value } });
+		update({ block: s.model<BlockModel>("display"), code: value });
+	};
+	const value = (seconds: number, code: number, text: string) =>
+		p.step(seconds, (s) => {
+			show(s, code);
+			s.highlightBlock("display", text);
+		});
+
+	p.setTitle("7-Segment Display", "A byte as two hex digits").step(4, (s) => {
+		s.placeBlock("display", "sevensegmentdisplay", CFrame.identity).highlightBlock(
+			"display",
+			"The 7-Segment Display shows its Value, a byte from 0 to 255, as two hexadecimal digits",
+		);
+		update({ block: s.model<BlockModel>("display"), code: 0 });
+	});
+	value(5, 9, "Value is set in its config, or wired: 1 + 8 is 9, shown as 09");
+	value(5, 10, "2 + 8 is 10: digits 10 to 15 show as A to F");
+	value(5, 16, "16 shows as 10: the left digit counts sixteens");
+	value(6, 200, "8 + 64 + 128 is 200: 200 ÷ 16 is 12, remainder 8, so it shows C8");
+	value(4, 255, "Every bit on is 255, displayed as the largest hexadecimal, FF");
+	/** Counts up by one every `every` seconds from `from` to `to`, starting at once */
+	const count = (s: PonderScope, from: number, to: number, every: number) => {
+		let time = 0;
+		let shown = -1;
+		s.loop((dt) => {
+			time += dt;
+			const code = math.min(from + math.floor(time / every), to);
+			if (code === shown) return;
+			shown = code;
+			show(s, code);
+		});
+	};
+	p.step(6, (s) => {
+		s.highlightBlock("display").text("Counting up, the right digit runs 0 to F");
+		count(s, 7, 15, 0.6);
+	});
+	p.step(6, (s) => {
+		s.highlightBlock(
+			"display",
+			"After F, the right digit goes back to 0 and the left one goes up by 1: 0F + 1 is 10",
+		);
+		count(s, 16, 19, 1.5);
+	});
+});
+
 const page = BlockCreation.page((article) => {
 	article.addPage("7-Segment Display");
 	article.addHeader("A byte as two hex digits");
@@ -94,6 +144,7 @@ export const SevenSegmentDisplayBlock = {
 	displayName: "7-Segment Display",
 	description: "Simple 7-Segment display. Opcode viewer? OwO",
 	page,
+	ponder,
 
 	logic: { definition, ctor: Logic, events },
 } as const satisfies BlockBuilder;

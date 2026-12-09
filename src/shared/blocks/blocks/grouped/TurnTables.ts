@@ -407,6 +407,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	},
 	turntableservo: {
 		limitFamily: "hinge",
+		heat: { kind: "rotor", part: "TopPart", generation: 0.03, max: 0.3 },
 		displayName: "Turn Table Servo",
 		description: "Like the 'Turn Table Hinge', but now it has opinions and a gym membership.",
 		page: turnTableServoPage,
@@ -416,6 +417,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	},
 	turntablemotor: {
 		limitFamily: "hinge",
+		heat: { kind: "rotor", part: "TopPart", generation: 0.03, max: 0.3 },
 		displayName: "Turn Table Motor",
 		description: "Like the 'Turn Table Hinge', but now it spins me right round, baby, right round",
 		page: turnTableMotorPage,

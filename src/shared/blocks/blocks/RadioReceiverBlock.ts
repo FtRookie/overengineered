@@ -3,7 +3,7 @@ import { t } from "engine/shared/t";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
-import { radioValueCheckers, RadioTransmitterBlock } from "shared/blocks/blocks/RadioTransmitterBlock";
+import { radioPonder, radioValueCheckers, RadioTransmitterBlock } from "shared/blocks/blocks/RadioTransmitterBlock";
 import { Colors } from "shared/Colors";
 import type { BlockLogicArgs, BlockLogicFullBothDefinitions } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
@@ -110,6 +110,7 @@ export const RadioReceiverBlock = {
 	displayName: "Radio Receiver",
 	description: "Love is in the air? Wrong! Radio wave radia-tion!",
 	page,
+	ponder: radioPonder,
 	limitFamily: "radio",
 
 	logic: { definition, ctor: Logic },

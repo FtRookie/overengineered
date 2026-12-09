@@ -73,6 +73,12 @@ export class ManualBeacon extends Component {
 		this.onDestroy(stop);
 	}
 
+	setColor(color: Color3) {
+		this.billboard.Title.TextColor3 = color;
+		this.billboard.ImageLabel.ImageColor3 = color;
+		this.billboard.Distance.TextColor3 = color;
+	}
+
 	private setTransparency(transparency: number) {
 		if (transparency === this.shownTransparency) return;
 
