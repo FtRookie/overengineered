@@ -81,6 +81,7 @@ import { OwnerCameraLocatorBlock } from "shared/blocks/blocks/OwnerCameraLocator
 import { OwnerLocatorBlock } from "shared/blocks/blocks/OwnerLocatorBlock";
 import { ParachuteBlock } from "shared/blocks/blocks/ParachuteBlock";
 import { ParticleBlocks } from "shared/blocks/blocks/particle/ParticleBlocks";
+import { PhotocellBlock } from "shared/blocks/blocks/PhotocellBlock";
 import { PIDControllerBlock } from "shared/blocks/blocks/PIDControllerBlock";
 import { PingSensor } from "shared/blocks/blocks/PingSensor";
 import { PistonBlock } from "shared/blocks/blocks/PistonBlock";
@@ -291,6 +292,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		AESARadar,
 		SpeedometerBlock,
 		LaserBlock,
+		PhotocellBlock,
 		FunctionBlock,
 		HitchBlock,
 		CouplingBlock,

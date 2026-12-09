@@ -332,6 +332,8 @@ export class AgentClientCommands extends HostedService {
 					readonly rotation?: readonly [number, number, number];
 					readonly config?: PlacedBlockConfig;
 					readonly mirror?: boolean;
+					/** 0–255 each; white without */
+					readonly color?: readonly [number, number, number];
 				}[],
 			) => {
 				const target = plot();
@@ -348,7 +350,7 @@ export class AgentClientCommands extends HostedService {
 									math.rad(b.rotation?.[2] ?? 0),
 								),
 							),
-						color: { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
+						color: { color: Color3.fromRGB(...(b.color ?? [255, 255, 255])), alpha: 1 },
 						material: GameMaterials.plastic,
 						config: b.config,
 						uuid: undefined,

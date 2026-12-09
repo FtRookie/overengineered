@@ -92,7 +92,6 @@ const announceArgs = t.interface({
 const sayArgs = t.interface({
 	name: t.string, // the staff member's Discord display name
 	text: t.string,
-	userId: t.number, // their linked Roblox account, the author the text filter judges it as
 });
 const kickArgs = t.interface({
 	userId: t.number,
@@ -336,9 +335,7 @@ export class CommandController extends HostedService {
 			say: withArgs(sayArgs, (args) => {
 				if (args.text.gsub("%s", "")[0] === "") return { outcome: "Fail", response: "missing text" };
 
-				const [ok, shown] = pcall(() => announcements.relay(args.name, args.text, args.userId));
-				if (!ok) return { outcome: "Fail", response: `the text filter refused it: ${shown}` };
-				return { outcome: "Success", response: shown };
+				return { outcome: "Success", response: announcements.relay(args.name, args.text) };
 			}),
 
 			ping: () => {

@@ -34,6 +34,30 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "The Thinker",
+		Date: "2026-12-08",
+		Content: `
+			- Added Photocell: outputs the color in front of it
+			- ^^^^ Shaded by distance, time of day and the sun's angle
+			- Added GUI Text Box: outputs the text you type into it
+			- Added a suspension car tutorial in the Help menu (F1)
+			- The quadcopter tutorial now teaches mirroring
+			- Added the achievement Booksmart: finish every tutorial
+			- Added Ponders for more blocks, like Beacon, Parachute, RAM and Thermal Seeker
+			- Added an Update Logs button in ride mode
+			- Added a warning when your speaker plays a very loud sound
+			- ^^^^ Turn it off with Loud Sound Warning in Settings, Sounds
+			- Flight Controller's Throttle now sets a speed to hold, as a share of its new Top Speed
+			- ^^^^ It turns more smoothly, and lowering the throttle no longer stalls the plane
+			- Synthesizers pause while laying more than 50 cubic studs a second on surfaces, or 10 in the air
+			- Synthesizers give off heat while extruding, and Turntable Motors and Servos while turning
+			- Fixed Extinguisher Bomb smoke sometimes never stopping
+			- Fixed parachutes causing lag when their pack is destroyed while open
+			- Fixed Control Surfaces connecting to blocks they don't touch
+			- Fixed the logic visualizer breaking on some color settings
+		`,
+	},
+	{
 		Header: "Flaps Down",
 		Date: "2026-12-08",
 		Content: `

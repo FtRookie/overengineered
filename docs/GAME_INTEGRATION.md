@@ -187,7 +187,7 @@ would stall), so provisioning it requires a server restart to take effect.
 ```jsonc
 { "id": "<uuid>", "name": "restart",  "issuedAt": 1784850639123, "args": { "ttl": 60, "text": "…" } }
 { "id": "<uuid>", "name": "announce", "issuedAt": 1784850639123, "args": { "text": "…", "display": "both", "ttl": 60 } }
-{ "id": "<uuid>", "name": "say",      "issuedAt": 1784850639123, "args": { "name": "…", "text": "…", "userId": 123 }, "targetJobId": "…" }
+{ "id": "<uuid>", "name": "say",      "issuedAt": 1784850639123, "args": { "name": "…", "text": "…" }, "targetJobId": "…" }
 { "id": "<uuid>", "name": "ping",     "issuedAt": 1784850639123 }
 { "id": "<uuid>", "name": "kick",     "issuedAt": 1784850639123, "args": { "userId": 123, "reason": "…" } }
 { "id": "<uuid>", "name": "refreshPlayer", "issuedAt": 1784850639123, "args": { "userId": 123 } }

@@ -1,4 +1,4 @@
-import { MessagingService, Players, RunService, TextService } from "@rbxts/services";
+import { MessagingService, Players, RunService } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { JSON } from "engine/shared/fixes/Json";
 import { Strings } from "engine/shared/fixes/String.propmacro";
@@ -133,17 +133,11 @@ export class AnnouncementController extends HostedService {
 	}
 
 	/**
-	 * Shows a staff member's Discord message as `[name]: text`, both filtered as public chat written by their linked
-	 * Roblox account. Returns the line as shown; throws whatever the filter throws, and then shows nothing.
+	 * Shows a staff member's Discord message as `[name]: text`. Not run through Roblox's filter, which needs its author
+	 * on this server; like an announcement, the bot screens it for blocked words. Returns the line as shown.
 	 */
-	relay(name: string, text: string, authorId: number): string {
-		const filter = (s: string) =>
-			TextService.FilterStringAsync(
-				s,
-				authorId,
-				Enum.TextFilterContext.PublicChat,
-			).GetNonChatStringForBroadcastAsync();
-		const line = `[${filter(name.sub(1, MAX_RELAY_NAME))}]: ${filter(text.sub(1, MAX_RELAY_TEXT))}`;
+	relay(name: string, text: string): string {
+		const line = `[${name.sub(1, MAX_RELAY_NAME)}]: ${text.sub(1, MAX_RELAY_TEXT)}`;
 		CustomRemotes.chat.systemMessage.send("everyone", Strings.sanitizeRichText(line));
 		return line;
 	}
