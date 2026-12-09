@@ -264,6 +264,8 @@ export class PonderScope {
 			Vector3.one,
 			block.model.PrimaryPart!,
 		);
+		instance.Enabled = false;
+		this.whenPlaced(uid, () => (instance.Enabled = true));
 
 		const marker = this.ponder.scene.parent(
 			new PonderMarker(instance, kind, connector.displayName, types, configType ? [configType] : types),

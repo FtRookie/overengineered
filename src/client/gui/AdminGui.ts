@@ -412,7 +412,7 @@ class DeveloperServersTab extends ConfigControlList {
 							: `${players} · Announced ${Strings.prettySecondsAgo(server.secondsAgo)}`;
 						const region = regionLabelOf(server.region);
 						const kind = server.kind === undefined ? "" : `${kindLabels[server.kind]} · `;
-						const names = server.names && server.names.size() > 0 ? `\n${server.names.join(", ")}` : "";
+						const names = server.names && server.names.size() > 0 ? `\n${server.names.join("\n")}` : "";
 						row.setDescription(
 							`${kind}${region !== undefined ? `${region} · ${details}` : details}${names}`,
 						);

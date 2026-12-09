@@ -423,8 +423,6 @@ const ponder = BlockCreation.ponder((p) => {
 
 			const radar = s.model<AESARadarModel>("aesa");
 			const beam = radar.Body.Beam1;
-			const origin = s.at("aesa", radar.Body).Position;
-			const boresight = radar.GetPivot().UpVector;
 			const baseRadius = math.min(radar.RadarView.Size.Y, radar.RadarView.Size.Z) / 2;
 			const idleReach = 10;
 
@@ -432,6 +430,9 @@ const ponder = BlockCreation.ponder((p) => {
 			beam.Enabled = true;
 
 			s.sceneLoop(() => {
+				// read live, so the beam follows the model while it drops into place
+				const origin = radar.Body.Position;
+				const boresight = radar.GetPivot().UpVector;
 				const toTarget = target?.Position.sub(origin);
 				if (target && toTarget && !tracking) {
 					// the idle beam runs along the boresight, so it touches the target once its offset from that line fits in it
@@ -451,52 +452,41 @@ const ponder = BlockCreation.ponder((p) => {
 				beam.Width1 = (baseRadius + reach * maxConeSpreadTan) * 2;
 			});
 		})
-		.step(10, (s) =>
-			s
-				.placeBlock("rearrange", "vec3rearrange", new CFrame(-4.5, 0, 0.5).mul(magicRotation), {
-					order: { type: "enum", config: "xzy" },
-				})
+		.step(12, (s) => {
+			s.placeBlock("rearrange", "vec3rearrange", new CFrame(-4.5, 0, 0.5).mul(magicRotation), {
+				order: { type: "enum", config: "xzy" },
+			})
 				.placeBlock("mul", "mul", new CFrame(-1.5, 0, 0).mul(magicRotation), {
 					value2: { type: "vector3", config: new Vector3(1, -1, 1) },
 				})
+				.placeBlock("notequals", "notequals", new CFrame(1.5, 0, 4).mul(magicRotation), {
+					value2: { type: "vector3", config: Vector3.zero },
+				})
+				.placeBlock("mux", "multiplexer", new CFrame(1.5, 0, 0.5).mul(magicRotation), {
+					falsevalue: { type: "vector3", config: new Vector3(0, 0, 1) },
+				})
+				.placeBlock("screen", "screen", new CFrame(4.5, 0, 0).mul(CFrame.Angles(0, math.pi, 0)))
 				.createMarker("off1", "aesa", "output", "off1")
 				.createMarker("rearrangeIn", "rearrange", "input", "input")
 				.createMarker("rearrangeOut", "rearrange", "output", "result")
 				.createMarker("mulIn", "mul", "input", "value1")
 				.createMarker("mulOut", "mul", "output", "result")
-				.connectMarkers("off1", "rearrangeIn")
-				.connectMarkers("rearrangeOut", "mulIn")
-				.highlightBlock("aesa", "Offset 1 reports where the object beam 1 hits is, relative to the radar"),
-		)
-		.step(8, (s) =>
-			s
-				.placeBlock("notequals", "notequals", new CFrame(1.5, 0, 4).mul(magicRotation), {
-					value2: { type: "vector3", config: Vector3.zero },
-				})
 				.createMarker("notequalsIn", "notequals", "input", "value1")
 				.createMarker("notequalsOut", "notequals", "output", "result")
-				.connectMarkers("off1", "notequalsIn")
-				.highlightBlock("aesa", "While beam 1 hits nothing, Offset 1 is (0, 0, 0)"),
-		)
-		.step(10, (s) =>
-			s
-				.placeBlock("mux", "multiplexer", new CFrame(1.5, 0, 0.5).mul(magicRotation), {
-					falsevalue: { type: "vector3", config: new Vector3(0, 0, 1) },
-				})
 				.createMarker("muxState", "mux", "input", "value")
 				.createMarker("muxTrue", "mux", "input", "truevalue")
 				.createMarker("muxFalse", "mux", "input", "falsevalue", "vector3")
 				.createMarker("muxOut", "mux", "output", "result")
 				.createMarker("dir1", "aesa", "input", "dir1")
+				.createMarker("screenIn", "screen", "input", "data")
+				.connectMarkers("off1", "rearrangeIn")
+				.connectMarkers("rearrangeOut", "mulIn")
+				.connectMarkers("off1", "notequalsIn")
 				.connectMarkers("notequalsOut", "muxState")
 				.connectMarkers("mulOut", "muxTrue")
 				.connectMarkers("muxOut", "dir1")
-				.highlightBlock("aesa", "Feeding Offset 1 back into Direction 1 keeps beam 1 on what it found"),
-		)
-		.step(6, (s) => {
-			s.placeBlock("screen", "screen", new CFrame(4.5, 0, 0).mul(CFrame.Angles(0, math.pi, 0)))
-				.createMarker("screenIn", "screen", "input", "data")
-				.connectMarkers("muxOut", "screenIn");
+				.connectMarkers("muxOut", "screenIn")
+				.highlightBlock("aesa", "Offset 1 is fed back into Direction 1, so beam 1 follows what it hits");
 
 			// what the multiplexer feeds it: Offset 1 as XZY × (1, -1, 1) while tracking, otherwise (0, 0, 1)
 			const label = s.model<ScreenBlockModel>("screen").Part.SurfaceGui.TextLabel;

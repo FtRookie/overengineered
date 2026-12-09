@@ -12,15 +12,37 @@ export type PonderAnimation = {
 	readonly begin: (model: Model, final: CFrame) => (alpha: number) => void;
 };
 
-/** Every visible part, with the transparency it ends at; a fully transparent part stays hidden throughout */
+type Faded = { readonly transparency: number; readonly set: (transparency: number) => void };
+const transparencies = (instance: Instance): Faded[] => {
+	if (instance.IsA("BasePart") || instance.IsA("Decal") || instance.IsA("UIStroke")) {
+		const target = instance;
+		return [{ transparency: target.Transparency, set: (t) => (target.Transparency = t) }];
+	}
+	if (!instance.IsA("GuiObject")) return [];
+
+	const gui = instance;
+	const result: Faded[] = [
+		{ transparency: gui.BackgroundTransparency, set: (t) => (gui.BackgroundTransparency = t) },
+	];
+	if (gui.IsA("TextLabel") || gui.IsA("TextButton") || gui.IsA("TextBox")) {
+		result.push({ transparency: gui.TextTransparency, set: (t) => (gui.TextTransparency = t) });
+		result.push({ transparency: gui.TextStrokeTransparency, set: (t) => (gui.TextStrokeTransparency = t) });
+	}
+	if (gui.IsA("ImageLabel") || gui.IsA("ImageButton")) {
+		result.push({ transparency: gui.ImageTransparency, set: (t) => (gui.ImageTransparency = t) });
+	}
+	return result;
+};
+
+/** Every visible part, decal and GUI element, with the transparency it ends at; a fully transparent one stays hidden throughout */
 const visibleParts = (model: Model) =>
 	model
 		.GetDescendants()
-		.filter((d): d is BasePart => d.IsA("BasePart") && d.Transparency < 1)
-		.map((part) => ({ part, transparency: part.Transparency }));
+		.flatmap(transparencies)
+		.filter((f) => f.transparency < 1);
 const setFade = (parts: ReturnType<typeof visibleParts>, alpha: number) => {
-	for (const { part, transparency } of parts) {
-		part.Transparency = transparency + (1 - transparency) * (1 - alpha);
+	for (const { transparency, set } of parts) {
+		set(transparency + (1 - transparency) * (1 - alpha));
 	}
 };
 
@@ -37,8 +59,8 @@ export namespace PonderAnimation {
 	/** Falls from the sky into place, fading in as it falls */
 	export const drop: PonderAnimation = {
 		duration: 0.6,
-		direction: Enum.EasingDirection.Out,
-		style: Enum.EasingStyle.Quad,
+		direction: Enum.EasingDirection.InOut,
+		style: Enum.EasingStyle.Sine,
 		begin: (model, final) => {
 			const parts = visibleParts(model);
 			const height = 12;
