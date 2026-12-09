@@ -49,6 +49,11 @@ const logs: PreProcess[] = [
 			- ^^^^ Turn it off with Loud Sound Warning in Settings, Sounds
 			- Flight Controller's Throttle now sets a speed to hold, as a share of its new Top Speed
 			- ^^^^ It turns more smoothly, and lowering the throttle no longer stalls the plane
+			- AESA Radar's Directions now use the same axes as its Offsets, so (0, 1, 0) aims out of its face
+			- ^^^^ Existing builds are converted and keep aiming as before
+			- Photocell now sees through glass, shows shadows, and sees Neon at full brightness
+			- ^^^^ It fades into the fog instead of fading over its Max Distance
+			- ^^^^ Turn on Reflections to also see what shiny surfaces reflect
 			- Synthesizers pause while laying more than 50 cubic studs a second on surfaces, or 10 in the air
 			- Synthesizers give off heat while extruding, and Turntable Motors and Servos while turning
 			- Fixed Extinguisher Bomb smoke sometimes never stopping

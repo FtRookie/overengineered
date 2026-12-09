@@ -1,6 +1,5 @@
 import { MultiBlockConfigControl } from "client/gui/BlockConfigControls";
 import { ToggleControl } from "client/gui/controls/ToggleControl";
-import { ReportSubmitPopup } from "client/gui/popup/ReportSubmitPopup";
 import { LogControl } from "client/gui/static/LogControl";
 import { MultiBlockHighlightedSelector } from "client/tools/highlighters/MultiBlockHighlightedSelector";
 import { SelectedBlocksHighlighter } from "client/tools/highlighters/SelectedBlocksHighlighter";
@@ -22,7 +21,6 @@ import { Colors } from "shared/Colors";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { ToggleControlDefinition } from "client/gui/controls/ToggleControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
-import type { PopupController } from "client/gui/PopupController";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuildingTypes } from "client/modes/build/ClientBuilding";
@@ -49,7 +47,6 @@ namespace Scene {
 			@inject private readonly tool: ConfigTool,
 			@inject private readonly blockList: BlockList,
 			@inject private readonly di: DIContainer,
-			@inject private readonly popupController: PopupController,
 			@inject private readonly mainScreen: MainScreenLayout,
 			@inject private readonly clientBuilding: ClientBuilding,
 			@inject actionController: ActionController,
@@ -296,7 +293,8 @@ namespace Scene {
 					}
 				});
 			} catch (err) {
-				this.popupController.showPopup(new ReportSubmitPopup({ err, selected, configs }));
+				// rethrown on its own thread so ScriptContext.Error, and so ClientTelemetry, sees it
+				task.spawn(error, err, 0);
 			}
 		}
 	}

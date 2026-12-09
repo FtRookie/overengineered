@@ -29,8 +29,7 @@ const minConeSteps = 3;
 const maxFidelity = 8; // Fidelity is the minimum detection step count, capped here
 const lostSightGraceTicks = 1; // a lost target keeps reporting its last position this many ticks
 
-const coneAxis = Vector3.zAxis; // default boresight for input
-const inputToBlockRotation = CFrame.Angles(math.rad(-90), 0, 0);
+const coneAxis = Vector3.yAxis; // default boresight, out of the radar's face
 const coneCos = math.cos(math.rad(60)); // ~120° full cone
 const coneSin = math.sin(math.rad(60));
 // a boresight pointing exactly backwards has no unique rotation axis; any 180° turn off the default works
@@ -269,7 +268,6 @@ class Logic extends InstanceBlockLogic<typeof definition, AESARadarModel> {
 						? boresightFlip
 						: CFrame.fromAxisAngle(coneAxis.Cross(scanAxis).Unit, math.acos(alignDot));
 			const pivot = this.instance.GetPivot();
-			const inputFrame = pivot.mul(inputToBlockRotation);
 			const origin = body.Position;
 
 			for (const index of ioNumbers) {
@@ -300,7 +298,7 @@ class Logic extends InstanceBlockLogic<typeof definition, AESARadarModel> {
 							? scanAxis.mul(coneCos).add(perp.mul(coneSin / perpMagnitude))
 							: coneEdgeFallback(scanAxis);
 				}
-				const direction = inputFrame.VectorToWorldSpace(localDir);
+				const direction = pivot.VectorToWorldSpace(localDir);
 
 				const startPos = origin.add(direction.mul(minDistance));
 				const windowSize = maxDistance - minDistance;
@@ -418,7 +416,7 @@ const ponder = BlockCreation.ponder((p) => {
 				visibility: { type: "bool", config: true },
 				relativePositioning: { type: "bool", config: true },
 				fidelity: { type: "number", config: 8 },
-				dir1: { type: "vector3", config: new Vector3(0, 0, 1) },
+				dir1: { type: "vector3", config: new Vector3(0, 1, 0) },
 			}).highlightBlock("aesa", "Direction 1 aims the beam, Offset 1 reports what it hits");
 
 			const radar = s.model<AESARadarModel>("aesa");
@@ -453,24 +451,14 @@ const ponder = BlockCreation.ponder((p) => {
 			});
 		})
 		.step(12, (s) => {
-			s.placeBlock("rearrange", "vec3rearrange", new CFrame(-4.5, 0, 0.5).mul(magicRotation), {
-				order: { type: "enum", config: "xzy" },
+			s.placeBlock("notequals", "notequals", new CFrame(1.5, 0, 4).mul(magicRotation), {
+				value2: { type: "vector3", config: Vector3.zero },
 			})
-				.placeBlock("mul", "mul", new CFrame(-1.5, 0, 0).mul(magicRotation), {
-					value2: { type: "vector3", config: new Vector3(1, -1, 1) },
-				})
-				.placeBlock("notequals", "notequals", new CFrame(1.5, 0, 4).mul(magicRotation), {
-					value2: { type: "vector3", config: Vector3.zero },
-				})
 				.placeBlock("mux", "multiplexer", new CFrame(1.5, 0, 0.5).mul(magicRotation), {
-					falsevalue: { type: "vector3", config: new Vector3(0, 0, 1) },
+					falsevalue: { type: "vector3", config: new Vector3(0, 1, 0) },
 				})
 				.placeBlock("screen", "screen", new CFrame(4.5, 0, 0).mul(CFrame.Angles(0, math.pi, 0)))
 				.createMarker("off1", "aesa", "output", "off1")
-				.createMarker("rearrangeIn", "rearrange", "input", "input")
-				.createMarker("rearrangeOut", "rearrange", "output", "result")
-				.createMarker("mulIn", "mul", "input", "value1")
-				.createMarker("mulOut", "mul", "output", "result")
 				.createMarker("notequalsIn", "notequals", "input", "value1")
 				.createMarker("notequalsOut", "notequals", "output", "result")
 				.createMarker("muxState", "mux", "input", "value")
@@ -479,20 +467,17 @@ const ponder = BlockCreation.ponder((p) => {
 				.createMarker("muxOut", "mux", "output", "result")
 				.createMarker("dir1", "aesa", "input", "dir1")
 				.createMarker("screenIn", "screen", "input", "data")
-				.connectMarkers("off1", "rearrangeIn")
-				.connectMarkers("rearrangeOut", "mulIn")
 				.connectMarkers("off1", "notequalsIn")
 				.connectMarkers("notequalsOut", "muxState")
-				.connectMarkers("mulOut", "muxTrue")
+				.connectMarkers("off1", "muxTrue")
 				.connectMarkers("muxOut", "dir1")
 				.connectMarkers("muxOut", "screenIn")
 				.highlightBlock("aesa", "Offset 1 is fed back into Direction 1, so beam 1 follows what it hits");
 
-			// what the multiplexer feeds it: Offset 1 as XZY × (1, -1, 1) while tracking, otherwise (0, 0, 1)
+			// what the multiplexer feeds it: Offset 1 while tracking, otherwise (0, 1, 0)
 			const label = s.model<ScreenBlockModel>("screen").Part.SurfaceGui.TextLabel;
 			s.sceneLoop(() => {
-				const aim = offset === Vector3.zero ? new Vector3(0, 0, 1) : new Vector3(offset.X, -offset.Z, offset.Y);
-				label.Text = dataToString(aim);
+				label.Text = dataToString(offset === Vector3.zero ? new Vector3(0, 1, 0) : offset);
 			});
 		})
 		.step(20, (s) => {
@@ -530,7 +515,7 @@ const page = BlockCreation.page((article) => {
 		"Each Direction input aims one beam. <b>Direction 1</b> gives <b>Offset 1</b>, <b>Direction 2</b> gives <b>Offset 2</b>, and so on.",
 	);
 	article.addBody(
-		"In a Direction input, (0, 0, 1) aims straight up out of the radar as it is placed. The beam is limited to a 120° cone around that. A direction more than 60° away is held at the edge of the cone.",
+		"Directions use the radar's own axes: (0, 1, 0) aims straight out of its face. The beam is limited to a 120° cone around that. A direction more than 60° away is held at the edge of the cone.",
 	);
 	article.addBody("A beam with Direction (0, 0, 0) is off.");
 
@@ -553,7 +538,7 @@ const page = BlockCreation.page((article) => {
 		"Each Offset is the position of the part its beam hit, measured from the radar. It uses world axes, or the radar's own axes with <b>Object-Relative Output</b> on.",
 	);
 	article.addBody(
-		"In the radar's own axes, Y points straight up out of the radar, not Z as in the Direction inputs. To aim a beam at an Offset, give it (X, -Z, Y) of that Offset as its Direction.",
+		"With <b>Object-Relative Output</b> on, an Offset uses the same axes as the Direction inputs, so wiring an Offset into a Direction aims that beam at what it found.",
 	);
 	article.addBody(
 		"An Offset is (0, 0, 0) while its beam finds nothing. <b>Hold Lost Target</b> keeps a lost object's position for 1 more logic tick.",

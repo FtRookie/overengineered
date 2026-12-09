@@ -1,11 +1,13 @@
-import { Players, ServerStorage, Stats, Workspace } from "@rbxts/services";
+import { Players, ReplicatedStorage, ServerStorage, Stats, Workspace } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
 import { RemoteTraffic } from "engine/shared/event/PERemoteEvent";
+import { JSON } from "engine/shared/fixes/Json";
 import { collectBuilds, collectSaved } from "server/CommandController";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
+import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import { AgentRecording } from "shared/debug/AgentMode";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
@@ -154,10 +156,11 @@ export class AgentCommands extends HostedService {
 				return stats;
 			},
 			// places as a slot load does, without the place remote's checks: a stand-in for a grandfathered save over
-			// today's limits; `at` is in studs from the plot's origin
+			// today's limits; `at` is in studs from the plot's origin, `rotation` in degrees as the client's `place` takes it
 			placeUnchecked: (arg: {
 				readonly id: string;
 				readonly at: readonly (readonly [number, number, number])[];
+				readonly rotation?: readonly [number, number, number];
 				readonly scale?: readonly [number, number, number];
 				readonly config?: PlacedBlockConfig;
 				readonly player?: string;
@@ -169,7 +172,15 @@ export class AgentCommands extends HostedService {
 				const response = plot.multiPlaceOperation.execute(
 					arg.at.map(([x, y, z]) => ({
 						id: arg.id as BlockId,
-						location: plot.origin.mul(new CFrame(x, y, z)),
+						location: plot.origin
+							.mul(new CFrame(x, y, z))
+							.mul(
+								CFrame.Angles(
+									math.rad(arg.rotation?.[0] ?? 0),
+									math.rad(arg.rotation?.[1] ?? 0),
+									math.rad(arg.rotation?.[2] ?? 0),
+								),
+							),
 						color: { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
 						material: GameMaterials.plastic,
 						config: arg.config,
@@ -210,6 +221,27 @@ export class AgentCommands extends HostedService {
 					blocks: plots.getPlotComponentByOwnerID(player.UserId).getBlocks().size(),
 					configs: response.configs,
 				};
+			},
+			// the plot's build saved, labelled as save version `version`, and loaded back the way a slot load does, so
+			// every upgrader after that version runs on it; the configs go as JSON into ReplicatedStorage's
+			// `AgentSeedConfigs` for the client half (`seedConfigs`), as the load reply seeds them, since a big build's
+			// configs are too long for one command line
+			reloadAsVersion: (arg: { readonly version: number; readonly player?: string }) => {
+				const userId = playerNamed(arg.player).UserId;
+				const plot = controllers.controllers.get(userId)?.plotController.blocks;
+				if (!plot) throw `no plot controller for ${userId}`;
+
+				const saved = { ...BlocksSerializer.serializeToObject(plot), version: arg.version };
+				plot.deleteOperation.execute("all");
+				const count = BlocksSerializer.deserializeFromObject(saved, plot, blockList);
+
+				const seed =
+					(ReplicatedStorage.FindFirstChild("AgentSeedConfigs") as StringValue | undefined) ??
+					new Instance("StringValue");
+				seed.Name = "AgentSeedConfigs";
+				seed.Value = JSON.serialize(BlockConfigStore.snapshot(plot.instance));
+				seed.Parent = ReplicatedStorage;
+				return count;
 			},
 			// any player's slot list straight from the external database, read only: index, name and block count
 			playerSlots: (arg: { readonly userId: number }) => {

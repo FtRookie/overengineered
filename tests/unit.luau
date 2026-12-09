@@ -105,6 +105,77 @@ test("v39 turns the lost-target hold off on saved radars only", function()
 	assertEq(upgraded.blocks[3].config, nil, "other block config")
 end)
 
+local function near(a, b)
+	return (a - b).Magnitude < 1e-6
+end
+
+test("v42 moves AESA Directions onto the radar's axes, typed and wired", function()
+	-- the frame v41 aimed Directions in, relative to the radar's pivot
+	local oldFrame = roblox.CFrame.Angles(math.rad(-90), 0, 0)
+	local old = roblox.Vector3.new(1, 2, 3)
+
+	local saved = {
+		version = 41,
+		blocks = {
+			{ id = "constant", uuid = "src", location = roblox.CFrame.new() },
+			{
+				id = "aesaradar",
+				uuid = "r",
+				location = roblox.CFrame.new(5, 0, 0),
+				config = {
+					dir1 = { type = "vector3", config = old },
+					dir2 = {
+						type = "wire",
+						config = {
+							blockUuid = "src",
+							connectionName = "result",
+							prevConfig = { type = "vector3", config = old },
+						},
+					},
+				},
+			},
+		},
+	}
+
+	local upgraded = BlocksSerializer.upgradeSave(saved, emptyBlockList)
+	local byUuid = {}
+	for _, b in upgraded.blocks do
+		byUuid[b.uuid] = b
+	end
+	assertEq(#upgraded.blocks, 4, "a Rearrange and a Multiply added for the one wired Direction")
+
+	local radar = byUuid.r
+	assertTrue(near(radar.config.dir1.config, oldFrame:VectorToWorldSpace(old)), "typed Direction aims the same way")
+
+	local rearrange = byUuid["r-dir2-rearrange"]
+	local multiply = byUuid["r-dir2-multiply"]
+	for _, b in { rearrange, multiply } do
+		assertEq(b.collidable, false, `{b.id} does not collide`)
+		assertTrue(near(b.location.Position, radar.location.Position + roblox.Vector3.new(0, -0.25, 0)), `{b.id} in the radar's base`)
+		assertTrue(near(b.location.LookVector, radar.location.LookVector), `{b.id} turned with the radar`)
+	end
+	assertEq(rearrange.id, "vec3rearrange", "Rearrange block")
+	assertEq(rearrange.config.input.config.blockUuid, "src", "Rearrange fed by the old source")
+	assertEq(rearrange.config.input.config.connectionName, "result", "from the old source's output")
+	assertEq(multiply.id, "mul", "Multiply block")
+	assertEq(multiply.config.value1.config.blockUuid, rearrange.uuid, "Multiply fed by the Rearrange")
+	assertEq(radar.config.dir2.type, "wire", "Direction 2 still wired")
+	assertEq(radar.config.dir2.config.blockUuid, multiply.uuid, "Direction 2 fed by the Multiply")
+	assertTrue(
+		near(radar.config.dir2.config.prevConfig.config, oldFrame:VectorToWorldSpace(old)),
+		"the value Direction 2 returns to when unwired aims the same way"
+	)
+
+	-- what the two blocks compute from a wired value: the Rearrange's order, then the Multiply's factor
+	local order = rearrange.config.order.config
+	local axes = { x = old.X, y = old.Y, z = old.Z }
+	local rearranged = roblox.Vector3.new(axes[order:sub(1, 1)], axes[order:sub(2, 2)], axes[order:sub(3, 3)])
+	assertTrue(
+		near(rearranged * multiply.config.value2.config, oldFrame:VectorToWorldSpace(old)),
+		"wired Direction aims the same way"
+	)
+end)
+
 --- player config -------------------------------------------------------------------------------
 
 local PlayerConfigUpdater = rbxRequire("out/server/PlayerConfigVersioning").PlayerConfigUpdater

@@ -1912,10 +1912,90 @@ const v41: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV8>, typeo
 	},
 };
 
+// AESA Directions moved from a frame turned -90° about X onto the radar's own axes, the ones its Offsets and the Radar
+// Section use, so a saved (x, y, z) is now (x, z, -y). A typed-in Direction is rotated in place. A wired one gets a
+// Vector3 Rearrange (XZY) and a Multiply by (1, 1, -1) between it and its source. Both sit inside the radar's base slab
+// (Body, 2×0.5×2, centred 0.25 below the pivot), where they are out of sight and their weld regions still meet the
+// radar's (measured in Studio: a double block at 0.8×0.4×0.8 no longer welds); anything inside the radar is closer than
+// its beams start.
+const aesaDirections = ["dir1", "dir2", "dir3", "dir4"] as const;
+const aesaRearrangeScale = new Vector3(0.6, 0.4, 0.9);
+const aesaMultiplyScale = new Vector3(0.9, 0.4, 0.9);
+const aesaConverterOffset = new Vector3(0, -0.25, 0);
+const v42: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV8>, typeof v41> = {
+	version: 42,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV8>): SerializedBlocks<SerializedBlockV8> {
+		type Entry = PlacedBlockConfig[string];
+		const rotated = (entry: Entry | undefined): Entry | undefined => {
+			if (!entry || !typeIs(entry.config, "Vector3")) return entry;
+
+			const v = entry.config;
+			return { ...entry, config: new Vector3(v.X, v.Z, -v.Y) } as Entry;
+		};
+		const wire = (from: BlockUuid, output: string, prevConfig: Entry | undefined): Entry =>
+			({
+				type: "wire",
+				config: { blockUuid: from, connectionName: output as BlockConnectionName, prevConfig },
+			}) as Entry;
+
+		const blocks: SerializedBlockV8[] = [];
+		for (const block of prev.blocks) {
+			if (block.id !== "aesaradar") {
+				blocks.push(block);
+				continue;
+			}
+
+			const config: Record<string, Entry> = { ...(block.config ?? {}) };
+			const radarScale = block.scale ?? Vector3.one;
+			const location = block.location.mul(new CFrame(radarScale.mul(aesaConverterOffset)));
+			for (const dir of aesaDirections) {
+				const entry = config[dir];
+				if (!entry) continue;
+				if (entry.type !== "wire") {
+					config[dir] = rotated(entry)!;
+					continue;
+				}
+
+				const source = entry.config as BlockLogicTypes.WireValue;
+				const rearrange = `${block.uuid}-${dir}-rearrange` as BlockUuid;
+				const multiply = `${block.uuid}-${dir}-multiply` as BlockUuid;
+				blocks.push({
+					id: "vec3rearrange" as BlockId,
+					uuid: rearrange,
+					location,
+					scale: radarScale.mul(aesaRearrangeScale),
+					collidable: false,
+					config: {
+						input: wire(source.blockUuid, source.connectionName, undefined),
+						order: { type: "enum", config: "xzy" } as Entry,
+					},
+				});
+				blocks.push({
+					id: "mul" as BlockId,
+					uuid: multiply,
+					location,
+					scale: radarScale.mul(aesaMultiplyScale),
+					collidable: false,
+					config: {
+						value1: wire(rearrange, "result", undefined),
+						value2: { type: "vector3", config: new Vector3(1, 1, -1) } as Entry,
+					},
+				});
+				config[dir] = wire(multiply, "result", rotated(source.prevConfig));
+			}
+
+			blocks.push({ ...block, config: config as PlacedBlockConfig });
+		}
+
+		return { version: this.version, blocks };
+	},
+};
+
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
-	...([v38, v39, v40, v41] as const),
+	...([v38, v39, v40, v41, v42] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 

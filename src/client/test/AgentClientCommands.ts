@@ -1,12 +1,11 @@
 import { Base64 } from "@rbxts/crypto";
-import { Players, Workspace } from "@rbxts/services";
+import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { ExportCodeParts } from "client/controller/SaveImportController";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
 import { IDEPopup } from "client/gui/popup/IDEPopup";
 import { PlayerReportPopup } from "client/gui/popup/PlayerReportPopup";
-import { ReportSubmitPopup } from "client/gui/popup/ReportSubmitPopup";
 import { SurveyPopup } from "client/gui/popup/SurveyPopup";
 import { TextCopyPopup } from "client/gui/popup/TextCopyPopup";
 import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
@@ -21,6 +20,7 @@ import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { LogicValueStorageContainer } from "shared/blockLogic/BlockLogicValueStorage";
+import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
@@ -382,6 +382,16 @@ export class AgentClientCommands extends HostedService {
 
 				return response.models.map((m) => m.Name);
 			},
+			// the configs a server-side load left in ReplicatedStorage (`reloadAsVersion`) into this client's store for
+			// its plot
+			seedConfigs: () => {
+				const seed = ReplicatedStorage.WaitForChild("AgentSeedConfigs", 10) as StringValue | undefined;
+				if (!seed) throw "no AgentSeedConfigs: run the server's reloadAsVersion first";
+
+				const configs = JSON.deserialize<Record<BlockUuid, PlacedBlockConfig>>(seed.Value);
+				BlockConfigStore.load(plot().instance.WaitForChild("Blocks"), configs);
+				return Objects.size(configs);
+			},
 			// what the delete tool sends, through the client's own delete operation; "all" clears the plot
 			remove: (uuids: readonly string[] | "all") => {
 				const target = plot();
@@ -641,13 +651,9 @@ export class AgentClientCommands extends HostedService {
 				popupController.showPopup(new SurveyPopup(popupController));
 				return "shown";
 			},
-			// the bug report popup Settings opens, or with `failing` the error report a failed config shows
-			showBugReport: (failing?: boolean) => {
-				popupController.showPopup(
-					failing
-						? new ReportSubmitPopup({ err: "agent: failing config" })
-						: new BugReportPopup(popupController),
-				);
+			// the bug report popup Settings opens
+			showBugReport: () => {
+				popupController.showPopup(new BugReportPopup(popupController));
 				return "shown";
 			},
 			// the player report popup, aimed at the local player since a solo playtest has nobody else; the server
