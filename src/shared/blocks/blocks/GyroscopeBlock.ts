@@ -1,6 +1,7 @@
 import { RunService, Workspace } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { Motion } from "shared/blocks/PonderHelpers";
 import type { CursorService } from "client/CursorService";
 import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -331,8 +332,7 @@ const ponder = BlockCreation.ponder((p) => {
 	 * about the gyroscope's centre, as the logic sets them to the target whatever the frame does
 	 */
 	const pose = (s: PonderScope, about: CFrame, rotation: CFrame, ringRotation: CFrame) => {
-		const turn = about.mul(rotation).mul(about.Inverse());
-		for (const uid of machine) s.model(uid).PivotTo(turn.mul(s.at(uid)));
+		Motion.moveFromPlaced(s, machine, about.mul(rotation).mul(about.Inverse()));
 
 		const gyro = s.model<GyroBlockModel>("gyro");
 		const center = gyro.Base.Position;
@@ -362,12 +362,9 @@ const ponder = BlockCreation.ponder((p) => {
 				"With Enable off it does nothing, and the machine tips over",
 			);
 
-			let time = 0;
-			s.loop((dt) => {
-				time += dt;
-				const fall = math.min(time / 0.8, 1);
-				pose(s, tipEdge(s), CFrame.Angles(math.rad(70) * fall * fall, 0, 0), CFrame.identity);
-			});
+			Motion.timed(s, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In, (fall) =>
+				pose(s, tipEdge(s), CFrame.Angles(math.rad(70) * fall, 0, 0), CFrame.identity),
+			);
 		})
 		.step(5, (s) => {
 			s.configure("gyro", { enabled: { type: "bool", config: true } }).highlightBlock(
@@ -375,13 +372,9 @@ const ponder = BlockCreation.ponder((p) => {
 				"Follow Angle turns it back to Target Angle, here (0, 0, 0)",
 			);
 
-			let time = 0;
-			s.loop((dt) => {
-				time += dt;
-				const rise = math.min(time / 1.5, 1);
-				const left = 1 - (1 - rise) * (1 - rise) * (1 - rise);
-				pose(s, tipEdge(s), CFrame.Angles(math.rad(70) * (1 - left), 0, 0), CFrame.identity);
-			});
+			Motion.timed(s, 1.5, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, (risen) =>
+				pose(s, tipEdge(s), CFrame.Angles(math.rad(70) * (1 - risen), 0, 0), CFrame.identity),
+			);
 		})
 		.step(10, (s) => {
 			s.configure("gyro", { gyroMode: { type: "enum", config: "followCamera" } }).highlightBlock(

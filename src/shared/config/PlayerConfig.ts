@@ -183,6 +183,7 @@ declare global {
 		readonly publicTracers: boolean;
 		readonly publicLasers: boolean;
 		readonly publicParachutes: boolean;
+		readonly displays: "None" | "Simple" | "Medium" | "Full";
 		readonly enableProjectiles: boolean;
 		readonly pvp: boolean;
 	};
@@ -190,6 +191,7 @@ declare global {
 		readonly sprintSpeed: number;
 		readonly jumpPower: number;
 		readonly mortality: boolean;
+		readonly despawnOnDeath: boolean;
 		readonly ragdoll: RagdollConfiguration;
 	};
 	type PlotConfiguration = {
@@ -346,6 +348,7 @@ export const PlayerConfigDefinition = {
 			publicTracers: true as boolean,
 			publicLasers: true as boolean,
 			publicParachutes: true as boolean,
+			displays: "Medium" as "None" | "Simple" | "Medium" | "Full",
 			enableProjectiles: true as boolean,
 			pvp: true as boolean,
 		},
@@ -356,6 +359,7 @@ export const PlayerConfigDefinition = {
 			sprintSpeed: 60 as number,
 			jumpPower: 50 as number,
 			mortality: false as boolean,
+			despawnOnDeath: true as boolean,
 			ragdoll: {
 				autoFall: true as boolean,
 				triggerByKey: false as boolean,

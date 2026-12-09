@@ -1,3 +1,4 @@
+import { Element } from "engine/shared/Element";
 import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { SpawnBlock } from "shared/blocks/blocks/SpawnBlock";
@@ -195,6 +196,14 @@ export class RideMode implements PlayModeBase {
 
 		for (const block of blocksChildren) {
 			ServerPartUtils.destroyBuildOnly(block);
+		}
+
+		controller.plot.instance.FindFirstChild(ServerPartUtils.mechanismRopesName)?.Destroy();
+		const ropes = Element.create("Folder", { Name: ServerPartUtils.mechanismRopesName });
+		ropes.Parent = controller.plot.instance;
+		ServerPartUtils.tieMechanisms(blocksChildren, ropes);
+
+		for (const block of blocksChildren) {
 			ServerPartUtils.switchDescendantsAnchor(block, false);
 			if (this.playerData.get(player.UserId).settings?.environment?.physics?.advanced_aerodynamics) {
 				ServerPartUtils.switchDescendantsAero(block, true);
@@ -244,6 +253,7 @@ export class RideMode implements PlayModeBase {
 		}
 
 		slotRequests.startReplacing();
+		controller.plot.instance.FindFirstChild(ServerPartUtils.mechanismRopesName)?.Destroy();
 		controller.blocks.deleteOperation.execute("all");
 		BlocksSerializer.deserializeFromObject(blocksToLoad, controller.blocks, this.blockList);
 		this.damage.releasePvp(player.UserId);

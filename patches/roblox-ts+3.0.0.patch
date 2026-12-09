@@ -1,3 +1,24 @@
+diff --git a/node_modules/roblox-ts/out/Project/functions/setupProjectWatchProgram.js b/node_modules/roblox-ts/out/Project/functions/setupProjectWatchProgram.js
+index b2535e3..735702d 100644
+--- a/node_modules/roblox-ts/out/Project/functions/setupProjectWatchProgram.js
++++ b/node_modules/roblox-ts/out/Project/functions/setupProjectWatchProgram.js
+@@ -86,6 +86,8 @@ function setupProjectWatchProgram(data, usePolling) {
+     const filesToClean = new Set();
+     function runIncrementalCompile(additions, changes, removals) {
+         for (const fsPath of additions) {
++            // a temporary file from a write-then-rename save is gone by the time the batched events are compiled
++            if (!fs_extra_1.default.existsSync(fsPath)) continue;
+             if (fs_extra_1.default.statSync(fsPath).isDirectory()) {
+                 (0, walkDirectorySync_1.walkDirectorySync)(fsPath, item => {
+                     if ((0, isCompilableFile_1.isCompilableFile)(item)) {
+@@ -104,6 +106,7 @@ function setupProjectWatchProgram(data, usePolling) {
+             }
+         }
+         for (const fsPath of changes) {
++            if (!fs_extra_1.default.existsSync(fsPath)) continue;
+             if ((0, isCompilableFile_1.isCompilableFile)(fsPath)) {
+                 filesToCompile.add(fsPath);
+             }
 diff --git a/node_modules/roblox-ts/out/TSTransformer/nodes/statements/transformForStatement.js b/node_modules/roblox-ts/out/TSTransformer/nodes/statements/transformForStatement.js
 index db73312..3152e97 100644
 --- a/node_modules/roblox-ts/out/TSTransformer/nodes/statements/transformForStatement.js

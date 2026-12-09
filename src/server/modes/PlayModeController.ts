@@ -9,6 +9,7 @@ import { RideMode } from "server/modes/RideMode";
 import { CustomRemotes } from "shared/Remotes";
 import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
 import type { PlayModeBase } from "server/modes/PlayModeBase";
+import type { MortalityController } from "server/MortalityController";
 import type { SpawnPosition } from "shared/SpawnPositions";
 
 @injectable
@@ -27,7 +28,7 @@ export class PlayModeController extends HostedService {
 	private readonly switching = new Map<number, number>();
 	private readonly modes;
 
-	constructor(@inject ride: RideMode, @inject build: BuildMode) {
+	constructor(@inject ride: RideMode, @inject build: BuildMode, @inject mortality: MortalityController) {
 		super();
 
 		this.modes = {
@@ -62,7 +63,11 @@ export class PlayModeController extends HostedService {
 			const char = plr.Character;
 			if (char) initCharacterDeath(plr, char);
 
-			plr.CharacterAdded.Connect((char) => initCharacterDeath(plr, char));
+			plr.CharacterAdded.Connect((char) => {
+				initCharacterDeath(plr, char);
+				// respawned without leaving ride mode; leaving it disarms again
+				if (this.getPlayerMode(plr) === "ride") mortality.arm(plr);
+			});
 		});
 	}
 

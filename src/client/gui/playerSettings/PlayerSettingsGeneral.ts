@@ -1,5 +1,6 @@
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
 import { BugReportPopup } from "client/gui/popup/BugReportPopup";
+import { Observables } from "engine/shared/event/Observables";
 import type { HelpController } from "client/controller/HelpController";
 import type {
 	ConfigControlListDefinition,
@@ -51,6 +52,25 @@ export class PlayerSettingsGeneral extends ConfigControlList {
 				this.addToggle("Public parachutes") //
 					.initToObjectPart(value, ["replication", "publicParachutes"])
 					.setDescription("Allow others to see your parachutes and see parachutes of others");
+
+				const displays = this.event.addObservable(
+					Observables.createObservableSwitchFromObject(value, {
+						None: { replication: { displays: "None" } },
+						Simple: { replication: { displays: "Simple" } },
+						Medium: { replication: { displays: "Medium" } },
+						Full: { replication: { displays: "Full" } },
+					}),
+				);
+				this.addSwitch("Displays", [
+					["None", { description: "Other players' displays stay blank" }],
+					["Simple", { description: "Custom Displays show one average color" }],
+					["Medium", { description: "Custom Displays up to 64 by 64 pixels, about twice a second" }],
+					["Full", { description: "Custom Displays in full, about ten times a second" }],
+				])
+					.initToObservable(displays)
+					.setDescription(
+						"How much of other players' Displays and Custom Displays you see. Screens and Seven Segment Displays always show",
+					);
 
 				const pvp = this.addToggle("PvP") //
 					.initToObjectPart(value, ["replication", "pvp"])

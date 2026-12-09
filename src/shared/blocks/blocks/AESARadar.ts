@@ -2,6 +2,7 @@ import { Players, RunService, Workspace } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { dataToString } from "shared/blocks/blocks/ScreenBlock";
+import { Motion } from "shared/blocks/PonderHelpers";
 import { SharedPlots } from "shared/building/SharedPlots";
 import type {
 	BlockLogicFullBothDefinitions,
@@ -493,17 +494,19 @@ const ponder = BlockCreation.ponder((p) => {
 			// a point on the idle beam, 10 studs out, and the level direction across it
 			const center = s.at("aesa", radar.Body).Position.add(boresight.mul(10));
 			const across = boresight.Cross(Vector3.yAxis).Unit;
-			let time = 0;
 			// side to side across the beam, hopping up between crossings and passing through it at its own height; the
 			// swing is narrow enough that the beam following it stays clear of the screen at the end of the row
-			s.sceneLoop((dt) => {
-				time += dt;
-				const angle = time * 0.7;
-				const offset = across
-					.mul(3 * math.cos(angle))
-					.add(Vector3.yAxis.mul(3 * math.abs(math.sin(angle * 2))));
-				model.PivotTo(new CFrame(center.add(offset)));
-			});
+			Motion.elapsed(
+				s,
+				(time) => {
+					const angle = time * 0.7;
+					const offset = across
+						.mul(3 * math.cos(angle))
+						.add(Vector3.yAxis.mul(3 * math.abs(math.sin(angle * 2))));
+					model.PivotTo(new CFrame(center.add(offset)));
+				},
+				true,
+			);
 		});
 });
 

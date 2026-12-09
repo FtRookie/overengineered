@@ -1,6 +1,7 @@
 import { Lighting, Workspace } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { Colors } from "shared/Colors";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -18,7 +19,7 @@ const maxSeeThroughParts = 4;
 const surfaceGap = 0.01;
 
 const definition = {
-	inputOrder: ["maxDistance", "reflections"],
+	inputOrder: ["maxDistance", "reflections", "brightness", "contrast", "tint"],
 	input: {
 		maxDistance: {
 			displayName: "Max Distance",
@@ -38,6 +39,43 @@ const definition = {
 			displayName: "Reflections",
 			tooltip: "Reflective surfaces also show what they reflect, one bounce deep",
 			types: { bool: { config: false } },
+		},
+		brightness: {
+			displayName: "Brightness",
+			tooltip: "Shifts the color toward black at -1 or white at 1",
+			types: {
+				number: {
+					config: 0,
+					clamp: {
+						showAsSlider: true,
+						min: -1,
+						max: 1,
+					},
+				},
+			},
+		},
+		contrast: {
+			displayName: "Contrast",
+			tooltip: "Pushes the color away from middle grey, or toward it below 0",
+			types: {
+				number: {
+					config: 0,
+					clamp: {
+						showAsSlider: true,
+						min: -1,
+						max: 1,
+					},
+				},
+			},
+		},
+		tint: {
+			displayName: "Tint",
+			tooltip: "Multiplies each channel; white leaves the color unchanged",
+			types: {
+				color: {
+					config: Colors.white,
+				},
+			},
 		},
 	},
 	output: {
@@ -64,6 +102,13 @@ const scaled = (color: Color3, by: number) => new Color3(color.R * by, color.G *
 // the atmosphere writes FogColor channels above 1, measured 1.43 blue at noon
 const clamped = (color: Color3) =>
 	new Color3(math.clamp(color.R, 0, 1), math.clamp(color.G, 0, 1), math.clamp(color.B, 0, 1));
+
+/** Tint multiplies and Brightness shifts toward black or white, as ColorCorrectionEffect's docs describe theirs; Contrast scales the distance from middle grey */
+const graded = (color: Color3, brightness: number, contrast: number, tint: Color3) => {
+	const grade = (channel: number, by: number) =>
+		math.clamp((channel * by - 0.5) * (1 + contrast) + 0.5 + brightness, 0, 1);
+	return new Color3(grade(color.R, tint.R), grade(color.G, tint.G), grade(color.B, tint.B));
+};
 
 /** `color` faded toward `sky` as the game's fog fades something `distance` studs away */
 const fogged = (color: Color3, distance: number, sky: Color3) => {
@@ -182,12 +227,13 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			return color;
 		};
 
-		this.onAlwaysInputs(({ maxDistance, reflections }) => {
+		this.onAlwaysInputs(({ maxDistance, reflections, brightness, contrast, tint }) => {
 			const reach = math.clamp(maxDistance, 1, maxCastDistance);
 			const pivot = this.instance.GetPivot();
 			const sky = clamped(Lighting.FogColor);
+			const seen = look(pivot.Position, pivot.UpVector, 0, reach, sky, reflections);
 
-			this.output.color.set("color", look(pivot.Position, pivot.UpVector, 0, reach, sky, reflections));
+			this.output.color.set("color", graded(seen, brightness, contrast, tint));
 		});
 		this.unsetOutputsOnDisable();
 	}

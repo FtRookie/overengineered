@@ -7,6 +7,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { CustomRemotes } from "shared/Remotes";
 import type { PopupController } from "client/gui/PopupController";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
 
 @injectable
@@ -19,7 +20,12 @@ export class PlayModeController extends HostedService {
 		host.services.registerSingletonClass(RideMode);
 		host.services.registerService(PlayModeController);
 	}
-	constructor(@inject build: BuildingMode, @inject ride: RideMode, @inject popupController: PopupController) {
+	constructor(
+		@inject build: BuildingMode,
+		@inject ride: RideMode,
+		@inject popupController: PopupController,
+		@inject playerData: PlayerDataStorage,
+	) {
 		super();
 
 		GuiService.SetGameplayPausedNotificationEnabled(false);
@@ -60,7 +66,17 @@ export class PlayModeController extends HostedService {
 
 		this.onEnable(() => {
 			task.spawn(() => requestMode("build"));
-			LocalPlayer.spawnEvent.Connect(() => task.spawn(() => requestMode("build")));
+			LocalPlayer.spawnEvent.Connect(() =>
+				task.spawn(() => {
+					// the server keeps a dead player in ride mode, so the ride carries on
+					if (this.playmode.get() === "ride" && !playerData.config.get().character.despawnOnDeath) {
+						this.setMode("ride", undefined);
+						return;
+					}
+
+					requestMode("build");
+				}),
+			);
 		});
 	}
 

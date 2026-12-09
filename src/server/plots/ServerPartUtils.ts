@@ -1,3 +1,4 @@
+import { BlockManager } from "shared/building/BlockManager";
 import { CustomDebrisService } from "shared/service/CustomDebrisService";
 import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
@@ -29,6 +30,121 @@ export namespace ServerPartUtils {
 			if (!part.CanSetNetworkOwnership()[0]) return;
 			part.SetNetworkOwner(owner);
 		});
+	}
+
+	const findRoot = <T>(links: Map<T, T>, item: T): T => {
+		let current = item;
+		let up = links.get(current)!;
+		while (up !== current) {
+			const grandparent = links.get(up)!;
+			links.set(current, grandparent);
+			current = grandparent;
+			up = links.get(current)!;
+		}
+
+		return current;
+	};
+	const join = <T>(links: Map<T, T>, a: T, b: T) => {
+		const ra = findRoot(links, a);
+		const rb = findRoot(links, b);
+		if (ra !== rb) links.set(ra, rb);
+	};
+
+	/**
+	 * In a closed loop of constraints the server and the owner's client can root the same rigid piece differently, and
+	 * the server's copy of such a piece stops following the owner. An invisible rope too long to pull, from the
+	 * heaviest part of each mechanism to the heaviest part of its every other rigid piece, made both sides agree.
+	 * The ropes go in `folder` because a block's logic disables itself when a constraint inside the block is destroyed.
+	 */
+	export const mechanismRopesName = "MechanismRopes";
+	export function tieMechanisms(blocks: readonly BlockModel[], folder: Instance) {
+		const rigid = new Map<BasePart, BasePart>();
+		const pinned = new Set<BasePart>();
+		const joints: Instance[] = [];
+		for (const block of blocks) {
+			const anchorBlock = BlockManager.manager.id.get(block) === "anchorblock";
+			for (const child of block.GetDescendants()) {
+				if (child.IsA("BasePart")) {
+					rigid.set(child, child);
+					if (anchorBlock || child.HasTag(TagUtils.allTags.ANCHORED)) pinned.add(child);
+				} else if (child.IsA("Constraint") || child.IsA("WeldConstraint") || child.IsA("JointInstance")) {
+					joints.push(child);
+				}
+			}
+		}
+
+		for (const joint of joints) {
+			if (!joint.IsA("WeldConstraint") && !joint.IsA("JointInstance")) continue;
+			if (!joint.Enabled || !joint.Part0 || !joint.Part1) continue;
+			if (!rigid.has(joint.Part0) || !rigid.has(joint.Part1)) continue;
+
+			join(rigid, joint.Part0, joint.Part1);
+		}
+
+		const heaviest = new Map<BasePart, BasePart>();
+		const pinnedPieces = new Set<BasePart>();
+		for (const [part] of rigid) {
+			const piece = findRoot(rigid, part);
+			if (pinned.has(part)) pinnedPieces.add(piece);
+			if (part.Massless) continue;
+
+			const current = heaviest.get(piece);
+			if (!current || part.Mass > current.Mass) heaviest.set(piece, part);
+		}
+
+		const mechanisms = new Map<BasePart, BasePart>();
+		for (const [piece] of heaviest) mechanisms.set(piece, piece);
+		for (const joint of joints) {
+			if (!joint.IsA("Constraint") || !joint.Enabled) continue;
+
+			const a = joint.Attachment0?.Parent;
+			const b = joint.Attachment1?.Parent;
+			if (!a?.IsA("BasePart") || !b?.IsA("BasePart") || !rigid.has(a) || !rigid.has(b)) continue;
+
+			const pa = findRoot(rigid, a);
+			const pb = findRoot(rigid, b);
+			if (!mechanisms.has(pa) || !mechanisms.has(pb)) continue;
+
+			join(mechanisms, pa, pb);
+		}
+
+		const members = new Map<BasePart, BasePart[]>();
+		const skipped = new Set<BasePart>();
+		for (const [piece] of mechanisms) {
+			const mechanism = findRoot(mechanisms, piece);
+			if (pinnedPieces.has(piece)) skipped.add(mechanism);
+
+			const list = members.get(mechanism);
+			if (list) list.push(piece);
+			else members.set(mechanism, [piece]);
+		}
+
+		for (const [mechanism, pieces] of members) {
+			if (pieces.size() < 2 || skipped.has(mechanism)) continue;
+
+			let hub = heaviest.get(pieces[0])!;
+			for (const piece of pieces) {
+				const part = heaviest.get(piece)!;
+				if (part.Mass > hub.Mass) hub = part;
+			}
+
+			const hubAttachment = new Instance("Attachment");
+			hubAttachment.Parent = hub;
+			for (const piece of pieces) {
+				const part = heaviest.get(piece)!;
+				if (part === hub) continue;
+
+				const attachment = new Instance("Attachment");
+				attachment.Parent = part;
+
+				const rope = new Instance("RopeConstraint");
+				rope.Attachment0 = hubAttachment;
+				rope.Attachment1 = attachment;
+				rope.Length = 10000;
+				rope.Visible = false;
+				rope.Parent = folder;
+			}
+		}
 	}
 
 	export function BreakJoints(part: BasePart) {

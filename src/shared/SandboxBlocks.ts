@@ -17,6 +17,7 @@ import { ControllerSensorBlock } from "shared/blocks/blocks/ControllerSensorBloc
 import { ControlSurfaceBlock } from "shared/blocks/blocks/ControlSurfaceBlock";
 import { CounterBlock } from "shared/blocks/blocks/CounterBlock";
 import { CouplingBlock } from "shared/blocks/blocks/CouplingBlock";
+import { CustomDisplayBlock } from "shared/blocks/blocks/CustomDisplayBlock";
 import { DelayBlock } from "shared/blocks/blocks/DelayBlock";
 import { DevMeshBlock } from "shared/blocks/blocks/DevMeshBlock";
 import { DisconnectBlock } from "shared/blocks/blocks/DisconnectBlock";
@@ -215,6 +216,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 
 		ScreenBlock,
 		...LedDisplayBlocks,
+		CustomDisplayBlock,
 		TintBlock,
 		SevenSegmentDisplayBlock,
 		CameraBlock,

@@ -7,6 +7,7 @@ import { CameraBlockServerLogic } from "server/blocks/logic/CameraBlockServerLog
 import { DisconnectBlockServerLogic } from "server/blocks/logic/DisconnectBlockServerLogic";
 import { HandleBlockServerLogic } from "server/blocks/logic/HandleBlockServerLogic";
 import { LaserServerLogic } from "server/blocks/logic/LaserBlockServerLogic";
+import { LedDisplayServerLogic } from "server/blocks/logic/LedDisplayServerLogic";
 import { ParachuteServerLogic } from "server/blocks/logic/ParachuteBlockServerLogic";
 import { ParticleServerLogic } from "server/blocks/logic/ParticleBlockServerLogic";
 import { PropellantBlockServerLogic } from "server/blocks/logic/PropellantBlocksServerLogic";
@@ -80,6 +81,8 @@ export class ServerBlockLogicController extends HostedService {
 			camera: CameraBlockServerLogic,
 			disconnectblock: DisconnectBlockServerLogic,
 			screen: ScreenServerLogic,
+			// leddisplay16 shares this synchronizer, so one instance filters both
+			leddisplay: LedDisplayServerLogic,
 			...Objects.fromEntries(ButtonBlocks.map((b) => [b.id, ButtonServerLogic] as const)),
 			speaker: SpeakerServerLogic,
 			texttospeech: TextToSpeechServerLogic,

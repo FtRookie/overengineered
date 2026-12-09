@@ -215,6 +215,7 @@ const update = ({ block, baseColor, size, pixels }: UpdateData) => {
 const events = {
 	update: new BlockSynchronizer("leddisplay_update", updateType, update),
 } as const;
+export { events as ledDisplayEvents };
 
 abstract class LedDisplayBlockLogic extends InstanceBlockLogic<LedDisplayDefinition, LedDisplayModel> {
 	constructor(definition: LedDisplayDefinition, block: InstanceBlockLogicArgs, size: number) {

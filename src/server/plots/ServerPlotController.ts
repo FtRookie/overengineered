@@ -1,6 +1,7 @@
 import { RunService, Workspace } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
+import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { BuildingPlot } from "shared/building/BuildingPlot";
 import { AutoPlotWelder } from "shared/building/PlotWelder";
 import type { SharedPlot } from "shared/building/SharedPlot";
@@ -85,6 +86,7 @@ export class ServerPlotController extends Component {
 			plot.blacklistedPlayers.set(undefined);
 			plot.isolationMode.set(undefined);
 
+			plot.instance.FindFirstChild(ServerPartUtils.mechanismRopesName)?.Destroy();
 			this.blocks.unparent();
 			task.delay(1, () => this.blocks.destroy());
 		});

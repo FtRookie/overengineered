@@ -3,6 +3,7 @@ import { SliderControl } from "client/gui/controls/SliderControl";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { Interface } from "engine/client/gui/Interface";
 import { Keybinds } from "engine/client/Keybinds";
+import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
 import type { SliderControlDefinition } from "client/gui/controls/SliderControl";
 import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
@@ -68,6 +69,7 @@ export class FreecamController extends HostedService {
 			},
 			true,
 		);
+		this.event.subscribe(LocalPlayer.diedEvent, () => Freecam.stopForModeChange());
 		Freecam.bounds.overlay("main", {
 			center: plot.boundingBox.center,
 			size: plot.boundingBox.originalSize.add(Vector3.one.mul(2).mul(8)),

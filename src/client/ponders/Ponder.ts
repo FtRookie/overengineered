@@ -73,6 +73,9 @@ template.Visible = false;
 const boxCenter = new CFrame(0, 20000, 0);
 const boxSize = 160;
 const plotMargin = 2; // studs of floor past the blocks on every side
+// the floor's border pulses once when the ponder ends, in and then out along a sine
+const glowInSeconds = 0.5;
+const glowOutSeconds = 1.5;
 /** The speeds the speed button steps through, starting from normal */
 const timescales: readonly number[] = [1, 2, 0.5];
 const orbitFieldOfView = 35;
@@ -550,6 +553,12 @@ export class PonderBuilder {
 		return this;
 	}
 
+	/** The floor's least width and depth, studs; it grows past this to fit the blocks the steps place */
+	setFloorSize(side: number): this {
+		this.ponder.minFloorSize = side;
+		return this;
+	}
+
 	/** A step that runs `begin` as it starts, and ends after `done` seconds or once `done` returns true */
 	step(done: number | ((elapsed: number) => boolean), begin: (scope: PonderScope) => void): this {
 		if (typeIs(done, "number")) this.durations.set(this.ponder.runner.count(), done);
@@ -594,7 +603,7 @@ export class Ponder extends Control<PonderDefinition> {
 		line.Rotation = math.deg(math.atan2(delta.Y, delta.X));
 	}
 
-	/** A closed room of black walls, so nothing of the map shows behind the scene */
+	/** A closed room of sky-coloured walls, so nothing of the map shows behind the scene */
 	private static createBox(): Model {
 		const box = Element.create("Model", { Name: "PonderBox" });
 		const half = boxSize / 2;
@@ -605,8 +614,9 @@ export class Ponder extends Control<PonderDefinition> {
 				CanQuery: false,
 				CanTouch: false,
 				CastShadow: false,
-				Material: Enum.Material.SmoothPlastic,
-				Color: Color3.fromRGB(10, 10, 12),
+				Material: Enum.Material.Neon,
+				// renders as the sky does at ClockTime 14, about (62, 156, 217) on screen: Neon brightens it non-linearly
+				Color: Color3.fromRGB(160, 160, 160), //Color3.fromRGB(73, 103, 129),
 				Size: size,
 				CFrame: boxCenter.add(offset),
 				Parent: box,
@@ -637,6 +647,8 @@ export class Ponder extends Control<PonderDefinition> {
 	readonly base: BasePart;
 	/** Where steps place from: the floor's centre as built, which {@link fitPlot} moves the floor away from */
 	readonly origin: CFrame;
+	/** Set by {@link PonderBuilder.setFloorSize} */
+	minFloorSize = 0;
 	/** Thick and unseen under the floor, so a part physics drives into the thin floor is stopped instead of passing through */
 	private readonly floorCollider: Part;
 	/** The black box the scene is built in, local to this client */
@@ -687,6 +699,15 @@ export class Ponder extends Control<PonderDefinition> {
 		this.base.PivotTo(boxCenter);
 		this.origin = this.base.GetPivot();
 		this.base.Parent = this.world;
+
+		const glows: Frame[] = [];
+		for (const child of this.base.GetChildren()) {
+			const frame = child.Name === "Glow" ? child.FindFirstChildOfClass("Frame") : undefined;
+			if (!frame) continue;
+
+			frame.BackgroundTransparency = 1;
+			glows.push(frame);
+		}
 
 		this.floorCollider = Element.create("Part", {
 			Name: "FloorCollider",
@@ -761,10 +782,12 @@ export class Ponder extends Control<PonderDefinition> {
 
 		const header = this.instance.Header;
 		const headerPosition = header.Position;
-		this.onEnable(() => {
+		// below the top bar; per frame, as the popup's UIScale is still 1 when it is enabled and follows the window
+		const placeHeader = () => {
 			const [inset] = GuiService.GetGuiInset();
-			header.Position = headerPosition.add(UDim2.fromOffset(0, inset.Y / this.scale()));
-		});
+			const position = headerPosition.add(UDim2.fromOffset(0, inset.Y / this.scale()));
+			if (header.Position !== position) header.Position = position;
+		};
 
 		this.builder = new PonderBuilder(this);
 		this.initButtons();
@@ -776,12 +799,31 @@ export class Ponder extends Control<PonderDefinition> {
 
 		const track = this.instance.Progress.Track;
 		this.initProgress(track);
+		let glowing = false;
+		let pulse: number | undefined; // seconds into the glow's pulse
 		this.event.subscribe(RunService.RenderStepped, (dt) => {
 			this.updateCamera();
+			placeHeader();
 
 			if (!this.isPaused.get()) {
 				this.runner.advance(dt * this.timescale.get());
 				if (this.runner.isFinished()) this.isPaused.set(true);
+			}
+
+			const finished = this.runner.isFinished();
+			if (finished !== glowing) {
+				glowing = finished;
+				pulse = finished ? 0 : undefined;
+				if (!finished) for (const frame of glows) frame.BackgroundTransparency = 1;
+			}
+			if (pulse !== undefined) {
+				pulse = math.min(pulse + dt, glowInSeconds + glowOutSeconds);
+				const shown =
+					pulse < glowInSeconds
+						? math.sin((math.pi / 2) * (pulse / glowInSeconds))
+						: math.cos((math.pi / 2) * ((pulse - glowInSeconds) / glowOutSeconds));
+				for (const frame of glows) frame.BackgroundTransparency = 1 - shown;
+				if (pulse >= glowInSeconds + glowOutSeconds) pulse = undefined;
 			}
 
 			for (const func of this.frameFuncs) func();
@@ -820,7 +862,7 @@ export class Ponder extends Control<PonderDefinition> {
 		if (measured.isEmpty()) return;
 
 		const center = this.origin.PointToWorldSpace(low.add(high).div(2));
-		const side = math.max(high.X - low.X, high.Z - low.Z) + plotMargin * 2;
+		const side = math.max(math.max(high.X - low.X, high.Z - low.Z) + plotMargin * 2, this.minFloorSize);
 		this.base.Size = new Vector3(side, this.base.Size.Y, side);
 		this.base.Position = new Vector3(center.X, this.base.Position.Y, center.Z);
 		this.fitFloorCollider();

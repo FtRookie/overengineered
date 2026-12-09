@@ -18,6 +18,9 @@ export class PlayerSettingsControls extends ConfigControlList {
 			this.addToggle("Mortality")
 				.setDescription("Take fire and impact damage, lose limbs, and die. Forced on while PvP is enabled")
 				.initToObjectPart(value, ["character", "mortality"]);
+			this.addToggle("Despawn upon death")
+				.setDescription("Return to build mode when you die in ride mode")
+				.initToObjectPart(value, ["character", "despawnOnDeath"]);
 		}
 
 		this.addCategory("Ragdoll");

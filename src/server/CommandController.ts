@@ -228,7 +228,7 @@ const splitBuilds = (upload: BuildsUpload): BuildsUpload[] => {
 				room = BUILD_BLOCKS_PER_POST;
 			}
 			const blocks = plot.blocks.filter((_, i) => i >= from && i < from + room);
-			posts[posts.size() - 1].plots.push({ ownerId: plot.ownerId, origin: plot.origin, blocks });
+			posts[posts.size() - 1].plots.push({ ...plot, blocks });
 			from += blocks.size();
 			room -= blocks.size();
 		} while (from < plot.blocks.size());
