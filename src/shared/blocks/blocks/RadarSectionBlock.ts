@@ -465,7 +465,7 @@ export const RadarBlocks = [
 		...BlockCreation.defaults,
 		id: "radarsection",
 		displayName: "Radar Section",
-		description: "Returns the position of the closest object in it's field of view",
+		description: "Returns the position of the closest object in its field of view",
 
 		logic: { definition, ctor: RadarSectionLogic, events },
 		ponder: radarPonder(

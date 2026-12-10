@@ -610,7 +610,7 @@ namespace StringSplit {
 		...BlockCreation.defaults,
 		id: "stringsplit",
 		displayName: "String Split",
-		description: "Splits a string which you can index and get the result, starts at 0",
+		description: "Splits a string by a separator and returns the piece at the given index, counting from 0",
 		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strsplit", BlockCreation.Categories.string),
 		search: {

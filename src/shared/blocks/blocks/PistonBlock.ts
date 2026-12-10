@@ -43,7 +43,7 @@ const definition = {
 		},
 		maxforce: {
 			displayName: "Max Force",
-			tooltip: "The piston's maximum force as the piston attempts to reach its desired Speed",
+			tooltip: "The most force the piston uses to reach its Length",
 			types: {
 				number: {
 					config: 5000,

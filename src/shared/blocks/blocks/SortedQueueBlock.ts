@@ -185,7 +185,7 @@ export const SortedQueueBlock = {
 	...BlockCreation.defaults,
 	id: "sortedqueue",
 	displayName: "Sorted Queue",
-	description: `Like Queue, but values come out sorted: numbers, text A to Z, and vectors by length. Holds ${capacity} values`,
+	description: `Like Queue, but values come out sorted: numbers, text by character code, and vectors by length. Holds ${capacity} values`,
 	page,
 
 	logic: { definition, ctor: Logic },

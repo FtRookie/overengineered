@@ -31,7 +31,7 @@ const definition = {
 		},
 		tickBased: {
 			displayName: "Delaying in ticks",
-			tooltip: "Controls whether the duration is measued in ticks (true) or seconds (false)",
+			tooltip: "Controls whether the duration is measured in ticks (true) or seconds (false)",
 			types: BlockConfigDefinitions.bool,
 			connectorHidden: true,
 		},

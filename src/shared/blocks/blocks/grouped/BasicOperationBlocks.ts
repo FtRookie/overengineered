@@ -617,7 +617,7 @@ const maths = {
 	},
 	sqrt: {
 		displayName: "Square Root",
-		description: "Square the root out of input value",
+		description: "Returns the square root of the input value",
 		page: sqrtPage,
 		search: { aliases: ["sqrt"] },
 		modelSource: autoModel("GenericLogicBlockPrefab", "SQRT", categories.math),
@@ -973,7 +973,7 @@ const maths = {
 	},
 	pow: {
 		displayName: "Power",
-		description: "Buffs input values",
+		description: "Raises the value to the given power",
 		page: powPage,
 		search: { aliases: ["^"] },
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "POW", categories.math),
@@ -1471,7 +1471,7 @@ const trigonometry = {
 	},
 	rad: {
 		displayName: "To radians",
-		description: "Converts input value given in degreees, into radians",
+		description: "Converts input value given in degrees, into radians",
 		modelSource: autoModel("GenericLogicBlockPrefab", "RAD", categories.trigonometry),
 		logic: logic(defs.numOrVec1_numOrVec, ({ value, valueType }) => ({
 			result: {
@@ -1795,8 +1795,8 @@ const vec3 = {
 		logic: logic(
 			{
 				input: {
-					value1: defpartsf.vector3("Value1"),
-					value2: defpartsf.vector3("Value2"),
+					value1: defpartsf.vector3("Value 1"),
+					value2: defpartsf.vector3("Value 2"),
 				},
 				output: {
 					result: {
@@ -1813,7 +1813,7 @@ const vec3 = {
 
 	vec3dotproduct: {
 		displayName: "Vector3 Dot product",
-		description: "Calculates the dot product of the given vector",
+		description: "Calculates the dot product of the two given vectors",
 		modelSource: autoModel("TripleGenericLogicBlockPrefab", "VEC3 DOT", categories.converterVector),
 		search: {
 			aliases: ["unit"],
@@ -1821,8 +1821,8 @@ const vec3 = {
 		logic: logic(
 			{
 				input: {
-					value1: defpartsf.vector3("Value1"),
-					value2: defpartsf.vector3("Value2"),
+					value1: defpartsf.vector3("Value 1"),
+					value2: defpartsf.vector3("Value 2"),
 				},
 				output: {
 					result: {
@@ -2597,7 +2597,7 @@ const byte = {
 	},
 	byterotateright: {
 		displayName: "Byte Rotate Right",
-		description: "It rotates the byte right! Don't ask me, don't know either",
+		description: "Moves every bit of the byte right, wrapping the bits that fall off back to the left",
 		page: byteRotateRightPage,
 		modelSource: autoModel("DoubleByteLogicBlockPrefab", "BRR", categories.byte),
 		logic: logic(defs.byteshift, ({ value1: num, value2: shift }) => ({
@@ -2606,7 +2606,7 @@ const byte = {
 	},
 	byterotateleft: {
 		displayName: "Byte Rotate Left",
-		description: "It rotates the left! Don't ask me, don't know either",
+		description: "Moves every bit of the byte left, wrapping the bits that fall off back to the right",
 		page: byteRotateLeftPage,
 		modelSource: autoModel("DoubleByteLogicBlockPrefab", "BRL", categories.byte),
 		logic: logic(defs.byteshift, ({ value1: num, value2: shift }) => ({

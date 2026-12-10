@@ -52,7 +52,7 @@ const definition = {
 	},
 	output: {
 		maxpower: {
-			displayName: "Max Power (Newtons)",
+			displayName: "Max Power (Rowtons)",
 			tooltip: "A constant. Shows how much force each engine can output.",
 			types: ["number"],
 		},

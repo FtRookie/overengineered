@@ -196,8 +196,7 @@ export const SplineLerpBlock = {
 	...BlockCreation.defaults,
 	id: "splinelerpblock",
 	displayName: "Spline Lerp",
-	description:
-		"Creates a path (spline) based on provided coordinates. Allows you to predict simple movement. Wanna know how to use it? Go search on the internet.",
+	description: "Creates a path (spline) based on provided coordinates. Allows you to predict simple movement.",
 	page,
 	logic: { definition, ctor: Logic },
 	modelSource: {

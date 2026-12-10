@@ -989,7 +989,7 @@ namespace Demux {
 			id: "demultiplexer",
 			displayName: "Demultiplexer",
 			description:
-				"Selects output depending on 'State/Index' input, non-indexed outputs are set to default or AVAILATER if unset",
+				"Selects output depending on 'State/Index' input, non-indexed outputs are set to default, or have no value if no default is set",
 			page: demultiplexerPage,
 			search: {
 				aliases: ["mux", "demux", ":"],
@@ -1002,7 +1002,7 @@ namespace Demux {
 			id: "bigdemultiplexer",
 			displayName: "Demultiplexer x8",
 			description:
-				"Selects output depending on 'State/Index' input, non-indexed outputs are set to default or AVAILATER if unset",
+				"Selects output depending on 'State/Index' input, non-indexed outputs are set to default, or have no value if no default is set",
 			page: bigDemultiplexerPage,
 			search: {
 				aliases: ["mux", "demux", ":"],
@@ -1490,7 +1490,8 @@ namespace Latches {
 			...BlockCreation.defaults,
 			id: "srlatch",
 			displayName: "SR Latch",
-			description: "I mean it exists but memory does too so ?", // Should this be added?
+			description:
+				"Set turns the output true and Reset turns it false. It keeps its state until one of them changes it.", // Should this be added?
 			//"Sets state to true, or resets to false, if both S and R are true, returns AVAILATER for both outputs",
 			page: srLatchPage,
 			modelSource: autoModel("DoubleGenericLogicBlockPrefab", "SR LATCH", BlockCreation.Categories.bool),

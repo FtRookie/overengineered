@@ -59,7 +59,7 @@ const definition = {
 	},
 } satisfies BlockLogicFullBothDefinitions;
 
-export type { Logic as PointToScreenSpaceBlockLogic };
+export type { Logic as NormalizedToAbsoluteBlockLogic };
 class Logic extends BlockLogic<typeof definition> {
 	constructor(block: BlockLogicArgs) {
 		super(definition, block);

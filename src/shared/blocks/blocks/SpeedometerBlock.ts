@@ -101,7 +101,7 @@ export const SpeedometerBlock = {
 	displayName: "Speedometer",
 	description:
 		"Returns the current velocity and acceleration. " +
-		"Yes I know, there should've been a separate accelerometer block. It was.",
+		"Measures the velocity and acceleration of the block, along its own axes",
 	search: { partialAliases: ["fast", "velocity", "angular", "rpm", "rotation"] },
 	logic: { definition, ctor: Logic },
 	page,

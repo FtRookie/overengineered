@@ -50,7 +50,7 @@ const definition = {
 		},
 		lightRange: {
 			displayName: "Range",
-			tooltip: "Strength of the light source",
+			tooltip: "How far the light reaches. 100 lights up to 60 studs away",
 			types: {
 				number: {
 					clamp: {
