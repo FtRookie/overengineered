@@ -74,7 +74,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("How the number moves");
 		article.addBody(
-			`In smooth mode the number changes by <b>Speed</b> each second until it reaches the key's value. Speed is ${control.mode.smooth.speed} by default, and 0 makes it jump straight there.`,
+			`In smooth mode the number changes by <b>Speed</b> each second until it reaches the key's value. Speed is ${control.mode.smooth.speed} by default. At a Speed of 0, pressing a key does not move the number.`,
 		);
 		article.addBody("In instant mode the number jumps to the key's value as soon as you press it.");
 		article.addBody(

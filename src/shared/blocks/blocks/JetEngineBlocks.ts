@@ -496,7 +496,7 @@ const jetPage = (peak: string, gone: string) =>
 		{
 			article.addHeader("Thrust and Strength");
 			article.addBody(
-				"The engine's push is its full force multiplied by <b>Thrust</b> and by <b>Strength</b>. Both are percentages.",
+				"The engine pushes toward its front, the opposite way from where the exhaust comes out. The push is its full force multiplied by <b>Thrust</b> and by <b>Strength</b>. Both are percentages, from 0 to 100.",
 			);
 			article.addBody(
 				"<b>Force</b> outputs the full force at ground level while standing still. It does not change with <b>Thrust</b>. A heavier material raises it. Scaling the engine wider or taller also raises it, but scaling it longer does not.",

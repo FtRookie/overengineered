@@ -530,10 +530,10 @@ const page = BlockCreation.page((article) => {
 		`Place the block with its arrow pointing to the nose. In ride mode, while you sit in the plane's driver seat, it steers the plane toward the point ${aimDistance} studs ahead of your camera, in the middle of your view.`,
 	);
 	article.addBody(
-		`To turn, it banks toward the direction you look, up to ${tunings.simplified.maxBank}° (${tunings.realistic.maxBank}° with realistic aerodynamics), and lets the bank carry it round in a wide turn while the nose holds the height you aim at. The <b>Yaw</b> keys add rudder on top of that. When you look behind the plane, it keeps turning the way it started.`,
+		`To turn, it tilts the wings toward where you look, up to ${tunings.simplified.maxBank}° (${tunings.realistic.maxBank}° with realistic aerodynamics). This tilt is called bank. The bank makes the plane turn in a wide curve, while the nose keeps the height you aim at. The <b>Yaw</b> keys add rudder on top of that. If you look behind the plane, it keeps turning the way it started.`,
 	);
 	article.addBody(
-		"<b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> output control surface angles in degrees, never past <b>Max Deflection</b>. They change smoothly. The <b>Throttle</b> output is set to hold the speed you ask for.",
+		"<b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> output control surface angles in degrees, never past <b>Max Deflection</b>. They change smoothly. The <b>Throttle</b> output, from 0 to 100, is meant for your engines. The block sets it to hold the speed you ask for.",
 	);
 	article.addBody("Out of the seat, the surfaces return to the middle.");
 
@@ -552,7 +552,7 @@ const page = BlockCreation.page((article) => {
 		`At <b>Response</b> 100%, the surfaces steer at full strength up to ${fullSpeed} studs per second. <b>Response</b> scales that speed, so at 200% it is ${fullSpeed * 2} studs per second. Above that speed, steering gets gentler as you go faster.`,
 	);
 	article.addBody(
-		"Above that speed, in the air, the block also slowly adds an offset to the elevator and aileron angles to hold the plane on the aim. This offset is called trim. It is at most half of <b>Max Deflection</b>, and it slowly returns to zero when the plane is slower, on the ground or not driven.",
+		"Above that speed, in the air, the block also slowly adds a small extra angle to the elevators and ailerons to keep the plane on the aim. This extra angle is called trim. It is at most half of <b>Max Deflection</b>. It slowly goes back to zero when the plane is slower, on the ground, or has no driver.",
 	);
 	article.addBody(
 		`When the heading is also within ${bankTrimWithin}° of the aim, the block adds trim to the bank too, up to half the most it banks, so the plane flies straight.`,

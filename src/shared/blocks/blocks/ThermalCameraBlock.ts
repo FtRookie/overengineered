@@ -402,7 +402,7 @@ const page = BlockCreation.page((article) => {
 			"The Thermal Camera works like the Camera block, with the same settings, but shows the world in grey and makes hot things stand out.",
 		);
 		article.addBody(
-			"Hot things are burning blocks, players, rocket and jet engines that are running, motors and servos that are turning, Synthesizers that are extruding, and IR Spotlights that are on. Engines get hotter the higher their throttle. Everything takes about 2 seconds to heat up and about 8 to cool down.",
+			"Hot things are burning blocks, players, rocket and jet engines that are running, motors, servos and turntables that are turning, weapons that are firing, Synthesizers that are extruding, and IR Spotlights that are on. Engines get hotter the higher their throttle. Everything takes about 2 seconds to heat up and about 8 to cool down.",
 		);
 	}
 	article.addPage("Colors");
@@ -421,7 +421,7 @@ const page = BlockCreation.page((article) => {
 			"A lit IR Spotlight shows its beam as a cone in the hot color and lights up what it points at, as far as its Range.",
 		);
 		article.addBody(
-			"An IR Spotlight that is switched on and off quickly works differently. When it is on screen and points at the camera, it fills the picture with the hot color. The more directly it points at the camera, the stronger the color.",
+			"An IR Spotlight that switches on or off 8 times or more within one second works differently. When it is on screen, within 1024 studs, and points at the camera, it fills the picture with the hot color. The more directly it points at the camera, the stronger the color.",
 		);
 		article.addBody("Only you see the thermal view.");
 	}

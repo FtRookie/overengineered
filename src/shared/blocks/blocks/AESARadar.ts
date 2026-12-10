@@ -513,6 +513,9 @@ const ponder = BlockCreation.ponder((p) => {
 const page = BlockCreation.page((article) => {
 	article.addPage("Aiming the beams");
 	article.addHeader("Direction inputs");
+	article.addBody(
+		"AESA stands for active electronically scanned array: a radar that aims its beams without turning itself.",
+	);
 	article.addBody("The radar sends out 4 beams. Each beam reports the position of the closest object it hits.");
 	article.addBody(
 		"Each Direction input aims one beam. <b>Direction 1</b> gives <b>Offset 1</b>, <b>Direction 2</b> gives <b>Offset 2</b>, and so on.",

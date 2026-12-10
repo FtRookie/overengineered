@@ -127,6 +127,9 @@ const page = BlockCreation.page((article) => {
 		article.addBody(
 			"<b>Time Constant</b> is in seconds. A larger one smooths more and follows changes more slowly. At 0, Result is just Value.",
 		);
+		article.addBody(
+			"When Value jumps and then holds, Result covers roughly 60% of the gap in one Time Constant. It can go from 0 to 60 seconds.",
+		);
 	}
 	article.addPage("High Pass");
 	{

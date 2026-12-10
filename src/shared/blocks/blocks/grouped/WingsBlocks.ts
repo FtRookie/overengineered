@@ -236,6 +236,17 @@ const page = BlockCreation.page((article) => {
 		article.addBody("<b>Realistic</b>: 20°.");
 		article.addBody("<b>Simplified</b>: 45°. Past it, lift fades gradually instead of dropping suddenly.");
 	}
+	article.addPage("Simplified lift");
+	{
+		article.addHeader("Speed, size and height");
+		article.addBody(
+			`With <b>Simplified</b> aerodynamics, a wing gives full lift only when its level speed is ${MIN_HORIZONTAL_SPEED} studs per second or faster. Level speed counts only movement across the ground, not up or down. Below that speed, lift gets smaller, down to nothing at a level speed of 0.`,
+		);
+		article.addBody("A bigger wing face gives more lift.");
+		article.addBody(
+			`Lift gets weaker as the wing goes higher, and is gone at an altitude of ${GameEnvironment.ZeroAirHeight} studs.`,
+		);
+	}
 });
 const list: BlockBuildersWithoutIdAndDefaults = {
 	wing1x1: {

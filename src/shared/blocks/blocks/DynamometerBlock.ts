@@ -80,6 +80,9 @@ const page = BlockCreation.page((article) => {
 	article.addBody(
 		"Torque is in the same units you set on a motor or servo. Angular Speed must be in radians per second, so set a Speedometer feeding it to Radian/s.",
 	);
+	article.addBody(
+		"Angular Speed is one number, but the Speedometer's Angular Velocity has X, Y and Z. Take the one axis the part spins around.",
+	);
 	article.addBody("If Torque and Angular Speed have opposite signs, Power is negative.");
 });
 

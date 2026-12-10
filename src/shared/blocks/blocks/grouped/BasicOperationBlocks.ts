@@ -414,6 +414,7 @@ const nsqrtPage = BlockCreation.page((article) => {
 		article.addBody(
 			"When there is no real answer, <b>Result</b> has no value (AVAILABLELATER). This includes any negative <b>Value</b> with a Degree like 2 or 3.",
 		);
+		article.addBody("A Degree of 0 does not make a root, so do not use it.");
 	}
 });
 
@@ -469,6 +470,7 @@ const logPage = BlockCreation.page((article) => {
 		article.addHeader("Which numbers work");
 		article.addBody("Value must be above 0. Otherwise Result has no value (AVAILABLELATER).");
 		article.addBody("A Base of 1, or a Base below 0, also gives Result no value.");
+		article.addBody("A Base of 0 always gives 0. Base starts at 0, so set it before you use the block.");
 	}
 });
 
@@ -2016,6 +2018,7 @@ const colorFromHexPage = BlockCreation.page((article) => {
 			"<b>HEX</b> is a web color code: six characters like FFAA00, or the three-character short form FA0, which means the same.",
 		);
 		article.addBody("A # in front is allowed, and upper or lower case both work.");
+		article.addBody("Any other text, including an empty HEX, is not a code, and the block burns.");
 	}
 });
 
@@ -2349,7 +2352,9 @@ const numberToBytePage = BlockCreation.page((article) => {
 		article.addBody(
 			"A byte holds 0 to 255. Whole numbers outside that wrap around instead of stopping at the edge.",
 		);
-		article.addBody("256 gives 0, 300 gives 44, and -1 gives 255.");
+		article.addBody(
+			"256 gives 0, 300 gives 44, and -1 gives 255. Decimals are rounded down first, so 2.5 gives 2.",
+		);
 	}
 });
 
@@ -2369,6 +2374,7 @@ const byteRotateRightPage = BlockCreation.page((article) => {
 			"Every bit moves <b>Shift</b> places to the right. Bits that fall off the right end come back in on the left.",
 		);
 		article.addBody("For example, 1 rotated right by 1 gives 128. A Shift of 8 gives Value back unchanged.");
+		article.addBody("A Shift above 8 counts around again, so 9 does the same as 1.");
 	}
 });
 
@@ -2380,6 +2386,7 @@ const byteRotateLeftPage = BlockCreation.page((article) => {
 			"Every bit moves <b>Shift</b> places to the left. Bits that fall off the left end come back in on the right.",
 		);
 		article.addBody("For example, 128 rotated left by 1 gives 1. A Shift of 8 gives Value back unchanged.");
+		article.addBody("A Shift above 8 counts around again, so 9 does the same as 1.");
 	}
 });
 

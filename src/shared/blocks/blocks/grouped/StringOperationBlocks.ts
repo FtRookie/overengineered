@@ -237,6 +237,7 @@ namespace StringSub {
 			article.addBody(
 				"Fractions are rounded down. An End index past the end of Text stops at the end. If Start index is after End index, Result is empty.",
 			);
+			article.addBody("Use positions of 0 or more. Negative positions do not count from 0.");
 			article.addBody(
 				"Positions count bytes, so letters outside English, such as Cyrillic, take two or more positions each.",
 			);
@@ -294,7 +295,9 @@ namespace StringChar {
 			article.addBody(
 				"<b>Result</b> is the character of <b>Text</b> at <b>Index</b>. The first character is at 0, so Index 1 of Hello gives e.",
 			);
-			article.addBody("Fractions are rounded down. An Index past the end of Text gives empty text.");
+			article.addBody(
+				"Fractions are rounded down. An Index past the end of Text gives empty text. Use an Index of 0 or more.",
+			);
 			article.addBody(
 				"Positions count bytes, so letters outside English, such as Cyrillic, take two or more positions each.",
 			);
@@ -424,6 +427,7 @@ namespace StringSearch {
 			);
 			article.addBody("For example, searching Hello for ll gives 2 and 3.");
 			article.addBody("If Searched is not in Text, both give -1. Upper and lower case count as different.");
+			article.addBody("An empty Searched gives a Start index of 0 and an End index of -1.");
 		}
 	});
 
@@ -603,6 +607,7 @@ namespace StringSplit {
 			);
 			article.addBody("An empty Split cuts after every character.");
 			article.addBody("An Index past the last piece, or an empty Text, gives empty text.");
+			article.addBody("Use a whole number of 0 or more for Index.");
 		}
 	});
 

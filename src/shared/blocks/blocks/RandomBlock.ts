@@ -72,6 +72,9 @@ const page = BlockCreation.page((article) => {
 		article.addBody(
 			"Each logic tick, <b>Result</b> is a new random number from <b>Min</b> up to, but not including, <b>Max</b>.",
 		);
+		article.addBody(
+			"Result can have decimals. For a whole number from 1 to 6, set Min to 1 and Max to 7, then wire Result into a Floor block.",
+		);
 		article.addBody("Max must be above Min. If Max is equal to Min or below it, the block burns.");
 		article.addBody(
 			"With vectors, each axis gets its own random number. For example, X is between the X of <b>Min</b> and the X of <b>Max</b>. Every axis of <b>Max</b> must be above the same axis of <b>Min</b>, or the block burns.",

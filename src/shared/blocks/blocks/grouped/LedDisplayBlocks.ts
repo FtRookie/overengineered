@@ -329,7 +329,9 @@ const ledDisplayPage = (size: number) =>
 		article.addBody(
 			"While <b>Suspend drawing</b> is true, changes are held back. They are shown all at once when it turns false. When <b>Reset</b> turns true, every pixel turns black.",
 		);
-		article.addBody("Every player sees the display. Colors are shown slightly less precisely than you set them.");
+		article.addBody(
+			"Other players see the display too, unless they set <b>Displays</b> to None in their settings. Colors are shown slightly less precisely than you set them.",
+		);
 	});
 const ledDisplayPonder = (id: BlockId, title: string, size: number) =>
 	BlockCreation.ponder((p) => {

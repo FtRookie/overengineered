@@ -232,6 +232,7 @@ const romPage = BlockCreation.page((article) => {
 		article.addBody(
 			"Fill in <b>Byte Array</b> with the Configuring tool. It holds up to 4096 bytes and cannot be wired.",
 		);
+		article.addBody("A byte is a whole number from 0 to 255.");
 		article.addBody(
 			"When <b>Read</b> turns on, <b>Output 1</b> shows the byte at <b>Address</b>. <b>Output 2</b> to <b>Output 4</b> show the 3 bytes after it. While <b>Read</b> stays on, the outputs follow <b>Address</b>.",
 		);

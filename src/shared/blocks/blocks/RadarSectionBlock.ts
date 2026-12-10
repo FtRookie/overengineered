@@ -422,6 +422,7 @@ const radarOffsetPage = BlockCreation.page((article) => {
 		"<b>Offset</b> is the position of the closest object in the area, measured from the radar. It uses the radar's own axes while <b>Object-Relative Output</b> is on, and world axes while it is off. It is on by default.",
 	);
 	article.addBody("Objects closer than <b>Minimal Detection Distance</b> (5 studs by default) are skipped.");
+	article.addBody("With <b>Detect Self</b> off, the radar skips the blocks of your own build. It is on by default.");
 	article.addBody(
 		"<b>Offset</b> is (0, 0, 0) when nothing is found. With <b>Hold Lost Target</b> on, the radar reports a lost object 1 more time first.",
 	);

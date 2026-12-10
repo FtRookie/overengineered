@@ -63,7 +63,9 @@ const page = BlockCreation.page((article) => {
 		article.addBody(
 			"<b>Speedup</b> runs <b>Multiplier</b> logic ticks every frame. <b>Slowdown</b> runs 1 logic tick every <b>Multiplier</b> frames.",
 		);
-		article.addBody("<b>Multiplier</b> is a whole number from 1 to 1,000,000. At 1, logic runs at normal speed.");
+		article.addBody(
+			"<b>Multiplier</b> is kept between 1 and 1,000,000. At 1, logic runs at normal speed. Use a whole number: a wired value is not rounded.",
+		);
 	}
 	article.addPage("What it changes");
 	{

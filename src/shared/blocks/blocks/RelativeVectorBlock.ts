@@ -41,7 +41,10 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Up, Front and Right");
 		article.addBody(
-			"<b>Up</b>, <b>Front</b> and <b>Right</b> are the block's own directions, given in world space and each one unit long. They update every logic tick as the block turns.",
+			"<b>Up</b>, <b>Front</b> and <b>Right</b> are the block's own directions. Each is one unit long. They update every logic tick as the block turns.",
+		);
+		article.addBody(
+			"They are given in world space, which means measured along the world's X, Y and Z axes, not the block's. For example, when the block's front points along the world's X axis, <b>Front</b> is (1, 0, 0).",
 		);
 		article.addBody(
 			"Wire them into the matching inputs of Self Vector To Target to measure angles from the block's point of view.",

@@ -229,6 +229,9 @@ const page = BlockCreation.page((article) => {
 	article.addPage("The gains");
 	{
 		article.addHeader("What each gain does");
+		article.addBody(
+			"A gain is a number that sets how strongly one part reacts. All three start at 0, so <b>Output</b> stays 0 until you set at least <b>Proportional</b>.",
+		);
 		article.addBody("<b>Proportional</b> pushes harder the further <b>Current Value</b> is from the target.");
 		article.addBody(
 			"<b>Integral</b> adds up the error over time into the integral total. This removes a steady offset that <b>Proportional</b> alone leaves.",

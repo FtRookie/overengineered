@@ -104,7 +104,7 @@ const page = BlockCreation.page((article) => {
 		"Key name is the key's name, such as A, Space or LeftShift. Key text is the same, except that number keys give 0 to 9. This includes the number pad keys. Key id is the key's number code.",
 	);
 	article.addBody(
-		"Only your own keyboard counts, and keys keep doing their usual job. Before the first key, the outputs have no value.",
+		"Only your own keyboard counts, and keys keep doing their usual job. Touch screens and gamepads do not count. Before the first key, the outputs have no value.",
 	);
 });
 

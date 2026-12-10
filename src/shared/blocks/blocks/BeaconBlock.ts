@@ -263,7 +263,7 @@ const page = BlockCreation.page((article) => {
 		"In ride mode, the beacon puts a marker with its <b>Text</b> on your screen. The marker shows the distance from your character in studs. Past 1000 studs, it shows thousands of studs (kst). <b>Marker Color</b> colors the marker and its text.",
 	);
 	article.addBody(
-		"When the marked spot is off screen, the marker stays at the edge of the screen on that side. <b>Enabled</b> hides or shows it.",
+		"When the marked spot is off screen, the marker stays at the edge of the screen on that side. <b>Enabled</b> hides or shows it. Only you see the marker, not other players.",
 	);
 
 	article.addPage("Position");

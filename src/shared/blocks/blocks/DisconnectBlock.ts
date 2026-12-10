@@ -92,6 +92,9 @@ const page = BlockCreation.page((article) => {
 		article.addBody(
 			"When <b>Disconnect</b> turns true, the two halves of the block come apart, and whatever is attached to each side goes with it.",
 		);
+		article.addBody(
+			`By default, Disconnect is set by pressing ${definition.input.disconnect.types.bool.control.config.key} in ride mode. You can also wire it.`,
+		);
 		article.addBody("It works once. The halves stay apart until you leave ride mode.");
 	}
 });

@@ -105,6 +105,9 @@ const page = BlockCreation.page((article) => {
 		);
 		article.addBody("<b>Duty Cycle</b> sets how much of the <b>Interval</b> is high, from 0 to 100 percent.");
 		article.addBody("<b>Pulse</b> is true during the high part and false during the low part.");
+		article.addBody(
+			"PWM stands for pulse width modulation: switching between two levels and choosing how long the high one lasts.",
+		);
 	}
 	article.addPage("Timing");
 	{
@@ -116,6 +119,9 @@ const page = BlockCreation.page((article) => {
 			"While <b>Enabled</b> is false, <b>Output</b> gives <b>Low Level</b> and <b>Pulse</b> is false. Turning it back on does not restart the <b>Interval</b>.",
 		);
 		article.addBody("An <b>Interval</b> of 0 or less keeps <b>Output</b> at <b>Low Level</b>.");
+		article.addBody(
+			"<b>Output</b> is checked once per logic tick. A high part shorter than one tick can be missed.",
+		);
 	}
 });
 

@@ -113,6 +113,9 @@ const page = BlockCreation.page((article) => {
 			"Result is the current Value minus the Value from Window ago. It works with numbers and with vectors.",
 		);
 		article.addBody(
+			"Result is the whole change, not the change per second. To get change per second, divide Result by Window in seconds.",
+		);
+		article.addBody(
 			"Window is in seconds. Turn on Time in ticks to count logic ticks instead. A logic tick happens once every frame.",
 		);
 	}

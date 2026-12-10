@@ -299,6 +299,9 @@ const page = BlockCreation.page((article) => {
 			"The engine pushes with its full force times <b>Thrust</b> times <b>Strength</b>, both in percent. Thrust is the throttle, and Strength scales the whole engine down.",
 		);
 		article.addBody("At 0 Thrust the flame and sound stop.");
+		article.addBody(
+			"The push does not change with speed, height or air density, so the engine works the same in space.",
+		);
 		article.addHeader("Force");
 		article.addBody(
 			"<b>Force</b> gives the engine's full force. It does not change with Thrust. Scaling the engine up raises it, and so does a material denser than 2.",

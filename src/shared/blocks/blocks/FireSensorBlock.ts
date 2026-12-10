@@ -89,6 +89,9 @@ const page = BlockCreation.page((article) => {
 	article.addBody(
 		"A part counts from the moment it catches fire until the fire goes out or the part burns away. It checks every logic tick.",
 	);
+	article.addBody(
+		"It only sees fires that start after ride mode starts. A fire that was already burning is not seen.",
+	);
 });
 
 export const FireSensorBlock = {

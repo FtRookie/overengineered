@@ -69,7 +69,9 @@ const page = BlockCreation.page((article) => {
 	article.addBody(
 		"X, Y and Z are turns around the block's own X, Y and Z axes as they were at the start. They are worked out in Y, X, Z order. Because of this, X stays between -90° and 90°, while Y and Z go from -180° to 180°.",
 	);
-	article.addBody("Unit switches Angle between radians and degrees.");
+	article.addBody(
+		"Unit switches Angle between radians and degrees. One full turn is 360 degrees, or about 6.28 radians.",
+	);
 
 	article.addPage("Normal");
 	article.addHeader("Where the block faces");

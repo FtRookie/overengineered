@@ -191,13 +191,14 @@ const page = BlockCreation.page((article) => {
 		article.addBody(
 			"The attractor pulls every one of your blocks within 10 studs times <b>Distance multiplier</b>. Other players' blocks are not affected.",
 		);
+		article.addBody("A <b>Distance multiplier</b> of 0 or less pulls nothing.");
 		article.addBody(
 			"Blocks rigidly connected to the attractor, with no hinge or other moving joint between them, are not pulled. The attractor is pulled towards the blocks just as hard.",
 		);
 		article.addBody("<b>Repel</b> pushes the blocks away instead.");
 		article.addHeader("Strength");
 		article.addBody(
-			"<b>Strength</b> sets how hard it pulls. The force is strongest up close and weakens with distance. Scaling the attractor up multiplies its Strength by its volume.",
+			"<b>Strength</b> sets how hard it pulls, from 0 to 100. At 0 it does nothing. The force is strongest up close and weakens with distance. Scaling the attractor up multiplies its Strength by its volume.",
 		);
 	}
 });

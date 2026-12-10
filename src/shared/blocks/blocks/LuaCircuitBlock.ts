@@ -465,7 +465,10 @@ const page = BlockCreation.page((article) => {
 			"There is no game, workspace, Instance or require. You cannot change what the names above mean.",
 		);
 		article.addBody(
-			"<b>task.wait(seconds)</b>, <b>task.waitTicks(count)</b>, <b>task.spawn</b>, <b>task.defer</b> and <b>task.delay</b> run on logic ticks. Each returns a function that cancels the task. It does not return a thread.",
+			"<b>task.wait(seconds)</b>, <b>task.waitTicks(count)</b>, <b>task.spawn</b>, <b>task.defer</b> and <b>task.delay</b> run on logic ticks. task.wait and task.waitTicks return the seconds that passed.",
+		);
+		article.addBody(
+			"task.spawn, task.defer and task.delay return a function that cancels the task. They do not return a thread.",
 		);
 	}
 	article.addPage("Limits and errors");
@@ -477,7 +480,7 @@ const page = BlockCreation.page((article) => {
 		article.addBody("At most 1024 tasks can be running or waiting at once, onTick functions included.");
 		article.addHeader("Errors");
 		article.addBody(
-			"print and warn show a line on your screen. Compile and runtime errors show in red, and the red light on the block blinks. An error inside onTick stops that onTick function.",
+			"print and warn show a line on your screen. Compile and runtime errors show in red, and the red light on the block blinks. An error inside an onTick function stops all code in the block until ride mode ends.",
 		);
 	}
 });

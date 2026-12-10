@@ -953,10 +953,10 @@ namespace Demux {
 		{
 			article.addHeader("The output that is not picked gives Default");
 			article.addBody("The output that is not picked gives the value of <b>Default</b>.");
+			article.addBody("Give Default the same type of value as Input, such as a number when Input is a number.");
 			article.addBody(
 				"If Default has no value, the output that is not picked has no value either (AVAILABLELATER).",
 			);
-			article.addBody("If <b>Input</b> has no value, both outputs give Default.");
 			article.addBody("If <b>State/Index</b> has no value, both outputs keep their last values.");
 		}
 	});
@@ -975,10 +975,10 @@ namespace Demux {
 		{
 			article.addHeader("The outputs that are not picked give Default");
 			article.addBody("Every output that is not picked gives the value of <b>Default</b>.");
+			article.addBody("Give Default the same type of value as Input, such as a number when Input is a number.");
 			article.addBody(
 				"If Default has no value, the outputs that are not picked have no value either (AVAILABLELATER).",
 			);
-			article.addBody("If <b>Input</b> has no value, all outputs give Default.");
 			article.addBody("If <b>State/Index</b> has no value, all outputs keep their last values.");
 		}
 	});
@@ -1113,6 +1113,7 @@ namespace ShiftRegisterOutput {
 				"The new value appears on <b>Output 0</b>. Every stored value moves to the next output, toward <b>Output 7</b>.",
 			);
 			article.addBody("Until a value reaches an output, that output has no value (AVAILABLELATER).");
+			article.addBody("Keep Input to one type of value, such as always a number.");
 		}
 		article.addPage("Locking and chaining");
 		{
@@ -1255,6 +1256,7 @@ namespace ShiftRegisterInput {
 			article.addBody(
 				"While <b>Shift</b> is true, every logic tick sends the next stored value to <b>Extender Output</b>: input 0 first, then <b>input 1</b>, up to input 7.",
 			);
+			article.addBody("Give every input the same type of value, such as all numbers.");
 			article.addHeader("More than 8 inputs");
 			article.addBody(
 				"Each shift also stores the value of <b>Extender Input</b> at the back, so it comes out 8 shifts later.",
