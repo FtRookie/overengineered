@@ -545,6 +545,23 @@ class DeveloperManageDataTab extends ConfigControlList {
 					);
 				}).button.setButtonText("Remove");
 			}
+			this.addCategory("Achievements");
+			{
+				const achievementIdv = new ObservableValue<string>("");
+
+				this.addString("Achievement ID") //
+					.setDescription("Completes it for this player, who must be on this server")
+					.initToObservable(achievementIdv);
+
+				this.addButton("Grant", () => {
+					report(`Granted ${achievementIdv.get()} to ${pid.get()}`, () =>
+						sendAdminCommand("grantAchievement", {
+							plrID: getNumberID(pid.get()),
+							achievementId: achievementIdv.get(),
+						}),
+					);
+				}).button.setButtonText("Grant");
+			}
 			this.addCategory("Migrate");
 			{
 				const fromV = new ObservableValue("238427763");

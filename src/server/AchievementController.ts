@@ -2,7 +2,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { Achievement } from "server/Achievement";
 import { allAchievements } from "server/AchievementList";
 import { mergeAchievements } from "server/AchievementMerge";
-import { isNotAdmin_AutoBanned } from "server/BanAdminExploiter";
+import { AdminCommands, isNotAdmin_AutoBanned } from "server/BanAdminExploiter";
 import { CustomRemotes, playerLoadedOnce } from "shared/Remotes";
 import type { Achievements } from "server/AchievementMerge";
 import type { ServerPlayersController } from "server/ServerPlayersController";
@@ -80,6 +80,15 @@ export class AchievementController extends HostedService {
 		});
 
 		this.event.loop(SAMPLE_INTERVAL, (delta) => Achievement.sampled.Fire(delta));
+
+		this.event.subscribeRegistration(() =>
+			AdminCommands.register("grantAchievement", (invoker, { plrID, achievementId }) => {
+				const result = this.complete(plrID, achievementId);
+				if (result === "absent") return { success: false, message: `${plrID} is not on this server` };
+				if (result === "unknown") return { success: false, message: `Unknown achievement ${achievementId}` };
+				return { success: true };
+			}),
+		);
 
 		this.event.subscribe(CustomRemotes.achievements.update.sent, (player, data) => {
 			for (const [id, v] of pairs(data)) {

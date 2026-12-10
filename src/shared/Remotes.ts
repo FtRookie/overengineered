@@ -255,6 +255,7 @@ export const AdminCommandArgs = {
 		all: t.boolean,
 	}),
 	grantBlock: t.interface({ plrID: t.number, blockId: t.string, limit: t.number.orUndefined() }),
+	grantAchievement: t.interface({ plrID: t.number, achievementId: t.string }),
 	message: t.interface({ plrID: t.number, text: t.string }),
 	fling: t.interface({ plrID: t.number, speed: t.number }),
 	smite: t.interface({ plrID: t.number }),
