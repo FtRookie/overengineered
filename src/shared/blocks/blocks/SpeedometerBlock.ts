@@ -74,7 +74,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			this.output.angularAcceleration.set("vector3", l2.sub(localVelocity.angular).apply(applyUnit));
 
 			this.output.linear.set("vector3", (localVelocity.linear = l1));
-			this.output.angular.set("vector3", (localVelocity.angular = l2.apply(applyUnit)));
+			localVelocity.angular = l2;
+			this.output.angular.set("vector3", l2.apply(applyUnit));
 		});
 		this.unsetOutputsOnDisable();
 	}

@@ -63,7 +63,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				}
 			}
 			const aboveTime = goalTime - time() > 0;
-			this.output.result.set("bool", --lenLeft > 0 || aboveTime);
+			this.output.result.set("bool", lenLeft-- > 0 || aboveTime);
 		});
 	}
 }

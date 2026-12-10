@@ -2403,7 +2403,7 @@ const byte = {
 				},
 			},
 			({ value }) => ({
-				result: { type: "byte", value: value % 256 },
+				result: { type: "byte", value: math.floor(value) % 256 },
 			}),
 		),
 	},
@@ -2601,7 +2601,7 @@ const byte = {
 		page: byteRotateRightPage,
 		modelSource: autoModel("DoubleByteLogicBlockPrefab", "BRR", categories.byte),
 		logic: logic(defs.byteshift, ({ value1: num, value2: shift }) => ({
-			result: { type: "byte", value: ((num >>> shift) | (num << (8 - shift))) & 0xff },
+			result: { type: "byte", value: ((num >>> (shift % 8)) | (num << (8 - (shift % 8)))) & 0xff },
 		})),
 	},
 	byterotateleft: {
@@ -2610,7 +2610,7 @@ const byte = {
 		page: byteRotateLeftPage,
 		modelSource: autoModel("DoubleByteLogicBlockPrefab", "BRL", categories.byte),
 		logic: logic(defs.byteshift, ({ value1: num, value2: shift }) => ({
-			result: { type: "byte", value: ((num << shift) | (num >>> (8 - shift))) & 0xff },
+			result: { type: "byte", value: ((num << (shift % 8)) | (num >>> (8 - (shift % 8)))) & 0xff },
 		})),
 	},
 	byteshiftright: {

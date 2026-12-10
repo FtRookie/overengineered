@@ -204,7 +204,6 @@ class Logic extends InstanceBlockLogic<typeof definition, WingBlock> {
 		const fluidForcesEnabled = !playerData?.config.get().environment.physics.simplified_aerodynamics;
 		if (fluidForcesEnabled) {
 			this.instance.WingSurface.EnableFluidForces = true;
-			return;
 		}
 
 		this.onkFirstInputs(["enabled"], ({ enabled }) => {
@@ -213,6 +212,7 @@ class Logic extends InstanceBlockLogic<typeof definition, WingBlock> {
 				this.disable();
 				return;
 			}
+			if (fluidForcesEnabled) return;
 
 			WingLift.simulate(this, this.instance.WingSurface, this.instance);
 		});

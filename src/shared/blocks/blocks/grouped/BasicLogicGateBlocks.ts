@@ -875,8 +875,9 @@ namespace Demux {
 			const demuxValue = (
 				index: number,
 				value: unknown,
-				outputType: BlockLogicTypes.IdListOfType<typeof BlockConfigDefinitions.any>,
-				defval?: unknown,
+				outputType: BlockLogicTypes.IdListOfType<typeof BlockConfigDefinitions.any> | undefined,
+				defval: unknown,
+				defvalType: BlockLogicTypes.IdListOfType<typeof BlockConfigDefinitions.any> | undefined,
 			) => {
 				const len = outputs.size();
 				if (len === 0) return;
@@ -885,9 +886,9 @@ namespace Demux {
 				//set value
 				for (let i = 0; i !== len; i++) {
 					const out = outputs[i];
-					if (i !== index || value === undefined) {
-						if (defval !== undefined) {
-							out.set(outputType, defval as typeof outputType);
+					if (i !== index || value === undefined || outputType === undefined) {
+						if (defval !== undefined && defvalType !== undefined) {
+							out.set(defvalType, defval as typeof defvalType);
 						} else {
 							out.unset();
 						}
@@ -899,7 +900,7 @@ namespace Demux {
 
 			this.onkRecalcInputsAny(
 				["value", "input", "defval"],
-				({ value, valueType, valueChanged, input, inputType, defval }) => {
+				({ value, valueType, valueChanged, input, inputType, defval, defvalType }) => {
 					if (value === undefined) return;
 					if (valueType === "bool") value = value ? 1 : 0;
 					else value = math.floor(value as number);
@@ -919,7 +920,7 @@ namespace Demux {
 						);
 					}
 
-					demuxValue(value, input, inputType!, defval);
+					demuxValue(value, input, inputType, defval, defvalType);
 				},
 			);
 		}
@@ -1089,7 +1090,10 @@ namespace ShiftRegisterOutput {
 			// we do shiftin' here
 			this.onTicc(() => {
 				if (!shift.get()) return;
-				values.unshift(val.get());
+
+				const value = val.tryGet();
+				if (value === undefined) return;
+				values.unshift(value);
 
 				updateOutputs();
 
