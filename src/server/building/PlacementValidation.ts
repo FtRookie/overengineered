@@ -1,6 +1,7 @@
 import { Objects } from "engine/shared/fixes/Objects";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockLimits } from "shared/blocks/BlockLimits";
+import { BlockGroups } from "shared/building/BlockGroups";
 import { BuildingManager } from "shared/building/BuildingManager";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { PlayerBlockLimits } from "server/database/PlayerDatabase";
@@ -72,6 +73,7 @@ export namespace PlacementValidation {
 		if (block.uuid !== undefined && !typeIs(block.uuid, "string")) return "Invalid uuid";
 		if (block.collidable !== undefined && !typeIs(block.collidable, "boolean")) return "Invalid collidable";
 		if (block.unpainted !== undefined && !typeIs(block.unpainted, "boolean")) return "Invalid unpainted";
+		if (block.group !== undefined && !BlockGroups.isValidName(block.group)) return "Invalid group";
 		if (block.customData !== undefined && !typeIs(block.customData, "table")) return "Invalid custom data";
 		if (block.welds !== undefined && !typeIs(block.welds, "table")) return "Invalid welds";
 		return (

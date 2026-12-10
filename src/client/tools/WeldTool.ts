@@ -1,5 +1,5 @@
 import { GamepadService, GuiService, ReplicatedStorage, RunService } from "@rbxts/services";
-import { getCursorPoint } from "client/CursorService";
+import { getCursorPoint, isOutsideOpenGroup } from "client/CursorService";
 import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { ToolBase } from "client/tools/ToolBase";
@@ -441,13 +441,16 @@ export class WeldTool extends ToolBase {
 	}
 
 	private static plotWelds(plot: SharedPlot): WeldConstraint[] {
-		return plot.getBlocks().flatmap((c) =>
-			c
-				.GetDescendants()
-				.filter((c) => c.IsA("WeldConstraint"))
-				.filter((c) => c.Name === "AutoWeld")
-				.filter((c) => c.Part0?.Parent !== undefined && c.Part1?.Parent !== undefined),
-		);
+		return plot
+			.getBlocks()
+			.filter((block) => !isOutsideOpenGroup(block))
+			.flatmap((c) =>
+				c
+					.GetDescendants()
+					.filter((c) => c.IsA("WeldConstraint"))
+					.filter((c) => c.Name === "AutoWeld")
+					.filter((c) => c.Part0?.Parent !== undefined && c.Part1?.Parent !== undefined),
+			);
 	}
 
 	/** Sets every weld on the target plot at once, as one undoable action */

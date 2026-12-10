@@ -73,8 +73,11 @@ interface SerializedBlockV7 extends ReplaceWith<SerializedBlockV6, { readonly co
 interface SerializedBlockV8 extends SerializedBlockV7 {
 	readonly unpainted?: boolean;
 }
+interface SerializedBlockV9 extends SerializedBlockV8 {
+	readonly group?: string;
+}
 
-export type LatestSerializedBlock = SerializedBlockV8;
+export type LatestSerializedBlock = SerializedBlockV9;
 export type LatestSerializedBlocks = SerializedBlocks<LatestSerializedBlock>;
 
 export namespace Filter {
@@ -1992,10 +1995,19 @@ const v42: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV8>, typeo
 	},
 };
 
+// added group: the name of the block group a block belongs to; saves before this have none
+const v43: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeof v42> = {
+	version: 43,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV8>): SerializedBlocks<SerializedBlockV9> {
+		return { version: this.version, blocks: prev.blocks };
+	},
+};
+
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
-	...([v38, v39, v40, v41, v42] as const),
+	...([v38, v39, v40, v41, v42, v43] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 
@@ -2005,7 +2017,7 @@ const getVersion = (version: number) => versions.find((v) => v.version === versi
 export namespace BlocksSerializer {
 	export type JsonSerializedBlocks = SerializedBlocks<JsonBlock>;
 	type JsonBlock = ReplaceWith<
-		Omit<LatestSerializedBlock, "location" | "color" | "material" | "scale" | "unpainted">,
+		Omit<LatestSerializedBlock, "location" | "color" | "material" | "scale" | "unpainted" | "group">,
 		{
 			readonly loc: SerializedCFrame;
 			readonly mat: SerializedEnum | undefined;
@@ -2014,6 +2026,7 @@ export namespace BlocksSerializer {
 			readonly wld: string | undefined;
 			readonly cld: boolean | undefined;
 			readonly upt: boolean | undefined;
+			readonly grp: string | undefined;
 		}
 	>;
 
@@ -2047,6 +2060,7 @@ export namespace BlocksSerializer {
 				wld: block.welds && JSON.serialize(block.welds),
 				cld: block.collidable,
 				upt: block.unpainted,
+				grp: block.group,
 			};
 		};
 
@@ -2092,6 +2106,7 @@ export namespace BlocksSerializer {
 				welds: block.wld ? JSON.deserialize(block.wld) : undefined,
 				collidable: block.cld,
 				unpainted: block.upt,
+				group: block.grp,
 			};
 		};
 
@@ -2142,6 +2157,7 @@ export namespace BlocksSerializer {
 			welds: blockData.welds,
 			collidable: blockData.collidable,
 			unpainted: blockData.unpainted,
+			group: blockData.group,
 		};
 	}
 }

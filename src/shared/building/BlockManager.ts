@@ -18,6 +18,8 @@ declare global {
 		readonly collidable?: boolean;
 		/** Placed without paint: the block keeps its model's own colors and materials until painted */
 		readonly unpainted?: boolean;
+		/** The name of the block group it belongs to */
+		readonly group?: string;
 	};
 
 	type PlacedBlockData<T extends BlockModel = BlockModel> = BlockDataBase & { readonly instance: T };
@@ -140,6 +142,10 @@ export namespace BlockManager {
 			set: (block, value) => block.SetAttribute("unpainted", value),
 			get: (block) => block.GetAttribute("unpainted") as boolean | undefined,
 		},
+		group: {
+			set: (block, value) => block.SetAttribute("group", value),
+			get: (block) => block.GetAttribute("group") as string | undefined,
+		},
 	} satisfies { readonly [k in Exclude<keyof PlacedBlockData, "instance">]: Manager<PlacedBlockData[k]> };
 
 	export function getBlockDataByBlockModel(model: BlockModel): PlacedBlockData {
@@ -155,6 +161,7 @@ export namespace BlockManager {
 			welds: manager.welds.get(model),
 			collidable: manager.collidable.get(model),
 			unpainted: manager.unpainted.get(model),
+			group: manager.group.get(model),
 		};
 	}
 }

@@ -126,6 +126,7 @@ export class BuildingPlot extends ReadonlyPlot {
 		BlockManager.manager.scale.set(model, data.scale);
 		BlockManager.manager.uuid.set(model, uuid);
 		BlockManager.manager.collidable.set(model, data.collidable);
+		BlockManager.manager.group.set(model, data.group);
 		if (data.collidable === false) {
 			SharedBuilding.recollide(model, false);
 		}
@@ -307,6 +308,13 @@ export class BuildingPlot extends ReadonlyPlot {
 			const block = this.getBlock(uuid);
 			SharedBuilding.recollide(block, enabled);
 			BlockManager.manager.collidable.set(block, enabled);
+		}
+
+		return success;
+	}
+	regroup(datas: RegroupRequest["datas"]): Response {
+		for (const { uuid, group } of datas) {
+			BlockManager.manager.group.set(this.getBlock(uuid), group);
 		}
 
 		return success;

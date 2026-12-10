@@ -10,6 +10,7 @@ import { SavePopup } from "client/gui/popup/SavePopup";
 import { Scene } from "client/gui/Scene";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ActionController } from "client/modes/build/ActionController";
+import { BlockGroupsController } from "client/modes/build/BlockGroupsController";
 import { CenterOfMassController } from "client/modes/build/CenterOfMassController";
 import { ClientBuilding } from "client/modes/build/ClientBuilding";
 import { ClientBuildingValidationController } from "client/modes/build/ClientBuildingValidationController";
@@ -419,6 +420,7 @@ export class BuildingMode extends PlayMode {
 		for (const [, tool] of tools) {
 			this.parentDestroyOnly(tool);
 		}
+		this.parent(di.resolveForeignClass(BlockGroupsController));
 
 		const toolsArr: readonly ToolBase[] = tools.map((t) => t[1]);
 

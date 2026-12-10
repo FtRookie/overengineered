@@ -6,6 +6,7 @@ import { errorResponse } from "engine/shared/Responses";
 import { t } from "engine/shared/t";
 import { PlacementValidation } from "server/building/PlacementValidation";
 import { Kafka } from "server/kafka/Kafka";
+import { BlockGroups } from "shared/building/BlockGroups";
 import { BlockManager } from "shared/building/BlockManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import type { AchievementController } from "server/AchievementController";
@@ -34,6 +35,12 @@ const weldType = t.array(
 	}),
 );
 const recollideType = t.array(t.strictInterface({ uuid: t.string, enabled: t.boolean }));
+const regroupType = t.array(
+	t.strictInterface({
+		uuid: t.string,
+		group: t.custom((v): v is string | undefined => v === undefined || BlockGroups.isValidName(v)),
+	}),
+);
 
 /** Refusals a player meets in normal building; every other one is reported, to learn whether any unmodified client sends it */
 const gameplayRefusals = ["Can't be placed here", "Type limit exceeded"];
@@ -90,6 +97,7 @@ export class ServerBuildingRequestController extends Component {
 		b.resetConfig.subscribe(guarded((arg) => this.resetConfig(arg)));
 		b.weld.subscribe(guarded((arg) => this.weld(arg)));
 		b.recollide.subscribe(guarded((arg) => this.recollide(arg)));
+		b.regroup.subscribe(guarded((arg) => this.regroup(arg)));
 	}
 
 	private placeBlocks(request: PlaceBlocksRequest): MultiBuildResponse {
@@ -278,5 +286,20 @@ export class ServerBuildingRequestController extends Component {
 		}
 
 		return this.blocks.recollide(request.datas);
+	}
+	private regroup(request: RegroupRequest): Response {
+		if (!this.plots.isBuildingAllowed(request.plot, this.playerId)) {
+			return errBuildingNotPermitted;
+		}
+
+		if (!t.typeCheck(request.datas, regroupType)) return errInvalid;
+		for (const { uuid } of request.datas) {
+			const block = this.plot.tryGetBlock(uuid);
+			if (!block || !isBlockOnPlot(block, request.plot)) {
+				return errBuildingNotPermitted;
+			}
+		}
+
+		return this.blocks.regroup(request.datas);
 	}
 }

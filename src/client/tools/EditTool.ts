@@ -1,4 +1,5 @@
 import { HttpService, RunService, Workspace } from "@rbxts/services";
+import { isOutsideOpenGroup } from "client/CursorService";
 import { MaterialColorEditControl } from "client/gui/buildmode/MaterialColorEditControl";
 import { LogControl } from "client/gui/static/LogControl";
 import { BlockEditor } from "client/tools/additional/BlockEditor";
@@ -768,7 +769,14 @@ export class EditTool extends ToolBase {
 
 		{
 			this.parentGui(mainScreen.right.push("SELECT ALL")) //
-				.addButtonAction(() => this.selected.setRange(this.targetPlot.get().getBlocks()));
+				.addButtonAction(() =>
+					this.selected.setRange(
+						this.targetPlot
+							.get()
+							.getBlocks()
+							.filter((block) => !isOutsideOpenGroup(block)),
+					),
+				);
 
 			this.parentGui(mainScreen.right.push("DESELECT ALL")) //
 				.addButtonAction(() => this.selected.clear());

@@ -3,6 +3,7 @@ import { Signals } from "client/Signals";
 import { Interface } from "engine/client/gui/Interface";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
+import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { PlayerUtils } from "engine/shared/utils/PlayerUtils";
 import { BlockManager } from "shared/building/BlockManager";
@@ -29,6 +30,15 @@ const RAY_LENGTH = 1000;
 /** Include list, filled with the current plot by BuildingMode */
 export const plotRaycastParams = new RaycastParams();
 plotRaycastParams.CollisionGroup = "BlockRaycast";
+
+/** The block group the tools work on; undefined works on every block */
+export const openBlockGroup = new ObservableValue<string | undefined>(undefined);
+
+/** Whether a group is open that the block is not in: casts see through it and tools leave it out */
+export function isOutsideOpenGroup(block: BlockModel): boolean {
+	const group = openBlockGroup.get();
+	return group !== undefined && BlockManager.manager.group.get(block) !== group;
+}
 
 /** False while the ESC menu is open, the player is dead, or the cursor is over a visible GUI element */
 export function isCursorUsable(): boolean {
@@ -61,8 +71,45 @@ export function castCursor(filter: CursorFilter = "plot"): CursorHit | undefined
 	if (!cache.stale) return cache.hit;
 
 	cache.stale = false;
-	cache.hit = filter === "plot" ? castPlot() : readMouse();
+	const hit = filter === "plot" ? castPlot() : readMouse();
+	cache.hit = hit?.block && isOutsideOpenGroup(hit.block) ? castPastOutside(filter, hit) : hit;
 	return cache.hit;
+}
+
+const worldParams = new RaycastParams();
+// how far past a skipped hit the next cast starts, and how many parts of other groups one cast may pass through
+const passStep = 0.01;
+const maxPasses = 64;
+
+/** Continues the cursor ray past blocks outside the open group, to the first hit that is not */
+function castPastOutside(filter: CursorFilter, first: CursorHit): CursorHit | undefined {
+	const direction = getCursorRay().Direction;
+	const params = filter === "plot" ? plotRaycastParams : worldParams;
+	if (filter === "world") {
+		const character = LocalPlayer.character.get();
+		worldParams.ExcludeInstances = character ? [character] : [];
+	}
+
+	let from = first.position;
+	for (let i = 0; i < maxPasses; i++) {
+		from = from.add(direction.mul(passStep));
+		const result = Workspace.Raycast(from, direction.mul(RAY_LENGTH), params);
+		if (!result) return;
+
+		const block = BlockManager.tryGetBlockModelByPart(result.Instance);
+		if (block && isOutsideOpenGroup(block)) {
+			from = result.Position;
+			continue;
+		}
+
+		return {
+			part: result.Instance,
+			block,
+			position: result.Position,
+			normal: result.Normal,
+			surface: undefined,
+		};
+	}
 }
 
 function castPlot(): CursorHit | undefined {

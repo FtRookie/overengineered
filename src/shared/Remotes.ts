@@ -116,6 +116,13 @@ declare global {
 			readonly enabled: boolean;
 		}[];
 	};
+	type RegroupRequest = {
+		readonly plot: PlotModel;
+		readonly datas: readonly {
+			readonly uuid: BlockUuid;
+			readonly group: string | undefined;
+		}[];
+	};
 
 	type PlayerUpdateSettingsRequest = PartialThrough<PlayerConfig>;
 	type PlayerUpdateDataRequest = {

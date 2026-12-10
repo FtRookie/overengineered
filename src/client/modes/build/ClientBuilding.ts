@@ -1,4 +1,5 @@
 import { LoadingController } from "client/controller/LoadingController";
+import { openBlockGroup } from "client/CursorService";
 import { JSON } from "engine/shared/fixes/Json";
 import { Operation } from "engine/shared/Operation";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
@@ -97,6 +98,12 @@ export namespace ClientBuildingTypes {
 			readonly enabled: boolean;
 		}[];
 	};
+
+	export type RegroupArgs = {
+		readonly plot: SharedPlot;
+		readonly blocks: readonly BlockModel[];
+		readonly group: string | undefined;
+	};
 }
 
 /** Methods to send building requests to the server, with undo/redo support. No validation is performed. */
@@ -112,6 +119,7 @@ export class ClientBuilding {
 	readonly logicDisconnectOperation = new Operation(this.logicDisconnect.bind(this));
 	readonly weldOperation = new Operation(this.weld.bind(this));
 	readonly recollideOperation = new Operation(this.recollide.bind(this));
+	readonly regroupOperation = new Operation(this.regroup.bind(this));
 
 	private readonly building;
 
@@ -122,7 +130,9 @@ export class ClientBuilding {
 		this.building = remotes.building;
 	}
 
-	placeBlocks({ plot, blocks }: ClientBuildingTypes.PlaceBlocksArgs) {
+	placeBlocks({ plot, blocks: requested }: ClientBuildingTypes.PlaceBlocksArgs) {
+		const group = openBlockGroup.get();
+		const blocks = group === undefined ? requested : requested.map((b) => ({ ...b, group }));
 		let placed: readonly BlockUuid[];
 		const result = this.actionController.execute(
 			"Place blocks",
@@ -621,5 +631,20 @@ export class ClientBuilding {
 				return this.building.recollide.send({ plot: plot.instance, datas });
 			},
 		);
+	}
+
+	regroup({ plot, blocks, group }: ClientBuildingTypes.RegroupArgs) {
+		const uuids = blocks.map((b) => BlockManager.manager.uuid.get(b));
+		const previous = blocks.map((b, i) => ({ uuid: uuids[i], group: BlockManager.manager.group.get(b) }));
+		const datas = uuids.map((uuid) => ({ uuid, group }));
+
+		const result = this.actionController.execute(
+			group === undefined ? "Ungroup blocks" : `Group blocks as ${group}`,
+			() => this.building.regroup.send({ plot: plot.instance, datas: previous }),
+			() => this.building.regroup.send({ plot: plot.instance, datas }),
+		);
+		plot.changed.Fire();
+
+		return result;
 	}
 }

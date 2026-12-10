@@ -1,5 +1,5 @@
 import { GamepadService, GuiService, ReplicatedStorage, RunService } from "@rbxts/services";
-import { getCursorPoint } from "client/CursorService";
+import { getCursorPoint, isOutsideOpenGroup, openBlockGroup } from "client/CursorService";
 import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { LogControl } from "client/gui/static/LogControl";
 import { ToolBase } from "client/tools/ToolBase";
@@ -83,8 +83,9 @@ namespace Markers {
 					this.updateConnectedVisual(connected !== undefined);
 					this.children.clear();
 
-					if (connected) {
-						const from = componentMap.get(connected) as Output;
+					// a source outside the open block group has no marker to draw from
+					const from = connected && (componentMap.get(connected) as Output | undefined);
+					if (from) {
 						const wire = this.children.add(
 							MarkerWireVisualizer.Wire.create(
 								(gui.Size.X.Scale / ReplicatedStorage.Assets.Wires.WireMarker.Size.X.Scale) * 0.15,
@@ -623,7 +624,30 @@ export class WireTool extends ToolBase {
 		this.markers.clear();
 
 		const components = new Map<BlockWireManager.Markers.Marker, Markers.Marker>();
-		for (const [uuid, markers] of BlockWireManager.fromPlot(plot, this.blockList)) {
+		const plotMarkers = BlockWireManager.fromPlot(plot, this.blockList);
+
+		// a block outside the open group keeps only the connectors wired to a block inside it, so every wire into or
+		// out of the group still shows
+		const outside = (uuid: BlockUuid) => isOutsideOpenGroup(plot.getBlock(uuid));
+		const linked = new Set<BlockWireManager.Markers.Marker>();
+		if (openBlockGroup.get() !== undefined) {
+			for (const [, markers] of plotMarkers) {
+				for (const [, marker] of pairs(markers)) {
+					if (!(marker instanceof BlockWireManager.Markers.Input)) continue;
+
+					const from = marker.connected.get();
+					if (!from || outside(marker.data.blockUuid) === outside(from.data.blockUuid)) continue;
+
+					linked.add(marker);
+					linked.add(from);
+				}
+			}
+		}
+
+		for (const [uuid, markers] of plotMarkers) {
+			const isOutside = outside(uuid);
+			if (isOutside && !markers.any((_, marker) => linked.has(marker))) continue;
+
 			const slots = MarkerWireVisualizer.newConnectorSlots();
 			const isHidden = (marker: BlockWireManager.Markers.Marker) => {
 				const configDef = this.blockList.blocks[marker.data.blockId]?.logic?.definition;
@@ -649,6 +673,7 @@ export class WireTool extends ToolBase {
 					size,
 					slots,
 				);
+				if (isOutside && !linked.has(marker)) continue;
 
 				const blockInstance = plot.getBlock(uuid);
 				if (!blockInstance.PrimaryPart) {
