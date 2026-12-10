@@ -26,6 +26,7 @@ import type { ToolController } from "client/tools/ToolController";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { BlockPonder } from "shared/blocks/Block";
+import type { ScreenBlockModel } from "shared/blocks/blocks/ScreenBlock";
 
 type Types = readonly (keyof BlockLogicTypes.Primitives)[];
 
@@ -74,7 +75,7 @@ const boxCenter = new CFrame(0, 20000, 0);
 const boxSize = 160;
 const plotMargin = 2; // studs of floor past the blocks on every side
 // the floor's border pulses once when the ponder ends, in and then out along a sine
-const glowInSeconds = 0.5;
+const glowInSeconds = 0.25;
 const glowOutSeconds = 1;
 /** The speeds the speed button steps through, starting from normal */
 const timescales: readonly number[] = [1, 2, 0.5];
@@ -499,26 +500,7 @@ export class PonderScope {
 	 */
 	readout(name: string, value: () => string, onlyThisStep = false): this {
 		const scope = onlyThisStep ? this.step : this.ponder.scene;
-		const overlay = this.ponder.instance.Overlay;
-		let list = overlay.FindFirstChild(readoutListName) as Frame | undefined;
-		if (!list) {
-			const created = Element.create("Frame", {
-				Name: readoutListName,
-				AnchorPoint: new Vector2(1, 0),
-				Position: new UDim2(1, -32, 0.3, 0),
-				AutomaticSize: Enum.AutomaticSize.XY,
-				BackgroundTransparency: 1,
-				Parent: overlay,
-			});
-			Element.create("UIListLayout", {
-				SortOrder: Enum.SortOrder.LayoutOrder,
-				HorizontalAlignment: Enum.HorizontalAlignment.Right,
-				Padding: new UDim(0, 8),
-				Parent: created,
-			});
-			this.ponder.scene.onDestroy(() => created.Destroy());
-			list = created;
-		}
+		const list = this.readoutList();
 
 		const row = this.stepClone(this.ponder.instance.Templates.Callout, scope);
 		row.LayoutOrder = list.GetChildren().size();
@@ -532,6 +514,60 @@ export class PonderScope {
 		});
 
 		return this;
+	}
+
+	/**
+	 * A Screen block's face in the readout list, showing `value()` as it changes: for output that would otherwise need
+	 * a Screen block in the scene, too small to read
+	 */
+	screen(value: () => string, onlyThisStep = false): this {
+		const scope = onlyThisStep ? this.step : this.ponder.scene;
+		const list = this.readoutList();
+
+		const part = (this.ponder.blockList.blocks["screen"]!.model as ScreenBlockModel).Part;
+		const face = Element.create("Frame", {
+			Size: UDim2.fromOffset(220, 120),
+			BackgroundColor3: part.Color,
+			LayoutOrder: list.GetChildren().size(),
+			Parent: list,
+		});
+		scope.onDestroy(() => face.Destroy());
+
+		const label = part.SurfaceGui.TextLabel.Clone();
+		label.AnchorPoint = Vector2.zero;
+		label.Position = UDim2.fromScale(0, 0);
+		label.Size = UDim2.fromScale(1, 1);
+		label.Parent = face;
+
+		this.ponder.onFrame(scope, () => {
+			const text = value();
+			if (label.Text !== text) label.Text = text;
+		});
+
+		return this;
+	}
+
+	private readoutList(): Frame {
+		const overlay = this.ponder.instance.Overlay;
+		const existing = overlay.FindFirstChild(readoutListName) as Frame | undefined;
+		if (existing) return existing;
+
+		const list = Element.create("Frame", {
+			Name: readoutListName,
+			AnchorPoint: new Vector2(1, 0),
+			Position: new UDim2(1, -32, 0.3, 0),
+			AutomaticSize: Enum.AutomaticSize.XY,
+			BackgroundTransparency: 1,
+			Parent: overlay,
+		});
+		Element.create("UIListLayout", {
+			SortOrder: Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment: Enum.HorizontalAlignment.Right,
+			Padding: new UDim(0, 8),
+			Parent: list,
+		});
+		this.ponder.scene.onDestroy(() => list.Destroy());
+		return list;
 	}
 
 	private stepClone<T extends GuiObject>(object: T, scope: Component = this.step): T {
