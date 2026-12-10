@@ -113,13 +113,31 @@ node scripts/studio-mcp.js assembly hmg 0,0,-20 --run    # shifted by studs, the
   `Interactable`).
 - Compiled shared modules can be `require`d from a console (`ReplicatedStorage.TS.building.BlocksSerializer`); the
   console gets its own copy, so only pure functions are useful.
+- **Press GUI with `ui press` / `ui open`, not the mouse.** `ui press '<query>'` runs the button's own handler
+  (AgentClientCommands `press`, from a Studio-only table in `ButtonComponent`), so it works on a button that is covered
+  or scrolled away and needs no click point. A button the game reads through raw `Activated`/`MouseButton1Click` (wire
+  markers, toggles, key choosers) has no handler there and gets a real click instead, if it is on screen.
+  `ui open 'Settings > General > Simple'` presses each step in turn, waiting up to 5 s for it to appear, as a menu
+  opens a level at a time. `ui type '<query>' '<text>'` fills a text box and submits it as Enter does (`CaptureFocus`,
+  then `ReleaseFocus(true)`, which fires `FocusLost` with enterPressed), so a rename handler runs.
+- **Fire keybinds with `key`, not `user_keyboard_input`.** `node scripts/studio-mcp.js keys [filter]` lists every live
+  keybind (action id, keys, settings path); `key '<action | path>' [seconds | down | up]` runs its handlers through
+  `KeybindRegistration.simulate`, with no keyboard event, so the input type stays as it is (a Gamepad session stays
+  Gamepad). A name matches the action id or the whole path (`freecam`, `'Freecam > Forward'`), then the last part of
+  the path (`'Tool 6'`), then part of the path; more than one match is an error that lists them. With no hold it
+  presses and releases a frame apart; `down`, then `up` in a later call, keeps it held in between. A keybind only
+  is listed once whatever owns it has registered it (`Keybinds.register` is lazy); input the game reads
+  straight from `UserInputService` (Shift+G hides the interface, the IDE) still needs `user_keyboard_input`.
 - **Find and click on-screen GUI with `ui`, not by path or by screenshot pixels.**
   `node scripts/studio-mcp.js ui list ['<query>']` lists every visible button and text box, numbered in reading order,
   with its click point, size, text and a path that names one instance (`Wrapper[13].blacklist`). Buttons that another
   button lies over are left out; a collapsed dropdown's options lie under it. `ui mark` does the same and draws
-  numbered yellow tags over them for a screenshot. `ui click <n>` clicks a mark, and `ui click '<query>'` the first
-  match. `ui unmark` removes the tags. A query is `{ text?, name?, class?, minSize?, maxSize?, all?, covered? }`,
-  where text and name match a case-insensitive substring and `all` includes labels and frames.
+  numbered yellow tags over them for a screenshot. `ui click <n>` clicks a mark, and `ui click '<query>'` the closest
+  match. `ui unmark` removes the tags. A query is JSON, `{ text?, name?, path?, match?, class?, minSize?, maxSize?,
+  all?, covered?, offscreen? }`, where text, name and path match a case-insensitive substring, `match` any of the three,
+  and `all` includes labels and frames; plain text is `{ match }` (`ui press Groups`). The closest match wins: a whole
+  path, text or name equal to the query before one that only contains it. Buttons inside a BillboardGui (wire markers)
+  get their projected screen point.
   `ui scroll '<query>'` finds the first match even while it is scrolled out of view and centres every ScrollingFrame
   around it on it, as far as each canvas allows; the reply says whether it is now on screen and gives its click point.
   With `"to": [x, y]` in the query, the ScrollingFrame that is or holds the match gets that `CanvasPosition` instead
@@ -176,7 +194,7 @@ node scripts/studio-mcp.js assembly hmg 0,0,-20 --run    # shifted by studs, the
   a key, or the press does nothing and the next screenshot misleads.
 - **Setting the input type from the console does nothing to the game.** The console's `require` returns its own
   `InputController`. Use `studio-mcp.js client inputType`, or a temporary `LocalScript` (the `zz*` pattern above).
-- **Simulated keys switch the game to Desktop.** `user_keyboard_input` is keyboard input, so the game's input type
+- **Simulated keys switch the game to Desktop** (`key` does not). `user_keyboard_input` is keyboard input, so the game's input type
   follows it, even for the `Button*` codes (which do not press the selected GUI object either). Read anything
   input-type dependent before pressing a key, or set the type back with `client inputType`. Arrow keys and Return do
   move and press the gamepad selection (`GuiService.SelectedObject`).

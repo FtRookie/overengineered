@@ -81,18 +81,7 @@ class KeybindRegistration {
 		const handler = (name: string, state: Enum.UserInputState, input: InputObject) => {
 			if (name !== this.action) return;
 
-			const process = (subs: { [x: number]: Set<KeybindSubscription> | undefined }) => {
-				for (const k of [...this.indices]) {
-					if (!subs[k]) continue;
-
-					for (const { func } of [...subs[k]]) {
-						const result = func(input);
-						if (result === Enum.ContextActionResult.Sink || result === "Sink") {
-							return Enum.ContextActionResult.Sink;
-						}
-					}
-				}
-			};
+			const process = (subs: { [x: number]: Set<KeybindSubscription> | undefined }) => this.process(subs, input);
 
 			if (state === Enum.UserInputState.Begin) InputController.setKeyHeld(input.KeyCode, true);
 			else if (state === Enum.UserInputState.End) InputController.setKeyHeld(input.KeyCode, false);
@@ -165,6 +154,33 @@ class KeybindRegistration {
 			ContextActionService.SetImage(this.action, this.touchButton!.image);
 			ContextActionService.SetPosition(this.action, this.touchPosition ?? this.touchButton!.position);
 		}
+	}
+
+	private process(subs: { [x: number]: Set<KeybindSubscription> | undefined }, input: InputObject) {
+		for (const k of [...this.indices]) {
+			if (!subs[k]) continue;
+
+			for (const { func } of [...subs[k]]) {
+				const result = func(input);
+				if (result === Enum.ContextActionResult.Sink || result === "Sink") {
+					return Enum.ContextActionResult.Sink;
+				}
+			}
+		}
+	}
+
+	/** For the agent's tooling in Studio: runs the subscriptions as a press or release of the first bound key does. */
+	simulate(down: boolean) {
+		if (this.held === down) return;
+		this.held = down;
+
+		const comb = this._keys.get()[0];
+		const input = {
+			KeyCode: comb ? Keys.Keys[comb[comb.size() - 1]] : Enum.KeyCode.Unknown,
+			UserInputType: Enum.UserInputType.Keyboard,
+			UserInputState: down ? Enum.UserInputState.Begin : Enum.UserInputState.End,
+		} as unknown as InputObject;
+		this.process((down ? this.subscriptions.Begin : this.subscriptions.End) ?? {}, input);
 	}
 
 	getKeys(): readonly KeyCombination[] {

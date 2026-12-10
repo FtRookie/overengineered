@@ -13,9 +13,17 @@
 //   node scripts/studio-mcp.js plan <plan.json> [--out results.json]  a list of steps, results written after each
 //   node scripts/studio-mcp.js tool <name> ['<json>'] [target]  any MCP tool, studio_id and datamodel_type filled in
 //   node scripts/studio-mcp.js ui list|mark ['<query>'] [target]  on-screen buttons and boxes, numbered, with click points;
-//                                 mark also tags them on screen for a screenshot. ui click <n | '<query>'>, ui unmark
+//                                 mark also tags them on screen for a screenshot. ui click <n | '<query>'>, ui unmark;
+//                                 a query is JSON or plain text matched against path, text and name, closest first
+//   node scripts/studio-mcp.js ui press '<query>' [target]     the button's own handler, no mouse; covered or scrolled
+//                                 away is fine. A button without one gets a real click if it is on screen
+//   node scripts/studio-mcp.js ui open '<A > B > C>' [target]  presses each step in turn, waiting for it to appear
+//   node scripts/studio-mcp.js ui type '<query>' '<text>' [target]  fills a text box and submits it as Enter does
 //   node scripts/studio-mcp.js ui scroll '<query>' [target]    scroll the first match into view, even one scrolled away;
 //                                 with "to": [x, y], set the CanvasPosition of the ScrollingFrame that is or holds it
+//   node scripts/studio-mcp.js keys [filter] [target]           live keybinds: action id, keys, settings path
+//   node scripts/studio-mcp.js key '<action | path>' [seconds | down | up] [target]  runs a keybind's handlers with no
+//                                 keyboard, so the input type is left as it is; down and up split a hold across calls
 //
 // A target is `edit`, `server`, `client` (the only client) or `client:<PlayerName>`, or a raw studio id.
 // A plan is a JSON list of steps: ["agent" | "client", command, arg?], ["play"], ["stop"], ["sleep", ms] or
@@ -149,10 +157,12 @@ async function stop(client) {
 // buttons sit at negative y). Screenshots are in physical pixels, display scaling times larger, so a point read off a
 // screenshot is not a click point.
 //
-// query: { text?, name?, class?, minSize?: [w, h], maxSize?: [w, h], all?, covered?, offscreen? } — text and name match
-// a case-insensitive substring; without `all`, only buttons and text boxes are listed, and without `covered`, not one
-// that another button lies over (the topmost at its centre takes the click). `offscreen` keeps what is scrolled or
-// clipped out of view, as long as it and its ancestors are visible
+// query: { text?, name?, path?, match?, class?, minSize?: [w, h], maxSize?: [w, h], all?, covered?, offscreen? } — text,
+// name and path (as `ui list` prints it, from PlayerGui) match a case-insensitive substring, and `match` any of the three;
+// without `all`, only buttons and text boxes are listed, and without `covered`, not one that another button lies over
+// (the topmost at its centre takes the click). `offscreen` keeps what is scrolled or clipped out of view, as long as it
+// and its ancestors are visible. `best` is the closest match: the whole path, text or name equal to what was asked
+// before a part of it, then reading order
 const uiFind = (query) => `
 local query = game:GetService("HttpService"):JSONDecode([==[${JSON.stringify(query ?? {})}]==])
 local player = game:GetService("Players").LocalPlayer
@@ -163,15 +173,42 @@ local inset = game:GetService("GuiService"):GetGuiInset()
 local function contains(haystack, needle)
 	return needle == nil or string.find(string.lower(haystack), string.lower(needle), 1, true) ~= nil
 end
+-- Inside a BillboardGui, AbsolutePosition is measured from the billboard's own corner, so the centre on screen is the
+-- billboard's projected anchor plus the object's offset from the billboard's middle. StudsOffsetWorldSpace is on the
+-- world axes and StudsOffset on the camera's (Creator Docs, BillboardGui); the Extents offsets are not followed.
+-- nil when the anchor is behind the camera
+local function centerOf(o)
+	local inner = o.AbsolutePosition + o.AbsoluteSize / 2
+	local board = o:FindFirstAncestorWhichIsA("BillboardGui")
+	if not board then return inner end
+	local adornee = board.Adornee or board.Parent
+	local world
+	if adornee:IsA("Attachment") then
+		world = adornee.WorldPosition
+	elseif adornee:IsA("BasePart") then
+		world = adornee.Position
+	elseif adornee:IsA("Model") then
+		world = adornee:GetPivot().Position
+	else
+		return nil
+	end
+	local camera = workspace.CurrentCamera
+	world += board.StudsOffsetWorldSpace + camera.CFrame:VectorToWorldSpace(board.StudsOffset)
+	local point, inFront = camera:WorldToViewportPoint(world)
+	if not inFront then return nil end
+	return Vector2.new(point.X, point.Y - inset.Y) + (inner - board.AbsoluteSize / 2)
+end
 -- visible all the way up, its ScreenGui on, and the centre inside every clipping ancestor and the screen
 local function onScreen(o, center)
+	if not center then return false end
 	if o.AbsoluteSize.X < 2 or o.AbsoluteSize.Y < 2 then return false end
 	if not query.offscreen and (center.X < 0 or center.X > viewport.X or center.Y < -inset.Y or center.Y > viewport.Y - inset.Y) then return false end
+	local inBoard = o:FindFirstAncestorWhichIsA("BillboardGui") ~= nil
 	local node = o
 	while node and node ~= gui do
 		if node:IsA("GuiObject") then
 			if not node.Visible then return false end
-			if not query.offscreen and node ~= o and (node.ClipsDescendants or node:IsA("ScrollingFrame")) then
+			if not inBoard and not query.offscreen and node ~= o and (node.ClipsDescendants or node:IsA("ScrollingFrame")) then
 				local p, s = node.AbsolutePosition, node.AbsoluteSize
 				if center.X < p.X or center.X > p.X + s.X or center.Y < p.Y or center.Y > p.Y + s.Y then return false end
 			end
@@ -184,6 +221,7 @@ local function onScreen(o, center)
 end
 -- another button or box drawn over the centre takes the click, as a collapsed dropdown's options lie under it
 local function covered(o, center)
+	if not center or o:FindFirstAncestorWhichIsA("BillboardGui") then return false end
 	for _, hit in gui:GetGuiObjectsAtPosition(center.X, center.Y) do
 		if hit:FindFirstAncestor("AgentMarks") then continue end
 		if hit == o or hit:IsDescendantOf(o) or o:IsDescendantOf(hit) then return false end
@@ -232,7 +270,7 @@ for _, o in gui:GetDescendants() do
 	if not query.all and not (o:IsA("GuiButton") or o:IsA("TextBox")) then continue end
 	if query.class and not o:IsA(query.class) then continue end
 
-	local center = o.AbsolutePosition + o.AbsoluteSize / 2
+	local center = centerOf(o)
 	if not onScreen(o, center) then continue end
 	if not query.all and not query.covered and covered(o, center) then continue end
 
@@ -242,6 +280,9 @@ for _, o in gui:GetDescendants() do
 
 	local text = string.gsub(string.gsub(textOf(o), "<[^>]+>", ""), "%s+", " ")
 	if not contains(text, query.text) or not contains(o.Name, query.name) then continue end
+	local path = pathOf(o)
+	if not contains(path, query.path) then continue end
+	if query.match and not (contains(text, query.match) or contains(o.Name, query.match) or contains(path, query.match)) then continue end
 
 	table.insert(found, {
 		class = o.ClassName,
@@ -249,8 +290,9 @@ for _, o in gui:GetDescendants() do
 		size = string.format("%dx%d", size.X, size.Y),
 		x = math.floor(center.X + 0.5),
 		y = math.floor(center.Y + 0.5),
-		path = pathOf(o),
+		path = path,
 		instance = o,
+		fullText = text,
 	})
 end
 -- reading order: top to bottom, then left to right
@@ -259,6 +301,23 @@ table.sort(found, function(a, b)
 	return a.x < b.x
 end)
 for i, f in found do f.n = i end
+
+local function same(a, b)
+	return b ~= nil and string.lower(a) == string.lower(b)
+end
+local function exactness(f)
+	local asked = query.path or query.match
+	if same(f.path, asked) then return 0 end
+	if same(f.fullText, query.text or query.match) then return 1 end
+	if asked and string.sub(string.lower(f.path), -#asked - 1) == "." .. string.lower(asked) then return 2 end
+	if same(f.instance.Name, query.name or query.match) then return 3 end
+	return 4
+end
+local best
+for _, f in found do
+	if not best or exactness(f) < exactness(best) then best = f end
+end
+for _, f in found do f.fullText = nil end
 `;
 
 // numbered tags over every match, in their own ScreenGui above everything; IgnoreGuiInset off puts its Position space
@@ -276,7 +335,7 @@ for _, f in found do
 	local o = f.instance
 	local box = Instance.new("Frame")
 	box.BackgroundTransparency = 1
-	box.Position = UDim2.fromOffset(o.AbsolutePosition.X, o.AbsolutePosition.Y)
+	box.Position = UDim2.fromOffset(f.x - o.AbsoluteSize.X / 2, f.y - o.AbsoluteSize.Y / 2)
 	box.Size = UDim2.fromOffset(o.AbsoluteSize.X, o.AbsoluteSize.Y)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(255, 220, 0)
@@ -332,7 +391,7 @@ else
 	end
 end
 task.wait()
-local center = o.AbsolutePosition + o.AbsoluteSize / 2
+local center = centerOf(o)
 query.offscreen = false
 return {
 	path = target.path,
@@ -342,6 +401,29 @@ return {
 	x = math.floor(center.X + 0.5),
 	y = math.floor(center.Y + 0.5),
 }`;
+
+// The best match, pressed through the game's own handler (AgentClientCommands `press`), so it works covered or scrolled
+// away. A button the game reads through raw Activated has no handler there; it is reported with its click point instead
+const uiPressCode = (query) => `${uiFind({ ...query, covered: true, offscreen: true })}
+if not best then return { found = false } end
+local folder = player:FindFirstChild("AgentClient")
+if not folder then error("no AgentClient: not playing, or the game has not loaded") end
+local reply = folder.Call:Invoke("press", best.instance)
+if not reply.ok then error(reply.error) end
+local o = best.instance
+local center = centerOf(o)
+query.offscreen = false
+return { found = true, pressed = reply.result, path = best.path, text = best.text, x = best.x, y = best.y, visible = onScreen(o, center) and not covered(o, center) }`;
+
+// The best matching text box, typed into as a player would and submitted with Enter: CaptureFocus clears it as a click
+// does (ClearTextOnFocus), and ReleaseFocus(true) fires FocusLost with enterPressed
+const uiTypeCode = (query, text) => `${uiFind({ ...query, class: "TextBox", covered: true, offscreen: true })}
+if not best then error("no text box matches") end
+local box = best.instance
+box:CaptureFocus()
+box.Text = [==[${text}]==]
+box:ReleaseFocus(true)
+return { path = best.path, text = box.Text }`;
 
 const uiUnmarkCode = `
 local player = game:GetService("Players").LocalPlayer
@@ -367,29 +449,15 @@ const printUi = (reply) => {
 		);
 };
 
-async function ui(client, [action, arg, target]) {
-	const where = await resolve(client, target ?? "client");
-	if (action === "list") return printUi(await luau(client, where, uiListCode(arg ? JSON.parse(arg) : {})));
-	if (action === "mark") return printUi(await luau(client, where, uiMarkCode(arg ? JSON.parse(arg) : {})));
-	if (action === "unmark") return report(await luau(client, where, uiUnmarkCode));
-	if (action === "scroll") return report(await luau(client, where, uiScrollCode(JSON.parse(arg ?? "{}"))));
-	if (action !== "click") throw new Error("ui: list | mark | unmark | scroll <query json> | click <n | query json>");
+const uiBestCode = (query) => `${uiFind(query)}
+if not best then return nil end
+best.instance = nil
+return best`;
 
-	// a number is a mark from the last 'ui mark'; anything else is a query whose first match is clicked
-	let point;
-	if (/^\d+$/.test(arg ?? "")) {
-		const reply = await luau(client, where, uiMarkedPoint(Number(arg)));
-		if (!reply.ok) return report(reply);
-		point = reply.values[0];
-	} else {
-		const reply = await luau(client, where, uiListCode(JSON.parse(arg ?? "{}")));
-		if (!reply.ok) return report(reply);
-		const first = reply.values[0]?.[0];
-		if (!first) return report({ ok: false, error: "nothing on screen matches" });
-		point = [first.x, first.y];
-		console.log(`clicking ${JSON.stringify(first.text)} ${first.path}`);
-	}
+// a JSON object is a query; any other text matches a button's path, text or name, the closest first
+const queryOf = (arg) => (arg?.trimStart().startsWith("{") ? JSON.parse(arg) : arg ? { match: arg } : {});
 
+async function clickAt(client, where, point) {
 	const res = await client.call("user_mouse_input", {
 		studio_id: where.studio_id,
 		datamodel_type: "Client",
@@ -398,7 +466,86 @@ async function ui(client, [action, arg, target]) {
 			{ action: "mouseButtonClick", mouse_button: "left" },
 		],
 	});
-	if (failed(res)) return report({ ok: false, error: reasonOf(res) });
+	if (failed(res)) return { ok: false, error: reasonOf(res) };
+	return { ok: true };
+}
+
+// the handler when the button has one; otherwise a real click, which only reaches a button on screen and uncovered
+async function press(client, where, query) {
+	const reply = await luau(client, where, uiPressCode(query));
+	if (!reply.ok) return reply;
+	const hit = reply.values[0];
+	if (!hit.found) return { ok: true, found: false };
+	if (hit.pressed) return { ok: true, found: true, how: "pressed", hit };
+	if (!hit.visible) return { ok: false, error: `${hit.path} has no handler to press and is not clickable on screen` };
+
+	const clicked = await clickAt(client, where, [hit.x, hit.y]);
+	return clicked.ok ? { ok: true, found: true, how: `clicked (${hit.x}, ${hit.y})`, hit } : clicked;
+}
+
+// each step of 'A > B > C' pressed in turn, waiting for it to appear, as a menu opens a level at a time
+async function openMenu(client, where, chain, timeoutMs = 5000) {
+	const steps = chain
+		.split(">")
+		.map((s) => s.trim())
+		.filter((s) => s !== "");
+	for (const [i, step] of steps.entries()) {
+		const deadline = Date.now() + timeoutMs;
+		let result;
+		for (;;) {
+			result = await press(client, where, queryOf(step));
+			if (!result.ok || result.found || Date.now() > deadline) break;
+			await sleep(250);
+		}
+		if (!result.ok) return report(result);
+		if (!result.found)
+			return report({ ok: false, error: `step ${i + 1} '${step}': nothing matches after ${timeoutMs} ms` });
+
+		console.log(`${String(i + 1).padStart(2)} ${step.padEnd(24)} ${result.how}  ${result.hit.path}`);
+		// a pressed menu builds its next level in the following frames
+		await sleep(300);
+	}
+}
+
+async function ui(client, [action, arg, target, extra]) {
+	const where = await resolve(client, (action === "type" ? extra : target) ?? "client");
+	if (action === "list") return printUi(await luau(client, where, uiListCode(queryOf(arg))));
+	if (action === "mark") return printUi(await luau(client, where, uiMarkCode(queryOf(arg))));
+	if (action === "unmark") return report(await luau(client, where, uiUnmarkCode));
+	if (action === "scroll") return report(await luau(client, where, uiScrollCode(queryOf(arg))));
+	if (action === "open") return openMenu(client, where, arg ?? "");
+	if (action === "type") {
+		if (target === undefined) throw new Error("ui type <box> <text>");
+		return report(await luau(client, where, uiTypeCode(queryOf(arg), target)));
+	}
+	if (action === "press") {
+		const result = await press(client, where, queryOf(arg));
+		if (!result.ok) return report(result);
+		if (!result.found) return report({ ok: false, error: "nothing matches" });
+		return console.log(`${result.how}  ${result.hit.path}`);
+	}
+	if (action !== "click")
+		throw new Error(
+			"ui: list | mark | unmark | scroll <query> | click <n | query> | press <query> | open '<A > B > C>' | type <query> <text>",
+		);
+
+	// a number is a mark from the last 'ui mark'; anything else is a query whose closest match is clicked
+	let point;
+	if (/^\d+$/.test(arg ?? "")) {
+		const reply = await luau(client, where, uiMarkedPoint(Number(arg)));
+		if (!reply.ok) return report(reply);
+		point = reply.values[0];
+	} else {
+		const reply = await luau(client, where, uiBestCode(queryOf(arg)));
+		if (!reply.ok) return report(reply);
+		const best = reply.values[0];
+		if (!best) return report({ ok: false, error: "nothing on screen matches" });
+		point = [best.x, best.y];
+		console.log(`clicking ${JSON.stringify(best.text)} ${best.path}`);
+	}
+
+	const clicked = await clickAt(client, where, point);
+	if (!clicked.ok) return report(clicked);
 	console.log(`clicked (${point[0]}, ${point[1]})`);
 }
 
@@ -477,7 +624,11 @@ async function assembly(client, args) {
 		await runPlan(client, steps, path.join(os.tmpdir(), "studio-mcp", `assembly-${name}.json`));
 	} else {
 		for (const [side, cmd, arg] of steps)
-			console.log(side === "sleep" ? `try: wait ${cmd} ms` : `try: ${side} ${cmd}${arg === undefined ? "" : ` '${JSON.stringify(arg)}'`}`);
+			console.log(
+				side === "sleep"
+					? `try: wait ${cmd} ms`
+					: `try: ${side} ${cmd}${arg === undefined ? "" : ` '${JSON.stringify(arg)}'`}`,
+			);
 	}
 	if (entry.expect) console.log(`expect: ${entry.expect}`);
 }
@@ -520,7 +671,21 @@ async function runPlan(client, steps, out) {
 	console.log(`results: ${out}`);
 }
 
-const commands = ["studios", "luau", "console", "play", "stop", "agent", "client", "assembly", "plan", "tool", "ui"];
+const commands = [
+	"studios",
+	"luau",
+	"console",
+	"play",
+	"stop",
+	"agent",
+	"client",
+	"assembly",
+	"plan",
+	"tool",
+	"ui",
+	"keys",
+	"key",
+];
 
 async function main() {
 	if (!commands.includes(command)) {
@@ -566,6 +731,20 @@ async function main() {
 			print(await client.call(rest[0], { ...where, ...args }));
 		} else if (command === "ui") {
 			await ui(client, rest);
+		} else if (command === "keys") {
+			const reply = await bridge(client, "client", "keybinds", undefined, rest[1]);
+			if (!reply.ok) return report(reply);
+			const filter = (rest[0] ?? "").toLowerCase();
+			for (const k of (reply.values[0] ?? []).sort((a, b) => a.action.localeCompare(b.action)))
+				if (`${k.action} ${k.path}`.toLowerCase().includes(filter))
+					console.log(`${k.action.padEnd(28)} ${k.keys.join(" | ").padEnd(16)} ${k.path}`);
+		} else if (command === "key") {
+			const [name, how, target] = rest;
+			const arg =
+				how === "down" || how === "up"
+					? { action: name, state: how }
+					: { action: name, hold: Number(how ?? 0) };
+			report(await bridge(client, "client", "key", arg, target));
 		}
 	} catch (err) {
 		console.error(`studio-mcp: ${err.message}`);

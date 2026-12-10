@@ -1,4 +1,4 @@
-import { ReplicatedStorage, ContentProvider } from "@rbxts/services";
+import { ReplicatedStorage, ContentProvider, RunService } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
 import { ArgsSignal } from "engine/shared/event/Signal";
@@ -12,6 +12,10 @@ const clickSound = Element.create("Sound", {
 });
 task.spawn(() => ContentProvider.PreloadAsync([clickSound]));
 
+/** Studio only: what a click on each live button does, so the agent's tooling can press one without the mouse */
+export const studioButtonPresses = new Map<GuiButton, () => void>();
+const recordPresses = RunService.IsStudio();
+
 /** Component that handles {@link GuiButton.Activated} event and provides a signal for it. */
 export class ButtonComponent extends Component {
 	readonly activated: ReadonlyArgsSignal;
@@ -23,9 +27,18 @@ export class ButtonComponent extends Component {
 		this.activated = activated;
 
 		const silent = parent.getAttribute<boolean>("silent") === true;
-		this.event.subscribe(parent.instance.Activated, () => {
+		const press = () => {
 			if (!silent) clickSound.Play();
 			activated.Fire();
+		};
+		this.event.subscribe(parent.instance.Activated, press);
+
+		if (!recordPresses) return;
+
+		const button = parent.instance;
+		studioButtonPresses.set(button, press);
+		this.onDestroy(() => {
+			if (studioButtonPresses.get(button) === press) studioButtonPresses.delete(button);
 		});
 	}
 }

@@ -13,6 +13,7 @@ import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { Ponder } from "client/ponders/Ponder";
 import { BuildingDiffer } from "client/tutorial2/BuildingDiffer";
+import { studioButtonPresses } from "engine/client/gui/ButtonComponent";
 import { InputController } from "engine/client/InputController";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
@@ -35,6 +36,7 @@ import type { RideMode } from "client/modes/ride/RideMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { ToolController } from "client/tools/ToolController";
 import type { TutorialService } from "client/tutorial2/TutorialService";
+import type { Keybinds } from "engine/client/Keybinds";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { GenericBlockLogic } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
@@ -59,6 +61,7 @@ export class AgentClientCommands extends HostedService {
 		@inject saveImports: SaveImportController,
 		@inject rideMode: RideMode,
 		@inject toolController: ToolController,
+		@inject keybinds: Keybinds,
 	) {
 		super();
 
@@ -288,6 +291,13 @@ export class AgentClientCommands extends HostedService {
 				return keys.find((key) => buildingMode.tools[key] === target) ?? "selected";
 			},
 			// the build tool holding a block, as a click in its block list would; requirements are not checked here
+			// the edit tool equipped with these blocks selected, as clicking them would leave it
+			editSelect: (uuids: readonly string[]) => {
+				const tool = buildingMode.tools.editTool;
+				toolController.selectedTool.set(tool);
+				tool.selected.setRange(uuids.map((uuid) => plot().getBlock(uuid as BlockUuid)));
+				return tool.selected.get().size();
+			},
 			selectBlock: (id: string) => {
 				const block = blockList.blocks[id as BlockId];
 				if (!block) throw `no block '${id}'`;
@@ -334,6 +344,8 @@ export class AgentClientCommands extends HostedService {
 					readonly mirror?: boolean;
 					/** 0–255 each; white without */
 					readonly color?: readonly [number, number, number];
+					/** along the block's own X, Y and Z; 1, 1, 1 without */
+					readonly scale?: readonly [number, number, number];
 				}[],
 			) => {
 				const target = plot();
@@ -354,7 +366,7 @@ export class AgentClientCommands extends HostedService {
 						material: GameMaterials.plastic,
 						config: b.config,
 						uuid: undefined,
-						scale: undefined,
+						scale: b.scale ? new Vector3(...b.scale) : undefined,
 					};
 					if (!b.mirror) return [request];
 
@@ -682,6 +694,53 @@ export class AgentClientCommands extends HostedService {
 
 				top.hideThenDestroy();
 				return top.instance.Name;
+			},
+			// what a click on the button does, without the mouse; false for a button whose handler is not a
+			// ButtonComponent, which only a real click reaches
+			press: (button: Instance) => {
+				if (!typeIs(button, "Instance") || !button.IsA("GuiButton")) throw "not a GuiButton";
+
+				const press = studioButtonPresses.get(button);
+				if (!press) return false;
+
+				press();
+				return true;
+			},
+			// every live keybind: its action id, where the settings list it, and its keys
+			keybinds: () =>
+				[...keybinds.registrations.getAll()].map(([action, r]) => ({
+					action,
+					path: r.displayPath.join(" > "),
+					keys: r.getKeys().map((comb) => comb.join("+")),
+				})),
+			// runs a keybind's handlers without the keyboard: by action id or settings path, closest first;
+			// state "down" or "up" splits a hold across calls, otherwise it is held for `hold` seconds
+			key: (
+				arg: string | { readonly action: string; readonly state?: "down" | "up"; readonly hold?: number },
+			) => {
+				const { action, state, hold } = typeIs(arg, "string")
+					? { action: arg, state: undefined, hold: 0 }
+					: arg;
+				const asked = action.lower();
+				const all = [...keybinds.registrations.getAll()].map(([, r]) => r);
+				const pathOf = (r: (typeof all)[number]) => r.displayPath.join(" > ").lower();
+				const tiers = [
+					all.filter((r) => r.action.lower() === asked || pathOf(r) === asked),
+					all.filter((r) => r.displayPath[r.displayPath.size() - 1].lower() === asked),
+					all.filter((r) => pathOf(r).find(asked, 1, true)[0] !== undefined),
+				];
+				const matches = tiers.find((t) => !t.isEmpty());
+				if (!matches) throw `no keybind '${action}'`;
+				if (matches.size() > 1) throw `'${action}' is ambiguous: ${matches.map((r) => r.action).join(", ")}`;
+
+				const registration = matches[0];
+				if (state !== "up") registration.simulate(true);
+				if (state === undefined) {
+					task.wait(hold ?? 0);
+					registration.simulate(false);
+				}
+
+				return `${registration.action} (${registration.displayPath.join(" > ")})`;
 			},
 			log: (filter?: string) => log(filter),
 		});
