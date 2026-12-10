@@ -10,7 +10,6 @@ import {
 } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { RemoteTraffic } from "engine/shared/event/PERemoteEvent";
-import { PlayerRank } from "engine/shared/PlayerRank";
 import { t } from "engine/shared/t";
 import { serverRegion } from "server/CommandController";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
@@ -145,7 +144,6 @@ export class KafkaController extends HostedService {
 	private readonly knownAssets = new Set<number>();
 	private readonly linkCodes = new Map<number, { readonly code: string; readonly expiresAt: number }>();
 	private readonly linkCodesSending = new Set<number>();
-	private readonly linkEligible = new Map<number, boolean>();
 	private readonly random = new Random();
 	/** Each player's latest performance sample, with the `os.clock()` it arrived at */
 	private readonly samples = new Map<
@@ -175,7 +173,6 @@ export class KafkaController extends HostedService {
 		);
 		this.event.subscribe(Players.PlayerRemoving, (player) => {
 			this.linkCodes.delete(player.UserId);
-			this.linkEligible.delete(player.UserId);
 		});
 
 		// os.clock() of each user's recent reports of each kind, for the rate limit; kept past a rejoin
@@ -522,13 +519,6 @@ export class KafkaController extends HostedService {
 			return { success: true, code: existing.code, minutes: math.floor((existing.expiresAt - now) / 60_000) };
 		}
 		if (this.linkCodesSending.has(userId)) return { success: false, message: "Your code is on its way" };
-
-		let eligible = this.linkEligible.get(userId);
-		if (eligible === undefined) {
-			eligible = PlayerRank.isAtLeast13(player);
-			this.linkEligible.set(userId, eligible);
-		}
-		if (!eligible) return { success: false, message: "Linking your account is for players 13 and older" };
 
 		let code = "";
 		for (let i = 0; i < 8; i++) {

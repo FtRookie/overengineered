@@ -37,16 +37,16 @@ export class HelpController extends HostedService {
 		this.event.subscribe(command.Triggered, () => this.show());
 		this.onDestroy(() => command.Destroy());
 
-		// only offered to players found to be 13+; the server checks again before it hands out a code
+		const verify = new Instance("TextChatCommand");
+		verify.Name = "Verify";
+		verify.PrimaryAlias = "/verify";
+		verify.Parent = TextChatService;
+		this.event.subscribe(verify.Triggered, () => this.showLinkCode());
+		this.onDestroy(() => verify.Destroy());
+
+		// the in-game suggestions to link an account are only shown to players found to be 13+
 		task.spawn(() => {
 			if (!PlayerRank.isAtLeast13(Players.LocalPlayer) || this.isDestroyed()) return;
-
-			const verify = new Instance("TextChatCommand");
-			verify.Name = "Verify";
-			verify.PrimaryAlias = "/verify";
-			verify.Parent = TextChatService;
-			this.event.subscribe(verify.Triggered, () => this.showLinkCode());
-			this.onDestroy(() => verify.Destroy());
 			this.atLeast13.set(true);
 		});
 	}
