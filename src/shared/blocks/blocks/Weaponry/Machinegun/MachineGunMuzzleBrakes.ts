@@ -42,6 +42,7 @@ export const MachineGunMuzzleBrakes = [
 		displayName: "Light Machine Gun Muzzle",
 		description: "",
 		limit: WeaponConfig.limits.mgLoader,
+		heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 		weaponConfig: {
 			...wc,

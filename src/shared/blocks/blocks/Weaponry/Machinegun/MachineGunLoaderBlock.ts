@@ -165,6 +165,7 @@ export const MachineGunLoader = {
 	displayName: "Machine Gun Loader",
 	description: "Pew pew",
 	limit: WeaponConfig.limits.mgLoader,
+	heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 	weaponConfig: {
 		type: "CORE",

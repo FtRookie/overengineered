@@ -29,6 +29,7 @@ export const LaserLensBlock = {
 	displayName: "Laser Lens",
 	description: "Like a magnifying glass to an ant hill",
 	limit: WeaponConfig.limits.laserLens,
+	heat: { kind: "work", generation: 0.5, max: 0.5 },
 	weaponConfig: {
 		type: "PROCESSOR",
 		modifier: {

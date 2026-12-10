@@ -1,7 +1,9 @@
 import { RunService } from "@rbxts/services";
 import { t } from "engine/shared/t";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
+import { heatWorkAttribute } from "shared/HeatSources";
 import { WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 
 /** A weapon's firing sound, with the pitch effect every weapon jitters per shot. */
 export type WeaponSound = Sound & { pitch: PitchShiftSoundEffect };
@@ -11,11 +13,29 @@ const fireStateType = t.interface({
 	firing: t.boolean,
 	interval: t.numberWithBounds(0, 60), // seconds between shots
 	emitters: t.array(t.instance("Model").nominal("blockModel")), // blocks whose Sound should play
+	heated: t.array(t.instance("Model").nominal("blockModel")), // the weapon's blocks, which give off heat while it fires
 });
 type FireState = t.Infer<typeof fireStateType>;
 
 /** One timer per firing weapon, driving every client's playback — including the shooter's. */
 const active = new Map<BlockModel, RBXScriptConnection>();
+/** The blocks each firing weapon heats, to cool when it stops */
+const heating = new Map<BlockModel, BlockModel[]>();
+
+const setHeated = (block: BlockModel, heated: readonly BlockModel[]) => {
+	const previous = heating.get(block);
+	if (previous) for (const b of previous) b.SetAttribute(heatWorkAttribute, 0);
+	heating.delete(block);
+	// a weapon removed while it fires never sends its stop
+	for (const [b] of heating) if (b.Parent === undefined) heating.delete(b);
+
+	// the sender names the blocks, so only the weapon's own build heats
+	const own = heated.filter((b) => b.Parent === block.Parent);
+	if (own.isEmpty()) return;
+
+	for (const b of own) b.SetAttribute(heatWorkAttribute, 1);
+	heating.set(block, own);
+};
 
 const stop = (block: BlockModel) => {
 	active.get(block)?.Disconnect();
@@ -27,9 +47,11 @@ const stop = (block: BlockModel) => {
  * second, per gun. The rate is fixed while the trigger is held, so a start/stop pair is all that crosses the
  * wire.
  */
-const apply = ({ block, firing, interval, emitters }: FireState) => {
+const apply = ({ block, firing, interval, emitters, heated }: FireState) => {
 	if (!RunService.IsClient()) return;
 
+	// thermal seekers read the heat, so it is not gated on the projectile setting below
+	setHeated(block, firing ? heated : []);
 	stop(block);
 	// NaN passes the type's bounds, and would play every frame
 	if (!firing || !(interval > 0)) return;
@@ -104,7 +126,20 @@ export namespace WeaponFireSound {
 			this.interval = interval;
 			// interval and emitters are sent, not derived: a spectator's copy of the module graph is only recalculated
 			// for its own plot in ride mode, so it can't work the fire rate out for itself
-			event.send({ block: this.block, firing, interval, emitters: firing ? emitters() : [] });
+			event.send({
+				block: this.block,
+				firing,
+				interval,
+				emitters: firing ? emitters() : [],
+				heated: firing ? this.heated() : [],
+			});
+		}
+
+		private heated(): BlockModel[] {
+			const modules = WeaponModule.forBlock(this.block)?.parentCollection.modules;
+			const blocks: BlockModel[] = [];
+			if (modules) for (const m of modules) blocks.push(m.instance);
+			return blocks;
 		}
 	}
 }

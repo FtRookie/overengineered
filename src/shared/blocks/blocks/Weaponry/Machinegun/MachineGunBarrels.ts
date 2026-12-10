@@ -43,6 +43,7 @@ export const MachineGunBarrels = [
 		displayName: "Light Machine Gun Barrel",
 		description: "",
 		limit: WeaponConfig.limits.mgBarrels,
+		heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 		weaponConfig: {
 			...wc,

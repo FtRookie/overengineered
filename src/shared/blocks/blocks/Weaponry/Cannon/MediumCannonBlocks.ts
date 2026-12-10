@@ -86,6 +86,7 @@ export const MediumCannonBlocks = [
 		displayName: "Medium Cannon Breech",
 		description: "Medium boom",
 		limit: WeaponConfig.limits.cannon,
+		heat: { kind: "work", generation: 0.6, max: 0.6 },
 
 		weaponConfig: {
 			type: "CORE",
@@ -112,6 +113,7 @@ export const MediumCannonBlocks = [
 		displayName: "Medium Cannon Barrel",
 		description: "",
 		limit: WeaponConfig.limits.cannonBarrels,
+		heat: { kind: "work", generation: 0.6, max: 0.6 },
 
 		weaponConfig: {
 			...barrelWc,
@@ -133,6 +135,7 @@ export const MediumCannonBlocks = [
 		displayName: "Medium Cannon Bore Evacuator",
 		description: "",
 		limit: WeaponConfig.limits.cannonBarrels,
+		heat: { kind: "work", generation: 0.6, max: 0.6 },
 
 		weaponConfig: {
 			...barrelWc,
@@ -157,6 +160,7 @@ export const MediumCannonBlocks = [
 		displayName: "Medium Cannon Muzzle",
 		description: "",
 		limit: WeaponConfig.limits.cannon,
+		heat: { kind: "work", generation: 0.6, max: 0.6 },
 
 		weaponConfig: {
 			...muzzleWc,

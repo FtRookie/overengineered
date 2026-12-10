@@ -28,6 +28,7 @@ export const PlasmaShotgunMuzzleBlock = {
 	displayName: "Plasma Shotgun Muzzle",
 	description: "Subdivides a plasma projectile",
 	limit: WeaponConfig.limits.plasmaGun,
+	heat: { kind: "work", generation: 0.7, max: 0.7 },
 	weaponConfig: {
 		type: "PROCESSOR",
 		modifier: {},

@@ -152,6 +152,7 @@ export const CannonBreech = {
 	displayName: "Cannon Breech",
 	description: "The tried and true method of destroying things",
 	limit: WeaponConfig.limits.cannon,
+	heat: { kind: "work", generation: 0.6, max: 0.6 },
 	weaponConfig: {
 		type: "CORE",
 		fireRate: 0.3,

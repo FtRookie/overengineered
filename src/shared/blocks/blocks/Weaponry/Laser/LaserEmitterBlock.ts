@@ -3,6 +3,7 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import { WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
 import { Colors } from "shared/Colors";
 import { LaserProjectileSpawner } from "shared/weaponProjectiles/LaserProjectileLogic";
+import { WeaponFireSound } from "shared/weaponProjectiles/WeaponFireSound";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -90,10 +91,14 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 				color: Colors.pink,
 			});
 
+		// the beam's own channel is per output marker; this tells every client the emitter as a whole is firing
+		const firingState = new WeaponFireSound.Broadcaster(this.instance);
+
 		const stopAll = () => {
 			for (const marker of activeLasers) stopBeam(marker);
 			activeLasers.clear();
 			sound?.Stop();
+			firingState.set(false, 0, () => []);
 			firing = false;
 			lastColor = undefined;
 		};
@@ -113,6 +118,7 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 
 			if (!firing) {
 				firing = true;
+				firingState.set(true, 0, () => []);
 				if (sound) {
 					sound.pitch.Octave = math.random(1000, 1200) / 10000;
 					sound.Play();
@@ -177,5 +183,6 @@ export const LaserEmitterBlock = {
 		},
 	},
 
-	logic: { definition, ctor: Logic },
+	heat: { kind: "work", generation: 0.5, max: 0.5 },
+	logic: { definition, ctor: Logic, events: WeaponFireSound.events },
 } as const satisfies BlockBuilder;

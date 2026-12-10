@@ -98,6 +98,7 @@ export const MediumMachineGunBlocks = [
 		displayName: "Medium Machine Gun Receiver",
 		description: "Pew pew",
 		limit: WeaponConfig.limits.mgLoader,
+		heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 		weaponConfig: {
 			type: "CORE",
@@ -131,6 +132,7 @@ export const MediumMachineGunBlocks = [
 		displayName: "Medium Machine Gun Barrel",
 		description: "",
 		limit: WeaponConfig.limits.mgBarrels,
+		heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 		weaponConfig: {
 			...barrelWc,
@@ -151,6 +153,7 @@ export const MediumMachineGunBlocks = [
 		displayName: "Armored Medium Machine Gun Barrel",
 		description: "",
 		limit: WeaponConfig.limits.armoredMgBarrels,
+		heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 		weaponConfig: {
 			...armoredBarrelWc,
@@ -171,6 +174,7 @@ export const MediumMachineGunBlocks = [
 		displayName: "Medium Machine Gun Muzzle",
 		description: "",
 		limit: WeaponConfig.limits.mgLoader,
+		heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 		weaponConfig: {
 			...muzzleWc,

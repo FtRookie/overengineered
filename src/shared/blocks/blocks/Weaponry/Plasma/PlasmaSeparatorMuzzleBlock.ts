@@ -28,6 +28,7 @@ export const PlasmaSeparatorMuzzleBlock = {
 	displayName: "Plasma Separator Muzzle",
 	description: "Splits a plasma projectile into two",
 	limit: WeaponConfig.limits.plasmaGun,
+	heat: { kind: "work", generation: 0.7, max: 0.7 },
 
 	weaponConfig: {
 		type: "PROCESSOR",

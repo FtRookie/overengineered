@@ -43,6 +43,7 @@ export const CannonBarrels = [
 		displayName: "Heavy Cannon Barrel",
 		description: "",
 		limit: WeaponConfig.limits.cannonBarrels,
+		heat: { kind: "work", generation: 0.6, max: 0.6 },
 
 		weaponConfig: {
 			...wc,
@@ -64,6 +65,7 @@ export const CannonBarrels = [
 		displayName: "Light Cannon Barrel",
 		description: "",
 		limit: WeaponConfig.limits.cannonBarrels,
+		heat: { kind: "work", generation: 0.6, max: 0.6 },
 
 		weaponConfig: {
 			...wc,

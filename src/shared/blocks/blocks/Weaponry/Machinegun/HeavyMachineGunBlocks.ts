@@ -101,6 +101,7 @@ export const HeavyMachineGunBlocks = [
 		displayName: "Heavy Machine Gun Receiver",
 		description: "Pew pew",
 		limit: WeaponConfig.limits.mgLoader,
+		heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 		weaponConfig: {
 			type: "CORE",
@@ -129,6 +130,7 @@ export const HeavyMachineGunBlocks = [
 		displayName: "Heavy Machine Gun Barrel",
 		description: "",
 		limit: WeaponConfig.limits.mgBarrels,
+		heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 		weaponConfig: {
 			...barrelWc,
@@ -149,6 +151,7 @@ export const HeavyMachineGunBlocks = [
 		displayName: "Heavy Machine Gun Muzzle",
 		description: "",
 		limit: WeaponConfig.limits.mgLoader,
+		heat: { kind: "work", generation: 0.4, max: 0.4 },
 
 		weaponConfig: {
 			...muzzleWc,

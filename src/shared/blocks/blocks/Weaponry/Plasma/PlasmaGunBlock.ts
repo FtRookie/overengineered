@@ -139,6 +139,7 @@ export const PlasmaGunBlock = {
 	displayName: "Plasma Gun",
 	description: '"Hey, just what you see pal"',
 	limit: WeaponConfig.limits.plasmaGun,
+	heat: { kind: "work", generation: 0.7, max: 0.7 },
 	weaponConfig: {
 		type: "CORE",
 		fireRate: 2.5,

@@ -28,6 +28,7 @@ export const PlasmaGunBarrelBlock = {
 	displayName: "Plasma Gun Barrel",
 	description: "Channel the energy",
 	limit: WeaponConfig.limits.plasmaGunBarrel,
+	heat: { kind: "work", generation: 0.7, max: 0.7 },
 	weaponConfig: {
 		type: "PROCESSOR",
 		modifier: {
