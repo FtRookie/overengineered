@@ -171,7 +171,7 @@ namespace Controllers {
 			private readonly tool: EditTool,
 			private readonly plot: SharedPlot,
 			selected: readonly BlockModel[],
-			startMode: "move" | "rotate" | "scale",
+			startMode: "move" | "drag" | "rotate" | "scale",
 			@inject private readonly clientBuilding: ClientBuilding,
 			@inject private readonly blockList: BlockList,
 			@inject di: DIContainer,
@@ -658,7 +658,7 @@ namespace Controllers {
 	}
 }
 
-export type EditToolMode = "Move" | "Paste" | "Scale" | "Rotate" | "Paint";
+export type EditToolMode = "Move" | "Drag" | "Paste" | "Scale" | "Rotate" | "Paint";
 export type EditToolButtons = EditToolMode | "Copy" | "Delete" | "MirrorX" | "MirrorY" | "MirrorZ";
 
 const editKeybinds = {
@@ -720,7 +720,7 @@ export class EditTool extends ToolBase {
 			true,
 		);
 
-		const startEdit = (mode: "move" | "rotate" | "scale") => {
+		const startEdit = (mode: "move" | "drag" | "rotate" | "scale") => {
 			this.controller.set(
 				di.resolveForeignClass(Controllers.Edit, [this, this.targetPlot.get(), [...this.selected.get()], mode]),
 			);
@@ -728,6 +728,7 @@ export class EditTool extends ToolBase {
 
 		const actions = {
 			move: this.parent(new Action(() => startEdit("move"))),
+			drag: this.parent(new Action(() => startEdit("drag"))),
 			rotate: this.parent(new Action(() => startEdit("rotate"))),
 			scale: this.parent(new Action(() => startEdit("scale"))),
 
@@ -754,6 +755,7 @@ export class EditTool extends ToolBase {
 		this.controller.childSet.Connect((child) => noControler.set(!child));
 
 		actions.move.subCanExecuteFrom({ noControler, someBlocksSelected });
+		actions.drag.subCanExecuteFrom({ noControler, someBlocksSelected });
 		actions.rotate.subCanExecuteFrom({ noControler, someBlocksSelected });
 		actions.scale.subCanExecuteFrom({ noControler, someBlocksSelected });
 
@@ -801,6 +803,10 @@ export class EditTool extends ToolBase {
 				.addButton("move", "18369400240")
 				.initializeSimpleTransform("BackgroundColor3")
 				.subscribeToAction(actions.move);
+			layer
+				.addButton("drag", "18369400240")
+				.initializeSimpleTransform("BackgroundColor3")
+				.subscribeToAction(actions.drag);
 			layer
 				.addButton("rotate", "18369417777")
 				.initializeSimpleTransform("BackgroundColor3")

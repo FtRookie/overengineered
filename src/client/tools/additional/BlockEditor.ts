@@ -1,5 +1,5 @@
 import { ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
-import { getCursorRay } from "client/CursorService";
+import { getCursorRay, snapNormalToFace } from "client/CursorService";
 import { TooltipsHolder } from "client/gui/static/TooltipsControl";
 import { FloatingText } from "client/tools/additional/FloatingText";
 import { MoveGrid, ScaleGrid } from "client/tools/additional/Grid";
@@ -146,7 +146,7 @@ class HandleMovementController extends Component {
 	}
 }
 
-type EditMode = "move" | "rotate" | "scale";
+type EditMode = "move" | "drag" | "rotate" | "scale";
 
 const almostSame = (left: number, right: number) => math.abs(left - right) < 0.0001;
 const reposition = (editing: Editing, originalBB: BB, currentBB: BB) => {
@@ -408,6 +408,64 @@ class MoveComponent extends Component implements EditComponent {
 					},
 				),
 			);
+		});
+	}
+}
+
+/** Seconds a right click may be held and still cancel; a longer hold turns the camera */
+const dragCancelClick = 0.25;
+
+/** The selection follows the cursor and rests on the surface under it, keeping its rotation */
+@injectable
+class DragComponent extends Component implements EditComponent {
+	constructor(
+		handles: typeof ReplicatedStorage.Assets.Helpers.EditHandles,
+		editing: Editing,
+		originalBB: BB,
+		grid: ReadonlyObservableValue<MoveGrid>,
+		finish: () => void,
+		cancel: () => void,
+	) {
+		super();
+
+		const params = new RaycastParams();
+		const character = LocalPlayer.character.get();
+		const excluded: Instance[] = editing.blocks.map((b) => b.block);
+		if (character) excluded.push(character);
+		params.ExcludeInstances = excluded;
+
+		const follow = () => {
+			const ray = getCursorRay();
+			const hit = Workspace.Raycast(ray.Origin, ray.Direction.mul(1000), params);
+			if (!hit) return;
+
+			const normal = snapNormalToFace(hit.Instance, hit.Normal);
+			const rotation = handles.CFrame.Rotation;
+			const size = handles.Size;
+			const extent =
+				(math.abs(normal.Dot(rotation.XVector)) * size.X +
+					math.abs(normal.Dot(rotation.YVector)) * size.Y +
+					math.abs(normal.Dot(rotation.ZVector)) * size.Z) /
+				2;
+
+			const target = hit.Position.add(normal.mul(extent));
+			const delta = grid.get().constrain(originalBB.center, target.sub(originalBB.center.Position));
+			const position = originalBB.center.Position.add(delta);
+			if (position === handles.Position) return;
+
+			handles.PivotTo(rotation.add(position));
+			reposition(editing, originalBB, BB.fromPart(handles));
+		};
+		this.event.subscribe(RunService.PostSimulation, follow);
+
+		let rightDownAt: number | undefined;
+		this.event.subInput((ih) => {
+			ih.onMouse1Down(finish, false);
+			ih.onMouse2Down(() => (rightDownAt = os.clock()), false);
+			ih.onMouse2Up(() => {
+				if (rightDownAt !== undefined && os.clock() - rightDownAt < dragCancelClick) cancel();
+				rightDownAt = undefined;
+			}, false);
 		});
 	}
 }
@@ -813,6 +871,7 @@ export class BlockEditor extends Component {
 
 		const actions = {
 			move: this.parent(new Action(() => setModeByKey("move"))),
+			drag: this.parent(new Action(() => setModeByKey("drag"))),
 			rotate: this.parent(new Action(() => setModeByKey("rotate"))),
 			scale: this.parent(new Action(() => setModeByKey("scale"))),
 
@@ -830,6 +889,7 @@ export class BlockEditor extends Component {
 		actions.scale.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.scale), { priority: -1 });
 
 		actions.move.subCanExecuteFrom({ main: new ObservableValue(true) });
+		actions.drag.subCanExecuteFrom({ main: new ObservableValue(true) });
 		actions.rotate.subCanExecuteFrom({ main: new ObservableValue(true) });
 		actions.scale.subCanExecuteFrom({ main: new ObservableValue(true) });
 
@@ -857,6 +917,10 @@ export class BlockEditor extends Component {
 				.addButton("move", "18369400240")
 				.initializeSimpleTransform("BackgroundColor3")
 				.subscribeToAction(actions.move);
+			const drag = layer
+				.addButton("drag", "18369400240")
+				.initializeSimpleTransform("BackgroundColor3")
+				.subscribeToAction(actions.drag);
 			const rotate = layer
 				.addButton("rotate", "18369417777")
 				.initializeSimpleTransform("BackgroundColor3")
@@ -866,7 +930,7 @@ export class BlockEditor extends Component {
 				.initializeSimpleTransform("BackgroundColor3")
 				.subscribeToAction(actions.scale);
 
-			const btns = { move, rotate, scale };
+			const btns = { move, drag, rotate, scale };
 			this.event.subscribeObservable(
 				this.currentMode,
 				(mode) => {
@@ -1037,6 +1101,15 @@ export class BlockEditor extends Component {
 
 		const modes: { readonly [k in EditMode]: () => Component } = {
 			move: () => di.resolveForeignClass(MoveComponent, [handles, this.editing, bb, this.moveGrid]),
+			drag: () =>
+				di.resolveForeignClass(DragComponent, [
+					handles,
+					this.editing,
+					bb,
+					this.moveGrid,
+					() => actions.finish.execute(),
+					() => actions.cancel.execute(),
+				]),
 			rotate: () => di.resolveForeignClass(RotateComponent, [handles, this.editing, bb, this.rotateGrid]),
 			scale: () => di.resolveForeignClass(ScaleComponent, [handles, this.editing, bb, this.scaleGrid]),
 		};
