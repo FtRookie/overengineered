@@ -1321,6 +1321,37 @@ namespace Latches {
 		},
 	} satisfies BlockLogicFullBothDefinitions;
 
+	const JKdefinition = {
+		stateful: true,
+		inputOrder: ["j", "k", "startingState"] as const,
+		input: {
+			j: {
+				displayName: "J (Set)",
+				types: BlockConfigDefinitions.bool,
+			},
+			k: {
+				displayName: "K (Reset)",
+				types: BlockConfigDefinitions.bool,
+			},
+			startingState: {
+				displayName: "Start state",
+				types: BlockConfigDefinitions.bool,
+				connectorHidden: true,
+			},
+		},
+		outputOrder: ["latchSet", "latchUnset"] as const,
+		output: {
+			latchSet: {
+				displayName: "Set (Q)",
+				types: ["bool"],
+			},
+			latchUnset: {
+				displayName: "Unset (Q')",
+				types: ["bool"],
+			},
+		},
+	} satisfies BlockLogicFullBothDefinitions;
+
 	class TFFLogic extends BlockLogic<typeof TFFdefinition> {
 		constructor(block: BlockLogicArgs) {
 			super(TFFdefinition, block);
@@ -1349,6 +1380,30 @@ namespace Latches {
 					this.output.latchSet.unset();
 					this.output.latchUnset.unset();
 				}
+			});
+		}
+	}
+
+	class JKLogic extends BlockLogic<typeof JKdefinition> {
+		constructor(block: BlockLogicArgs) {
+			super(JKdefinition, block);
+			let state = false;
+			let prevJ = false;
+			let prevK = false;
+			const setOutput = (o: boolean) => {
+				state = o;
+				this.output.latchSet.set("bool", o);
+				this.output.latchUnset.set("bool", !o);
+			};
+			this.onFirstInputs(({ startingState }) => setOutput(startingState));
+			this.onkRecalcInputs(["j", "k"], ({ j, k }) => {
+				const rose = (j && !prevJ) || (k && !prevK);
+				prevJ = j;
+				prevK = k;
+				if (!rose) return;
+
+				if (j && k) setOutput(!state);
+				else setOutput(j);
 			});
 		}
 	}
@@ -1392,6 +1447,30 @@ namespace Latches {
 		}
 	});
 
+	const jkLatchPage = BlockCreation.page((article) => {
+		article.addPage("J and K");
+		{
+			article.addHeader("Acts when an input turns true");
+			article.addBody("When <b>J (Set)</b> turns true, <b>Set (Q)</b> becomes true and <b>Unset (Q')</b> false.");
+			article.addBody("When <b>K (Reset)</b> turns true, Set (Q) becomes false and Unset (Q') true.");
+			article.addBody(
+				"Only the change from false to true counts. Holding J or K true does nothing more, and the latch keeps its state after both go back to false.",
+			);
+			article.addHeader("Both at once");
+			article.addBody(
+				"When J and K are both true after one of them turns true, the outputs flip. Turn one of them false and true again to flip again.",
+			);
+		}
+		article.addPage("Start state");
+		{
+			article.addHeader("The state at the start");
+			article.addBody(
+				"<b>Start state</b> is the value <b>Set (Q)</b> has when you enter ride mode. You set it with the Configuring tool. It cannot be wired.",
+			);
+			article.addBody("If J or K is true on the first logic tick, it counts as turning true.");
+		}
+	});
+
 	export const blocks = [
 		{
 			...BlockCreation.defaults,
@@ -1413,6 +1492,16 @@ namespace Latches {
 			modelSource: autoModel("DoubleGenericLogicBlockPrefab", "SR LATCH", BlockCreation.Categories.bool),
 			search: { partialAliases: ["rs", "norlatch"] },
 			logic: { definition: SRdefinition, ctor: SRLogic },
+		},
+		{
+			...BlockCreation.defaults,
+			id: "jklatch",
+			displayName: "JK Latch",
+			description: "J sets, K resets, both together flip the state. Acts only when an input turns true",
+			page: jkLatchPage,
+			modelSource: autoModel("DoubleGenericLogicBlockPrefab", "JK LATCH", BlockCreation.Categories.bool),
+			search: { partialAliases: ["jk", "flipflop"] },
+			logic: { definition: JKdefinition, ctor: JKLogic },
 		},
 	] as const satisfies BlockBuilder[];
 }
