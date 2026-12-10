@@ -340,6 +340,7 @@ Nine exist:
 | `ping` | Does nothing; the acknowledgement *is* the payload. `Success`, reports the player count |
 | `kick` | **Targeted.** `Success`/`Refused` (staff)/`Nothing` (not here). Enforces the same staff friendly-fire guard as the admin panel |
 | `smite` | **Targeted.** `{ userId }`. Strikes the player's character with lightning, removes its accessories and clothing and turns its body black, seen by everyone on the server. `Success`/`Refused` (no character)/`Nothing` (not here). The game also smites a player it bans |
+| `message` | **Targeted.** `{ userId, text }`. Shows the text to the player as the admin message popup, which they cannot close for 10 seconds. `Success`/`Nothing` (not here); blank text → `Fail`. The admin panel's Message sends to other servers over the `privatemessage` topic when the player is not on its own |
 | `players` | Does nothing; `Success`, reports this server's player names |
 | `grant` | Writes one per-player block limit to the external database (`ExternalDatabase.SetBlockLimit`), then applies it here if the player is on this server. Unknown block id or a failed write → `Fail`. The bot now writes limits to the database itself, so it no longer sends this |
 | `refreshPlayer` | Broadcast after the bot writes to the database. The server holding the player applies the database's pending changes for them (`Success`); every other answers `Nothing` |

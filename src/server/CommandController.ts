@@ -98,6 +98,7 @@ const kickArgs = t.interface({
 	reason: t.string.orUndefined(),
 });
 const smiteArgs = t.interface({ userId: t.number });
+const messageArgs = t.interface({ userId: t.number, text: t.string });
 const grantArgs = t.interface({
 	userId: t.number,
 	blockId: t.string,
@@ -379,6 +380,13 @@ export class CommandController extends HostedService {
 				if (!Smite.smite(player)) return { outcome: "Refused", response: `${player.Name} has no character` };
 
 				return { outcome: "Success", response: `Smote ${player.Name}` };
+			}),
+
+			message: withArgs(messageArgs, (args) => {
+				if (args.text.gsub("%s", "")[0] === "") return { outcome: "Fail", response: "missing text" };
+				if (!announcements.message(args.userId, args.text)) return { outcome: "Nothing" };
+
+				return { outcome: "Success", response: `Messaged ${Players.GetPlayerByUserId(args.userId)?.Name}` };
 			}),
 
 			grant: withArgs(grantArgs, (args) => {
