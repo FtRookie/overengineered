@@ -11,6 +11,7 @@ sourcemap.json
 /.vscode/tasks.json
 .env
 .studioconfig.json
+.studiotest.json
 settings.local.json
 .dev.log
 .eslintcache

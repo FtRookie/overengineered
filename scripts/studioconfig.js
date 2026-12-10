@@ -25,4 +25,9 @@ const config = {
 
 fs.writeFileSync(file, JSON.stringify(config, undefined, "\t") + "\n", "utf8");
 
+// The settings Studio's test accounts start a session with, written by studio-servers.ps1 -Data. Only created here,
+// so Rojo always has a file to sync; what the script last wrote is left alone.
+const testFile = path.join(root, ".studiotest.json");
+if (!fs.existsSync(testFile)) fs.writeFileSync(testFile, "{}\n", "utf8");
+
 module.exports = config;

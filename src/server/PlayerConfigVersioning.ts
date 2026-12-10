@@ -578,6 +578,9 @@ const versions = [
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 
 export namespace PlayerConfigUpdater {
+	/** The version a config needs to skip every upgrade; one without a version is upgraded from v10 */
+	export const currentVersion = current.version;
+
 	export function update(config: object | { readonly version: number }) {
 		if (!("version" in config)) {
 			config = {

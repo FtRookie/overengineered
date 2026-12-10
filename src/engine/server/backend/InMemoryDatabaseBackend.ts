@@ -4,12 +4,12 @@ import type { DatabaseBackend } from "engine/server/backend/DatabaseBackend";
 export class InMemoryDatabaseBackend<T> implements DatabaseBackend<T, defined[]> {
 	private readonly data = new Map<string, T>();
 
-	constructor(private readonly defaultValue?: () => T | undefined) {}
+	constructor(private readonly defaultValue?: (args: readonly defined[]) => T | undefined) {}
 
 	GetAsync(args: readonly defined[]): T | undefined {
 		let ret = this.data.get(formatDatabaseBackendKeys(args));
 		if (!ret) {
-			ret = this.defaultValue?.();
+			ret = this.defaultValue?.(args);
 			if (ret) {
 				this.SetAsync(ret, args);
 			}

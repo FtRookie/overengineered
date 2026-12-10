@@ -19,6 +19,7 @@ import { KafkaController } from "server/kafka/KafkaController";
 import { PlayModeController as PlayModeController } from "server/modes/PlayModeController";
 import { MortalityController } from "server/MortalityController";
 import { UnreliableRemoteController } from "server/network/event/UnreliableRemoteHandler";
+import { PlayerConfigUpdater } from "server/PlayerConfigVersioning";
 import { ServerPlots } from "server/plots/ServerPlots";
 import { RagdollController } from "server/RagdollController";
 import { ServerBlockDamageController } from "server/ServerBlockDamageController";
@@ -26,6 +27,7 @@ import { ServerEffectCreator } from "server/ServerEffectCreator";
 import { ServerPlayersController } from "server/ServerPlayersController";
 import { BanInvoker } from "server/services/BanInvoker";
 import { SpreadingFireController } from "server/SpreadingFireController";
+import { studioTestSettings } from "server/StudioConfig";
 import { AgentCommands } from "server/test/AgentCommands";
 import { UsernameGuiController } from "server/UsernameGuiController";
 import { SharedPlots } from "shared/building/SharedPlots";
@@ -36,6 +38,7 @@ import { RemoteEvents } from "shared/RemoteEvents";
 import { CreateSandboxBlocks } from "shared/SandboxBlocks";
 import { WeaponEffects } from "shared/weaponProjectiles/WeaponEffects";
 import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
+import type { PlayerDatabaseData } from "server/database/PlayerDatabase";
 import type { EffectCreator } from "shared/effects/EffectBase";
 
 const usePlaceHolderSaves = false;
@@ -71,10 +74,23 @@ export namespace SandboxGame {
 				.registerSingletonClass(SlotDatabase) //
 				.withArgs([new InMemoryDatabaseBackend()]);
 		} else if (game.PlaceId === 0 && useExternalSaves) {
-			// Both empty means External will automatically load them
+			// Both empty means External will automatically load them. A test account (Player1, Player2, ...) has a
+			// negative id and starts from a row of its own instead, held only here, so a session starts from the
+			// same settings whatever an earlier one saved
 			builder.services
 				.registerSingletonClass(PlayerDatabase) //
-				.withArgs([new InMemoryDatabaseBackend()]);
+				.withArgs([
+					new InMemoryDatabaseBackend<PlayerDatabaseData>(([userId]) =>
+						(userId as number) < 0
+							? {
+									settings: {
+										...studioTestSettings.get(),
+										version: PlayerConfigUpdater.currentVersion,
+									} as PlayerDatabaseData["settings"],
+								}
+							: undefined,
+					),
+				]);
 			builder.services
 				.registerSingletonClass(SlotDatabase) //
 				.withArgs([new InMemoryDatabaseBackend()]);

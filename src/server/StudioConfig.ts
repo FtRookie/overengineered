@@ -23,3 +23,15 @@ export const studioConfig = new Lazy((): StudioConfig => {
 
 	return module ? (require(module) as StudioConfig) : {};
 });
+
+/**
+ * Settings Studio's test accounts (Player1, Player2, ...) start every session with, over the defaults, from
+ * `.studiotest.json`, synced by Rojo as the `studiotest` ModuleScript. Written by studio-servers.ps1 -Data
+ */
+export const studioTestSettings = new Lazy((): object => {
+	const module = ServerScriptService.FindFirstChild("studiotest");
+	if (!module?.IsA("ModuleScript")) return {};
+
+	const settings = require(module);
+	return typeIs(settings, "table") ? settings : {};
+});

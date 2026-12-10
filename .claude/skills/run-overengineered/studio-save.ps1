@@ -22,7 +22,10 @@ public static class Focus {
 }
 "@
 
-$studio = Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+# the edit window, by its title: a Server & Clients session adds windows titled "Server" and "Place1"
+$studio = Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue |
+	Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*.rbxl - Roblox Studio" } |
+	Select-Object -First 1
 if ($null -eq $studio) { Write-Output "no Studio window"; exit 2 }
 $window = $studio.MainWindowHandle
 

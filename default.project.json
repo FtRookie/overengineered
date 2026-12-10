@@ -18,6 +18,9 @@
 			},
 			"studioconfig": {
 				"$path": ".studioconfig.json"
+			},
+			"studiotest": {
+				"$path": ".studiotest.json"
 			}
 		},
 		"ReplicatedStorage": {
