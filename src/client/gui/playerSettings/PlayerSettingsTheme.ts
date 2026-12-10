@@ -77,7 +77,7 @@ export class PlayerSettingsTheme extends ConfigControlList {
 
 		this.addCategory("Polygon tool");
 		{
-			this.addSlider("Point size", { min: 0.05, max: 2, inputStep: 0.01 }) //
+			this.addSlider("Point size", { min: 0.01, max: 2, inputStep: 0.01 }) //
 				.initToObjectPart(value, ["visuals", "polygon", "pointSize"]);
 			this.addColor("Point color", df.polygon.point, true) //
 				.initToObjectPart(value, ["visuals", "polygon", "point"]);
