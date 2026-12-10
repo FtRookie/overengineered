@@ -755,6 +755,7 @@ export class SlotDatabase {
 			size: SlotsMeta.get(meta, index).size,
 			stored: SlotsMeta.get(meta, index).stored,
 			compressed: SlotsMeta.get(meta, index).compressed,
+			order: SlotsMeta.get(meta, index).order,
 			index,
 		});
 		this.setMeta(userId, meta);

@@ -15,6 +15,7 @@ import { ComponentKeyedChildren } from "engine/shared/component/ComponentKeyedCh
 import { Transforms } from "engine/shared/component/Transforms";
 import { Observables } from "engine/shared/event/Observables";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { Objects } from "engine/shared/fixes/Objects";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { Colors } from "shared/Colors";
@@ -613,6 +614,9 @@ class SaveBottom extends Control<SaveBottomDefinition> {
 	}
 }
 
+/** The special slots stay first whatever order they carry */
+const slotSortKey = (slot: SlotMeta) => (slot.index < 0 ? slot.index : (slot.order ?? slot.index));
+
 type SaveSlotsDefinition = ScrollingFrame & {
 	readonly NewSlotButton: GuiButton;
 	readonly ImportBuildButton: GuiButton;
@@ -665,7 +669,6 @@ class SaveSlots extends Control<SaveSlotsDefinition> {
 						index,
 						new SaveItem(template(), current, ov2, playerData.foreignPlayerId === undefined),
 					);
-					ov2.subscribe((o) => (item.instance.LayoutOrder = o.order ?? o.index), true);
 					setItemVisibililtyBySearch(item);
 					item.event.addObservable(ov);
 
@@ -694,6 +697,16 @@ class SaveSlots extends Control<SaveSlotsDefinition> {
 					if (index in slotList) continue;
 					children.remove(index);
 				}
+
+				// a rank per row: rows with equal LayoutOrder fall back to the order they were added in, which
+				// follows pairs() and differs between openings
+				const ranked = Objects.values(slotList).sort((l, r) =>
+					slotSortKey(l) !== slotSortKey(r) ? slotSortKey(l) < slotSortKey(r) : l.index < r.index,
+				);
+				ranked.forEach((slot, rank) => {
+					const item = children.get(slot.index);
+					if (item) item.instance.LayoutOrder = rank;
+				});
 			},
 			true,
 		);
