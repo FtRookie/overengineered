@@ -29,6 +29,7 @@ import { FallbackBlock } from "shared/blocks/blocks/FallbackBlock";
 import { FireSensorBlock } from "shared/blocks/blocks/FireSensorBlock";
 import { FlightControllerBlock } from "shared/blocks/blocks/FlightControllerBlocks";
 import { FunctionBlock } from "shared/blocks/blocks/FunctionBlock";
+import { GliderParachuteBlock } from "shared/blocks/blocks/GliderParachuteBlock";
 import { GPSSensorBlock } from "shared/blocks/blocks/GPSSensorBlock";
 import { GraviEngineBlocks } from "shared/blocks/blocks/GraviEngineBlocks";
 import { GravitySensorBlock } from "shared/blocks/blocks/GravitySensorBlock";
@@ -209,6 +210,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		BallastBlock,
 		DozerBladeBlock,
 		ParachuteBlock,
+		GliderParachuteBlock,
 		HeliumBlock,
 		MagnetBlock,
 		AttractorBlock,

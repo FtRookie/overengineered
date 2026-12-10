@@ -23,6 +23,7 @@ export namespace TagUtils {
 		SPECIAL_RADARVIEW: "RADARVIEW",
 
 		MIRROR_REFLECTIVE: "Mirror_Reflective",
+		GLIDER_PACK: "GLIDERPACK",
 	} as const;
 
 	const tagSet: ReadonlySet<string> = asMap(allTags).valuesSet();
