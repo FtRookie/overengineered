@@ -69,7 +69,7 @@ const hingeDefinition = {
 
 // I might have yoinked this from the servos :)
 const servoDefinition = {
-	inputOrder: ["speed", "angle", "stiffness", "max_torque"],
+	inputOrder: ["speed", "angle", "stiffness", "max_torque", "infinite_torque"],
 	input: {
 		speed: {
 			displayName: "Angular Speed",
@@ -147,6 +147,16 @@ const servoDefinition = {
 				},
 			},
 		},
+		infinite_torque: {
+			displayName: "Infinite Torque",
+			tooltip: "Ignores Max Torque. May break something, use with caution.",
+			types: {
+				bool: {
+					config: false,
+				},
+			},
+			connectorHidden: true,
+		},
 	},
 	output: {
 		result: {
@@ -159,7 +169,7 @@ const servoDefinition = {
 
 // I might have also yoinked this from the motors ;)
 const motorDefinition = {
-	inputOrder: ["rotationSpeed", "max_torque"],
+	inputOrder: ["rotationSpeed", "max_torque", "infinite_torque"],
 	input: {
 		rotationSpeed: {
 			displayName: "Angular Speed",
@@ -209,6 +219,16 @@ const motorDefinition = {
 					},
 				},
 			},
+		},
+		infinite_torque: {
+			displayName: "Infinite Torque",
+			tooltip: "Ignores Max Torque. May break something, use with caution.",
+			types: {
+				bool: {
+					config: false,
+				},
+			},
+			connectorHidden: true,
 		},
 	},
 	output: {
@@ -297,8 +317,8 @@ class TurnTableServoLogic extends TurnTableLogic_Base<typeof servoDefinition> {
 			hinge.TargetAngle = angle;
 		});
 
-		this.onk(["max_torque"], ({ max_torque }) => {
-			hinge.ServoMaxTorque = max_torque * 10_000 * math.max(0.9, scale);
+		this.onk(["max_torque", "infinite_torque"], ({ max_torque, infinite_torque }) => {
+			hinge.ServoMaxTorque = infinite_torque ? math.huge : max_torque * 10_000 * math.max(0.9, scale);
 		});
 
 		this.onk(["speed"], ({ speed }) => {
@@ -319,8 +339,8 @@ class TurnTableMotorLogic extends TurnTableLogic_Base<typeof motorDefinition> {
 		const blockScale = BlockManager.manager.scale.get(this.instance) ?? Vector3.one;
 		const scale = blockScale.X * blockScale.Y * blockScale.Z;
 
-		this.onk(["max_torque"], ({ max_torque }) => {
-			hinge.MotorMaxTorque = max_torque * 10_000 * math.max(0.9, scale);
+		this.onk(["max_torque", "infinite_torque"], ({ max_torque, infinite_torque }) => {
+			hinge.MotorMaxTorque = infinite_torque ? math.huge : max_torque * 10_000 * math.max(0.9, scale);
 		});
 
 		this.onk(["rotationSpeed"], ({ rotationSpeed }) => {
@@ -375,6 +395,7 @@ const turnTableServoPage = BlockCreation.page((article) => {
 		article.addBody(
 			"<b>Max Torque</b> is the most torque it uses. <b>Responsiveness</b> is how sharply it reaches the angle. Scaling the table up raises its torque.",
 		);
+		article.addBody("<b>Infinite Torque</b> ignores Max Torque and turns the table whatever holds it back.");
 	}
 	turnTableCommonPage.write(article);
 });
@@ -390,6 +411,7 @@ const turnTableMotorPage = BlockCreation.page((article) => {
 		article.addBody(
 			"<b>Max Torque</b> is the most torque it uses to reach that speed. Scaling the table up raises it.",
 		);
+		article.addBody("<b>Infinite Torque</b> ignores Max Torque and spins the table whatever holds it back.");
 	}
 	turnTableCommonPage.write(article);
 });
