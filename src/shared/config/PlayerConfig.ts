@@ -182,6 +182,7 @@ declare global {
 		readonly publicParticles: boolean;
 		readonly publicTracers: boolean;
 		readonly publicLasers: boolean;
+		readonly lasers: "Simple" | "Full";
 		readonly publicParachutes: boolean;
 		readonly displays: "None" | "Simple" | "Medium" | "Full";
 		readonly enableProjectiles: boolean;
@@ -347,6 +348,7 @@ export const PlayerConfigDefinition = {
 			publicParticles: true as boolean,
 			publicTracers: true as boolean,
 			publicLasers: true as boolean,
+			lasers: "Full" as "Simple" | "Full",
 			publicParachutes: true as boolean,
 			displays: "Medium" as "None" | "Simple" | "Medium" | "Full",
 			enableProjectiles: true as boolean,

@@ -46,9 +46,22 @@ export class PlayerSettingsGeneral extends ConfigControlList {
 				this.addToggle("Public tracers") //
 					.initToObjectPart(value, ["replication", "publicTracers"])
 					.setDescription("Allow others to see your tracers and see tracers of others (Tracer Block only)");
-				this.addToggle("Public lasers") //
-					.initToObjectPart(value, ["replication", "publicLasers"])
-					.setDescription("Allow others to see your lasers and see lasers of others (Laser pointer only)");
+				const lasers = this.event.addObservable(
+					Observables.createObservableSwitchFromObject(value, {
+						Off: { replication: { publicLasers: false } },
+						Simple: { replication: { publicLasers: true, lasers: "Simple" } },
+						Full: { replication: { publicLasers: true, lasers: "Full" } },
+					}),
+				);
+				this.addSwitch("Public lasers", [
+					["Off", { description: "Nobody sees your lasers and you see nobody else's" }],
+					["Simple", { description: "Other players' lasers update about twice a second" }],
+					["Full", { description: "Other players' lasers update as often as they are sent" }],
+				])
+					.initToObservable(lasers)
+					.setDescription(
+						"How you see other players' lasers; Off also hides yours from them (Laser pointer only)",
+					);
 				this.addToggle("Public parachutes") //
 					.initToObjectPart(value, ["replication", "publicParachutes"])
 					.setDescription("Allow others to see your parachutes and see parachutes of others");

@@ -221,6 +221,8 @@ class LaserBeams {
 
 /** Minimum seconds between replicated updates. A laser on a moving machine changes every frame. */
 const SEND_INTERVAL = 1 / 15;
+/** Minimum seconds between redraws of another player's laser at the Simple setting */
+const SIMPLE_INTERVAL = 0.5;
 /** Both ends of every segment, so the whole bounce chain fits with the first origin. */
 const MAX_REPLICATED_POINTS = MAX_BEAM_COUNT + 2;
 
@@ -259,7 +261,17 @@ PublicEffects.register("publicLasers", (shouldStop) => {
 const scratchOrigins: Vector3[] = [];
 const scratchEnds: Vector3[] = [];
 
-const update = ({ block, points, showDot, dotAt, dotDir, transparency, rayColor, dotColor }: UpdateData) => {
+let simple = false;
+const lastDrawn = new Map<LaserModel, number>();
+const pending = new Map<LaserModel, UpdateData>();
+
+export namespace LaserReplication {
+	export function setSimple(value: boolean) {
+		simple = value;
+	}
+}
+
+const draw = ({ block, points, showDot, dotAt, dotDir, transparency, rayColor, dotColor }: UpdateData) => {
 	if (!PublicEffects.isShown("publicLasers", block)) return;
 	if (locallyDriven.has(block)) return;
 	if (!block.IsDescendantOf(Workspace)) return;
@@ -273,6 +285,8 @@ const update = ({ block, points, showDot, dotAt, dotDir, transparency, rayColor,
 		block.Destroying.Once(() => {
 			spectated.get(block)?.destroy();
 			spectated.delete(block);
+			lastDrawn.delete(block);
+			pending.delete(block);
 		});
 	}
 
@@ -294,6 +308,25 @@ const update = ({ block, points, showDot, dotAt, dotDir, transparency, rayColor,
 	}
 
 	beams.draw(scratchOrigins, scratchEnds, showDot, dotAt, dotDir);
+	lastDrawn.set(block, time());
+};
+
+// The newest payload waits for the interval rather than being dropped, so a laser that stops moving ends where it stopped
+const update = (data: UpdateData) => {
+	if (!simple) return draw(data);
+
+	const wait = (lastDrawn.get(data.block) ?? 0) + SIMPLE_INTERVAL - time();
+	if (wait <= 0) return draw(data);
+
+	const waiting = pending.has(data.block);
+	pending.set(data.block, data);
+	if (waiting) return;
+
+	task.delay(wait, () => {
+		const latest = pending.get(data.block);
+		pending.delete(data.block);
+		if (latest) draw(latest);
+	});
 };
 
 export type LaserBlockLogic = typeof Logic;
@@ -581,7 +614,7 @@ const page = BlockCreation.page((article) => {
 		"The dot shows only while the beam hits something. The beam shows only while it hits something or has bounced. With <b>Always visible</b> on, both show all the time, and the dot sits at the end of <b>Max distance</b>.",
 	);
 	article.addBody(
-		"<b>Transparency</b> applies to both the beam and the dot. Another player sees your laser only while Public lasers is on in your settings and in theirs.",
+		"<b>Transparency</b> applies to both the beam and the dot. Other players see your laser unless you or they set <b>Public lasers</b> to Off in the settings. A player who sets it to Simple sees other players' lasers update about twice a second.",
 	);
 });
 
