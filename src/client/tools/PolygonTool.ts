@@ -985,6 +985,8 @@ interface CuratedBlock {
 	readonly maxLength?: number;
 	// copies laid end to end at their own thickness, stretched just enough to end on the points
 	readonly tiled?: boolean;
+	// tiled, but each copy scaled to the line's thickness and about as long as it is thick
+	readonly segmented?: boolean;
 	// sized by its collision box, for blocks whose first visible part is only a piece of them
 	readonly wholeBlock?: boolean;
 }
@@ -1012,6 +1014,8 @@ const curatedBlocks: readonly CuratedBlock[] = [
 	{ id: "baselessrope", fits: "line", lineTurn: yAlongLine, configured: ropeConfig, maxLength: ropeMaxLength },
 	// raycast through the meshes: the tube and truss 2 are open along Y; trusses 1 and 3 are alike on every axis
 	{ id: "hollowcylinder", fits: "line", lineTurn: yAlongLine },
+	{ id: "rigidtube", fits: "line", lineTurn: yAlongLine, segmented: true },
+	{ id: "flextube", fits: "line", lineTurn: yAlongLine, segmented: true },
 	{ id: "scalabletruss1", fits: "line", lineTurn: yAlongLine },
 	{ id: "scalabletruss2", fits: "line", lineTurn: yAlongLine },
 	{ id: "scalabletruss3", fits: "line", lineTurn: yAlongLine },
@@ -1999,12 +2003,13 @@ export class PolygonTool extends ToolBase {
 			return [{ id: block.id, color, material, scale, location, uuid: undefined, config }];
 		}
 
-		if (block.tiled) {
+		if (block.tiled || block.segmented) {
 			const length = piece.size.Z;
-			const blockLength = model.PrimaryPart!.Size.Y;
-			const count = math.max(1, math.round(length / blockLength));
+			const box = model.PrimaryPart!.Size;
+			const across = block.segmented ? piece.size.X / box.X : 1;
+			const count = math.max(1, math.round(length / (box.Y * across)));
 			const segment = length / count;
-			const scale = new Vector3(1, segment / blockLength, 1);
+			const scale = new Vector3(across, segment / box.Y, across);
 
 			const requests: PlaceBlockRequest[] = [];
 			for (let i = 0; i < count; i++) {

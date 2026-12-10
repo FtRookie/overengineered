@@ -23,6 +23,7 @@ export namespace TagUtils {
 		SPECIAL_RADARVIEW: "RADARVIEW",
 
 		MIRROR_REFLECTIVE: "Mirror_Reflective",
+		FLEX_TUBE: "FLEXTUBE",
 		GLIDER_PACK: "GLIDERPACK",
 	} as const;
 

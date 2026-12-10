@@ -435,6 +435,11 @@ const cylinders: BlockBuildersWithoutIdAndDefaults = {
 		description: "A complicated cylinder",
 		search: { partialAliases: ["tube", "pipe"] },
 	},
+	rigidtube: {
+		displayName: "Rigid Tube",
+		description: "One ribbed segment of tube that keeps its shape",
+		search: { partialAliases: ["tube", "pipe", "hose", "duct"] },
+	},
 	hollowcylinderhalf: {
 		displayName: "Hollow Cylinder Half",
 		description: "Almost a complicated cylinder",
