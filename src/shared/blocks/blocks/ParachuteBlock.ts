@@ -46,7 +46,7 @@ const definition = {
 		},
 		canopyImage: {
 			displayName: "Canopy Image",
-			tooltip: "The ID of an image to show on the canopy, tinted by Canopy Color; empty for none",
+			tooltip: "The ID of an image to wrap over the whole canopy in place of Canopy Color; empty for none",
 			types: { string: { config: "" } },
 			connectorHidden: true,
 		},
@@ -132,9 +132,8 @@ interface Lines {
 }
 
 interface Canopy {
-	readonly part: BasePart;
+	readonly part: MeshPart;
 	readonly lines: Lines;
-	readonly crownFace: Enum.NormalId; // the part's face over the crown, where a canopy image goes
 	readonly pose: (shape: Shape) => void;
 	readonly destroy: () => void;
 }
@@ -162,9 +161,14 @@ const createEditableCanopy = (diameter: number, count: number): Canopy | undefin
 		mesh = AssetService.CreateEditableMeshAsync(Content.fromUri(source.MeshId));
 		// with the API off in the experience's Security settings, creating works and the first read throws
 		vertices = mesh.GetVertices();
-		part = AssetService.CreateMeshPartAsync(Content.fromObject(mesh), {
+		const created = AssetService.CreateMeshPartAsync(Content.fromObject(mesh), {
 			CollisionFidelity: Enum.CollisionFidelity.Box,
 		});
+		// ApplyMesh leaves the template's rendering (DoubleSided, colour, material) on the clone
+		part = source.Clone();
+		part.ClearAllChildren();
+		part.ApplyMesh(created);
+		created.Destroy();
 	} catch {
 		mesh?.Destroy();
 		editableCanopies--;
@@ -205,17 +209,13 @@ const createEditableCanopy = (diameter: number, count: number): Canopy | undefin
 	}
 
 	part.Size = high.sub(low).mul(studsPerUnit);
-	part.Color = source.Color;
-	part.Material = source.Material;
-	part.DoubleSided = source.DoubleSided;
 
 	let frame = CFrame.identity;
 	return {
 		part,
 		lines: editableLines,
-		crownFace: Enum.NormalId.Top,
 		pose: ({ apex, rim, center, crown, axis }) => {
-			// crown towards +Y, so a decal stays on the crown
+			// crown towards +Y
 			const out = rim[0].sub(center);
 			const radial = out.sub(axis.mul(out.Dot(axis)));
 			if (radial.Magnitude > 1e-3) frame = CFrame.fromMatrix(Vector3.zero, radial.Unit, axis);
@@ -371,7 +371,6 @@ const createRigCanopy = (diameter: number): Canopy => {
 	return {
 		part,
 		lines: shape,
-		crownFace: Enum.NormalId.Top,
 		destroy: () => part.Destroy(),
 		pose: ({ apex, rim, center, crown, axis }) => {
 			// the part's +Y along the axis, chain 0 towards rim cube 0, the root on the apex
@@ -750,12 +749,7 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 	const cloth = canopy.part;
 	cloth.Name = "Cloth";
 	cloth.Color = deployment.color;
-	if (deployment.image > 0) {
-		const decal = new Instance("Decal");
-		decal.Texture = `rbxassetid://${deployment.image}`;
-		decal.Face = canopy.crownFace;
-		decal.Parent = cloth;
-	}
+	if (deployment.image > 0) cloth.TextureID = `rbxassetid://${deployment.image}`;
 	cloth.Anchored = true;
 	cloth.CanCollide = false;
 	cloth.CanQuery = false;
