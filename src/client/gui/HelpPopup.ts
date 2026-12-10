@@ -1,6 +1,18 @@
 import { BlockPhotos } from "client/gui/help/BlockPhotos";
 import { HelpArticle } from "client/gui/help/HelpArticle";
-import { HelpBuilding, HelpGettingStarted, HelpTips, HelpWiring } from "client/gui/help/HelpGuides";
+import {
+	HelpBuilding,
+	HelpBuildingTool,
+	HelpConfiguringTool,
+	HelpDeletingTool,
+	HelpEditingTool,
+	HelpGettingStarted,
+	HelpPaintingTool,
+	HelpPolygonTool,
+	HelpTips,
+	HelpWeldingTool,
+	HelpWiring,
+} from "client/gui/help/HelpGuides";
 import { CarTutorial } from "client/tutorial2/tutorials/CarTutorial";
 import { PlaneTutorial } from "client/tutorial2/tutorials/PlaneTutorial";
 import { AnimationWrapperComponent } from "engine/client/gui/AnimationWrapperComponent";
@@ -271,9 +283,16 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 				addSection("Building", HelpBuilding);
 				addSection("Tips", HelpTips);
 			}
-			index.addChapter("Logic");
+			index.addChapter("Tools");
 			{
-				addSection("Wiring", HelpWiring);
+				addSection("Building tool", HelpBuildingTool);
+				addSection("Editing tool", HelpEditingTool);
+				addSection("Deleting tool", HelpDeletingTool);
+				addSection("Configuring tool", HelpConfiguringTool);
+				addSection("Wiring tool", HelpWiring);
+				addSection("Welding tool", HelpWeldingTool);
+				addSection("Painting tool", HelpPaintingTool);
+				addSection("Polygon tool", HelpPolygonTool);
 			}
 
 			const tutorials = di.tryResolve<TutorialService>();
