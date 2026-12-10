@@ -364,6 +364,8 @@ export const CustomRemotes = {
 			readonly peak: number;
 			readonly mean: number;
 		}>("loud_speaker"),
+		/** A speaker of the sender's went over the blocking loudness, so its sound is stopped and blocked for them */
+		tooLoudSpeaker: new C2SRemoteEvent<{ readonly block: BlockModel }>("too_loud_speaker"),
 	},
 
 	admin: {

@@ -79,10 +79,25 @@ const definition = {
 /**
  * PlaybackLoudness (0 to 1000, unchanged by Volume) a sound must hold for LOUD_SECONDS to be reported as loud. Measured
  * over 38 Creator Store sounds (2026-12-02): bass-boosted, distorted and loud-mastered audio held 600 or more for 2 to
- * 8 seconds; music, ambient, alarms and explosions never for more than 0.1
+ * 8 seconds; music, ambient, alarms and explosions never for more than 0.1. The threshold is a quarter below that 600
  */
-const LOUD_THRESHOLD = 600;
+const LOUD_THRESHOLD = 450;
 const LOUD_SECONDS = 1;
+
+/** PlaybackLoudness that stops a speaker's sound and blocks its id from that player for BLOCKED_SECONDS */
+const BLOCKED_LOUDNESS = 800;
+export const BLOCKED_SECONDS = 5 * 60;
+
+/** Sound ids this client's own speakers went over BLOCKED_LOUDNESS with, to the os.clock() they are blocked until */
+const blockedSounds = new Map<string, number>();
+const isBlocked = (id: string): boolean => {
+	const expiry = blockedSounds.get(id);
+	if (expiry === undefined) return false;
+	if (os.clock() < expiry) return true;
+
+	blockedSounds.delete(id);
+	return false;
+};
 
 const updateSound = (instance: Sound, sound: BlockLogicTypes.SoundValue): boolean => {
 	if (!sound.id || sound.id.size() === 0) {
@@ -271,6 +286,25 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		const volumeCache = this.initializeInputCache("volume");
 		const loopCache = this.initializeInputCache("loop");
 
+		// BlockSynchronizer keeps only the last payload per block and replays it to joining players, so every
+		// send has to carry the whole state or the missing fields are lost for them
+		const sendAll = (play: boolean) => {
+			const sound = soundCache.tryGet();
+			// an empty id is what stops the sound on every client; play false only stops it looping
+			if (sound && isBlocked(sound.id)) {
+				events.update.send({ block: block.instance, play: false, sound: { id: "" }, loop: false, volume: 0 });
+				return;
+			}
+
+			events.update.send({
+				block: block.instance,
+				play,
+				sound,
+				loop: loopCache.tryGet() ?? false,
+				volume: volumeCache.tryGet() ?? 0,
+			});
+		};
+
 		// a sound held loud is reported once, from the owner's client: the server renders no audio, so it reads 0
 		let loudSince: number | undefined;
 		let loudPeak = 0;
@@ -280,6 +314,15 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		this.onTicc(() => {
 			const loudness = soundInstance.PlaybackLoudness;
 			this.output.loudness.set("number", loudness);
+
+			if (loudness > BLOCKED_LOUDNESS && RunService.IsClient()) {
+				const id = soundCache.tryGet()?.id;
+				if (id !== undefined && id.size() > 0 && !isBlocked(id)) {
+					blockedSounds.set(id, os.clock() + BLOCKED_SECONDS);
+					sendAll(false);
+					CustomRemotes.telemetry.tooLoudSpeaker.send({ block: this.instance });
+				}
+			}
 
 			if (loudness < LOUD_THRESHOLD) {
 				loudSince = undefined;
@@ -306,17 +349,6 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				mean: loudSum / loudSamples,
 			});
 		});
-
-		// BlockSynchronizer keeps only the last payload per block and replays it to joining players, so every
-		// send has to carry the whole state or the missing fields are lost for them
-		const sendAll = (play: boolean) =>
-			events.update.send({
-				block: block.instance,
-				play,
-				sound: soundCache.tryGet(),
-				loop: loopCache.tryGet() ?? false,
-				volume: volumeCache.tryGet() ?? 0,
-			});
 
 		this.onk(["sound"], () => {
 			// a sound picked while stopped is held until play goes high, rather than starting on its own

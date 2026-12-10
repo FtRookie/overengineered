@@ -1,6 +1,6 @@
 import { t } from "engine/shared/t";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
-import { SpeakerBlock } from "shared/blocks/blocks/sound/SpeakerBlock";
+import { BLOCKED_SECONDS, SpeakerBlock } from "shared/blocks/blocks/sound/SpeakerBlock";
 import { CustomRemotes } from "shared/Remotes";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { KafkaController } from "server/kafka/KafkaController";
@@ -15,6 +15,7 @@ const loudReportType = t.strictInterface({
 	peak: t.number,
 	mean: t.number,
 });
+const blockReportType = t.strictInterface({ block: t.instance("Model").nominal("blockModel") });
 
 @injectable
 export class SpeakerServerLogic extends ServerBlockLogic<typeof SpeakerBlockLogic> {
@@ -41,6 +42,34 @@ export class SpeakerServerLogic extends ServerBlockLogic<typeof SpeakerBlockLogi
 				if (!lastSound.has(arg.block)) arg.block.Destroying.Once(() => lastSound.delete(arg.block));
 				lastSound.set(arg.block, { id, volume: arg.volume, shown: false });
 			}
+			return { success: true, value: arg };
+		});
+
+		/** userId to the sound ids blocked from that player, to the os.clock() they are blocked until */
+		const blocked = new Map<number, Map<string, number>>();
+		const isBlocked = (userId: number, id: string): boolean => {
+			const expiry = blocked.get(userId)?.get(id);
+			return expiry !== undefined && os.clock() < expiry;
+		};
+
+		CustomRemotes.telemetry.tooLoudSpeaker.invoked.Connect((player, arg) => {
+			if (!t.typeCheck(arg, blockReportType)) return;
+			if (!this.isValidBlock(arg.block, player)) return;
+
+			// the sound the server saw broadcast, not one the client names
+			const sound = lastSound.get(arg.block);
+			if (!sound) return;
+
+			let ids = blocked.get(player.UserId);
+			if (!ids) blocked.set(player.UserId, (ids = new Map()));
+			for (const [id, expiry] of ids) {
+				if (os.clock() >= expiry) ids.delete(id);
+			}
+			ids.set(sound.id, os.clock() + BLOCKED_SECONDS);
+		});
+		events.update.addServerMiddleware((invoker, arg) => {
+			const id = arg.sound?.id;
+			if (invoker && arg.play && id !== undefined && isBlocked(invoker.UserId, id)) return "dontsend";
 			return { success: true, value: arg };
 		});
 
