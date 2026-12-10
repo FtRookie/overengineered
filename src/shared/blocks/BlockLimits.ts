@@ -6,7 +6,7 @@ export type BlockLimitFamily = keyof typeof families;
 // TypeScript has no integer type, and a `number` property cannot be narrowed to whole values without a
 // generic the block definitions do not pass through. Enumerating the scale is what rejects a decimal.
 /** Do not use decimals in cost or family definitions */
-export type BlockCost = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type BlockCost = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 64;
 
 /** Per-player grants keyed by block id, structural so shared code need not reach into the server's row type. */
 type Limits = { readonly [id in string]: number } | undefined;
@@ -120,6 +120,7 @@ const families = {
 
 	// utility
 	lamp: 400,
+	display: 256,
 	rope: 100,
 
 	// special

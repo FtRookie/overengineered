@@ -506,7 +506,8 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Simple 8x8 pixel display. Wonder what can you do with it..",
 		page: ledDisplay8Page,
 		ponder: ledDisplayPonder("leddisplay", "Display", 8),
-		limit: 256,
+		limitFamily: "display",
+		cost: 4,
 		logic: { definition: definition8, ctor: LedLogic8, events } as BlockLogicInfo,
 	},
 	leddisplay16: {
@@ -514,7 +515,8 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "A 16x16 pixel display, with big screen comes great lagginess.",
 		page: ledDisplay16Page,
 		ponder: ledDisplayPonder("leddisplay16", "Display16", 16),
-		limit: 256,
+		limitFamily: "display",
+		cost: 4,
 		logic: { definition: definition16, ctor: LedLogic16, events } as BlockLogicInfo,
 	},
 };
