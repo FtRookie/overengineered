@@ -15,6 +15,7 @@ import { ClockTimeSensorBlock } from "shared/blocks/blocks/ClockTimeSensorBlock"
 import { ControllerBlock } from "shared/blocks/blocks/ControllerBlock";
 import { ControllerSensorBlock } from "shared/blocks/blocks/ControllerSensorBlock";
 import { ControlSurfaceBlock } from "shared/blocks/blocks/ControlSurfaceBlock";
+import { CooldownBlock } from "shared/blocks/blocks/CooldownBlock";
 import { CounterBlock } from "shared/blocks/blocks/CounterBlock";
 import { CouplingBlock } from "shared/blocks/blocks/CouplingBlock";
 import { CustomDisplayBlock } from "shared/blocks/blocks/CustomDisplayBlock";
@@ -242,6 +243,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		ImpulseGeneratorBlock,
 		PwmBlock,
 		ImpulseExtenderBlock,
+		CooldownBlock,
 		RepeaterBlock,
 		CounterBlock,
 		TpsCounterBlock,
