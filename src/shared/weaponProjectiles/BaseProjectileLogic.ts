@@ -154,6 +154,8 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 
 	protected continuousCollision = false;
 	protected ignoredRoot?: Instance;
+	/** A part of the firing block, and where it was at the last sweep */
+	private firer?: { readonly part: BasePart; at: Vector3 };
 	/** A surface struck at a shallower angle than this, in degrees from the surface, is glanced off; undefined never */
 	protected glanceBelowDegrees?: number;
 	private ricochetsLeft: number = ricochetRules.maxRicochets;
@@ -229,6 +231,12 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 		);
 		const fired = baseVelocity.Magnitude > 0 ? baseVelocity.Unit.mul(speedMag) : Vector3.zero;
 		newModel.AssemblyLinearVelocity = fired.add(platformVelocity);
+	}
+
+	protected setFiringBlock(block: Instance | undefined) {
+		this.ignoredRoot = block;
+		const part = block?.IsA("Model") ? block.PrimaryPart : block?.IsA("BasePart") ? block : undefined;
+		this.firer = part && { part, at: part.Position };
 	}
 
 	/** Whether the shared driver should step this projectile; cleared on disable and destroy */
@@ -326,10 +334,25 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 		const to = this.projectilePart.Position;
 		this.lastPosition = to;
 
+		const firer = this.firer;
+		let firerMoved: Vector3 | undefined;
+		if (firer) {
+			const now = firer.part.Position;
+			firerMoved = now.sub(firer.at);
+			firer.at = now;
+		}
+
 		const delta = to.sub(from);
 		if (delta.Magnitude < 0.01) return;
 
-		const result = Workspace.Raycast(from, delta, projectileRaycastParams);
+		let result = Workspace.Raycast(from, delta, projectileRaycastParams);
+		// The firer moves on during the step into the path it just fired along, so a hit on it is real only if the
+		// projectile reached it in the firer's own frame
+		if (result && firer && firerMoved && result.Instance.AssemblyRootPart === firer.part.AssemblyRootPart) {
+			// fixme: translation only; a turning firer's own parts are still swept in the world frame
+			const relativeFrom = from.add(firerMoved);
+			result = Workspace.Raycast(relativeFrom, to.sub(relativeFrom), projectileRaycastParams);
+		}
 		if (result) this.tryHit(result.Instance, result.Position, result.Normal);
 	}
 
