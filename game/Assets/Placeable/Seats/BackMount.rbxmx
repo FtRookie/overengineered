@@ -181,6 +181,7 @@
         <bool name="AutoLocalize">true</bool>
         <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
         <bool name="ClickablePrompt">true</bool>
+        <BinaryString name="CollisionGroup"><![CDATA[RGVmYXVsdA==]]></BinaryString>
         <bool name="Enabled">false</bool>
         <token name="Exclusivity">0</token>
         <token name="GamepadKeyCode">1000</token>

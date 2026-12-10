@@ -138683,7 +138683,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
               <XS>1</XS>
               <XO>0</XO>
               <YS>0</YS>
-              <YO>29</YO>
+              <YO>20</YO>
             </UDim2>
             <token name="SizeConstraint">0</token>
             <int64 name="SourceAssetId">-1</int64>
@@ -138873,7 +138873,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
                 </Color3>
                 <token name="TextDirection">0</token>
                 <bool name="TextScaled">false</bool>
-                <float name="TextSize">16</float>
+                <float name="TextSize">12</float>
                 <Color3 name="TextStrokeColor3">
                   <R>0</R>
                   <G>0</G>
@@ -139597,7 +139597,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
             <BinaryString name="AttributesSerialize"></BinaryString>
             <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
             <bool name="DefinesCapabilities">false</bool>
-            <float name="Scale">1.1</float>
+            <float name="Scale">1</float>
             <BinaryString name="SerializedOverrides">
             </BinaryString>
             <int64 name="SourceAssetId">-1</int64>
@@ -139660,7 +139660,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
           <token name="Sink">0</token>
           <UDim2 name="Size">
             <XS>0</XS>
-            <XO>175</XO>
+            <XO>182</XO>
             <YS>0</YS>
             <YO>200</YO>
           </UDim2>
@@ -141053,7 +141053,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
             <BinaryString name="AttributesSerialize"></BinaryString>
             <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
             <bool name="DefinesCapabilities">false</bool>
-            <float name="Scale">1.2</float>
+            <float name="Scale">1</float>
             <BinaryString name="SerializedOverrides">
             </BinaryString>
             <int64 name="SourceAssetId">-1</int64>
@@ -141070,7 +141070,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
             </Vector2>
             <BinaryString name="AttributesSerialize"></BinaryString>
             <bool name="AutoLocalize">true</bool>
-            <token name="AutomaticSize">1</token>
+            <token name="AutomaticSize">0</token>
             <Color3 name="BackgroundColor3">
               <R>0.10980392</R>
               <G>0.14117648</G>
@@ -141127,7 +141127,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
             </BinaryString>
             <token name="Sink">0</token>
             <UDim2 name="Size">
-              <XS>0</XS>
+              <XS>1</XS>
               <XO>0</XO>
               <YS>0</YS>
               <YO>20</YO>
@@ -141135,7 +141135,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
             <token name="SizeConstraint">0</token>
             <int64 name="SourceAssetId">-1</int64>
             <BinaryString name="Tags"></BinaryString>
-            <string name="Text">GRAPHING TOOL (Beta)</string>
+            <string name="Text">GRAPHING TOOL (BETA)</string>
             <Color3 name="TextColor3">
               <R>1</R>
               <G>1</G>
@@ -141169,11 +141169,11 @@ If you have any problem, do not overwrite your slot in any case and let us know 
               </UDim>
               <UDim name="PaddingLeft">
                 <S>0</S>
-                <O>20</O>
+                <O>22</O>
               </UDim>
               <UDim name="PaddingRight">
                 <S>0</S>
-                <O>0</O>
+                <O>22</O>
               </UDim>
               <UDim name="PaddingTop">
                 <S>0</S>
@@ -141219,7 +141219,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
               <string name="Name">Icon</string>
               <bool name="Active">false</bool>
               <Vector2 name="AnchorPoint">
-                <X>1</X>
+                <X>0</X>
                 <Y>0</Y>
               </Vector2>
               <BinaryString name="AttributesSerialize"></BinaryString>
@@ -141249,7 +141249,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
               <Ref name="NextSelectionUp">null</Ref>
               <UDim2 name="Position">
                 <XS>0</XS>
-                <XO>0</XO>
+                <XO>-22</XO>
                 <YS>0</YS>
                 <YO>0</YO>
               </UDim2>

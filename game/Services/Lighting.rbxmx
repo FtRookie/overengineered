@@ -7,6 +7,7 @@
         <G>0.52156866</G>
         <B>0.7764706</B>
       </Color3>
+      <float name="AmbientOcclusionIntensity">1</float>
       <BinaryString name="AttributesSerialize">AgAAACYAAABSQlhfTGlnaHRpbmdUZWNobm9sb2d5VW5pZmllZE1pZ3JhdGlvbgMBIAAAAFJCWF9PcmlnaW5hbFRlY2hub2xvZ3lPbkZpbGVMb2FkBAEAAAA=</BinaryString>
       <float name="Brightness">2.5</float>
       <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
