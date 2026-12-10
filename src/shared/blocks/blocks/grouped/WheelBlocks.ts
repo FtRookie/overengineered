@@ -1,5 +1,6 @@
 import { InstanceBlockLogic as InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuildersWithoutIdAndDefaults, BlockLogicInfo } from "shared/blocks/Block";
 
@@ -164,6 +165,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		physics,
 	},
 	militarywheelright: {
+		requirements: BlockLimits.achievements(["CARTOGRAPHER"], 'Unlocked by the achievement "Cartographer"'),
 		limitFamily: "pbrwheel",
 		cost: 5,
 		displayName: "Military Wheel (Right)",
@@ -173,6 +175,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		physics,
 	},
 	militarywheelleft: {
+		requirements: BlockLimits.achievements(["CARTOGRAPHER"], 'Unlocked by the achievement "Cartographer"'),
 		limitFamily: "pbrwheel",
 		cost: 5,
 		displayName: "Military Wheel (Left)",
@@ -182,6 +185,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		physics,
 	},
 	militarytireright: {
+		requirements: BlockLimits.achievements(["CARTOGRAPHER"], 'Unlocked by the achievement "Cartographer"'),
 		limitFamily: "pbrwheel",
 		cost: 3,
 		displayName: "Military Tire (Right)",
@@ -191,6 +195,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		physics,
 	},
 	militarytireleft: {
+		requirements: BlockLimits.achievements(["CARTOGRAPHER"], 'Unlocked by the achievement "Cartographer"'),
 		limitFamily: "pbrwheel",
 		cost: 3,
 		displayName: "Military Tire (Left)",
@@ -217,6 +222,10 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		physics,
 	},
 	aircraftwheel: {
+		requirements: BlockLimits.achievements(
+			["AIR_COURSE_EASY"],
+			'Unlocked by the achievement "Flight School Graduate"',
+		),
 		limitFamily: "pbrwheel",
 		cost: 4,
 		displayName: "Aircraft Wheel",
@@ -225,6 +234,10 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		physics,
 	},
 	aircrafttire: {
+		requirements: BlockLimits.achievements(
+			["AIR_COURSE_EASY"],
+			'Unlocked by the achievement "Flight School Graduate"',
+		),
 		limitFamily: "pbrwheel",
 		cost: 2,
 		displayName: "Aircraft Tire",
