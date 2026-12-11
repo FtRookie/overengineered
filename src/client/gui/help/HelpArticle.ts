@@ -8,7 +8,6 @@ import { Keybinds } from "engine/client/Keybinds";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { Element } from "engine/shared/Element";
 import { Keys } from "engine/shared/fixes/Keys";
-import { Colors } from "shared/Colors";
 import type { HelpParallaxConfig } from "client/gui/help/HelpParallax";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { KeyCombination } from "engine/client/Keybinds";
@@ -139,6 +138,7 @@ export type HelpArticleDefinition = ScrollingFrame & {
 		readonly Caption: TextLabel;
 	};
 	readonly ButtonTemplate: TextButton;
+	readonly CodeTemplate: TextBox;
 	/** A body line laid out word by word, so each key can be its own rounded block */
 	readonly FlowTemplate: FlowDefinition;
 };
@@ -165,7 +165,7 @@ const clone = <T extends GuiObject>(instance: T): T => {
 	return clone;
 };
 
-/** 75 characters of ordinary prose: a text line is capped at this width in the body font, so it stays easy to read */
+/** 75 characters of ordinary prose, the width a line of help text is capped at */
 const lineSample = "Wire a key to the motor, then press it in ride mode to see the wheels turn.";
 
 /** Above the StepLabel and PageTitle, which keep their own orders from the template */
@@ -203,7 +203,6 @@ export class HelpArticle extends Control<HelpArticleDefinition> {
 	constructor(gui: HelpArticleDefinition) {
 		super(gui);
 
-		// both measured on screen, so the ratio holds under any UI scale, including text not scaling in proportion
 		const sample = clone(gui.BodyTemplate);
 		sample.Visible = false;
 		sample.TextWrapped = false;
@@ -322,34 +321,10 @@ export class HelpArticle extends Control<HelpArticleDefinition> {
 		});
 		return flow;
 	}
-	/** Lua source in a read-only box, coloured and rounded like the code editor, that can be selected and copied */
+	/** Lua source in a read-only box with the code editor's colours */
 	addCode(source: string) {
-		const template = this.gui.BodyTemplate;
-		const box = Element.create("TextBox", {
-			Size: new UDim2(template.Size.X.Scale, template.Size.X.Offset, 0, 0),
-			Text: source,
-			FontFace: Font.fromEnum(Enum.Font.RobotoMono),
-			TextSize: template.TextSize,
-			MultiLine: true,
-			TextEditable: false,
-			ClearTextOnFocus: false,
-			BorderSizePixel: 0,
-			Parent: template.Parent,
-		});
-		Element.create("UICorner", { Parent: box });
-		Element.create("UIStroke", {
-			Color: Colors.newGui.blue,
-			Thickness: 2,
-			ApplyStrokeMode: Enum.ApplyStrokeMode.Border,
-			Parent: box,
-		});
-		Element.create("UIPadding", {
-			PaddingTop: new UDim(0, 8),
-			PaddingBottom: new UDim(0, 8),
-			PaddingLeft: new UDim(0, 16),
-			PaddingRight: new UDim(0, 16),
-			Parent: box,
-		});
+		const box = clone(this.gui.CodeTemplate);
+		box.Text = source;
 
 		const fit = () => fitHeight(box, box.TextBounds.Y);
 		this.event.subscribe(box.GetPropertyChangedSignal("TextBounds"), fit);

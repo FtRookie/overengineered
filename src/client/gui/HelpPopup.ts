@@ -142,6 +142,7 @@ export class HelpPages extends Component {
 			articleTemplate.ImageTemplate,
 			articleTemplate.FlowTemplate,
 			articleTemplate.ButtonTemplate,
+			articleTemplate.CodeTemplate,
 		]) {
 			child.Visible = false;
 		}
