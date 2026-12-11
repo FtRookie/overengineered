@@ -74,7 +74,10 @@ class ConfigControlSequence<TRow extends RowDefinition, T, V extends defined> ex
 			this.submit(this.multiMap(() => value));
 		};
 
+		let renders = 0;
 		const render = () => {
+			const shown = ++renders;
+			const current = () => shown === renders;
 			children.clear();
 			rows.forEach((row, i) => {
 				const control = children.add(new Control(template()));
@@ -85,11 +88,13 @@ class ConfigControlSequence<TRow extends RowDefinition, T, V extends defined> ex
 				time.value.set(row.time);
 				control.instance.Time.TextEditable = shape !== "range";
 				time.submitted.Connect((t) => {
+					if (!current()) return;
 					rows[i] = { ...rows[i], time: t };
 					submit();
 				});
 
 				valueColumn(control, row.value, (value) => {
+					if (!current()) return;
 					rows[i] = { ...rows[i], value };
 					submit();
 				});
@@ -97,6 +102,7 @@ class ConfigControlSequence<TRow extends RowDefinition, T, V extends defined> ex
 				control.instance.DeleteButton.Visible = rows.size() > 1;
 				control.parent(
 					new ButtonControl(control.instance.DeleteButton, () => {
+						if (!current()) return;
 						rows.remove(i);
 						submit();
 					}),
@@ -257,7 +263,10 @@ export class ConfigControlPointList extends ConfigControlBase<ConfigControlPoint
 			this.submit(this.multiMap(() => value));
 		};
 
+		let renders = 0;
 		const render = () => {
+			const shown = ++renders;
+			const current = () => shown === renders;
 			children.clear();
 			points.forEach((point, i) => {
 				const row = children.add(new Control(template()));
@@ -268,10 +277,12 @@ export class ConfigControlPointList extends ConfigControlBase<ConfigControlPoint
 				x.value.set(point.X);
 				y.value.set(point.Y);
 				x.submitted.Connect((value) => {
+					if (!current()) return;
 					points[i] = new Vector3(value, points[i].Y, 0);
 					submit();
 				});
 				y.submitted.Connect((value) => {
+					if (!current()) return;
 					points[i] = new Vector3(points[i].X, value, 0);
 					submit();
 				});
@@ -279,6 +290,7 @@ export class ConfigControlPointList extends ConfigControlBase<ConfigControlPoint
 				row.instance.DeleteButton.Visible = points.size() > minPoints;
 				row.parent(
 					new ButtonControl(row.instance.DeleteButton, () => {
+						if (!current()) return;
 						points.remove(i);
 						submit();
 					}),
