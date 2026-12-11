@@ -42,6 +42,9 @@ const logs: PreProcess[] = [
 			- ^^^^ Snowy nights have a blue sky and fog, and the sky clouds over while it snows
 			- Added Block Groups and the Group tool: name a set of blocks, then open the group to fade out or hide everything else
 			- ^^^^ While a group is open, tools only work on its blocks and new blocks join it; Group fade is in Settings, Interface
+			- ^^^^ Groups can go inside other groups, like Car/Wheels, and the Groups window lists them as a tree
+			- ^^^^ Each group has an eye to hide it and a lock to keep its blocks from being changed, without opening it
+			- ^^^^ Isolate hides everything outside the open group; Controls has keys to open, close, isolate and hide groups
 			- Added Paraglider, unlocked by Fallen Star: a wing you steer that glides your build 5 studs forward for every stud it drops
 			- ^^^^ Canopy Size, Color and Image change the wing; Dive, W by default, flies faster and Brake slows it
 			- Added Player Detector: the offset and username of the closest player in range

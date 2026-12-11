@@ -1,5 +1,5 @@
 import { GamepadService, GuiService, ReplicatedStorage, RunService } from "@rbxts/services";
-import { getCursorPoint, isOutsideOpenGroup, openBlockGroup } from "client/CursorService";
+import { getCursorPoint, isOutOfReach, openBlockGroup } from "client/CursorService";
 import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { ToolBase } from "client/tools/ToolBase";
@@ -451,7 +451,7 @@ export class WeldTool extends ToolBase {
 	private static plotWelds(plot: SharedPlot): WeldConstraint[] {
 		const inOpenGroup = (part: BasePart | undefined) => {
 			const block = BlockManager.tryGetBlockModelByPart(part);
-			return block !== undefined && !isOutsideOpenGroup(block);
+			return block !== undefined && !isOutOfReach(block);
 		};
 		const touchesOpenGroup = (weld: WeldConstraint) => inOpenGroup(weld.Part0) || inOpenGroup(weld.Part1);
 

@@ -1,4 +1,4 @@
-import { isOutsideOpenGroup } from "client/CursorService";
+import { isOutOfReach } from "client/CursorService";
 import { BlockSelect } from "client/tools/highlighters/BlockSelect";
 import { MultiBlockSelector } from "client/tools/highlighters/MultiBlockSelector";
 import { InputController } from "engine/client/InputController";
@@ -39,7 +39,7 @@ export class MultiBlockHighlightedSelector extends Component {
 			...this.plot
 				.get()
 				.getBlocks()
-				.filter((block) => !isOutsideOpenGroup(block)),
+				.filter((block) => !isOutOfReach(block)),
 		);
 	}
 	deselectAll() {

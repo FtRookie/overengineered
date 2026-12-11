@@ -1,5 +1,5 @@
 import { Players, Workspace } from "@rbxts/services";
-import { isOutsideOpenGroup } from "client/CursorService";
+import { isOutOfReach } from "client/CursorService";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
 import { Component } from "engine/shared/component/Component";
@@ -69,7 +69,7 @@ export class BoxSelector extends Component implements BlockSelector {
 
 			const searchBlocks = (): readonly BlockModel[] => {
 				const blocks: readonly BlockModel[] = search(
-					plot.getBlocks().filter((block) => !isOutsideOpenGroup(block)),
+					plot.getBlocks().filter((block) => !isOutOfReach(block)),
 					new Vector2(startpos.Width.Offset, startpos.Height.Offset),
 					new Vector2(mouse.X, mouse.Y),
 				);

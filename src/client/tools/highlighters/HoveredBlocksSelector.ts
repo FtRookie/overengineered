@@ -1,4 +1,4 @@
-import { isOutsideOpenGroup } from "client/CursorService";
+import { isOutOfReach } from "client/CursorService";
 import { Signals } from "client/Signals";
 import { BlockSelect } from "client/tools/highlighters/BlockSelect";
 import { MultiModelHighlighter } from "client/tools/highlighters/MultiModelHighlighter";
@@ -54,7 +54,7 @@ export class HoveredBlocksSelector extends Component implements BlockSelector {
 			prevTarget = target;
 
 			const targets = getTargets(target, pressing ? this.highlighted.get().toSet() : new Set([target])).filter(
-				(block) => !isOutsideOpenGroup(block),
+				(block) => !isOutOfReach(block),
 			);
 			this._highlighted.set(add ? [...this._highlighted.get(), ...targets].distinct() : targets.distinct());
 		};

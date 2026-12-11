@@ -1,4 +1,4 @@
-import { isOutsideOpenGroup } from "client/CursorService";
+import { isOutOfReach } from "client/CursorService";
 import { MultiBlockHighlightedSelector } from "client/tools/highlighters/MultiBlockHighlightedSelector";
 import { SelectedBlocksHighlighter } from "client/tools/highlighters/SelectedBlocksHighlighter";
 import { ToolBase } from "client/tools/ToolBase";
@@ -55,7 +55,7 @@ export class GroupTool extends ToolBase {
 					this.targetPlot
 						.get()
 						.getBlocks()
-						.filter((block) => !isOutsideOpenGroup(block)),
+						.filter((block) => !isOutOfReach(block)),
 				),
 			),
 		);

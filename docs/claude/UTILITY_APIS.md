@@ -73,13 +73,15 @@ Adds `initKeybind` to `Action` and `HoldAction`, binding a `KeybindRegistration`
 
 ### `client/CursorService.ts`
 
-What is under the cursor (the camera ray, the world point, and the plot or world hit), resolved at most once per frame per filter, plus press, hold and release signals built on it. Also the open block group: while one is open, the plot hit passes through blocks outside it.
+What is under the cursor (the camera ray, the world point, and the plot or world hit), resolved at most once per frame per filter, plus press, hold and release signals built on it. Also the block groups that limit the tools: the open group, and the hidden and locked ones. `isOutOfReach` is the one check, and the plot hit passes through every block it rejects.
 
 - `type CursorHit`
 - `type CursorFilter`
 - `const plotRaycastParams: RaycastParams`
 - `const openBlockGroup: ObservableValue<string | undefined>`
-- `isOutsideOpenGroup(block: BlockModel): boolean`
+- `const hiddenBlockGroups: ObservableCollectionSet<string>`
+- `const lockedBlockGroups: ObservableCollectionSet<string>`
+- `isOutOfReach(block: BlockModel): boolean`
 - `isCursorUsable(): boolean`
 - `castCursor(filter?: CursorFilter): CursorHit | undefined`
 - `hitFaceNormal(hit: CursorHit): Vector3`

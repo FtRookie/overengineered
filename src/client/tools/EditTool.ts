@@ -1,5 +1,5 @@
 import { HttpService, RunService, Workspace } from "@rbxts/services";
-import { isOutsideOpenGroup } from "client/CursorService";
+import { isOutOfReach } from "client/CursorService";
 import { MaterialColorEditControl } from "client/gui/buildmode/MaterialColorEditControl";
 import { LogControl } from "client/gui/static/LogControl";
 import { BlockEditor } from "client/tools/additional/BlockEditor";
@@ -789,7 +789,7 @@ export class EditTool extends ToolBase {
 						this.targetPlot
 							.get()
 							.getBlocks()
-							.filter((block) => !isOutsideOpenGroup(block)),
+							.filter((block) => !isOutOfReach(block)),
 					),
 				),
 			);

@@ -38,7 +38,7 @@ const recollideType = t.array(t.strictInterface({ uuid: t.string, enabled: t.boo
 const regroupType = t.array(
 	t.strictInterface({
 		uuid: t.string,
-		group: t.custom((v): v is string | undefined => v === undefined || BlockGroups.isValidName(v)),
+		group: t.custom((v): v is string | undefined => v === undefined || BlockGroups.isValidPath(v)),
 	}),
 );
 

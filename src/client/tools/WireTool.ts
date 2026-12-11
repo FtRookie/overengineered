@@ -1,5 +1,5 @@
 import { GamepadService, GuiService, ReplicatedStorage, RunService } from "@rbxts/services";
-import { getCursorPoint, isOutsideOpenGroup, openBlockGroup } from "client/CursorService";
+import { getCursorPoint, isOutOfReach } from "client/CursorService";
 import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { LogControl } from "client/gui/static/LogControl";
 import { ToolBase } from "client/tools/ToolBase";
@@ -637,21 +637,19 @@ export class WireTool extends ToolBase {
 		const components = new Map<BlockWireManager.Markers.Marker, Markers.Marker>();
 		const plotMarkers = BlockWireManager.fromPlot(plot, this.blockList);
 
-		// a block outside the open group keeps only the connectors wired to a block inside it, so every wire into or
-		// out of the group still shows
-		const outside = (uuid: BlockUuid) => isOutsideOpenGroup(plot.getBlock(uuid));
+		// a block out of reach keeps only the connectors wired to a block in reach, so every wire into or out of the
+		// open group still shows
+		const outside = (uuid: BlockUuid) => isOutOfReach(plot.getBlock(uuid));
 		const linked = new Set<BlockWireManager.Markers.Marker>();
-		if (openBlockGroup.get() !== undefined) {
-			for (const [, markers] of plotMarkers) {
-				for (const [, marker] of pairs(markers)) {
-					if (!(marker instanceof BlockWireManager.Markers.Input)) continue;
+		for (const [, markers] of plotMarkers) {
+			for (const [, marker] of pairs(markers)) {
+				if (!(marker instanceof BlockWireManager.Markers.Input)) continue;
 
-					const from = marker.connected.get();
-					if (!from || outside(marker.data.blockUuid) === outside(from.data.blockUuid)) continue;
+				const from = marker.connected.get();
+				if (!from || outside(marker.data.blockUuid) === outside(from.data.blockUuid)) continue;
 
-					linked.add(marker);
-					linked.add(from);
-				}
+				linked.add(marker);
+				linked.add(from);
 			}
 		}
 

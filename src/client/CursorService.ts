@@ -3,10 +3,12 @@ import { Signals } from "client/Signals";
 import { Interface } from "engine/client/gui/Interface";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
+import { ObservableCollectionSet } from "engine/shared/event/ObservableCollection";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { PlayerUtils } from "engine/shared/utils/PlayerUtils";
 import { ButtonPresses } from "shared/blocks/blocks/grouped/ButtonBlocks";
+import { BlockGroups } from "shared/building/BlockGroups";
 import { BlockManager } from "shared/building/BlockManager";
 
 export type CursorHit = {
@@ -32,13 +34,28 @@ const RAY_LENGTH = 1000;
 export const plotRaycastParams = new RaycastParams();
 plotRaycastParams.CollisionGroup = "BlockRaycast";
 
-/** The block group the tools work on; undefined works on every block */
+/** The block group the tools work on, with the groups inside it; undefined works on every block */
 export const openBlockGroup = new ObservableValue<string | undefined>(undefined);
+/** Groups hidden or locked in the Groups window; empty while build mode is off */
+export const hiddenBlockGroups = new ObservableCollectionSet<string>();
+export const lockedBlockGroups = new ObservableCollectionSet<string>();
 
-/** Whether a group is open that the block is not in: casts see through it and tools leave it out */
-export function isOutsideOpenGroup(block: BlockModel): boolean {
-	const group = openBlockGroup.get();
-	return group !== undefined && BlockManager.manager.group.get(block) !== group;
+const isInAny = (group: string | undefined, paths: ReadonlySet<string>): boolean => {
+	if (group === undefined) return false;
+	for (const path of paths) {
+		if (BlockGroups.isIn(group, path)) return true;
+	}
+
+	return false;
+};
+
+/** Whether the block is outside the open group or in a hidden or locked one: casts see through it and tools leave it out */
+export function isOutOfReach(block: BlockModel): boolean {
+	const group = BlockManager.manager.group.get(block);
+	const open = openBlockGroup.get();
+	if (open !== undefined && !BlockGroups.isIn(group, open)) return true;
+
+	return isInAny(group, hiddenBlockGroups.get()) || isInAny(group, lockedBlockGroups.get());
 }
 
 /** False while the ESC menu is open, the player is dead, or the cursor is over a visible GUI element */
@@ -73,7 +90,7 @@ export function castCursor(filter: CursorFilter = "plot"): CursorHit | undefined
 
 	cache.stale = false;
 	const hit = filter === "plot" ? castPlot() : readMouse();
-	cache.hit = hit?.block && isOutsideOpenGroup(hit.block) ? castPastOutside(filter, hit) : hit;
+	cache.hit = hit?.block && isOutOfReach(hit.block) ? castPastOutside(filter, hit) : hit;
 	return cache.hit;
 }
 
@@ -98,7 +115,7 @@ function castPastOutside(filter: CursorFilter, first: CursorHit): CursorHit | un
 		if (!result) return;
 
 		const block = BlockManager.tryGetBlockModelByPart(result.Instance);
-		if (block && isOutsideOpenGroup(block)) {
+		if (block && isOutOfReach(block)) {
 			from = result.Position;
 			continue;
 		}

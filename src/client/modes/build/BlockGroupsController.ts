@@ -1,14 +1,17 @@
-import { isOutsideOpenGroup, openBlockGroup } from "client/CursorService";
+import { castCursor, hiddenBlockGroups, lockedBlockGroups, openBlockGroup } from "client/CursorService";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { LogControl } from "client/gui/static/LogControl";
 import { GROUP_TOOL_ICON } from "client/tools/GroupTool";
+import { AutoUIScaledComponent } from "engine/client/gui/AutoUIScaledControl";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { initDragging } from "engine/client/gui/Draggable";
 import { Interface } from "engine/client/gui/Interface";
 import { initResizing } from "engine/client/gui/Resizable";
+import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
+import { ObservableCollectionSet } from "engine/shared/event/ObservableCollection";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BlockGroups } from "shared/building/BlockGroups";
 import { BlockManager } from "shared/building/BlockManager";
@@ -18,28 +21,53 @@ import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
+import type { Theme, ThemeColorKey } from "client/Theme";
 import type { GroupTool } from "client/tools/GroupTool";
 import type { ToolController } from "client/tools/ToolController";
 
-const CLOSED_ICON = "rbxassetid://125716871945612";
-const OPEN_ICON = "rbxassetid://13321848320";
-const OPEN_HIDING_ICON = "rbxassetid://71984938082856";
-const MIN_SIZE = new Vector2(0, 120);
+const VISIBLE_ICON = "rbxassetid://13321848320";
+const HIDDEN_ICON = "rbxassetid://125716871945612";
+const LOCK_ICON = "rbxassetid://138299995195175";
+const OPEN_ICON = "rbxassetid://71984938082856";
+const ARROW_ICON = "rbxassetid://121443116751749";
+// in the units of the Blocks and Configure panels, which the window is scaled with
+const SIZE = new Vector2(380, 560);
+const MIN_SIZE = new Vector2(0, 250);
+const HEADER_HEIGHT = 30;
+const BAR_HEIGHT = 50;
+const ROW_HEIGHT = 60;
+const ICON_SIZE = 44;
+const ARROW_SIZE = 22;
+const INDENT = 26;
+const BUTTON_TEXT_SIZE = 26;
+const NAME_TEXT_SIZE = 30;
+// how see-through a row's eye or lock is when it is off, and when a group around it already hides or locks it
+const OFF_TRANSPARENCY = 0.75;
+const INHERITED_TRANSPARENCY = 0.45;
+const HIDDEN_TEXT_TRANSPARENCY = 0.5;
+
+const groupKeybinds = {
+	open: Keybinds.registerDefinition("group_open", ["Group tool", "Open hovered group"], []),
+	close: Keybinds.registerDefinition("group_close", ["Group tool", "Close group"], []),
+	isolate: Keybinds.registerDefinition("group_isolate", ["Group tool", "Isolate open group"], []),
+	hide: Keybinds.registerDefinition("group_hide", ["Group tool", "Hide hovered group"], []),
+} as const;
 
 type RowDefinition = GuiObject & {
 	readonly GraphName: TextBox;
 	readonly Visibility: ImageButton;
 	readonly Delete: GuiButton;
 };
+type ButtonRow = GuiObject & {
+	readonly GroupName: TextBox;
+	readonly AddGroup: TextButton;
+};
 type ManagerDefinition = FloatingWindowDefinition & {
 	readonly TextLabel: TextLabel & {
 		readonly Icon: GuiObject & { readonly Image: ImageLabel };
 	};
 	readonly Content: GuiObject & {
-		readonly Frame: GuiObject & {
-			readonly AddGroup: GuiButton;
-			readonly GroupName: TextBox;
-		};
+		readonly Frame: ButtonRow;
 		readonly List: ScrollingFrame & {
 			readonly Template: RowDefinition;
 		};
@@ -47,9 +75,11 @@ type ManagerDefinition = FloatingWindowDefinition & {
 };
 
 /**
- * Named groups of blocks. Opening one fades every other block, and every tool then works on that group alone; blocks
- * placed meanwhile join it. A group exists while any block carries its name. The window shows while the Group tool
- * is equipped; an open group stays open after it is put away.
+ * Named groups of blocks, nested by path, laid out as an outliner. Opening a group fades every block outside it, and
+ * every tool then works on that group and the groups inside it alone; blocks placed meanwhile join it. Isolating hides
+ * the other blocks instead of fading them. Any group can also be hidden or locked without opening it, which puts its
+ * blocks out of every tool's reach; both last for the session only. The window shows while the Group tool is equipped;
+ * an open group stays open after it is put away.
  */
 @injectable
 export class BlockGroupsController extends Component {
@@ -60,6 +90,8 @@ export class BlockGroupsController extends Component {
 		@inject actionController: ActionController,
 		@inject toolController: ToolController,
 		@inject playerData: PlayerDataStorage,
+		@inject keybinds: Keybinds,
+		@inject theme: Theme,
 	) {
 		super();
 
@@ -67,60 +99,168 @@ export class BlockGroupsController extends Component {
 			.GraphManager;
 		const gui = template.Clone();
 		gui.Name = "BlockGroups";
+		gui.Size = UDim2.fromOffset(SIZE.X, SIZE.Y);
 		gui.TextLabel.Text = "GROUPS";
 		gui.TextLabel.Icon.Image.Image = `rbxassetid://${GROUP_TOOL_ICON}`;
-		gui.Content.Frame.GroupName.PlaceholderText = "Name for the selected blocks";
+
+		// styled after the Blocks and Configure panels, and placed where they sit
+		const color = (key: ThemeColorKey) => theme.get(key).get();
+		gui.AnchorPoint = new Vector2(0, 0.5);
+		gui.Position = new UDim2(0, 10, 0.5, 0);
+		gui.BackgroundColor3 = color("buttonNormal");
+		gui.BackgroundTransparency = 0.05;
+		gui.TextLabel.BackgroundColor3 = color("backgroundSecondary");
+		gui.TextLabel.Size = new UDim2(1, 0, 0, HEADER_HEIGHT);
+		gui.Content.Size = new UDim2(1, 0, 1, -HEADER_HEIGHT);
+
+		const header = gui.Content.Frame;
+		header.Size = new UDim2(1, 0, 0, BAR_HEIGHT);
+		header.GroupName.BackgroundColor3 = color("backgroundSecondary");
+		for (const text of [header.GroupName, header.AddGroup]) {
+			text.TextScaled = false;
+			text.TextSize = BUTTON_TEXT_SIZE;
+		}
+		header.GroupName.PlaceholderText = "New group name";
+		header.AddGroup.Text = "NEW";
+		header.LayoutOrder = 0;
+		const actions = header.Clone();
+		actions.Name = "Actions";
+		actions.LayoutOrder = 1;
+		actions.GroupName.Destroy();
+		const isolateButton = actions.AddGroup;
+		isolateButton.Name = "Isolate";
+		const closeButton = isolateButton.Clone();
+		closeButton.Name = "Close";
+		closeButton.Text = "CLOSE";
+		closeButton.LayoutOrder = isolateButton.LayoutOrder + 1;
+		closeButton.Parent = actions;
+		for (const button of [isolateButton, closeButton]) {
+			button.Size = new UDim2(0.5, -3, 1, 0);
+		}
+		actions.Parent = gui.Content;
+		const list = gui.Content.List;
+		list.LayoutOrder = 2;
+		list.Size = new UDim2(1, 0, 1, -2 * (BAR_HEIGHT + 5));
 		gui.Parent = template.Parent;
 
 		const window = this.parent(FloatingWindow.create(gui));
+		window.getComponent(AutoUIScaledComponent);
 		this.event.subscribeObservable(groupTool.enabledState, (v) => window.setVisibleAndEnabled(v), true);
 		this.onDisable(() => window.setVisibleAndEnabled(false));
 		initDragging(this.event, gui.TextLabel, gui);
 		initResizing(this.event, gui, { min: MIN_SIZE, edges: { left: false, right: false, top: false } });
 
 		const plot = () => mode.targetPlot.get();
-		const blocksIn = (group: string) =>
+		const groupOf = (block: BlockModel) => BlockManager.manager.group.get(block);
+		const blocksIn = (path: string) =>
 			plot()
 				.getBlocks()
-				.filter((block) => BlockManager.manager.group.get(block) === group);
-		const groupNames = (): string[] => {
-			const names = new Set<string>();
+				.filter((block) => BlockGroups.isIn(groupOf(block), path));
+		/** Every group, keyed by the group directly around it, "" for the top; a group holding no block directly is included */
+		const groupTree = (): Map<string, string[]> => {
+			const children = new Map<string, string[]>();
+			const known = new Set<string>();
 			for (const block of plot().getBlocks()) {
-				const group = BlockManager.manager.group.get(block);
-				if (group !== undefined) names.add(group);
+				const group = groupOf(block);
+				if (group === undefined || known.has(group)) continue;
+
+				for (const path of BlockGroups.ancestry(group)) {
+					if (known.has(path)) continue;
+
+					known.add(path);
+					children.getOrSet(BlockGroups.parentOf(path) ?? "", () => []).push(path);
+				}
+			}
+			for (const [, paths] of children) {
+				paths.sort((a, b) => BlockGroups.nameOf(a).lower() < BlockGroups.nameOf(b).lower());
 			}
 
-			return [...names].sort();
+			return children;
 		};
 
-		const nameOf = (typed: string, fallback: string): string | undefined => {
-			const name = typed.trim();
-			if (name === "") return fallback;
-			if (BlockGroups.isValidName(name)) return name;
+		const report = (text: string) => LogControl.instance.addLine(text, Colors.red);
+		const invalidName = () =>
+			report(
+				`A group name is 1 to ${BlockGroups.maxNameLength} characters, and groups go at most ${BlockGroups.maxDepth} deep`,
+			);
+		const fitsDepth = (paths: readonly (string | undefined)[]) =>
+			paths.all(
+				(path) =>
+					path === undefined ||
+					(BlockGroups.depthOf(path) < BlockGroups.maxDepth && path.size() <= BlockGroups.maxPathLength),
+			);
 
-			LogControl.instance.addLine(`A group name is at most ${BlockGroups.maxNameLength} characters`, Colors.red);
+		const collapsed = new ObservableCollectionSet<string>();
+		/**
+		 * Moves the open group and the hidden, locked and collapsed groups along with a renamed or removed group. Read
+		 * before the regroup, whose refresh forgets the groups that no longer exist, and applied after it
+		 */
+		const follow = (from: string, to: string | undefined, removed: boolean) => {
+			const move = (path: string): string[] => {
+				if (!BlockGroups.isIn(path, from)) return [path];
+				if (removed && path === from) return [];
+
+				const moved = BlockGroups.moved(path, from, to);
+				return moved === undefined ? [] : [moved];
+			};
+			const sets = [hiddenBlockGroups, lockedBlockGroups, collapsed].map((set) => ({
+				set,
+				paths: set.getArr().flatmap(move),
+			}));
+			const opened = openBlockGroup.get();
+			const reopen =
+				opened === undefined || !BlockGroups.isIn(opened, from) ? opened : BlockGroups.moved(opened, from, to);
+
+			return () => {
+				for (const { set, paths } of sets) set.setRange(paths);
+				openBlockGroup.set(reopen);
+			};
 		};
 
-		const nameBox = gui.Content.Frame.GroupName;
+		const nameBox = header.GroupName;
 		this.parent(
-			new ButtonControl(gui.Content.Frame.AddGroup, () => {
+			new ButtonControl(header.AddGroup, () => {
 				const selected = [...groupTool.selected.get()];
 				if (selected.isEmpty()) {
-					LogControl.instance.addLine("Select blocks first", Colors.red);
+					report("Select blocks first");
 					return;
 				}
 
-				const name = nameOf(nameBox.Text, `Group ${groupNames().size() + 1}`);
-				if (name === undefined) return;
+				const open = openBlockGroup.get();
+				let name: string | undefined;
+				if (nameBox.Text.trim() === "") {
+					const siblings = groupTree().get(open ?? "") ?? [];
+					let number = siblings.size() + 1;
+					while (siblings.includes(BlockGroups.join(open, `Group ${number}`))) number++;
+					name = `Group ${number}`;
+				} else {
+					name = BlockGroups.parse(nameBox.Text);
+				}
+				if (name === undefined) return invalidName();
+
+				const path = BlockGroups.join(open, name);
+				// a selected block keeps the group it is in below the open one, which then sits inside the new group
+				const nest = (group: string | undefined) =>
+					group === undefined || group === open
+						? path
+						: open === undefined
+							? BlockGroups.join(path, group)
+							: BlockGroups.moved(group, open, path);
+				if (!fitsDepth(selected.map((block) => nest(groupOf(block))))) return invalidName();
 
 				nameBox.Text = "";
-				clientBuilding.regroupOperation.execute({ plot: plot(), blocks: selected, group: name });
+				clientBuilding.regroupOperation.execute({
+					plot: plot(),
+					blocks: selected,
+					group: nest,
+					description: `Group blocks as ${path}`,
+				});
 			}),
-		);
+		).themeButton(theme, "buttonActive");
 
 		const amount = playerData.config.createBased((c) => c.interface.groupFade);
 		/** While a group is open: false fades the other blocks by the setting, true hides them */
-		const hideOthers = new ObservableValue(false);
+		const isolated = new ObservableValue(false);
 		const faded = new Set<BasePart | Decal>();
 		const restores: (() => void)[] = [];
 		const unfade = () => {
@@ -161,118 +301,288 @@ export class BlockGroupsController extends Component {
 			effect.Enabled = false;
 			restores.push(() => (effect.Enabled = true));
 		};
-		const fade = () => {
-			unfade();
-			if (openBlockGroup.get() === undefined) return;
-
-			const hidden = hideOthers.get();
-			const fadeAmount = hidden ? 1 : amount.get();
-			for (const block of plot().getBlocks()) {
-				if (!isOutsideOpenGroup(block)) continue;
-
-				for (const instance of block.GetDescendants()) {
-					if (instance.IsA("BasePart") || instance.IsA("Decal")) {
-						instance.LocalTransparencyModifier = fadeAmount;
-						faded.add(instance);
-					} else if (instance.IsA("GuiObject") || instance.IsA("UIStroke")) {
-						fadeGui(instance, fadeAmount);
-					} else if (
-						hidden &&
-						(instance.IsA("Light") ||
-							instance.IsA("ParticleEmitter") ||
-							instance.IsA("Beam") ||
-							instance.IsA("Trail") ||
-							instance.IsA("Fire") ||
-							instance.IsA("Smoke") ||
-							instance.IsA("Sparkles"))
-					) {
-						switchOff(instance);
-					}
+		const fadeBlock = (block: BlockModel, fadeAmount: number) => {
+			const hidden = fadeAmount >= 1;
+			for (const instance of block.GetDescendants()) {
+				if (instance.IsA("BasePart") || instance.IsA("Decal")) {
+					instance.LocalTransparencyModifier = fadeAmount;
+					faded.add(instance);
+				} else if (instance.IsA("GuiObject") || instance.IsA("UIStroke")) {
+					fadeGui(instance, fadeAmount);
+				} else if (
+					hidden &&
+					(instance.IsA("Light") ||
+						instance.IsA("ParticleEmitter") ||
+						instance.IsA("Beam") ||
+						instance.IsA("Trail") ||
+						instance.IsA("Fire") ||
+						instance.IsA("Smoke") ||
+						instance.IsA("Sparkles"))
+				) {
+					switchOff(instance);
 				}
 			}
 		};
+		const isHidden = (group: string | undefined) =>
+			group !== undefined && hiddenBlockGroups.getArr().any((path) => BlockGroups.isIn(group, path));
+		const fade = () => {
+			unfade();
+
+			const open = openBlockGroup.get();
+			if (open === undefined && hiddenBlockGroups.size() === 0) return;
+
+			const outsideAmount = isolated.get() ? 1 : amount.get();
+			for (const block of plot().getBlocks()) {
+				const group = groupOf(block);
+				if (isHidden(group)) fadeBlock(block, 1);
+				else if (open !== undefined && !BlockGroups.isIn(group, open)) fadeBlock(block, outsideAmount);
+			}
+		};
 		this.event.subscribeObservable(amount, fade);
-		this.onDisable(() => openBlockGroup.set(undefined));
+
+		/** Hidden and locked groups kept while build mode is off, so they come back with it */
+		let kept: { readonly hidden: readonly string[]; readonly locked: readonly string[] } | undefined;
+		this.onEnable(() => {
+			if (!kept) return;
+
+			hiddenBlockGroups.setRange(kept.hidden);
+			lockedBlockGroups.setRange(kept.locked);
+			kept = undefined;
+		});
+		this.onDisable(() => {
+			kept = { hidden: hiddenBlockGroups.getArr(), locked: lockedBlockGroups.getArr() };
+			hiddenBlockGroups.clear();
+			lockedBlockGroups.clear();
+			openBlockGroup.set(undefined);
+			isolated.set(false);
+			unfade();
+		});
 		this.onDestroy(unfade);
 
-		const rowTemplate = this.asTemplate(gui.Content.List.Template);
-		const rows = this.parent(new ComponentChildren<Control<RowDefinition>>().withParentInstance(gui.Content.List));
-		const refresh = () => {
-			const names = groupNames();
-			const open = openBlockGroup.get();
-			if (open === undefined) hideOthers.set(false);
-			if (open !== undefined && !names.includes(open)) {
-				openBlockGroup.set(undefined);
+		const toggle = (set: ObservableCollectionSet<string>, path: string) =>
+			set.has(path) ? set.remove(path) : set.add(path);
+		const isolate = () => {
+			if (openBlockGroup.get() === undefined) {
+				report("Open a group to isolate it");
 				return;
+			}
+
+			isolated.set(!isolated.get());
+		};
+		const open = (path: string | undefined) => {
+			isolated.set(false);
+			openBlockGroup.set(path);
+		};
+		this.parent(new ButtonControl(isolateButton, isolate)).themeButton(
+			theme,
+			isolated.createBased((v): ThemeColorKey => (v ? "buttonActive" : "backgroundSecondary")),
+		);
+		this.parent(new ButtonControl(closeButton, () => open(undefined))).themeButton(theme, "backgroundSecondary");
+
+		/** The group one level inside the open one that holds the block under the cursor */
+		const hoveredGroup = (): string | undefined => {
+			const block = castCursor("plot")?.block;
+			const group = block && groupOf(block);
+			if (group === undefined) return;
+
+			return BlockGroups.stepToward(group, openBlockGroup.get());
+		};
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(groupKeybinds.open).onDown(() => {
+				const group = hoveredGroup();
+				if (group === undefined) return "Pass";
+
+				open(group);
+				return "Sink";
+			}),
+		);
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(groupKeybinds.close).onDown(() => {
+				if (openBlockGroup.get() === undefined) return "Pass";
+
+				open(undefined);
+				return "Sink";
+			}),
+		);
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(groupKeybinds.isolate).onDown(() => {
+				if (openBlockGroup.get() === undefined) return "Pass";
+
+				isolate();
+				return "Sink";
+			}),
+		);
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(groupKeybinds.hide).onDown(() => {
+				const group = hoveredGroup();
+				if (group === undefined) return "Pass";
+
+				hiddenBlockGroups.add(group);
+				return "Sink";
+			}),
+		);
+
+		for (const square of [list.Template.Visibility, list.Template.Delete]) {
+			square.Size = UDim2.fromOffset(ICON_SIZE, ICON_SIZE);
+		}
+		const rowTemplate = this.asTemplate(list.Template);
+		const rows = this.parent(new ComponentChildren<Control<RowDefinition>>().withParentInstance(list));
+		const refresh = () => {
+			const tree = groupTree();
+			const exists = (path: string) => (tree.get(BlockGroups.parentOf(path) ?? "") ?? []).includes(path);
+			const opened = openBlockGroup.get();
+			if (opened !== undefined && !exists(opened)) {
+				open(undefined);
+				return;
+			}
+			if (opened === undefined) isolated.set(false);
+
+			const gone = (paths: readonly string[]) => paths.filter((path) => !exists(path));
+			for (const set of [hiddenBlockGroups, lockedBlockGroups, collapsed]) {
+				set.removeRange(gone(set.getArr()));
+			}
+
+			isolateButton.Text = isolated.get() ? "UNISOLATE" : "ISOLATE";
+			for (const button of [isolateButton, closeButton]) {
+				button.TextTransparency = opened === undefined ? 0.5 : 0;
 			}
 
 			fade();
 			rows.clear();
-			for (const name of names) {
-				const row = rows.add(new Control(rowTemplate()));
-				const box = row.instance.GraphName;
-				box.Text = name;
-				row.instance.Visibility.Image =
-					name !== open ? CLOSED_ICON : hideOthers.get() ? OPEN_HIDING_ICON : OPEN_ICON;
 
-				row.event.subscribe(box.FocusLost, () => {
-					const renamed = nameOf(box.Text, name);
-					if (renamed === undefined || renamed === name) {
-						box.Text = name;
-						return;
-					}
+			// deferred: each of these rebuilds the rows, and destroying a button inside its own click handler unwinds
+			// the signal still firing it
+			const button = (row: Control<RowDefinition>, instance: GuiButton, action: () => void) =>
+				row.parent(new ButtonControl(instance, () => task.defer(action)));
+			const iconButton = (row: Control<RowDefinition>, name: string, order: number, image: string) => {
+				const icon = row.instance.Visibility.Clone();
+				icon.Name = name;
+				icon.LayoutOrder = order;
+				icon.Image = image;
+				icon.BackgroundTransparency = 1;
+				icon.Parent = row.instance;
+				return icon;
+			};
 
-					const wasOpen = openBlockGroup.get() === name;
-					clientBuilding.regroupOperation.execute({ plot: plot(), blocks: blocksIn(name), group: renamed });
-					if (wasOpen) openBlockGroup.set(renamed);
-				});
-				// deferred: each of these rebuilds the rows, and destroying a button inside its own click handler
-				// unwinds the signal still firing it
-				row.parent(
-					// each press: open with the others faded, then with them hidden, then closed
-					new ButtonControl(row.instance.Visibility, () =>
-						task.defer(() => {
-							if (openBlockGroup.get() !== name) {
-								hideOthers.set(false);
-								openBlockGroup.set(name);
-							} else if (!hideOthers.get()) {
-								hideOthers.set(true);
-							} else {
-								openBlockGroup.set(undefined);
-							}
-						}),
-					),
-				);
-				row.parent(
-					new ButtonControl(row.instance.Delete, () =>
-						task.defer(() =>
-							clientBuilding.regroupOperation.execute({
-								plot: plot(),
-								blocks: blocksIn(name),
-								group: undefined,
-							}),
-						),
-					),
-				);
-			}
+			const addRows = (parent: string) => {
+				for (const path of tree.get(parent) ?? []) {
+					const row = rows.add(new Control(rowTemplate()));
+					const inside = tree.get(path) ?? [];
+					const parentPath = BlockGroups.parentOf(path);
+					const above = BlockGroups.ancestry(path).filter((ancestor) => ancestor !== path);
+
+					const padding = new Instance("UIPadding");
+					padding.PaddingLeft = new UDim(0, 4 + BlockGroups.depthOf(path) * INDENT);
+					padding.PaddingRight = new UDim(0, 3);
+					padding.Parent = row.instance;
+					row.instance.Size = new UDim2(1, 0, 0, ROW_HEIGHT);
+					row.instance.BackgroundColor3 = color(
+						path === opened ? "backgroundSecondaryLight" : "backgroundSecondary",
+					);
+					row.instance.BackgroundTransparency = 0;
+
+					const expand = iconButton(row, "Expand", -3, ARROW_ICON);
+					expand.Size = UDim2.fromOffset(ARROW_SIZE, ARROW_SIZE);
+					expand.Rotation = collapsed.has(path) ? -90 : 0;
+					expand.ImageTransparency = inside.isEmpty() ? 1 : 0;
+					if (!inside.isEmpty()) button(row, expand, () => toggle(collapsed, path));
+
+					const eye = iconButton(row, "Hide", -2, hiddenBlockGroups.has(path) ? HIDDEN_ICON : VISIBLE_ICON);
+					eye.ImageTransparency = above.any((a) => hiddenBlockGroups.has(a)) ? INHERITED_TRANSPARENCY : 0;
+					button(row, eye, () => toggle(hiddenBlockGroups, path));
+
+					const lock = iconButton(row, "Lock", -1, LOCK_ICON);
+					lock.ImageTransparency = lockedBlockGroups.has(path)
+						? 0
+						: above.any((a) => lockedBlockGroups.has(a))
+							? INHERITED_TRANSPARENCY
+							: OFF_TRANSPARENCY;
+					button(row, lock, () => toggle(lockedBlockGroups, path));
+
+					const box = row.instance.GraphName;
+					const name = BlockGroups.nameOf(path);
+					box.Text = name;
+					box.BackgroundTransparency = 1;
+					box.TextXAlignment = Enum.TextXAlignment.Left;
+					box.FontFace = new Font(box.FontFace.Family, Enum.FontWeight.Bold);
+					box.TextScaled = false;
+					box.TextSize = NAME_TEXT_SIZE;
+					box.TextTransparency = isHidden(path) ? HIDDEN_TEXT_TRANSPARENCY : 0;
+					row.event.subscribe(box.FocusLost, () => {
+						const typed = box.Text.trim();
+						if (typed === "" || typed === name) {
+							box.Text = name;
+							return;
+						}
+
+						// a name with a slash is a whole path from the top, which moves the group; a leading slash
+						// alone moves it to the top
+						const isPath = typed.find(BlockGroups.separator, 1, true)[0] !== undefined;
+						const parsed = BlockGroups.parse(
+							isPath && typed.sub(1, 1) === BlockGroups.separator ? typed.sub(2) : typed,
+						);
+						const renamed = parsed === undefined || isPath ? parsed : BlockGroups.join(parentPath, parsed);
+						const blocks = blocksIn(path);
+						const regroup = (group: string | undefined) =>
+							group === undefined ? undefined : BlockGroups.moved(group, path, renamed);
+						if (renamed === undefined || !fitsDepth(blocks.map((block) => regroup(groupOf(block))))) {
+							box.Text = name;
+							return invalidName();
+						}
+						if (renamed === path) return;
+
+						const followed = follow(path, renamed, false);
+						clientBuilding.regroupOperation.execute({
+							plot: plot(),
+							blocks,
+							group: regroup,
+							description: `Rename group ${path} to ${renamed}`,
+						});
+						followed();
+					});
+
+					const openButton = row.instance.Visibility;
+					openButton.Image = OPEN_ICON;
+					button(row, openButton, () => open(openBlockGroup.get() === path ? undefined : path)).themeButton(
+						theme,
+						path === opened ? "buttonActive" : "buttonNormal",
+					);
+
+					// removes the group and keeps its blocks, which move up into the group around it
+					button(row, row.instance.Delete, () => {
+						const followed = follow(path, parentPath, true);
+						clientBuilding.regroupOperation.execute({
+							plot: plot(),
+							blocks: blocksIn(path),
+							group: (group) =>
+								group === undefined ? undefined : BlockGroups.moved(group, path, parentPath),
+							description: `Remove group ${path}`,
+						});
+						followed();
+					}).themeButton(theme, "buttonNegative");
+
+					if (!collapsed.has(path)) addRows(path);
+				}
+			};
+			addRows("");
 		};
 
-		this.event.subscribeObservable(
-			openBlockGroup,
-			() => {
-				groupTool.selected.clear();
-				refresh();
+		/** Tools build their markers and lists when equipped, so a change to what they can reach re-equips them */
+		const reequip = () => {
+			groupTool.selected.clear();
+			refresh();
 
-				// tools build their markers and lists when equipped
-				const tool = toolController.selectedTool.get();
-				if (!tool?.isEnabled()) return;
-				tool.disable();
-				tool.enable();
-			},
-			true,
-		);
+			const tool = toolController.selectedTool.get();
+			if (!tool?.isEnabled()) return;
+			tool.disable();
+			tool.enable();
+		};
+		this.event.subscribeObservable(openBlockGroup, reequip, true);
+		this.event.subscribe(hiddenBlockGroups.changed, reequip);
+		this.event.subscribe(lockedBlockGroups.changed, reequip);
+		this.event.subscribe(collapsed.changed, refresh);
 		this.event.subscribe(plot().changed, refresh);
-		this.event.subscribeObservable(hideOthers, refresh);
+		this.event.subscribeObservable(isolated, refresh);
 		this.event.subscribe(actionController.onUndo, refresh);
 		this.event.subscribe(actionController.onRedo, refresh);
 	}

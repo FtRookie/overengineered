@@ -102,7 +102,10 @@ export namespace ClientBuildingTypes {
 	export type RegroupArgs = {
 		readonly plot: SharedPlot;
 		readonly blocks: readonly BlockModel[];
-		readonly group: string | undefined;
+		/** The new group, or a function from each block's group to its new one */
+		readonly group: string | undefined | ((group: string | undefined) => string | undefined);
+		/** The undo entry's name, when the group is a function */
+		readonly description?: string;
 	};
 }
 
@@ -633,13 +636,16 @@ export class ClientBuilding {
 		);
 	}
 
-	regroup({ plot, blocks, group }: ClientBuildingTypes.RegroupArgs) {
+	regroup({ plot, blocks, group, description }: ClientBuildingTypes.RegroupArgs) {
 		const uuids = blocks.map((b) => BlockManager.manager.uuid.get(b));
 		const previous = blocks.map((b, i) => ({ uuid: uuids[i], group: BlockManager.manager.group.get(b) }));
-		const datas = uuids.map((uuid) => ({ uuid, group }));
+		const datas = previous.map(({ uuid, group: from }) => ({
+			uuid,
+			group: typeIs(group, "function") ? group(from) : group,
+		}));
 
 		const result = this.actionController.execute(
-			group === undefined ? "Ungroup blocks" : `Group blocks as ${group}`,
+			description ?? (group === undefined ? "Ungroup blocks" : `Group blocks as ${group}`),
 			() => this.building.regroup.send({ plot: plot.instance, datas: previous }),
 			() => this.building.regroup.send({ plot: plot.instance, datas }),
 		);
