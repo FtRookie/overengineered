@@ -50,6 +50,10 @@ const logs: PreProcess[] = [
 			- ^^^^ Unlocked by the achievement Fallen Star
 			- ^^^^ Its wing now unfolds out of a backpack, and can be coloured with Canopy Color or Canopy Image
 			- ^^^^ Canopy Size sets how wide the wing is; a larger wing lifts more
+			- ^^^^ It now flies like a real wing, banks into its turns, and keeps your build hanging upright beneath it
+			- ^^^^ Added Dive, W by default, to fly faster; Brake is gentler
+			- ^^^^ It settles into a steady glide, 5 studs forward for every stud it drops; flying faster than that makes it climb
+			- ^^^^ Renamed to Paraglider
 			- Added Player Detector: gives the offset and username of the closest player within range, ignoring blacklisted players
 			- Added Straight, T and Cross Gearboxes: pass rotation straight through, or split it three or four ways
 			- ^^^^ Corner Gearbox has a new model, with its discs inside the block

@@ -9,7 +9,7 @@ import { FlexTubeServerLogic } from "server/blocks/logic/FlexTubeBlockServerLogi
 import { HandleBlockServerLogic } from "server/blocks/logic/HandleBlockServerLogic";
 import { LaserServerLogic } from "server/blocks/logic/LaserBlockServerLogic";
 import { LedDisplayServerLogic } from "server/blocks/logic/LedDisplayServerLogic";
-import { GliderParachuteServerLogic, ParachuteServerLogic } from "server/blocks/logic/ParachuteBlockServerLogic";
+import { ParachuteServerLogic, ParagliderServerLogic } from "server/blocks/logic/ParachuteBlockServerLogic";
 import { ParticleServerLogic } from "server/blocks/logic/ParticleBlockServerLogic";
 import { PropellantBlockServerLogic } from "server/blocks/logic/PropellantBlocksServerLogic";
 import { ScreenServerLogic } from "server/blocks/logic/ScreenServerLogic";
@@ -94,7 +94,7 @@ export class ServerBlockLogicController extends HostedService {
 			textureblock: TextureBlockServerLogic,
 			laser: LaserServerLogic,
 			parachute: ParachuteServerLogic,
-			gliderparachute: GliderParachuteServerLogic,
+			paraglider: ParagliderServerLogic,
 			flextube: FlexTubeServerLogic,
 			handle: HandleBlockServerLogic,
 			vehicleseat: SeatBlocksServerLogic,

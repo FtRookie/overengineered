@@ -506,7 +506,7 @@ const spreadAround = (center: Vector3, axis: Vector3, count: number) => {
 };
 
 // a backstop for the springs, whose force is capped
-const leash = (cube: BasePart, apex: Vector3, apexVelocity: Vector3, reach: number) => {
+export const leash = (cube: BasePart, apex: Vector3, apexVelocity: Vector3, reach: number) => {
 	const out = cube.Position.sub(apex);
 	const distance = out.Magnitude;
 	if (!(distance > reach)) return;

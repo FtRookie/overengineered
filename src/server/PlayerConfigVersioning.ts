@@ -592,9 +592,31 @@ const v29: UpdatablePlayerConfigVersion<PlayerConfigV29, PlayerConfigV28> = {
 	},
 };
 
+// Glider Parachute was renamed Paraglider: a star on it moves to the new id
+type PlayerConfigV30 = PlayerConfig & { readonly version: number };
+const v30: UpdatablePlayerConfigVersion<PlayerConfigV30, PlayerConfigV29> = {
+	version: 30,
+
+	update(prev: Partial<PlayerConfigV29>): Partial<PlayerConfigV30> {
+		const favorites = prev.interface?.favoriteBlocks as { readonly [id in string]?: boolean } | undefined;
+		const starred = favorites?.["gliderparachute"];
+		if (starred === undefined) return { ...prev, version: this.version };
+
+		const { gliderparachute: _, ...rest } = favorites!;
+		return {
+			...prev,
+			version: this.version,
+			interface: {
+				...prev.interface!,
+				favoriteBlocks: { ...rest, paraglider: starred } as PlayerConfigV30["interface"]["favoriteBlocks"],
+			},
+		};
+	},
+};
+
 const versions = [
 	...([v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15] as const),
-	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29] as const),
+	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 

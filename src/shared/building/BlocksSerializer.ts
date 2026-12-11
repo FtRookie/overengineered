@@ -2041,10 +2041,22 @@ const v43: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeo
 	},
 };
 
+// Glider Parachute was renamed Paraglider
+const v44: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeof v43> = {
+	version: 44,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV9>): SerializedBlocks<SerializedBlockV9> {
+		const update = (block: SerializedBlockV9): SerializedBlockV9 =>
+			block.id === "gliderparachute" ? { ...block, id: "paraglider" as BlockId } : block;
+
+		return { version: this.version, blocks: prev.blocks.map(update) };
+	},
+};
+
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
-	...([v38, v39, v40, v41, v42, v43] as const),
+	...([v38, v39, v40, v41, v42, v43, v44] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 

@@ -30,7 +30,6 @@ import { FireSensorBlock } from "shared/blocks/blocks/FireSensorBlock";
 import { FlexTubeBlock } from "shared/blocks/blocks/FlexTubeBlock";
 import { FlightControllerBlock } from "shared/blocks/blocks/FlightControllerBlocks";
 import { FunctionBlock } from "shared/blocks/blocks/FunctionBlock";
-import { GliderParachuteBlock } from "shared/blocks/blocks/GliderParachuteBlock";
 import { GPSSensorBlock } from "shared/blocks/blocks/GPSSensorBlock";
 import { GraviEngineBlocks } from "shared/blocks/blocks/GraviEngineBlocks";
 import { GravitySensorBlock } from "shared/blocks/blocks/GravitySensorBlock";
@@ -84,6 +83,7 @@ import { NumericalFilterBlock } from "shared/blocks/blocks/NumericalFilterBlock"
 import { OwnerCameraLocatorBlock } from "shared/blocks/blocks/OwnerCameraLocatorBlock";
 import { OwnerLocatorBlock } from "shared/blocks/blocks/OwnerLocatorBlock";
 import { ParachuteBlock } from "shared/blocks/blocks/ParachuteBlock";
+import { ParagliderBlock } from "shared/blocks/blocks/ParagliderBlock";
 import { ParticleBlocks } from "shared/blocks/blocks/particle/ParticleBlocks";
 import { PhotocellBlock } from "shared/blocks/blocks/PhotocellBlock";
 import { PIDControllerBlock } from "shared/blocks/blocks/PIDControllerBlock";
@@ -212,7 +212,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		BallastBlock,
 		DozerBladeBlock,
 		ParachuteBlock,
-		GliderParachuteBlock,
+		ParagliderBlock,
 		FlexTubeBlock,
 		HeliumBlock,
 		MagnetBlock,

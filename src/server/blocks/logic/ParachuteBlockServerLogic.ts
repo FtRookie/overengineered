@@ -1,11 +1,11 @@
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
-import { GliderParachuteBlock, isValidGliderPose } from "shared/blocks/blocks/GliderParachuteBlock";
 import { isValidParachutePose, ParachuteBlock } from "shared/blocks/blocks/ParachuteBlock";
+import { isValidGliderPose, ParagliderBlock } from "shared/blocks/blocks/ParagliderBlock";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
-import type { GliderParachuteBlockLogic } from "shared/blocks/blocks/GliderParachuteBlock";
 import type { ParachuteBlockLogic } from "shared/blocks/blocks/ParachuteBlock";
+import type { ParagliderBlockLogic } from "shared/blocks/blocks/ParagliderBlock";
 import type { SharedPlots } from "shared/building/SharedPlots";
 
 /** Relays an event only between players who both have Public parachutes on and do not blacklist each other */
@@ -51,9 +51,9 @@ export class ParachuteServerLogic extends ServerBlockLogic<typeof ParachuteBlock
 }
 
 @injectable
-export class GliderParachuteServerLogic extends ServerBlockLogic<typeof GliderParachuteBlockLogic> {
+export class ParagliderServerLogic extends ServerBlockLogic<typeof ParagliderBlockLogic> {
 	constructor(
-		logic: typeof GliderParachuteBlockLogic,
+		logic: typeof ParagliderBlockLogic,
 		@inject playModeController: PlayModeController,
 		@inject database: PlayerDatabase,
 		@inject plots: SharedPlots,
@@ -61,9 +61,9 @@ export class GliderParachuteServerLogic extends ServerBlockLogic<typeof GliderPa
 		super(logic, playModeController);
 
 		const shownOnlyInPublic = publicParachutesOnly(database, plots);
-		const events = GliderParachuteBlock.logic.events;
+		const events = ParagliderBlock.logic.events;
 		events.pose.addServerMiddleware((invoker, arg) => {
-			if (!isValidGliderPose(arg.heading, arg.up)) return "dontsend";
+			if (!isValidGliderPose(arg.balls)) return "dontsend";
 			return { success: true, value: arg };
 		});
 		shownOnlyInPublic(events.update);
