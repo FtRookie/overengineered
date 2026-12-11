@@ -78,7 +78,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	},
 	gearboxstraight: {
 		displayName: "Straight Gearbox",
-		description: "Passes rotation straight through, both sides turning together",
+		description: "Passes rotation straight through: the two sides turn in opposite directions",
 		search: {
 			partialAliases: ["gear", "transmission", "shaft", "through"],
 		},
