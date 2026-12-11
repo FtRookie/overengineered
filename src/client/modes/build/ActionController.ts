@@ -5,6 +5,7 @@ import { InputController } from "engine/client/InputController";
 import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ObservableCollectionArr } from "engine/shared/event/ObservableCollection";
+import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Signal } from "engine/shared/event/Signal";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 
@@ -44,6 +45,8 @@ export class ActionController extends Component {
 	readonly onRedo = new Signal<(operation: Operation) => void>();
 	private readonly history = new ObservableCollectionArr<Operation>();
 	private readonly redoHistory = new ObservableCollectionArr<Operation>();
+	/** an operation waits on the server, and the next one would act on blocks it has not placed or removed yet */
+	private readonly running = new ObservableValue(false);
 
 	private readonly combineStack: { readonly description: string | undefined; readonly items: Operation[] }[] = [];
 
@@ -52,10 +55,12 @@ export class ActionController extends Component {
 
 		this.undoAction.subCanExecuteFrom({
 			isntLoading: LoadingController.isNotLoading,
+			notRunning: this.running.createBased((r) => !r),
 			historyNotEmpty: this.history.createBased((ops) => ops.size() !== 0),
 		});
 		this.redoAction.subCanExecuteFrom({
 			isntLoading: LoadingController.isNotLoading,
+			notRunning: this.running.createBased((r) => !r),
 			historyNotEmpty: this.redoHistory.createBased((ops) => ops.size() !== 0),
 		});
 
@@ -152,7 +157,13 @@ export class ActionController extends Component {
 		if (!operation) return;
 
 		this.history.push(operation);
-		const response = operation.redo();
+		this.running.set(true);
+		let response;
+		try {
+			response = operation.redo();
+		} finally {
+			this.running.set(false);
+		}
 		if (response && !response.success) {
 			LogControl.instance.addLine(`Error redoing "${operation.description}": ${response.message}`);
 			return;
@@ -167,7 +178,13 @@ export class ActionController extends Component {
 		if (!operation) return;
 
 		this.redoHistory.push(operation);
-		const response = operation.undo();
+		this.running.set(true);
+		let response;
+		try {
+			response = operation.undo();
+		} finally {
+			this.running.set(false);
+		}
 		if (response && !response.success) {
 			LogControl.instance.addLine(`Error undoing "${operation.description}": ${response.message}`);
 			return;

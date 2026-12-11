@@ -10,6 +10,7 @@ import { InputController } from "engine/client/InputController";
 import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
+import { EventHandler } from "engine/shared/event/EventHandler";
 import { ObservableCollectionSet } from "engine/shared/event/ObservableCollection";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { JSON } from "engine/shared/fixes/Json";
@@ -381,6 +382,19 @@ export class ConfigTool extends ToolBase {
 
 		this.parent(new MultiBlockHighlightedSelector(mode.targetPlot, this.selected, { filter }, keybinds));
 		this.onDisable(() => this.unselectAll());
+		// undo and redo delete selected blocks without going through this tool
+		const removals = new EventHandler();
+		this.onDestroy(() => removals.unsubscribeAll());
+		this.event.subscribeObservable(
+			this.targetPlot,
+			(plot) => {
+				removals.unsubscribeAll();
+				removals.subscribe(plot.instance.WaitForChild("Blocks").ChildRemoved, (child) =>
+					this.selected.remove(child as BlockModel),
+				);
+			},
+			true,
+		);
 	}
 
 	selectBlockByUuid(uuid: BlockUuid) {
