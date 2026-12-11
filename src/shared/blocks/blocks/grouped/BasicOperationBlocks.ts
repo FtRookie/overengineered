@@ -446,6 +446,18 @@ const clampPage = BlockCreation.page((article) => {
 	}
 });
 
+const betweenPage = BlockCreation.page((article) => {
+	article.addPage("Range check");
+	{
+		article.addHeader("Is a value in range");
+		article.addBody("<b>Result</b> is true when <b>Value</b> is above <b>Min</b> and below <b>Max</b>.");
+		article.addBody(
+			"With <b>Allow Equal</b> on, a Value equal to Min or Max also counts as between. With it off, it does not.",
+		);
+		article.addBody("When Min is above Max, no value is between them, so Result is false.");
+	}
+});
+
 const equalityPage = BlockCreation.page(
 	(article) => {
 		article.addPage("Comparing values");
@@ -1252,6 +1264,40 @@ const maths = {
 		logic: logic(defs.num2_bool, ({ value1, value2 }) => ({
 			result: { type: "bool", value: value1 <= value2 },
 		})),
+	},
+	between: {
+		displayName: "Between",
+		description: "Returns true if the value is between Min and Max",
+		page: betweenPage,
+		search: { partialAliases: ["range", "within", "inside"] },
+		modelSource: autoModel("TripleGenericLogicBlockPrefab", "BETWEEN", categories.math),
+		logic: logic(
+			{
+				inputOrder: ["value", "min", "max", "allowEqual"],
+				input: {
+					value: defpartsf.number("Value"),
+					min: defpartsf.number("Min"),
+					max: defpartsf.number("Max"),
+					allowEqual: {
+						displayName: "Allow Equal",
+						types: { bool: { config: true } },
+						connectorHidden: true,
+					},
+				},
+				output: {
+					result: {
+						displayName: "Result",
+						types: ["bool"],
+					},
+				},
+			},
+			({ value, min, max, allowEqual }) => ({
+				result: {
+					type: "bool",
+					value: allowEqual ? value >= min && value <= max : value > min && value < max,
+				},
+			}),
+		),
 	},
 	increment: {
 		displayName: "Increment",

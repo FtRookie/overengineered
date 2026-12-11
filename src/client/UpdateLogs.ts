@@ -63,6 +63,7 @@ const logs: PreProcess[] = [
 			- Added Random String: random text from hexadecimal, Base64, letters, digits, or your own list of words
 			- Added Cooldown: while its input is on, it stays on for a set time, then turns off for one tick and repeats
 			- Added IMPLY, NIMPLY and JK Latch blocks
+			- Added Between: true when a number is between Min and Max; Allow Equal decides whether Min and Max themselves count
 			- Added Drag to the Edit tool: your selection follows the cursor and rests on whatever is under it
 			- Added Infinite Torque to Turn Table Motors and Servos
 			- Custom Display can now draw one pixel at a time
