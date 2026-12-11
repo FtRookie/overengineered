@@ -23,7 +23,7 @@ The **external database** (`src/server/database/ExternalDatabase.ts`, a Bun/SQLi
 |---|---|
 | `WRITETOKEN` | empty = read-only. A token is a live write path to **production** — and a Studio session autosaves and snapshots on exit, so it writes without anyone pressing Save. It also lands inside anything `rojo build` produces (`lune run assemble`, the publish path, ignores JSON and is safe) |
 | `DB_BASEURL` | empty = production; point at `npm run dbrelay` (`scripts/dbrelay.js`) if your link cannot pull real saves |
-| `KAFKA_TOKEN` | empty = no game events are published (`server/kafka/Kafka.ts`). With a token, point `KAFKA_BASEURL` at a local oe-bun-kafka-client, or the session's events join the production feed |
+| `KAFKA_TOKEN` | read only when `USE_KAFKA` at the top of `server/kafka/Kafka.ts` is true, which it is not in Studio by default; empty = no game events are published. With a token, point `KAFKA_BASEURL` at a local oe-bun-kafka-client, or the session's events join the production feed |
 | `KAFKA_BASEURL` | empty = production (`https://www.ftrookie.com/kafka`) |
 | `PRIVATESAVETOKEN` | the Ed25519 key that signs and verifies save export codes: 64 hex characters (32 bytes). Studio reads it from here; **live servers read the experience's ConfigService value `PRIVATESAVETOKEN`**, so both must hold the same key for codes to move between them. Changing it invalidates every exported code |
 

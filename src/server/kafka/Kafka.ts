@@ -15,6 +15,8 @@ const MAX_QUEUED_FROM_CLIENTS = MAX_QUEUED / 2;
 /** Matches the topic schemas in oe-bun-kafka-client */
 const MAX_MESSAGE = 2000;
 const MAX_STACK = 4000;
+/** Off in Studio so a test session publishes nothing to the production feed; set true or false to override */
+const USE_KAFKA = !RunService.IsStudio();
 
 export type KafkaEnvelope = {
 	readonly eventId: string;
@@ -37,6 +39,7 @@ const baseUrl = new Lazy((): string => {
 
 // cached even when missing: GetConfigAsync yields, and re-reading it per request stalls
 const token = new Lazy((): string | undefined => {
+	if (!USE_KAFKA) return undefined;
 	if (RunService.IsStudio()) return Strings.nonEmpty(studioConfig.get().kafkatoken);
 
 	let value: string | undefined;
