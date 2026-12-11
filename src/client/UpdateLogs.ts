@@ -66,7 +66,7 @@ const logs: PreProcess[] = [
 			- AESA Radar has a new model
 			- Buttons can now be pressed through other parts
 			- Added Affect Player to the Attractor: it pulls your character like gravity
-			- Lua Circuit is now limited by time instead of steps: Timeout, 1 second by default, sets how long its code can run in one tick
+			- Lua Circuit is now limited by time instead of steps: Lua Circuit timeout in Settings, Graphics sets how long its code can run in one tick, 1 second by default
 			- Added Player nametags in Settings, Interface: hide the names above other players
 			- ^^^^ Set a key for it in Settings, Keybinds
 			- Added Measure from camera to Beacons in Settings, Interface

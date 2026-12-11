@@ -5,6 +5,7 @@ import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { Modules } from "shared/Modules";
 import type { LogControl } from "client/gui/static/LogControl";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type {
 	BlockLogicArgs,
 	BlockLogicFullBothDefinitions,
@@ -38,7 +39,7 @@ const definitionPart = {
 const ioNumbers = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 const definition = {
-	inputOrder: ["code", "timeout", ...ioNumbers.map((i) => `input${i}`)],
+	inputOrder: ["code", ...ioNumbers.map((i) => `input${i}`)],
 	outputOrder: ioNumbers.map((i) => `output${i}`),
 	input: {
 		code: {
@@ -69,18 +70,6 @@ const definition = {
 				},
 			},
 			tooltip: "Lua code to run.",
-			connectorHidden: true,
-		},
-		timeout: {
-			displayName: "Timeout",
-			unit: "seconds",
-			tooltip: "How long the code may run in one tick before the task running it is stopped with an error",
-			types: {
-				number: {
-					config: 1,
-					clamp: { showAsSlider: false, min: 0.01, max: 10 },
-				},
-			},
 			connectorHidden: true,
 		},
 		...asObject(
@@ -123,7 +112,11 @@ class Logic extends BlockLogic<typeof definition> {
 	};
 	private close: () => void = undefined!;
 
-	constructor(block: BlockLogicArgs, @tryInject logControl?: LogControl) {
+	constructor(
+		block: BlockLogicArgs,
+		@tryInject logControl?: LogControl,
+		@tryInject playerDataStorage?: PlayerDataStorage,
+	) {
 		super(definition, block);
 		const instance = this.instance as unknown as LuaCircuitModel;
 		if (!instance) return;
@@ -165,8 +158,8 @@ class Logic extends BlockLogic<typeof definition> {
 			}
 		};
 
-		const timeoutCache = this.initializeInputCache("timeout");
-		let timeout = definition.input.timeout.types.number.config;
+		const readTimeout = () => math.clamp(playerDataStorage?.config.get().graphics.luaTimeout ?? 1, 0.01, 10);
+		let timeout = readTimeout();
 		let tickStart = os.clock();
 		const timedOut = () => os.clock() - tickStart > timeout;
 		const vmSettings = Modules.vLuau().create_settings();
@@ -410,7 +403,7 @@ class Logic extends BlockLogic<typeof definition> {
 			coroutines.push(t);
 		};
 		this.onTicc((ctx) => {
-			timeout = timeoutCache.tryGet() ?? timeout;
+			timeout = readTimeout();
 			tickStart = os.clock();
 			for (const t of coroutines) {
 				if (coroutine.status(t) === "dead") {
@@ -547,7 +540,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Limits");
 		article.addBody(
-			"Code is limited to 8 kilobytes, about 8000 characters. In each logic tick your code can run for <b>Timeout</b> seconds, 1 by default. A task still running after that stops with an error, so split long work up with task.wait. Tasks that have not run yet that tick wait for the next one.",
+			"Code is limited to 8 kilobytes, about 8000 characters. In each logic tick your code can run for 1 second, or as long as <b>Lua Circuit timeout</b> in Settings, Graphics allows. A task still running after that stops with an error, so split long work up with task.wait. Tasks that have not run yet that tick wait for the next one.",
 		);
 		article.addBody("At most 1024 tasks can be running or waiting at once, onTick functions included.");
 		article.addHeader("Errors");

@@ -32,6 +32,8 @@ declare global {
 		readonly othersShadows: boolean;
 		readonly othersEffects: boolean;
 		readonly logicEffects: boolean;
+		/** Seconds a Lua Circuit's code may run in one logic tick */
+		readonly luaTimeout: number;
 		readonly vaporCones: boolean;
 		readonly camera: CameraConfiguration;
 	};
@@ -463,6 +465,7 @@ export const PlayerConfigDefinition = {
 			othersShadows: true as boolean,
 			othersEffects: true as boolean,
 			logicEffects: true as boolean,
+			luaTimeout: 1 as number,
 			vaporCones: true as boolean,
 			camera: {
 				improved: true as boolean,
