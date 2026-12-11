@@ -1,4 +1,5 @@
 import { HelpParallax } from "client/gui/help/HelpParallax";
+import { Highlighter } from "client/gui/popup/ide/highlighter/Highlighter";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { ancestry } from "engine/client/gui/WindowGeometry";
@@ -7,6 +8,7 @@ import { Keybinds } from "engine/client/Keybinds";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { Element } from "engine/shared/Element";
 import { Keys } from "engine/shared/fixes/Keys";
+import { Colors } from "shared/Colors";
 import type { HelpParallaxConfig } from "client/gui/help/HelpParallax";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { KeyCombination } from "engine/client/Keybinds";
@@ -297,6 +299,42 @@ export class HelpArticle extends Control<HelpArticleDefinition> {
 			items: control.parent(new ComponentChildren<Control>().withParentInstance(flow)),
 		});
 		return flow;
+	}
+	/** Lua source in a read-only box, coloured and rounded like the code editor, that can be selected and copied */
+	addCode(source: string) {
+		const template = this.gui.BodyTemplate;
+		const box = Element.create("TextBox", {
+			Size: new UDim2(template.Size.X.Scale, template.Size.X.Offset, 0, 0),
+			Text: source,
+			FontFace: Font.fromEnum(Enum.Font.RobotoMono),
+			TextSize: template.TextSize,
+			MultiLine: true,
+			TextEditable: false,
+			ClearTextOnFocus: false,
+			BorderSizePixel: 0,
+			Parent: template.Parent,
+		});
+		Element.create("UICorner", { Parent: box });
+		Element.create("UIStroke", {
+			Color: Colors.newGui.blue,
+			Thickness: 2,
+			ApplyStrokeMode: Enum.ApplyStrokeMode.Border,
+			Parent: box,
+		});
+		Element.create("UIPadding", {
+			PaddingTop: new UDim(0, 8),
+			PaddingBottom: new UDim(0, 8),
+			PaddingLeft: new UDim(0, 16),
+			PaddingRight: new UDim(0, 16),
+			Parent: box,
+		});
+
+		const fit = () => fitHeight(box, box.TextBounds.Y);
+		this.event.subscribe(box.GetPropertyChangedSignal("TextBounds"), fit);
+		fit();
+		this.onDestroy(Highlighter.highlight(box));
+
+		return this.addBlock(box);
 	}
 	addButton(text: string, action: () => void) {
 		const button = this.addBlock(clone(this.gui.ButtonTemplate));

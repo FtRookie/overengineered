@@ -1,7 +1,6 @@
 import { Colors } from "engine/shared/Colors";
 import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
-import { Strings } from "engine/shared/fixes/String.propmacro";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { Modules } from "shared/Modules";
@@ -476,7 +475,6 @@ task.spawn(function()
     end
 end)`,
 };
-const code = (source: string) => `<font face="RobotoMono">${Strings.sanitizeRichText(source)}</font>`;
 
 const page = BlockCreation.page((article) => {
 	article.addPage("Running code");
@@ -498,15 +496,15 @@ const page = BlockCreation.page((article) => {
 		article.addBody(
 			"Variables made outside onTick keep their value from one tick to the next, so the code can remember whether the key was already held.",
 		);
-		article.addBody(code(examples.toggle));
+		article.addCode(examples.toggle);
 		article.addHeader("An average");
 		article.addBody("A table remembers the last 10 values, which smooths out a value that jumps around.");
-		article.addBody(code(examples.average));
+		article.addCode(examples.average);
 		article.addHeader("A blinker");
 		article.addBody(
 			"task.wait pauses only the task it runs in, so a loop with waits can run alongside everything else.",
 		);
-		article.addBody(code(examples.blink));
+		article.addCode(examples.blink);
 	}
 	article.addPage("What the code can use");
 	{
