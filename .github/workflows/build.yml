@@ -23,11 +23,16 @@ jobs:
 
             - name: Install Rokit
               run: curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
+              env:
+                  GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
 
             - name: Install tools with Rokit
               run: |
                   export PATH="$HOME/.rokit/bin:$PATH"
+                  rokit authenticate github --token "$GITHUB_TOKEN" --skip-parse --skip-verify
                   rokit install --no-trust-check
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
             - name: Build TypeScript
               run: npm run build
