@@ -476,6 +476,15 @@ task.spawn(function()
 end)`,
 };
 
+const sandboxNames: readonly (readonly [string, readonly string[]])[] = [
+	["Libraries", ["math", "string", "table", "bit32", "buffer", "utf8", "coroutine", "os"]],
+	["Types", ["Vector2", "Vector3", "CFrame", "Color3", "BrickColor", "Enum", "Random", "Ray", "vector", "DateTime"]],
+	["Output", ["print", "warn", "error", "assert"]],
+	["Errors", ["pcall", "xpcall"]],
+	["Values", ["type", "typeof", "tostring", "tonumber", "select", "time", "JSON.encode", "JSON.decode"]],
+	["Tables", ["pairs", "ipairs", "next", "rawget", "rawset", "rawequal", "rawlen", "setmetatable", "getmetatable"]],
+];
+
 const page = BlockCreation.page((article) => {
 	article.addPage("Running code");
 	{
@@ -510,19 +519,12 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("The sandbox");
 		article.addBody("Besides the functions on these pages, your code can use these names:");
-		article.addBody(
-			[
-				"<b>Libraries:</b> math, string, table, bit32, buffer, utf8, coroutine, os",
-				"<b>Types:</b> Vector2, Vector3, CFrame, Color3, BrickColor, Enum, Random, Ray, vector, DateTime",
-				"<b>Output:</b> print, warn, error, assert",
-				"<b>Errors:</b> pcall, xpcall",
-				"<b>Values:</b> type, typeof, tostring, tonumber, select, time, JSON.encode, JSON.decode",
-				"<b>Tables:</b> pairs, ipairs, next, rawget, rawset, rawequal, rawlen, setmetatable, getmetatable",
-			].join("\n"),
+		article.addCode(
+			sandboxNames
+				.map(([section, names]) => [`-- ${section}`, ...names.map((name) => `\t${name}`)].join("\n"))
+				.join("\n\n"),
 		);
-		article.addBody(
-			"There is no game, workspace, Instance or require. You cannot change what the names above mean.",
-		);
+		article.addBody("There is no game, workspace, Instance or require. You cannot override any of these.");
 		article.addBody(
 			"<b>task.wait(seconds)</b>, <b>task.waitTicks(count)</b>, <b>task.spawn</b>, <b>task.defer</b> and <b>task.delay</b> run on logic ticks. task.wait and task.waitTicks return the seconds that passed.",
 		);
@@ -534,7 +536,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Limits");
 		article.addBody(
-			"Code is limited to 8 kilobytes. Each logic tick it gets 8192 steps, counted as function calls and loop rounds. Past that it pauses until the next tick and warns once.",
+			"Code is limited to 8 kilobytes, about 8000 characters. Each logic tick it gets 8192 steps, counted as function calls and loop rounds. Past that it pauses until the next tick and warns once.",
 		);
 		article.addBody("At most 1024 tasks can be running or waiting at once, onTick functions included.");
 		article.addHeader("Errors");
