@@ -204,6 +204,17 @@ test("Objects.deepCombine overrides only the named leaf", function()
 	assertEq(combined.b.d, 3, "sibling leaf preserved")
 end)
 
+test("Objects.deepCombine replaces a list whole, so it can shrink or empty", function()
+	local Objects = rbxRequire("out/engine/shared/fixes/Objects").Objects
+	local cleared = Objects.deepCombine({ overrides = { act = { { "J" } } } }, { overrides = { act = {} } })
+	assertEq(#cleared.overrides.act, 0, "emptied list")
+	local shorter = Objects.deepCombine({ list = { "a", "b", "c" } }, { list = { "x" } })
+	assertEq(#shorter.list, 1, "shorter list length")
+	assertEq(shorter.list[1], "x", "shorter list element")
+	local kept = Objects.deepCombine({ b = { c = 2 } }, { b = {} })
+	assertEq(kept.b.c, 2, "an empty table over an object changes nothing")
+end)
+
 test("t validates and rejects", function()
 	local t = rbxRequire("out/engine/shared/t").t
 	-- a compiled namespace method is a Luau method, so it takes the colon

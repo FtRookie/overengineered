@@ -157,14 +157,27 @@ export namespace Objects {
 		return true;
 	}
 
+	/** An empty table could be either a list or an object, so only one holding a first element counts as a list */
+	const isFilledList = (value: object) => (value as readonly unknown[])[0] !== undefined;
+
+	/**
+	 * Merges objects key by key, later ones winning. A list is replaced whole rather than merged by index, so it
+	 * can get shorter or empty; an empty table merged over an object changes nothing.
+	 */
 	export function deepCombine<T extends object>(o1: T, o2: PartialThrough<T>): T;
 	export function deepCombine<T extends object>(...objects: readonly T[]): T;
 	export function deepCombine<T extends object>(...objects: readonly T[]): T {
 		const result = {} as T;
 		for (const obj of objects) {
 			for (const [key, value] of pairs(obj)) {
-				if (typeIs(value, "table") && typeIs(result[key as keyof T], "table")) {
-					result[key as keyof T] = deepCombine(result[key as keyof T] as object, value) as T[keyof T];
+				const existing = result[key as keyof T];
+				if (
+					typeIs(value, "table") &&
+					typeIs(existing, "table") &&
+					!isFilledList(value) &&
+					!isFilledList(existing)
+				) {
+					result[key as keyof T] = deepCombine(existing as object, value) as T[keyof T];
 				} else {
 					result[key as keyof T] = value;
 				}
