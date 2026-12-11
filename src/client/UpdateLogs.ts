@@ -39,11 +39,13 @@ const logs: PreProcess[] = [
 		Effect: "Halo",
 		Content: `
 			- Winter is here: snow covers the terrain and light snow falls; Snow and Snowfall are in Settings, Environment
+			- ^^^^ Snowy nights have a blue sky and fog, and the sky clouds over while it snows
 			- Added Block Groups and the Group tool: name a set of blocks, then open the group to fade out or hide everything else
 			- ^^^^ While a group is open, tools only work on its blocks and new blocks join it; Group fade is in Settings, Interface
 			- Added Paraglider, unlocked by Fallen Star: a wing you steer that glides your build 5 studs forward for every stud it drops
 			- ^^^^ Canopy Size, Color and Image change the wing; Dive, W by default, flies faster and Brake slows it
 			- Added Player Detector: the offset and username of the closest player in range
+			- Added Laser Warning Sensor: the direction of up to 4 lasers hitting it, picked by color
 			- Added Straight, T and Cross Gearboxes, and the Corner Gearbox has a new model
 			- Added Flex Tube and Rigid Tube
 			- Added Random String, Cooldown, Between, IMPLY, NIMPLY and JK Latch blocks
@@ -53,7 +55,7 @@ const logs: PreProcess[] = [
 			- Custom Display can draw single pixels, and its pixels are sharp
 			- AESA Radar has a new model and is limited to 8
 			- Photocell now sees the light from Lamps and Spotlights
-			- Spotlight reaches twice as far
+			- Spotlight reaches twice as far, shows its beam of light, and can be switched on and off with a key
 			- Buttons can be pressed through other parts
 			- Lua Circuit is limited by time instead of steps, set in Settings, Graphics, and can run code in parallel on your CPU cores
 			- Every tool and button can have a key in Settings, Keybinds, along with camera Zoom, Mute, Telemetry, logic debugging and more
@@ -63,7 +65,9 @@ const logs: PreProcess[] = [
 			- Save slots keep the order you put them in
 			- Polygon tool points can be as small as 0.01
 			- Military Wheels and Tires now unlock with Cartographer, and Aircraft Wheels and Tires with Flight School Graduate
-			- A very loud Speaker sound is blocked for 5 minutes for the player who played it
+			- A very loud Speaker sound stops for other players for 5 minutes, and keeps playing for you
+			- Speaker, Texture, Particle Emitter, Tracer and Mesh Block only accept a number as an asset ID
+			- A light knock to your character shows sweat instead of sparks
 			- Nights are darker
 			- Machines in ride mode send less network data
 			- A block burns when a Lua Circuit sends it a value of the wrong type, instead of breaking
@@ -74,6 +78,7 @@ const logs: PreProcess[] = [
 			- Fixed Undo and Redo errors, and Handle settings with a decimal Torque
 			- Fixed machines not starting when a Particle Creator, Tracer or RCS Engine list had more than one row
 			- Fixed errors with keybinds, block setting lists, sliders, Knobs, scaling, Settings pages and selecting over 8000 blocks
+			- Fixed the mouse staying locked after leaving Freecam while holding right-click
 			- Fixed seats dragging you in build mode, the tutorial plane's controls and Aero Debug errors
 		`,
 	},
