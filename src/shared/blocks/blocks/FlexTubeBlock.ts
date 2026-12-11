@@ -21,7 +21,7 @@ type FlexTubeModel = BlockModel & {
 	Side: BasePart & {
 		Attachment1: Attachment;
 	};
-	/** As modelled, unbent: what is painted and selected; each client hides it for the tube it draws */
+	/** What is painted and selected; each client hides it for the tube it draws, or bends it by its bones */
 	Tube: MeshPart;
 };
 
@@ -44,7 +44,7 @@ const copyPaint = (from: BasePart, to: BasePart) => {
 };
 
 // fixme: tuning values, set to taste
-const maxEditableTubes = 64; // per client; past it, the tube as modelled
+const maxEditableTubes = 64; // per client; past it, the model's own Tube bent by its bones
 const curveSamples = 16;
 const shapeInterval = 1 / 15;
 const shapeSmoothing = 15; // per second
@@ -244,6 +244,8 @@ interface Visual {
 	part?: MeshPart;
 	mesh?: EditableMesh;
 	vertices: number[];
+	/** In place of a drawn tube: the model's own Tube, bent by its bones */
+	skinned?: { readonly tube: MeshPart; readonly bones: readonly Bone[] };
 	look: Look;
 	lastA?: CFrame;
 	lastB?: CFrame;
@@ -280,7 +282,10 @@ const buildMesh = (visual: Visual) => {
 	if (!tube) return;
 
 	const shape = loadSegment(tube.MeshId);
-	if (!shape || editableTubes >= maxEditableTubes) return;
+	if (!shape || editableTubes >= maxEditableTubes) {
+		useBones(visual, tube);
+		return;
+	}
 
 	editableTubes++;
 	let mesh: EditableMesh | undefined;
@@ -339,7 +344,15 @@ const buildMesh = (visual: Visual) => {
 	} catch {
 		mesh?.Destroy();
 		editableTubes--;
+		useBones(visual, tube);
 	}
+};
+
+const useBones = (visual: Visual, tube: MeshPart) => {
+	if (visual.destroyed || !tube.Parent) return;
+
+	visual.skinned = { tube, bones: tube.GetChildren().filter((child): child is Bone => child.IsA("Bone")) };
+	visual.dirty = true;
 };
 
 const ringPositions: Vector3[] = [];
@@ -348,6 +361,55 @@ const ringBinormals: Vector3[] = [];
 const points: Vector3[] = [];
 const normals: Vector3[] = [];
 const distances: number[] = [];
+
+const flat = (v: Vector3, axis: Vector3) => {
+	const across = v.sub(axis.mul(v.Dot(axis)));
+	return across.Magnitude > 1e-6 ? across.Unit : anyPerpendicular(axis);
+};
+
+/**
+ * The curve leaving `from` along `outFrom` and arriving at `to` along `outTo` reversed, sampled into {@link points}, with
+ * their distance along it in {@link distances} and normals starting across `side` in {@link normals}; returns its length
+ */
+const trace = (from: Vector3, outFrom: Vector3, to: Vector3, outTo: Vector3, side: Vector3) => {
+	const reach = to.sub(from).Magnitude / 3;
+	const p1 = from.add(outFrom.mul(reach));
+	const p2 = to.add(outTo.mul(reach));
+
+	// rotation-minimising frames by double reflection, so the tube does not twist along a bend
+	let total = 0;
+	for (let i = 0; i <= curveSamples; i++) {
+		const point = bezier(from, p1, p2, to, i / curveSamples);
+		if (i > 0) total += point.sub(points[i - 1]).Magnitude;
+		points[i] = point;
+		distances[i] = total;
+	}
+	const tangentAt = (i: number) => {
+		const before = points[math.max(i - 1, 0)];
+		const after = points[math.min(i + 1, curveSamples)];
+		const d = after.sub(before);
+		return d.Magnitude > 1e-6 ? d.Unit : outFrom;
+	};
+	let tangent = tangentAt(0);
+	normals[0] = flat(side, tangent);
+	for (let i = 0; i < curveSamples; i++) {
+		const following = tangentAt(i + 1);
+		const v1 = points[i + 1].sub(points[i]);
+		const c1 = v1.Dot(v1);
+		if (c1 < 1e-12) {
+			normals[i + 1] = normals[i];
+			tangent = following;
+			continue;
+		}
+		const reflectedNormal = normals[i].sub(v1.mul((2 / c1) * v1.Dot(normals[i])));
+		const reflectedTangent = tangent.sub(v1.mul((2 / c1) * v1.Dot(tangent)));
+		const v2 = following.sub(reflectedTangent);
+		const c2 = v2.Dot(v2);
+		normals[i + 1] = c2 < 1e-12 ? reflectedNormal : reflectedNormal.sub(v2.mul((2 / c2) * v2.Dot(reflectedNormal)));
+		tangent = following;
+	}
+	return total;
+};
 
 /** `a` and `b` are the hooks, each turned as its end part: the tube leaves A along its up and B against its up */
 const draw = (visual: Visual, shape: Segment, mesh: EditableMesh, hookA: CFrame, hookB: CFrame) => {
@@ -367,46 +429,7 @@ const draw = (visual: Visual, shape: Segment, mesh: EditableMesh, hookA: CFrame,
 	const length = visual.look.length;
 	const foldA = a.add(outA.mul((shape.rings[first] - shape.rings[0]) * length));
 	const foldB = b.add(outB.mul((shape.rings[rings - 1] - shape.rings[last]) * length));
-	const reach = foldB.sub(foldA).Magnitude / 3;
-	const p1 = foldA.add(outA.mul(reach));
-	const p2 = foldB.add(outB.mul(reach));
-
-	// rotation-minimising frames by double reflection, so the tube does not twist along a bend
-	let total = 0;
-	for (let i = 0; i <= curveSamples; i++) {
-		const point = bezier(foldA, p1, p2, foldB, i / curveSamples);
-		if (i > 0) total += point.sub(points[i - 1]).Magnitude;
-		points[i] = point;
-		distances[i] = total;
-	}
-	const tangentAt = (i: number) => {
-		const from = points[math.max(i - 1, 0)];
-		const to = points[math.min(i + 1, curveSamples)];
-		const d = to.sub(from);
-		return d.Magnitude > 1e-6 ? d.Unit : outA;
-	};
-	const flat = (v: Vector3, axis: Vector3) => {
-		const across = v.sub(axis.mul(v.Dot(axis)));
-		return across.Magnitude > 1e-6 ? across.Unit : anyPerpendicular(axis);
-	};
-	let tangent = tangentAt(0);
-	normals[0] = flat(sideA, tangent);
-	for (let i = 0; i < curveSamples; i++) {
-		const following = tangentAt(i + 1);
-		const v1 = points[i + 1].sub(points[i]);
-		const c1 = v1.Dot(v1);
-		if (c1 < 1e-12) {
-			normals[i + 1] = normals[i];
-			tangent = following;
-			continue;
-		}
-		const reflectedNormal = normals[i].sub(v1.mul((2 / c1) * v1.Dot(normals[i])));
-		const reflectedTangent = tangent.sub(v1.mul((2 / c1) * v1.Dot(tangent)));
-		const v2 = following.sub(reflectedTangent);
-		const c2 = v2.Dot(v2);
-		normals[i + 1] = c2 < 1e-12 ? reflectedNormal : reflectedNormal.sub(v2.mul((2 / c2) * v2.Dot(reflectedNormal)));
-		tangent = following;
-	}
+	const total = trace(foldA, outA, foldB, outB, sideA);
 
 	fold(shape, visual.look, total);
 
@@ -456,10 +479,59 @@ const draw = (visual: Visual, shape: Segment, mesh: EditableMesh, hookA: CFrame,
 	part.CFrame = new CFrame(center);
 };
 
+const hookOf = (part: BasePart, hook: Attachment) => part.CFrame.Rotation.add(hook.WorldPosition);
+
+/** The tube's frame `distance` along it from A when it lies straight: along the tube, turned as the curve starts */
+const restFrame = (hookA: CFrame, distance: number) =>
+	CFrame.fromMatrix(
+		hookA.Position.add(hookA.UpVector.mul(distance)),
+		hookA.UpVector,
+		flat(hookA.RightVector, hookA.UpVector),
+	);
+
+/** The curve's frame `distance` along what {@link trace} last sampled, set as {@link restFrame} is */
+const frameAt = (distance: number, fallback: Vector3) => {
+	let sample = 0;
+	while (sample < curveSamples - 1 && distances[sample + 1] < distance) sample++;
+
+	const span = distances[sample + 1] - distances[sample];
+	const u = span > 1e-9 ? math.clamp((distance - distances[sample]) / span, 0, 1) : 0;
+	const along = points[sample + 1].sub(points[sample]);
+	const tangent = along.Magnitude > 1e-9 ? along.Unit : fallback;
+	const normal = flat(normals[sample].Lerp(normals[sample + 1], u), tangent);
+	return CFrame.fromMatrix(points[sample].Lerp(points[sample + 1], u), tangent, normal);
+};
+
+/**
+ * Bends the skinned Tube along the curve the drawn tube would take, each bone as far along it as it rests along the
+ * tube; the bone at A stays as it rests, so the base keeps flush with its face
+ */
+const drawBones = (bones: readonly Bone[], tube: MeshPart, hookA: CFrame, hookB: CFrame) => {
+	const outA = hookA.UpVector;
+	const total = trace(hookA.Position, outA, hookB.Position, hookB.UpVector.mul(-1), hookA.RightVector);
+	const length = tube.Size.X;
+
+	for (const bone of bones) {
+		const along = math.clamp(bone.Position.X / length + 0.5, 0, 1);
+		if (along * length < 0.01) {
+			bone.Transform = CFrame.identity;
+			continue;
+		}
+
+		const rest = tube.CFrame.mul(bone.CFrame);
+		const offset = restFrame(hookA, along * length)
+			.Inverse()
+			.mul(rest);
+		bone.Transform = rest.Inverse().mul(frameAt(along * total, outA).mul(offset));
+	}
+};
+
+const resetBones = (bones: readonly Bone[]) => {
+	for (const bone of bones) bone.Transform = CFrame.identity;
+};
+
 const moved = (last: CFrame | undefined, now: CFrame) =>
 	!last || last.Position.sub(now.Position).Magnitude > 1e-3 || last.LookVector.Dot(now.LookVector) < 0.99999;
-
-const hookOf = (part: BasePart, hook: Attachment) => part.CFrame.Rotation.add(hook.WorldPosition);
 
 // connected only while a tube is drawn
 let stepping: RBXScriptConnection | undefined;
@@ -467,7 +539,8 @@ const step = (dt: number) => {
 	for (const [model, visual] of visuals) {
 		const part = visual.part;
 		const mesh = visual.mesh;
-		if (!part || !mesh) continue;
+		const skinned = visual.skinned;
+		if (!(part && mesh) && !skinned?.tube.Parent) continue;
 
 		const start = model.FindFirstChild("RopeSide") as FlexTubeModel["RopeSide"] | undefined;
 		const finish = model.FindFirstChild("Side") as FlexTubeModel["Side"] | undefined;
@@ -495,7 +568,11 @@ const step = (dt: number) => {
 		visual.lastB = b;
 
 		const shape = segment || undefined;
-		if (shape) draw(visual, shape, mesh, a, b);
+		if (part && mesh) {
+			if (shape) draw(visual, shape, mesh, a, b);
+		} else if (skinned) {
+			drawBones(skinned.bones, skinned.tube, a, b);
+		}
 	}
 };
 
@@ -506,6 +583,7 @@ const untrack = (model: FlexTubeModel) => {
 	visual.destroyed = true;
 	for (const connection of visual.connections) connection.Disconnect();
 	releaseMesh(visual);
+	if (visual.skinned) resetBones(visual.skinned.bones);
 	visuals.delete(model);
 	owned.delete(model);
 	if (visuals.size() > 0) return;
