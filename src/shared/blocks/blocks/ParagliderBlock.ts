@@ -145,21 +145,21 @@ const chordForward = -1;
 // fixme: tuning values, set to taste
 // the glide the rated mass trims to under a default-size canopy in ground-level air, in studs/s; lift and drag grow with
 // the square of the airspeed and with the canopy's area, so a heavier machine flies the same path faster
-const cruiseSpeed = 30;
-const cruiseSink = 6;
-const brakedSpeed = 24;
-const brakedSink = 4.5;
-const diveSpeed = 48;
-const diveSink = 16;
+const cruiseSpeed = 60;
+const cruiseSink = 12;
+const brakedSpeed = 48;
+const brakedSink = 9;
+const diveSpeed = 80;
+const diveSink = 24;
 const ratedMass = 20;
 const glideResponse = 2; // per second, how fast the machine settles back onto its glide
-const surplusLift = 0.5; // studs/s of climb for each stud/s flown faster than the glide
+const surplusLift = 0.3; // studs/s of climb for each stud/s flown faster than the glide
 const maxGlideAirspeed = 300; // studs/s, for a load far too heavy for the canopy or the air
 // at full steer the wing rolls this far, times the authority below, and its tilted lift turns the machine: at cruise and
 // Earth gravity, about 1.6 rad/s untempered
-const maxBank = math.rad(15);
+const maxBank = math.rad(30);
 // how far Steer, Brake and Dive move the wing at full input, and how fast the wing follows them, per second
-const controlAuthority = 2 / 3;
+const controlAuthority = 10 / 3;
 const controlResponse = 6;
 const maxYawLead = math.rad(30); // the furthest the heading runs ahead of where the canopy faces
 const minTurnSpeed = 5; // studs/s; slower, the yaw a bank gives is held at this speed's
