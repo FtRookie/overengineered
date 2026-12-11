@@ -467,6 +467,7 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 						this.definition.input[key],
 						outputBlock,
 						cfg.config.connectionName,
+						() => this.disableAndBurn(),
 					),
 				);
 				continue;

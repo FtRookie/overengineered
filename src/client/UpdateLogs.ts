@@ -129,6 +129,10 @@ const logs: PreProcess[] = [
 			- Fixed errors when a Knob or Thumb was being dragged as the machine stopped
 			- Fixed errors when a window with a slider closed while you dragged it
 			- Fixed errors when blocks being scaled were removed mid-drag
+			- A block now burns when a Lua Circuit sends it a value of a type its input does not take, instead of breaking
+			- An Undo or Redo that fails can now be pressed again
+			- Fixed Handle settings with a decimal Torque not reaching the server
+			- Fixed choices in Settings breaking after opening the same page many times
 		`,
 	},
 	{

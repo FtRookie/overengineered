@@ -193,7 +193,10 @@ export class LogicValueStorageContainer<TType extends PrimitiveKeys>
 	}
 }
 
-/** Storage for a value of a block logic that gets its value from another block output. Automatically filters the value based on the type. */
+/**
+ * Storage for a value of a block logic that gets its value from another block output. Automatically filters the value based on the type.
+ * A value of a type the input does not accept, which a Lua Circuit can output, reads as garbage and calls `onWrongType` once.
+ */
 export class BlockBackedInputLogicValueStorage<
 	TType extends PrimitiveKeys,
 > implements ReadonlyLogicValueStorage<TType> {
@@ -201,7 +204,10 @@ export class BlockBackedInputLogicValueStorage<
 		private readonly inputDefinitions: BlockLogicFullInputDef,
 		readonly outputBlock: BlockLogic<BlockLogicBothDefinitions>,
 		private readonly key: string,
+		private readonly onWrongType?: () => void,
 	) {}
+
+	private wrongType = false;
 
 	private readsStartOfTick = false;
 	readStartOfTick(): void {
@@ -220,7 +226,15 @@ export class BlockBackedInputLogicValueStorage<
 		if (isCustomBlockLogicValueResult(result)) {
 			return result;
 		}
+		if (this.wrongType) return BlockLogicValueResults.garbage;
 		if (result === this.lastSource) return this.lastFiltered!;
+
+		const types = this.inputDefinitions.types as DefinitionTypes<PrimitiveKeys>;
+		if (!(1 in types ? (types as readonly PrimitiveKeys[]).includes(result.type) : result.type in types)) {
+			this.wrongType = true;
+			this.onWrongType?.();
+			return BlockLogicValueResults.garbage;
+		}
 
 		const filtered = {
 			type: result.type,
