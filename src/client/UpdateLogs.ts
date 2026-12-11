@@ -135,6 +135,7 @@ const logs: PreProcess[] = [
 			- Fixed choices in Settings breaking after opening the same page many times
 			- Machines in ride mode send less network data, most of all with parachutes, paragliders and Beacons
 			- A Beacon that breaks while its light is on now goes dark
+			- Photocell now sees the light from Lamps and Spotlights shining on what it looks at
 		`,
 	},
 	{

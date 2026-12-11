@@ -1,6 +1,7 @@
 import { Lighting, Workspace } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { litLamps } from "shared/blocks/blocks/grouped/LampBlocks";
 import { Colors } from "shared/Colors";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -17,6 +18,12 @@ const fullDaylightAt = 0.2;
 const maxSeeThroughParts = 4;
 /** How far off a surface a ray from it starts, so it does not hit that surface again */
 const surfaceGap = 0.01;
+/**
+ * Light Brightness that fully lights a surface right at the lamp, fading linearly to nothing at its Range: a Lamp at its
+ * default Brightness of 20 has a light Brightness of 40
+ * fixme: the engine's falloff and its Brightness scale are not documented; this is a model, not a measurement
+ */
+const lampFullBrightness = 40;
 
 const definition = {
 	inputOrder: ["maxDistance", "reflections", "brightness", "contrast", "tint"],
@@ -127,6 +134,64 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		const params = new RaycastParams();
 		params.ExcludeInstances = [this.instance];
 
+		/** The light lamps throw on `hit`, per channel, or undefined if none reaches it */
+		const lampLight = (hit: RaycastResult): Color3 | undefined => {
+			let r = 0;
+			let g = 0;
+			let b = 0;
+			for (const light of litLamps) {
+				const part = light.Parent;
+				if (!part?.IsA("BasePart") || !part.IsDescendantOf(Workspace)) {
+					litLamps.delete(light);
+					continue;
+				}
+
+				const toLight = part.Position.sub(hit.Position);
+				const distance = toLight.Magnitude;
+				if (!(distance > 0) || distance >= light.Range) continue;
+
+				const towardLight = toLight.div(distance);
+				const facing = hit.Normal.Dot(towardLight);
+				if (facing <= 0) continue;
+
+				if (light.IsA("SpotLight")) {
+					const axis = part.CFrame.VectorToWorldSpace(Vector3.FromNormalId(light.Face));
+					// Angle is the whole cone's: its maximum, 180, lights a hemisphere (Creator Docs, SpotLight)
+					if (axis.Dot(towardLight.mul(-1)) < math.cos(math.rad(light.Angle / 2))) continue;
+				}
+
+				const strength =
+					math.min(light.Brightness / lampFullBrightness, 1) * (1 - distance / light.Range) * facing;
+				if (strength <= 0) continue;
+				if (light.Shadows && lampBlocked(hit.Position.add(hit.Normal.mul(surfaceGap)), part, distance))
+					continue;
+
+				r += light.Color.R * strength;
+				g += light.Color.G * strength;
+				b += light.Color.B * strength;
+			}
+
+			return r + g + b > 0 ? new Color3(r, g, b) : undefined;
+		};
+
+		const lampBlocked = (point: Vector3, lamp: BasePart, distance: number): boolean => {
+			const lampBlock = lamp.FindFirstAncestorWhichIsA("Model");
+			const shadowParams = new RaycastParams();
+			const skipped: Instance[] = [this.instance];
+			if (lampBlock) skipped.push(lampBlock);
+			shadowParams.ExcludeInstances = skipped;
+
+			const toward = lamp.Position.sub(point).Unit.mul(distance);
+			for (;;) {
+				const hit = Workspace.Raycast(point, toward, shadowParams);
+				if (!hit) return false;
+				if (!unseen(hit.Instance)) return true;
+
+				skipped.push(hit.Instance);
+				shadowParams.ExcludeInstances = skipped;
+			}
+		};
+
 		const inShadow = (point: Vector3, sun: Vector3): boolean => {
 			let passed: RaycastParams | undefined;
 			let skipped: Instance[] | undefined;
@@ -162,7 +227,13 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 					if (inShadow(towardSun, sun)) direct = 0;
 				}
 
-				color = scaled(color, ambient + (1 - ambient) * direct);
+				const lit = scaled(color, ambient + (1 - ambient) * direct);
+				const lamps = lampLight(hit);
+				color = lamps
+					? clamped(
+							new Color3(lit.R + color.R * lamps.R, lit.G + color.G * lamps.G, lit.B + color.B * lamps.B),
+						)
+					: lit;
 			}
 
 			color = fogged(color, traveled, sky);
@@ -244,7 +315,7 @@ export const PhotocellBlock = {
 	id: "photocell",
 	displayName: "Photocell",
 	description:
-		"Outputs the color it sees straight ahead, lit by the sun and the time of day, fogged with distance, through glass and optionally in reflections",
+		"Outputs the color it sees straight ahead, lit by the sun, the time of day and Lamps and Spotlights, fogged with distance, through glass and optionally in reflections",
 	search: { partialAliases: ["light", "color", "camera", "pixel", "eye"] },
 
 	logic: { definition, ctor: Logic },

@@ -98,14 +98,18 @@ type LampBlock = BlockModel & {
 	};
 };
 
+/** The lights of lamps this client shows as on; the Photocell adds their light to what it sees */
+export const litLamps = new Set<PointLight | SpotLight>();
+
 const update = ({ block, state, color, material, brightness, range, brightnessAffectsColor }: UpdateData) => {
 	const part = block.FindFirstChild("GlowingPart") as typeof block.GlowingPart;
 	if (!part) return;
 
-	const light = part.FindFirstChild("Light") as PointLight | undefined;
+	const light = part.FindFirstChild("Light") as PointLight | SpotLight | undefined;
 	if (!light) return;
 
 	if (state) {
+		litLamps.add(light);
 		let commonColor = color;
 		if (brightnessAffectsColor)
 			commonColor = Colors.black.Lerp(commonColor, math.clamp(brightness / 20 + 0.2, 0, 1));
@@ -118,6 +122,7 @@ const update = ({ block, state, color, material, brightness, range, brightnessAf
 		return;
 	}
 
+	litLamps.delete(light);
 	part.Color = color;
 	part.Material = material;
 	light.Brightness = 0;
