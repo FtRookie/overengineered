@@ -152,45 +152,41 @@ export class ActionController extends Component {
 		});
 	}
 
-	private redo(): void {
-		const operation = this.redoHistory.pop();
+	/** Moves the operation to the other history only once it ran, so a refused or failed one can be pressed again */
+	private run(
+		from: ObservableCollectionArr<Operation>,
+		to: ObservableCollectionArr<Operation>,
+		kind: "undo" | "redo",
+	): void {
+		const operation = from.pop();
 		if (!operation) return;
 
-		this.history.push(operation);
+		let done = false;
 		this.running.set(true);
-		let response;
 		try {
-			response = operation.redo();
+			const response = operation[kind]();
+			if (response && !response.success) {
+				LogControl.instance.addLine(
+					`Error ${kind === "undo" ? "undoing" : "redoing"} "${operation.description}": ${response.message}`,
+				);
+				return;
+			}
+
+			done = true;
 		} finally {
 			this.running.set(false);
-		}
-		if (response && !response.success) {
-			LogControl.instance.addLine(`Error redoing "${operation.description}": ${response.message}`);
-			return;
+			(done ? to : from).push(operation);
 		}
 
-		this.onRedo.Fire(operation);
-		LogControl.instance.addLine(`Redone "${operation.description}"`);
+		(kind === "undo" ? this.onUndo : this.onRedo).Fire(operation);
+		LogControl.instance.addLine(`${kind === "undo" ? "Undone" : "Redone"} "${operation.description}"`);
+	}
+
+	private redo(): void {
+		this.run(this.redoHistory, this.history, "redo");
 	}
 
 	private undo(): void {
-		const operation = this.history.pop();
-		if (!operation) return;
-
-		this.redoHistory.push(operation);
-		this.running.set(true);
-		let response;
-		try {
-			response = operation.undo();
-		} finally {
-			this.running.set(false);
-		}
-		if (response && !response.success) {
-			LogControl.instance.addLine(`Error undoing "${operation.description}": ${response.message}`);
-			return;
-		}
-
-		this.onUndo.Fire(operation);
-		LogControl.instance.addLine(`Undone "${operation.description}"`);
+		this.run(this.history, this.redoHistory, "undo");
 	}
 }
