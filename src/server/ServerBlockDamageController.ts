@@ -443,6 +443,8 @@ export class ServerBlockDamageController extends HostedService {
 	/** A block caught fire — start draining its HP. Called by SpreadingFireController. */
 	markBurning(block: Instance) {
 		if (this.burning.state.has(block)) return;
+		// a part broken off its block has no health to burn down, the same refusal applyDamage makes
+		if (!this.damageables.has(block) && !BlockManager.isBlockModel(block)) return;
 		const now = time();
 		this.burning.state.set(block, { startTime: now, lastTime: now });
 		this.burning.order.push(block);

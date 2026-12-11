@@ -109,6 +109,12 @@ class _SliderControl<TAllowNull extends boolean = false> extends PartialControl<
 		};
 
 		let st = false;
+		// a drag outlives a control destroyed under it (its popup closed mid-drag) unless dropped here, without submitting
+		this.onDisable(() => {
+			st = false;
+			startpos = undefined;
+			eh.unsubscribeAll();
+		});
 		const unsub = () => {
 			st = false;
 			startpos = undefined;

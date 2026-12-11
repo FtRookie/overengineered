@@ -697,15 +697,13 @@ class ScaleComponent extends Component implements EditComponent {
 			);
 			reposition(editing, originalBB, BB.fromPart(handles));
 
-			const overscaled = blocks.any(
-				(b) => b.block.PrimaryPart!.Size.div(b.origModel.PrimaryPart!.Size).findMax() > 512,
-			);
+			// a block removed mid-drag, by undo or another player, has no PrimaryPart left to measure
+			const scaleOf = (b: EditingBlock) => b.block.PrimaryPart?.Size.div(b.origModel.PrimaryPart!.Size);
+			const overscaled = blocks.any((b) => (scaleOf(b)?.findMax() ?? 0) > 512);
 			if (overscaled) {
 				this.error.set("Some blocks are scaled too big (maximum is 512x)");
 			} else {
-				const underscaled = blocks.any(
-					(b) => b.block.PrimaryPart!.Size.div(b.origModel.PrimaryPart!.Size).findMin() < 1 / 128,
-				);
+				const underscaled = blocks.any((b) => (scaleOf(b)?.findMin() ?? 1) < 1 / 128);
 				if (underscaled) {
 					this.error.set("Some blocks are scaled too small (minimum is 1/128x)");
 				} else {
@@ -1147,13 +1145,15 @@ export class BlockEditor extends Component {
 		return this.editing.revision;
 	}
 	getUpdate(): readonly ClientBuildingTypes.EditBlockInfo[] {
-		return this.editing.blocks.map((b): ClientBuildingTypes.EditBlockInfo => ({
-			instance: b.block,
-			origPosition: b.origLocation,
-			newPosition: b.block.GetPivot(),
-			origScale: b.origScale,
-			newScale: b.block.PrimaryPart!.Size.div(b.origModel.PrimaryPart!.Size),
-		}));
+		return this.editing.blocks
+			.filter((b) => b.block.PrimaryPart !== undefined)
+			.map((b): ClientBuildingTypes.EditBlockInfo => ({
+				instance: b.block,
+				origPosition: b.origLocation,
+				newPosition: b.block.GetPivot(),
+				origScale: b.origScale,
+				newScale: b.block.PrimaryPart!.Size.div(b.origModel.PrimaryPart!.Size),
+			}));
 	}
 
 	cancel() {

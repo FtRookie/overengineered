@@ -405,9 +405,9 @@ if (actor) {
 			new Vector3(endX * 4 + 4, 500, endZ * 4 + 4),
 		);
 
-		if (math.min(region.Size.X, region.Size.Y, region.Size.Z) <= 0) {
-			return;
-		}
+		// written as > so a NaN size, which math.min can drop and which fails every comparison, is refused too
+		const size = region.Size;
+		if (!(size.X > 0 && size.Y > 0 && size.Z > 0)) return;
 
 		debug.profilebegin("InfiniteTerrainActor - Unload");
 		terrain.FillBlock(region.CFrame, region.Size, Enum.Material.Air);

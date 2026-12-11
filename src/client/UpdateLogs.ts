@@ -120,6 +120,15 @@ const logs: PreProcess[] = [
 			- Fixed removed keybinds coming back the next time you joined
 			- Fixed an error when deleting a row from a color or number list in block settings while editing another row
 			- Fixed machines not starting when a Particle Creator, Tracer or RCS Engine setting list had more than one row
+			- Fixed errors when pressing Undo or Redo again before the last one had finished
+			- Fixed the Config tool keeping blocks selected after Undo removed them
+			- Fixed selecting more than 8000 blocks at once
+			- Lua Circuit code over the size limit can no longer be saved, and pasting over 20000 characters is undone instead of breaking the editor
+			- Fixed the tutorial plane's controls breaking when pressed
+			- Fixed Aero Debug breaking when a wing or seat was destroyed
+			- Fixed errors when a Knob or Thumb was being dragged as the machine stopped
+			- Fixed errors when a window with a slider closed while you dragged it
+			- Fixed errors when blocks being scaled were removed mid-drag
 		`,
 	},
 	{

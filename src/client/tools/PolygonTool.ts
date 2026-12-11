@@ -2063,9 +2063,10 @@ export class PolygonTool extends ToolBase {
 		const rectangleBlock: CuratedBlock | undefined =
 			block.rectangle !== undefined ? { id: block.rectangle, fits: block.fits } : undefined;
 
-		const requests = pieces.flatmap((piece) =>
-			this.toPlaceRequests(piece, piece.kind === "block" ? (rectangleBlock ?? block) : block),
-		);
+		const requests = pieces
+			.flatmap((piece) => this.toPlaceRequests(piece, piece.kind === "block" ? (rectangleBlock ?? block) : block))
+			// a NaN position can neither key the mirror set nor be placed
+			.filter(({ location: { X, Y, Z } }) => X === X && Y === Y && Z === Z);
 		return this.withMirrors(requests);
 	}
 	private withMirrors(requests: readonly PlaceBlockRequest[]): PlaceBlockRequest[] {

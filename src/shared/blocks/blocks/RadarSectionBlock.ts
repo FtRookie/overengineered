@@ -164,9 +164,13 @@ const events = {
 		"b_radar_size_update",
 		updateEventType, //useless comment just to calm down the text formatter
 		({ block, size, offset, position }: UpdateData) => {
-			block.RadarView.Size = size;
-			block.RadarView.Position = position;
-			block.RadarView.PivotOffset = offset;
+			// fixme: reports show the view missing on some clients; why it goes is unconfirmed
+			const view = block.FindFirstChild("RadarView") as RadarBlock["RadarView"] | undefined;
+			if (!view) return;
+
+			view.Size = size;
+			view.Position = position;
+			view.PivotOffset = offset;
 		},
 	),
 } as const;

@@ -134,7 +134,7 @@ export class AeroReadout extends Component {
 		});
 		ComponentInstance.init(this, viewport);
 
-		const sensor = new Instance("FluidForceSensor");
+		let sensor = new Instance("FluidForceSensor");
 		this.onDestroy(() => sensor.Destroy());
 
 		// the Center of Mass tool's whole-vehicle marker, and the same marker in yellow for the centre of pressure
@@ -174,7 +174,14 @@ export class AeroReadout extends Component {
 				showMarkers(false);
 				return;
 			}
-			if (sensor.Parent !== root) sensor.Parent = root;
+			if (sensor.Parent !== root) {
+				// destroyed along with the block part it sat in, which locks its Parent
+				const [moved] = pcall(() => (sensor.Parent = root));
+				if (!moved) {
+					sensor = new Instance("FluidForceSensor");
+					sensor.Parent = root;
+				}
+			}
 
 			const force = sensor.Force;
 			const velocity = root.AssemblyLinearVelocity;

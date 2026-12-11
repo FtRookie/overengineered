@@ -681,7 +681,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 
 		// Gamepad selection improvements
 		const isSelected = GuiService.SelectedObject !== undefined;
-		GuiService.SelectedObject = isSelected ? this.list.getAll()[0].instance : undefined;
+		GuiService.SelectedObject = isSelected ? this.list.getAll()[0]?.instance : undefined;
 		this.gui.Content.ScrollingFrame.CanvasPosition = Vector2.zero;
 
 		if (animated && this.gui.Content.SearchTextBox.Text === "") {

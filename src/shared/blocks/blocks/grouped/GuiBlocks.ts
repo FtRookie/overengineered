@@ -1108,7 +1108,10 @@ const previewShared = <TDef extends BlockLogicFullBothDefinitions>(
 	}
 };
 
-/** Calls `moved` with the pointer from a press on `gui` until its release, then `released`; returns a disconnect */
+/**
+ * Calls `moved` with the pointer from a press on `gui` until its release, then `released`; returns a disconnect, which
+ * does not call `released`: it runs on disable, after the block's GUI is destroyed
+ */
 const bindDrag = (gui: GuiObject, moved: (position: Vector2) => void, released: () => void) => {
 	const isPress = (input: InputObject) =>
 		input.UserInputType === Enum.UserInputType.MouseButton1 || input.UserInputType === Enum.UserInputType.Touch;
@@ -1145,7 +1148,8 @@ const bindDrag = (gui: GuiObject, moved: (position: Vector2) => void, released: 
 
 	return () => {
 		began.Disconnect();
-		stop();
+		if (drag) for (const c of drag) c.Disconnect();
+		drag = undefined;
 	};
 };
 
