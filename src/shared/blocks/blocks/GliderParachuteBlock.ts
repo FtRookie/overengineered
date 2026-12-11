@@ -134,9 +134,9 @@ const foldPoint = (open: Vector3, low: Vector3, high: Vector3) => {
 	const gather = math.min(math.sin(math.pi * span) * 4, 1) ** 0.5;
 	const reach = gather * (0.3 + 0.7 * outward) * 0.5;
 	return new Vector3(
-		math.sign(c) * math.abs(c) ** 0.5 * reach,
 		math.sign(s) * math.abs(s) ** 0.5 * reach,
 		span - 0.5,
+		math.sign(c) * math.abs(c) ** 0.5 * reach,
 	);
 };
 
@@ -180,6 +180,28 @@ const loadFolding = (meshId: string): Folding | undefined => {
 	return folding || undefined;
 };
 
+/** The backpack mesh from the parachute2 import, shown where the canopy cannot be folded */
+const packedMeshId = "rbxassetid://104937872969964";
+let packedFallback: MeshPart | false | undefined;
+let packedFallbackStarted = false;
+// yields
+const loadPackedFallback = (): MeshPart | undefined => {
+	if (packedFallbackStarted) {
+		while (packedFallback === undefined) task.wait();
+		return packedFallback || undefined;
+	}
+	packedFallbackStarted = true;
+
+	try {
+		packedFallback = AssetService.CreateMeshPartAsync(Content.fromUri(packedMeshId), {
+			CollisionFidelity: Enum.CollisionFidelity.Box,
+		});
+	} catch {
+		packedFallback = false;
+	}
+	return packedFallback || undefined;
+};
+
 /** The pack folded on this client, so the open canopy can unfold from where it lies */
 const packs = new Map<MeshPart, string>();
 
@@ -193,8 +215,8 @@ const foldPack = (canopy: MeshPart) => {
 	});
 
 	task.spawn(() => {
-		const loaded = loadFolding(meshId);
-		if (loaded && canopy.Parent) canopy.ApplyMesh(loaded.packed);
+		const packed = loadFolding(meshId)?.packed ?? loadPackedFallback();
+		if (packed && canopy.Parent) canopy.ApplyMesh(packed);
 	});
 };
 

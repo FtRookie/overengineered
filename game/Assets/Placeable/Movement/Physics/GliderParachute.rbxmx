@@ -600,15 +600,15 @@
           <X>104.5</X>
           <Y>-16379.115</Y>
           <Z>80</Z>
-          <R00>0</R00>
-          <R01>1</R01>
+          <R00>1</R00>
+          <R01>0</R01>
           <R02>0</R02>
           <R10>0</R10>
-          <R11>0</R11>
-          <R12>1</R12>
-          <R20>1</R20>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
           <R21>0</R21>
-          <R22>0</R22>
+          <R22>1</R22>
         </CoordinateFrame>
         <bool name="CanCollide">false</bool>
         <bool name="CanQuery">true</bool>
@@ -685,9 +685,9 @@
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <Vector3 name="size">
-          <X>0.9</X>
-          <Y>1.8</Y>
-          <Z>3.5</Z>
+          <X>1.8</X>
+          <Y>3.5</Y>
+          <Z>0.9</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags">R0xJREVSUEFDSw==</BinaryString>
@@ -731,15 +731,15 @@
             <X>0</X>
             <Y>0</Y>
             <Z>0</Z>
-            <R00>0</R00>
-            <R01>0</R01>
-            <R02>1</R02>
-            <R10>-0.00000004371139</R10>
-            <R11>1</R11>
+            <R00>-0.00000004371139</R00>
+            <R01>1</R01>
+            <R02>0</R02>
+            <R10>-1</R10>
+            <R11>-0.00000004371139</R11>
             <R12>0</R12>
-            <R20>-1</R20>
-            <R21>-0.00000004371139</R21>
-            <R22>0</R22>
+            <R20>0</R20>
+            <R21>0</R21>
+            <R22>1</R22>
           </CoordinateFrame>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
           <Ref name="Part0Internal">7</Ref>
