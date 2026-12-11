@@ -245,6 +245,7 @@ declare global {
 		readonly uiScale: number;
 		readonly fpsCounter: boolean;
 		readonly chatTips: boolean;
+		readonly nametags: boolean;
 		readonly windowPositions: WindowPositionsConfiguration;
 		readonly touchButtonPositions: TouchButtonPositionsConfiguration;
 		/** The build tools' hotbar order, by BuildingMode's tool keys; empty is the default order */
@@ -412,6 +413,7 @@ export const PlayerConfigDefinition = {
 			// on by default: the counter was unconditional before this became a setting
 			fpsCounter: true as boolean,
 			chatTips: true as boolean,
+			nametags: true as boolean,
 			windowPositions: {} as WindowPositionsConfiguration,
 			touchButtonPositions: {} as TouchButtonPositionsConfiguration,
 			toolOrder: [] as readonly string[],

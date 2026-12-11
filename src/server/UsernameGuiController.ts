@@ -21,6 +21,7 @@ export class UsernameGuiController extends HostedService {
 					gui.Adornee = head;
 					gui.Parent = head;
 					gui.PlayerToHideFrom = player;
+					gui.AddTag(PlayerTitles.nametagTag);
 
 					const customRank = PlayerTitles.getRankLabelFor(player);
 					if (customRank) {

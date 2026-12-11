@@ -23,6 +23,9 @@ export class PlayerSettingsInterface extends ConfigControlList {
 			this.addToggle("Tips in chat")
 				.setDescription("Posts a tip in chat every 5 minutes. All tips are in the help, under Tips")
 				.initToObjectPart(value, ["interface", "chatTips"]);
+			this.addToggle("Player nametags")
+				.setDescription("Shows the names above other players. A key to switch it can be set in Keybinds")
+				.initToObjectPart(value, ["interface", "nametags"]);
 			const searchv = this.event.addObservable(
 				Observables.createObservableSwitchFromObject(value, {
 					changed: { interface: { searchBehaviour: { onSubmit: false } } },

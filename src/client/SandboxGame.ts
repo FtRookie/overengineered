@@ -18,6 +18,7 @@ import { HelpController } from "client/controller/HelpController";
 import { KeybindsController } from "client/controller/KeybindsController";
 import { LoadingController } from "client/controller/LoadingController";
 import { LocalPlayerController } from "client/controller/LocalPlayerController";
+import { NametagController } from "client/controller/NametagController";
 import { ObstaclesController } from "client/controller/ObstaclesController";
 import { OtherPlayersController } from "client/controller/OtherPlayersController";
 import { PublicEffectsController } from "client/controller/PublicEffectsController";
@@ -170,6 +171,7 @@ export namespace SandboxGame {
 			.autoInit();
 		builder.services.registerService(ObstaclesController);
 		builder.services.registerService(RankLabelController);
+		builder.services.registerService(NametagController);
 		ShowAdminGui.initializeIfAdminOrStudio(builder);
 
 		builder.services.registerService(DayCycleController);
