@@ -246,6 +246,8 @@ declare global {
 		readonly fpsCounter: boolean;
 		readonly chatTips: boolean;
 		readonly nametags: boolean;
+		/** How see-through blocks outside the open block group are, 1 being invisible */
+		readonly groupFade: number;
 		readonly windowPositions: WindowPositionsConfiguration;
 		readonly touchButtonPositions: TouchButtonPositionsConfiguration;
 		/** The build tools' hotbar order, by BuildingMode's tool keys; empty is the default order */
@@ -414,6 +416,7 @@ export const PlayerConfigDefinition = {
 			fpsCounter: true as boolean,
 			chatTips: true as boolean,
 			nametags: true as boolean,
+			groupFade: 0.8 as number,
 			windowPositions: {} as WindowPositionsConfiguration,
 			touchButtonPositions: {} as TouchButtonPositionsConfiguration,
 			toolOrder: [] as readonly string[],

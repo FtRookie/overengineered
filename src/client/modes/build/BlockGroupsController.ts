@@ -17,14 +17,14 @@ import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { EditTool } from "client/tools/EditTool";
 import type { ToolController } from "client/tools/ToolController";
 
-const OPEN_ICON = "rbxassetid://13321848320";
 const CLOSED_ICON = "rbxassetid://125716871945612";
+const OPEN_ICON = "rbxassetid://13321848320";
+const OPEN_HIDING_ICON = "rbxassetid://13321848320";
 const BUTTON_ICON = 12539306575;
-/** How far blocks outside the open group fade, 1 being invisible */
-const FADE = 0.8;
 const MIN_SIZE = new Vector2(0, 120);
 
 type RowDefinition = GuiObject & {
@@ -58,6 +58,7 @@ export class BlockGroupsController extends Component {
 		@inject actionController: ActionController,
 		@inject toolController: ToolController,
 		@inject mainScreen: MainScreenLayout,
+		@inject playerData: PlayerDataStorage,
 	) {
 		super();
 
@@ -120,26 +121,81 @@ export class BlockGroupsController extends Component {
 			}),
 		);
 
-		const faded = new Set<BasePart>();
+		const amount = playerData.config.createBased((c) => c.interface.groupFade);
+		/** While a group is open: false fades the other blocks by the setting, true hides them */
+		const hideOthers = new ObservableValue(false);
+		const faded = new Set<BasePart | Decal>();
+		// a gui has no local modifier, so its own transparencies are changed and put back
+		const restores: (() => void)[] = [];
 		const unfade = () => {
 			for (const part of faded) part.LocalTransparencyModifier = 0;
 			faded.clear();
+			for (const restore of restores) restore();
+			restores.clear();
+		};
+		const fadeGui = (gui: GuiObject | UIStroke, fade: number) => {
+			const more = (transparency: number) => 1 - (1 - transparency) * (1 - fade);
+			if (gui.IsA("UIStroke")) {
+				const stroke = gui.Transparency;
+				gui.Transparency = more(stroke);
+				restores.push(() => (gui.Transparency = stroke));
+				return;
+			}
+
+			const background = gui.BackgroundTransparency;
+			gui.BackgroundTransparency = more(background);
+			restores.push(() => (gui.BackgroundTransparency = background));
+			if (gui.IsA("TextLabel") || gui.IsA("TextButton") || gui.IsA("TextBox")) {
+				const [text, textStroke] = [gui.TextTransparency, gui.TextStrokeTransparency];
+				gui.TextTransparency = more(text);
+				gui.TextStrokeTransparency = more(textStroke);
+				restores.push(() => {
+					gui.TextTransparency = text;
+					gui.TextStrokeTransparency = textStroke;
+				});
+			} else if (gui.IsA("ImageLabel") || gui.IsA("ImageButton")) {
+				const image = gui.ImageTransparency;
+				gui.ImageTransparency = more(image);
+				restores.push(() => (gui.ImageTransparency = image));
+			}
+		};
+		const switchOff = (effect: Light | ParticleEmitter | Beam | Trail | Fire | Smoke | Sparkles) => {
+			if (!effect.Enabled) return;
+
+			effect.Enabled = false;
+			restores.push(() => (effect.Enabled = true));
 		};
 		const fade = () => {
 			unfade();
 			if (openBlockGroup.get() === undefined) return;
 
+			const hidden = hideOthers.get();
+			const fadeAmount = hidden ? 1 : amount.get();
 			for (const block of plot().getBlocks()) {
 				if (!isOutsideOpenGroup(block)) continue;
 
-				for (const part of block.GetDescendants()) {
-					if (!part.IsA("BasePart")) continue;
-
-					part.LocalTransparencyModifier = FADE;
-					faded.add(part);
+				for (const instance of block.GetDescendants()) {
+					if (instance.IsA("BasePart") || instance.IsA("Decal")) {
+						instance.LocalTransparencyModifier = fadeAmount;
+						faded.add(instance);
+					} else if (instance.IsA("GuiObject") || instance.IsA("UIStroke")) {
+						fadeGui(instance, fadeAmount);
+					} else if (
+						hidden &&
+						(instance.IsA("Light") ||
+							instance.IsA("ParticleEmitter") ||
+							instance.IsA("Beam") ||
+							instance.IsA("Trail") ||
+							instance.IsA("Fire") ||
+							instance.IsA("Smoke") ||
+							instance.IsA("Sparkles"))
+					) {
+						switchOff(instance);
+					}
 				}
 			}
 		};
+		this.event.subscribeObservable(amount, fade);
 		this.onDisable(() => openBlockGroup.set(undefined));
 		this.onDestroy(unfade);
 
@@ -148,6 +204,7 @@ export class BlockGroupsController extends Component {
 		const refresh = () => {
 			const names = groupNames();
 			const open = openBlockGroup.get();
+			if (open === undefined) hideOthers.set(false);
 			if (open !== undefined && !names.includes(open)) {
 				openBlockGroup.set(undefined);
 				return;
@@ -159,7 +216,8 @@ export class BlockGroupsController extends Component {
 				const row = rows.add(new Control(rowTemplate()));
 				const box = row.instance.GraphName;
 				box.Text = name;
-				row.instance.Visibility.Image = name === open ? OPEN_ICON : CLOSED_ICON;
+				row.instance.Visibility.Image =
+					name !== open ? CLOSED_ICON : hideOthers.get() ? OPEN_HIDING_ICON : OPEN_ICON;
 
 				row.event.subscribe(box.FocusLost, () => {
 					const renamed = nameOf(box.Text, name);
@@ -175,8 +233,18 @@ export class BlockGroupsController extends Component {
 				// deferred: each of these rebuilds the rows, and destroying a button inside its own click handler
 				// unwinds the signal still firing it
 				row.parent(
+					// each press: open with the others faded, then with them hidden, then closed
 					new ButtonControl(row.instance.Visibility, () =>
-						task.defer(() => openBlockGroup.set(openBlockGroup.get() === name ? undefined : name)),
+						task.defer(() => {
+							if (openBlockGroup.get() !== name) {
+								hideOthers.set(false);
+								openBlockGroup.set(name);
+							} else if (!hideOthers.get()) {
+								hideOthers.set(true);
+							} else {
+								openBlockGroup.set(undefined);
+							}
+						}),
 					),
 				);
 				row.parent(
@@ -208,6 +276,7 @@ export class BlockGroupsController extends Component {
 			true,
 		);
 		this.event.subscribe(plot().changed, refresh);
+		this.event.subscribeObservable(hideOthers, refresh);
 		this.event.subscribe(actionController.onUndo, refresh);
 		this.event.subscribe(actionController.onRedo, refresh);
 	}

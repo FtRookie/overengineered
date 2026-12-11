@@ -52,6 +52,9 @@ export class PlayerSettingsInterface extends ConfigControlList {
 			this.addToggle("Paint placed blocks")
 				.setDescription("Off: the building tool places blocks in their own colors and materials")
 				.initToObjectPart(value, ["interface", "buildPaint"]);
+			this.addSlider("Group fade", { min: 0, max: 1, inputStep: 0.01 })
+				.setDescription("How see-through blocks outside an open group are. At 1 they are hidden")
+				.initToObjectPart(value, ["interface", "groupFade"]);
 			this.addButton("Reset Window Properties", () => windowPositions?.resetAll()) //
 				.setDescription("Puts every movable window back to its starting position and size")
 				.button.setButtonText("Reset");

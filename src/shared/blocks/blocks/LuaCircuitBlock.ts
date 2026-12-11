@@ -536,7 +536,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Limits");
 		article.addBody(
-			"Code is limited to 8 kilobytes, about 8000 characters. Each logic tick it gets 8192 steps, counted as function calls and loop rounds. Past that it pauses until the next tick and warns once.",
+			"Code is limited to 8 kilobytes, about 8000 characters. One frame can run 8192 steps, any more waits until the next tick to run.",
 		);
 		article.addBody("At most 1024 tasks can be running or waiting at once, onTick functions included.");
 		article.addHeader("Errors");
