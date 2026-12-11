@@ -49,6 +49,7 @@ const logs: PreProcess[] = [
 			- Added Glider Parachute: opens a wing you can steer, gliding your build forward
 			- ^^^^ Unlocked by the achievement Fallen Star
 			- ^^^^ Its wing now unfolds out of a backpack, and can be coloured with Canopy Color or Canopy Image
+			- ^^^^ Canopy Size sets how wide the wing is; a larger wing lifts more
 			- Added Player Detector: gives the offset and username of the closest player within range, ignoring blacklisted players
 			- Added Straight, T and Cross Gearboxes: pass rotation straight through, or split it three or four ways
 			- ^^^^ Corner Gearbox has a new model, with its discs inside the block

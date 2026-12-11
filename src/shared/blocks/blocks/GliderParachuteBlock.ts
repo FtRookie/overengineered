@@ -11,7 +11,7 @@ import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shar
 import type { BlockBuilder } from "shared/blocks/Block";
 
 const definition = {
-	inputOrder: ["deploy", "steer", "brake", "canopyColor", "canopyImage"],
+	inputOrder: ["deploy", "steer", "brake", "canopySize", "canopyColor", "canopyImage"],
 	input: {
 		deploy: {
 			displayName: "Deploy",
@@ -78,6 +78,13 @@ const definition = {
 				},
 			},
 		},
+		canopySize: {
+			displayName: "Canopy Size",
+			tooltip: "The canopy's span; a larger one lifts and drags more, as a larger wing does",
+			unit: "studs",
+			types: { number: { config: 24, clamp: { showAsSlider: true, min: 8, max: 32 } } },
+			connectorHidden: true,
+		},
 		canopyColor: {
 			displayName: "Canopy Color",
 			types: { color: { config: Colors.white } },
@@ -105,22 +112,24 @@ const template = () => ReplicatedStorage.Assets.Effects.GliderCanopy;
 // along X and the canopy opens along +Y
 const meetFraction = new Vector3(-0.3 / 8.74, -0.5, 0);
 
-// from the parachute2 import, where the bag mesh is 5 x 10 x 8.42 and the canopy hangs from it: the canopy keeps that
-// scale to the bag, and its lines meet at this fraction of the bag's size from the bag's centre
+// from the parachute2 import, where the bag mesh is 5 x 10 x 8.42 and the canopy hangs from it: the lines keep their
+// spread at that scale to the bag, and meet at this fraction of the bag's size from the bag's centre
 const bagMeshHeight = 10;
 const bagMeet = new Vector3(0.779 / 5, 2.599 / 10, -0.309 / 8.4189);
 // fixme: which end of the chord leads is not checked against the model
 const chordForward = 1;
 
 // fixme: tuning values, set to taste
-const cruiseSpeed = 30; // studs/s along the heading
-const cruiseSink = 6; // studs/s
+// the glide the rated mass trims to under a default-size canopy in ground-level air, in studs/s; lift and drag grow with
+// the square of the airspeed and with the canopy's area, so a heavier machine flies the same path faster
+const cruiseSpeed = 30;
+const cruiseSink = 6;
 const brakedSpeed = 12;
 const brakedSink = 3;
-const response = 1.5; // per second, how fast the velocity closes on the glide
-const turnRate = 0.8; // rad/s at full steer
-// the weight the canopy holds at cruise airspeed in ground-level air; it holds more the faster it flies
 const ratedMass = 20;
+const sideDrag = 3; // a sideslip's drag over the trimmed lift
+const turnRate = 0.8; // rad/s at full steer
+const weathervane = 0.05; // per stud of airspeed, how fast the heading swings into the airflow
 const openSeconds = 1.5;
 const packedFraction = 0.15; // packed size over open size
 const upSmoothing = 4; // per second, how fast the canopy swings to where it pulls
@@ -160,6 +169,8 @@ interface Glider {
 	readonly openSize: Vector3;
 	/** Studs per unit of the canopy mesh */
 	readonly scale: number;
+	/** Over a default-size canopy's */
+	readonly area: number;
 	/** Unfolding from the bag: the canopy's vertices, open as modelled and as folded in the bag */
 	unfold?: {
 		readonly mesh: EditableMesh;
@@ -182,9 +193,21 @@ interface Glider {
 	drift?: { velocity: Vector3; age: number };
 }
 
+const sizeClamp = definition.input.canopySize.types.number.clamp;
+const defaultSpan = definition.input.canopySize.types.number.config;
+
 const gliders = new Map<GliderModel, Glider>();
 
 const smoothstep = (x: number) => x * x * (3 - 2 * x);
+
+/** Lift and drag per square stud/s of airspeed in ground-level air, from the glide the rated mass trims to */
+const coefficients = (speed: number, sink: number) => {
+	const squared = speed * speed + sink * sink;
+	const weight = ratedMass * GameEnvironment.EarthGravity;
+	return { lift: (weight * speed) / squared ** 1.5, drag: (weight * sink) / squared ** 1.5 };
+};
+const cruise = coefficients(cruiseSpeed, cruiseSink);
+const braked = coefficients(brakedSpeed, brakedSink);
 
 const horizontal = (v: Vector3) => {
 	const flat = new Vector3(v.X, 0, v.Z);
@@ -238,23 +261,38 @@ const fly = (block: GliderModel, glider: Glider, dt: number) => {
 	glider.opened = math.min(glider.opened + dt / openSeconds, 1);
 	const opened = smoothstep(glider.opened);
 
+	const velocity = pack.AssemblyLinearVelocity;
+	const speed = velocity.Magnitude;
+	const flat = horizontal(velocity);
+	if (flat) {
+		glider.heading = glider.heading.Lerp(flat, 1 - math.exp(-dt * weathervane * speed)).Unit;
+	}
 	if (glider.steer !== 0) {
 		glider.heading = CFrame.fromAxisAngle(Vector3.yAxis, -glider.steer * turnRate * opened * dt).VectorToWorldSpace(
 			glider.heading,
 		);
 	}
 
-	const velocity = pack.AssemblyLinearVelocity;
-	const glide = glider.heading
-		.mul(cruiseSpeed + (brakedSpeed - cruiseSpeed) * glider.brake)
-		.sub(Vector3.yAxis.mul(cruiseSink + (brakedSink - cruiseSink) * glider.brake));
-	const mass = pack.AssemblyMass;
-	let force = Vector3.yAxis.mul(mass * Workspace.Gravity).add(glide.sub(velocity).mul(mass * response));
+	let force = Vector3.zero;
+	if (speed > 1e-3) {
+		const density = Workspace.AirDensity / GameEnvironment.EarthAirDensity;
+		const pressure = speed * speed * density * opened * glider.area;
+		const brake = glider.brake;
+		const lift = cruise.lift + (braked.lift - cruise.lift) * brake;
+		const drag = cruise.drag + (braked.drag - cruise.drag) * brake;
 
-	const density = Workspace.AirDensity / GameEnvironment.EarthAirDensity;
-	const capacity =
-		ratedMass * GameEnvironment.EarthGravity * (velocity.Magnitude / cruiseSpeed) ** 2 * density * opened;
-	if (force.Magnitude > capacity) force = force.Magnitude > 1e-6 ? force.Unit.mul(capacity) : Vector3.zero;
+		const along = velocity.div(speed);
+		const side = glider.heading.Cross(Vector3.yAxis);
+		const slip = along.Dot(side);
+		// the wing is pitched for its glide: air from far off that path stalls it, so it drags as a parachute does
+		const glide = glider.heading.mul(cruiseSpeed).sub(Vector3.yAxis.mul(cruiseSink)).Unit;
+		const pitched = Vector3.yAxis.mul(cruiseSpeed).add(glider.heading.mul(cruiseSink)).Unit;
+		const stall = 1 - math.max(along.Dot(glide), 0);
+		force = pitched.sub(along.mul(pitched.Dot(along))).mul(lift * pressure);
+		force = force
+			.sub(along.mul((drag + stall * lift) * pressure))
+			.sub(side.mul(slip * math.abs(slip) * sideDrag * cruise.lift * pressure));
+	}
 	glider.force!.Force = force;
 
 	// the lines run along the pull
@@ -324,8 +362,11 @@ const step = (dt: number) => {
 	stepping = undefined;
 };
 
-/** The open canopy, unfolding from the bag where this client can edit meshes, else growing from it; yields */
-const openCanopy = (color: Color3, image: number): Pick<Glider, "canopy" | "unfold"> => {
+/**
+ * The open canopy, unfolding from the bag where this client can edit meshes, else growing from it; yields. `linesKept`
+ * is how much of their modelled spread the lines keep where they meet.
+ */
+const openCanopy = (color: Color3, image: number, linesKept: number): Pick<Glider, "canopy" | "unfold"> => {
 	const source = template();
 	let canopy: MeshPart;
 	let unfold: Glider["unfold"];
@@ -333,13 +374,23 @@ const openCanopy = (color: Color3, image: number): Pick<Glider, "canopy" | "unfo
 	try {
 		mesh = AssetService.CreateEditableMeshAsync(Content.fromUri(source.MeshId));
 		const ids = mesh.GetVertices();
-		const open = ids.map((id) => mesh!.GetPosition(id));
+		const modelled = ids.map((id) => mesh!.GetPosition(id));
 		let low = new Vector3(math.huge, math.huge, math.huge);
 		let high = low.mul(-1);
-		for (const position of open) {
+		for (const position of modelled) {
 			low = low.Min(position);
 			high = high.Max(position);
 		}
+		// below the canopy's tips, the lines are drawn in toward where they meet
+		const meet = low.add(high).div(2).add(high.sub(low).mul(meetFraction));
+		const open = modelled.map((p, i) => {
+			if (p.Y >= 0) return p;
+
+			const kept = linesKept + (1 - linesKept) * math.clamp((p.Y - low.Y) / -low.Y, 0, 1);
+			const drawn = new Vector3(meet.X + (p.X - meet.X) * kept, p.Y, meet.Z + (p.Z - meet.Z) * kept);
+			mesh!.SetPosition(ids[i], drawn);
+			return drawn;
+		});
 		const packed = open.map((p) => foldPoint(p, low, high));
 		for (const id of mesh.GetNormals() as number[]) mesh.ResetNormal(id);
 		// created open, so the part's size holds the mesh at one stud per unit
@@ -372,9 +423,12 @@ const openCanopy = (color: Color3, image: number): Pick<Glider, "canopy" | "unfo
 
 const deploying = new Set<GliderModel>();
 // yields
-const deploy = (block: GliderModel, heading: Vector3, color: Color3, image: number) => {
+const deploy = (block: GliderModel, heading: Vector3, color: Color3, image: number, span: number) => {
+	// the template is the mesh at one stud per unit, its span along Z
+	const sized = span / template().Size.Z;
+	const bagScale = block.Bag.Size.Y / bagMeshHeight;
 	deploying.add(block);
-	const opened = openCanopy(color, image);
+	const opened = openCanopy(color, image, bagScale / sized);
 	deploying.delete(block);
 	if (!block.FindFirstChild("Pack") || !block.FindFirstChild("Bag") || gliders.has(block)) {
 		opened.canopy.Destroy();
@@ -385,7 +439,8 @@ const deploy = (block: GliderModel, heading: Vector3, color: Color3, image: numb
 	const pack = block.Pack;
 	const remote = PublicEffects.ownerOf(block) !== Players.LocalPlayer?.UserId;
 	const { canopy, unfold } = opened;
-	const scale = block.Bag.Size.Y / bagMeshHeight;
+	// without an editable mesh the lines cannot be drawn in, so the canopy keeps the import's scale for them to meet the bag
+	const scale = unfold ? sized : bagScale;
 
 	const glider: Glider = {
 		canopy,
@@ -393,9 +448,10 @@ const deploy = (block: GliderModel, heading: Vector3, color: Color3, image: numb
 		unfolded: false,
 		openSize: canopy.Size.mul(scale),
 		scale,
+		area: (span / defaultSpan) ** 2,
 		remote,
 		heading,
-		up: pack.CFrame.RightVector.mul(-1),
+		up: Vector3.yAxis,
 		opened: 0,
 		steer: 0,
 		brake: 0,
@@ -444,11 +500,12 @@ const updateEventType = t.interface({
 	block: t.instance("Model").nominal("blockModel").as<GliderModel>(),
 	action: t.union(t.const("deploy"), t.const("detach")),
 	heading: t.vector3,
+	size: t.number,
 	color: t.color,
 	image: t.numberWithBounds(0, 2 ** 53),
 });
 
-const update = ({ block, action, heading, color, image }: t.Infer<typeof updateEventType>) => {
+const update = ({ block, action, heading, size, color, image }: t.Infer<typeof updateEventType>) => {
 	if (!PublicEffects.isShown("publicParachutes", block)) return;
 	if (!block.FindFirstChild("Pack") || !block.FindFirstChild("Bag")) return;
 	if (action === "detach") {
@@ -457,9 +514,11 @@ const update = ({ block, action, heading, color, image }: t.Infer<typeof updateE
 	}
 	if (gliders.has(block) || deploying.has(block)) return;
 
+	if (size !== size) return; // NaN, which math.clamp passes through
 	const flat = horizontal(heading);
 	if (!flat) return;
-	task.spawn(() => deploy(block, flat, color, image % 1 === 0 ? image : 0)); // the mesh APIs yield
+	const span = math.clamp(size, sizeClamp.min, sizeClamp.max);
+	task.spawn(() => deploy(block, flat, color, image % 1 === 0 ? image : 0, span)); // the mesh APIs yield
 };
 
 const poseEventType = t.interface({
@@ -481,14 +540,14 @@ const events = {
 	pose: new BlockSynchronizer("b_glider_pose", poseEventType, receivePose, "UnreliableRemoteEvent"),
 } as const;
 
-/** Where the machine is going, else where the block faces */
+/** Where the machine is going, else along the bag's depth, the axis the canopy's chord runs along in the import */
 const initialHeading = (block: GliderModel) => {
 	const pivot = block.GetPivot();
 	return (
 		horizontal(
 			block.Pack.AssemblyLinearVelocity.Magnitude > 2 ? block.Pack.AssemblyLinearVelocity : Vector3.zero,
 		) ??
-		horizontal(pivot.LookVector) ??
+		horizontal(pivot.RightVector) ??
 		horizontal(pivot.UpVector) ??
 		Vector3.xAxis
 	);
@@ -501,6 +560,8 @@ class Logic extends InstanceBlockLogic<typeof definition, GliderModel> {
 
 		const steer = this.initializeInputCache("steer");
 		const brake = this.initializeInputCache("brake");
+		let canopySize: number = definition.input.canopySize.types.number.config;
+		this.onkFirstInputs(["canopySize"], ({ canopySize: value }) => (canopySize = value));
 		let canopyColor: Color3 = definition.input.canopyColor.types.color.config;
 		this.onkFirstInputs(["canopyColor"], ({ canopyColor: value }) => (canopyColor = value));
 		let canopyImage = 0;
@@ -523,6 +584,7 @@ class Logic extends InstanceBlockLogic<typeof definition, GliderModel> {
 					block: this.instance,
 					action,
 					heading: initialHeading(this.instance),
+					size: canopySize,
 					color: canopyColor,
 					image: canopyImage,
 				},
