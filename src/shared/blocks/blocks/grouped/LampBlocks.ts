@@ -91,7 +91,27 @@ const lampDefinitionFor = (maxRange: number) =>
 	}) satisfies BlockLogicFullBothDefinitions;
 type LampDefinition = ReturnType<typeof lampDefinitionFor>;
 const definition = lampDefinitionFor(lampMaxRange);
-const spotlightDefinition = lampDefinitionFor(spotlightMaxRange);
+const spotlightBase = lampDefinitionFor(spotlightMaxRange);
+// off by default, so a Spotlight saved before it could be bound still only follows its config and wires
+const spotlightDefinition = {
+	...spotlightBase,
+	input: {
+		...spotlightBase.input,
+		enabled: {
+			...spotlightBase.input.enabled,
+			types: {
+				bool: {
+					config: false as boolean,
+					control: {
+						config: { enabled: false, key: "L", reversed: false, switch: true },
+						canBeReversed: true,
+						canBeSwitch: true,
+					},
+				},
+			},
+		},
+	},
+} satisfies BlockLogicFullBothDefinitions;
 export { definition as lampDefinition };
 
 type LampBlock = BlockModel & {
