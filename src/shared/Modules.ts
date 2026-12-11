@@ -26,6 +26,8 @@ export namespace Modules {
 		};
 	};
 	export type VLuau = {
+		/** Errors with the compile message, prefixed with `chunkname` */
+		luau_compile: (source: string, chunkname?: string) => string;
 		luau_execute: (
 			code: string,
 			env: unknown,
@@ -36,4 +38,31 @@ export namespace Modules {
 	};
 	/** Required on first use, not at startup: its compiler holds 27 MB once loaded */
 	export const vLuau = () => require(ReplicatedStorage.Modules.vLuau) as VLuau;
+
+	export type Fiu = {
+		luau_load: (
+			bytecode: string,
+			env: unknown,
+			settings: VLuauSettings,
+		) => LuaTuple<[start: () => unknown, close: () => void]>;
+	};
+	/** The interpreter alone, without the compiler: runs bytecode made by `vLuau().luau_compile` */
+	export const fiu = () => require(ReplicatedStorage.Modules.vLuau.Fiu) as Fiu;
+
+	/** vLuau's own createSettings, which luau_execute uses; Fiu's luau_newsettings has different defaults */
+	export const fiuSettings = (): VLuauSettings =>
+		({
+			vectorCtor: (x: number, y: number, z: number) => new Vector3(x, y, z),
+			vectorSize: 3,
+			useNativeNamecall: false,
+			namecallHandler: () => error("Native __namecall handler was not provided"),
+			extensions: {},
+			callHooks: {},
+			errorHandling: false,
+			generalizedIteration: false,
+			allowProxyErrors: false,
+			useImportConstants: false,
+			staticEnvironment: {},
+			decodeOp: (op: number) => op,
+		}) as VLuauSettings;
 }

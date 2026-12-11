@@ -1,6 +1,8 @@
 interface ReplicatedStorage {
 	Modules: Folder & {
-		vLuau: ModuleScript;
+		vLuau: ModuleScript & {
+			Fiu: ModuleScript;
+		};
 	};
 	Assets: Folder & {
 		Atmosphere: Folder & {

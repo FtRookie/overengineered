@@ -47,6 +47,7 @@ import { PopupController } from "client/gui/PopupController";
 import { RainbowGuiController } from "client/gui/RainbowGuiController";
 import { LogControl } from "client/gui/static/LogControl";
 import { WindowPositionController } from "client/gui/WindowPositions";
+import { LuaCircuitWorkers } from "client/luaCircuit/LuaCircuitWorkers";
 import { PlayModeController } from "client/modes/PlayModeController";
 import { PlayerDataStorage } from "client/PlayerDataStorage";
 import { AsteroidFieldController } from "client/space/AsteroidFieldController";
@@ -190,6 +191,7 @@ export namespace SandboxGame {
 		builder.services.registerService(GraphController);
 		builder.services.registerService(WeaponModuleSystem);
 		builder.services.registerService(CursorService);
+		builder.services.registerService(LuaCircuitWorkers);
 		builder.services.registerService(BlockConnectionPulseController);
 		builder.services.registerService(FpsCounterController);
 		builder.services.registerService(TipsController);

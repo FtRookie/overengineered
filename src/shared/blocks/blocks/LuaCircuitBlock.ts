@@ -1,10 +1,11 @@
 import { Colors } from "engine/shared/Colors";
-import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { LuaSandbox } from "shared/LuaSandbox";
 import { Modules } from "shared/Modules";
 import type { LogControl } from "client/gui/static/LogControl";
+import type { LuaCircuitWorkers, LuaParallelBatch } from "client/luaCircuit/LuaCircuitWorkers";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type {
 	BlockLogicArgs,
@@ -14,11 +15,6 @@ import type {
 } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { BlockBuilder } from "shared/blocks/Block";
-
-declare global {
-	/** A Luau builtin that @rbxts/types does not declare. */
-	function rawlen(t: object): number;
-}
 
 /** Stands in for the script name in errors, the way a Script's path does in the console. */
 const chunkName = "LuaCircuit";
@@ -116,6 +112,7 @@ class Logic extends BlockLogic<typeof definition> {
 		block: BlockLogicArgs,
 		@tryInject logControl?: LogControl,
 		@tryInject playerDataStorage?: PlayerDataStorage,
+		@tryInject workers?: LuaCircuitWorkers,
 	) {
 		super(definition, block);
 		const instance = this.instance as unknown as LuaCircuitModel;
@@ -264,53 +261,66 @@ class Logic extends BlockLogic<typeof definition> {
 
 				log((args as defined[]).join(" "), level);
 			};
+		const createParallel = (pool: LuaCircuitWorkers) => {
+			const definitions = new Map<string, { readonly key: string; readonly bytecode: string }>();
+
+			const jobsOf = (jobs: unknown): unknown[][] => {
+				if (!typeIs(jobs, "table")) error("parallel: jobs must be a table, one entry per job", 0);
+
+				const list: unknown[][] = [];
+				for (const job of jobs as unknown[]) {
+					if (!LuaSandbox.isPlainData(job)) {
+						error(
+							`parallel: job ${list.size() + 1} holds a function or thread, which cannot be sent to a worker`,
+							0,
+						);
+					}
+					list.push(typeIs(job, "table") ? (job as unknown[]) : [job]);
+				}
+				return list;
+			};
+			const handleOf = (batch: LuaParallelBatch) => ({
+				done: () => batch.finished,
+				await: () => {
+					while (!batch.finished) coroutine.yield();
+					if (batch.error !== undefined) error(batch.error, 0);
+					return batch.results;
+				},
+				cancel: () => pool.cancel(batch),
+			});
+			const run = (name: string, jobs: unknown) => {
+				const definition = definitions.get(name);
+				if (!definition) error(`parallel: "${tostring(name)}" is not defined`, 0);
+
+				return handleOf(
+					pool.run(this, definition.key, name, definition.bytecode, jobsOf(jobs), readTimeout(), log),
+				);
+			};
+
+			return {
+				define: (name: string, source: string): void => {
+					if (!typeIs(name, "string") || !typeIs(source, "string")) {
+						error("parallel.define takes a name and the source code, both strings", 2);
+					}
+
+					const [compiled, bytecode] = pcall(() => Modules.vLuau().luau_compile(source, `parallel:${name}`));
+					if (!compiled) error(`Compilation error: ${tostring(bytecode)}`, 2);
+
+					definitions.set(name, { key: pool.newKey(this), bytecode });
+				},
+				run,
+				map: (name: string, jobs: unknown) => run(name, jobs).await(),
+				workers: () => pool.count(),
+			};
+		};
+		if (workers) this.onDisable(() => workers.release(this));
+
 		const baseEnv = {
+			...LuaSandbox.pure,
 			print: logFunction("info"),
 			warn: logFunction("warn"),
-			error: (message?: unknown, level?: number) => error(message, level),
 			task: tasklib,
-			table,
-			assert: (condition: unknown, message?: unknown) => {
-				if (condition === undefined || condition === false) {
-					error(message ?? "assertion failed!", 2);
-				}
-				return $tuple(condition, message);
-			},
-			setmetatable,
-			getmetatable,
-			rawget,
-			rawset,
-			rawequal,
-			rawlen,
-			pcall,
-			xpcall,
-			tostring,
-			tonumber,
-			pairs,
-			ipairs,
-			type,
-			typeof: (obj: unknown) => typeOf(obj),
-			math,
-			string,
-			bit32,
-			Vector2,
-			Vector3,
-			Enum,
-			CFrame,
-			Color3,
-			BrickColor,
-			Random,
-			Ray,
-			vector,
-			DateTime,
-			os,
-			time,
-			buffer,
-			utf8,
-			next,
-			select,
-			coroutine,
-			JSON: { encode: JSON.serialize, decode: JSON.deserialize },
+			parallel: workers ? createParallel(workers) : undefined,
 
 			onTick: (func: (dt: number, tick: number) => void): void => {
 				try {
@@ -364,19 +374,7 @@ class Logic extends BlockLogic<typeof definition> {
 			},
 		};
 
-		const safeEnv = setmetatable(
-			{},
-			{
-				__index: baseEnv as never,
-				__newindex: (t, key, value) => {
-					if (baseEnv[key as never] !== undefined) {
-						error("Attempt to overwrite protected key: " + tostring(key), 2);
-					}
-					// store user globals on the proxy itself: once the key exists there, reassignments are plain writes that skip __newindex
-					rawset(t, key, value);
-				},
-			},
-		);
+		const safeEnv = LuaSandbox.protect(baseEnv);
 
 		let blinking = false;
 		const blinkRedLEDLoop = () => {
@@ -478,6 +476,32 @@ task.spawn(function()
         task.wait(0.5)
     end
 end)`,
+	parallel: `-- Output 1: how many primes are below 40000, counted on 8 workers at once
+parallel.define("primes", [[
+    return function(from, to)
+        local count = 0
+        for n = math.max(from, 2), to do
+            local prime = true
+            for d = 2, math.sqrt(n) do
+                if n % d == 0 then prime = false break end
+            end
+            if prime then count += 1 end
+        end
+        return count
+    end
+]])
+
+local jobs = {}
+for i = 0, 7 do
+    table.insert(jobs, { i * 5000, (i + 1) * 5000 - 1 })
+end
+
+local counts = parallel.map("primes", jobs)
+local total = 0
+for _, count in ipairs(counts) do
+    total += count
+end
+setOutput(1, total)`,
 };
 
 const sandboxNames: readonly (readonly [string, readonly string[]])[] = [
@@ -534,6 +558,30 @@ const page = BlockCreation.page((article) => {
 		);
 		article.addBody(
 			"task.spawn, task.defer and task.delay return a function that cancels the task. They do not return a thread.",
+		);
+	}
+	article.addPage("Parallel compute");
+	{
+		article.addHeader("Splitting work across cores");
+		article.addBody(
+			"<b>parallel</b> runs a function many times at once on separate workers, which use the other cores of your computer. It is for long calculations only: a worker cannot read inputs, set outputs or wait.",
+		);
+		article.addBody(
+			"<b>parallel.define(name, source)</b> compiles source code that returns a function, and saves it under the name. <b>parallel.map(name, jobs)</b> calls that function once for each job and returns the results in the same order as the jobs. A job that is a table is passed as the arguments, so { 1, 2 } calls the function with 1 and 2. Any other value is passed as the only argument.",
+		);
+		article.addCode(examples.parallel);
+		article.addBody(
+			"parallel.map waits until every job is done, at least until the next logic tick. <b>parallel.run(name, jobs)</b> starts the jobs without waiting and returns a handle: <b>done()</b> says whether they are finished, <b>await()</b> waits and returns the results, and <b>cancel()</b> stops them. <b>parallel.workers()</b> returns how many workers exist.",
+		);
+		article.addHeader("What a worker can do");
+		article.addBody(
+			"A worker has the same libraries and types as your code, and print and warn. It has no task, onTick, getInput, setOutput or parallel, and it cannot see the variables of your code: everything it needs must be in its arguments.",
+		);
+		article.addBody(
+			"Arguments and results can be numbers, strings, booleans, tables, buffers and the types such as Vector3. They are copied, so a change a worker makes to a table does not reach your code. Functions and coroutines cannot be sent.",
+		);
+		article.addBody(
+			"Each job can run for as long as the Lua Circuit timeout. A job that errors, times out or tries to wait makes the whole map or await fail with its error. Workers are started when they are first needed, up to 96, and a job waits when all of them are busy. While a job runs the game waits for it, so very long jobs lower your frame rate.",
 		);
 	}
 	article.addPage("Limits and errors");

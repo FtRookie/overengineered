@@ -68,6 +68,7 @@ const logs: PreProcess[] = [
 			- Buttons can now be pressed through other parts
 			- Added Affect Player to the Attractor: it pulls your character like gravity
 			- Lua Circuit is now limited by time instead of steps: Lua Circuit timeout in Settings, Graphics sets how long its code can run in one tick, 1 second by default
+			- ^^^^ Added parallel: Lua Circuit code can split long calculations across your CPU cores, see its help page
 			- Added Player nametags in Settings, Interface: hide the names above other players
 			- ^^^^ Set a key for it in Settings, Keybinds
 			- Added Measure from camera to Beacons in Settings, Interface
