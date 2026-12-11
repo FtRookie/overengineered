@@ -218,6 +218,8 @@ namespace ClientBlockControlsNamespace {
 		) {
 			super();
 
+			// an entry can lack its value: the plane tutorial placed planes with some once lists stopped merging by index
+			config = { ...config, keys: config.keys.filter((k) => k.key !== undefined && k.value !== undefined) };
 			const controller = this.parent(createNumberController(value, config, definition));
 			this.touchButtonDatas = config.keys.map((k): TouchModeButtonData => ({
 				name: k.key,

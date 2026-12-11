@@ -262,7 +262,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ value: 15 }, { value: -15 }],
+						keys: [
+							{ key: "R", value: 15 },
+							{ key: "F", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -274,7 +277,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ value: 15 }, { value: -15 }],
+						keys: [
+							{ key: "R", value: 15 },
+							{ key: "F", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -286,7 +292,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ value: 15 }, { value: -15 }],
+						keys: [
+							{ key: "R", value: 15 },
+							{ key: "F", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -298,7 +307,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ value: 15 }, { value: -15 }],
+						keys: [
+							{ key: "R", value: 15 },
+							{ key: "F", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -310,7 +322,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ value: 15 }, { value: -15 }],
+						keys: [
+							{ key: "R", value: 15 },
+							{ key: "F", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -322,7 +337,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ value: 15 }, { value: -15 }],
+						keys: [
+							{ key: "R", value: 15 },
+							{ key: "F", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -336,7 +354,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ key: "D" }, { key: "A" }],
+						keys: [
+							{ key: "D", value: 15 },
+							{ key: "A", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -348,7 +369,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ key: "D" }, { key: "A" }],
+						keys: [
+							{ key: "D", value: 15 },
+							{ key: "A", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -362,7 +386,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ key: "W" }, { key: "S" }],
+						keys: [
+							{ key: "W", value: 15 },
+							{ key: "S", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -374,7 +401,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ key: "S" }, { key: "W", value: -15 }],
+						keys: [
+							{ key: "S", value: 15 },
+							{ key: "W", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -388,7 +418,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ key: "A" }, { key: "D" }],
+						keys: [
+							{ key: "A", value: 15 },
+							{ key: "D", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -400,7 +433,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ key: "A" }, { key: "D" }],
+						keys: [
+							{ key: "A", value: 15 },
+							{ key: "D", value: -15 },
+						],
 					},
 				},
 				type: "configChanged",
@@ -414,7 +450,10 @@ export const PlaneTutorialDiffs = {
 					type: "number",
 					controlConfig: {
 						enabled: true,
-						keys: [{ key: "R" }, { key: "F" }],
+						keys: [
+							{ key: "R", value: 100 },
+							{ key: "F", value: 0 },
+						],
 					},
 				},
 				type: "configChanged",
