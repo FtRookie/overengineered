@@ -102,10 +102,15 @@ class Logic extends InstanceBlockLogic<typeof definition, ScreenBlock> {
 	static readonly dataToString = dataToString;
 	static readonly defaultPixelDensity = 80;
 	static readonly defaultMaxDistance = 100;
+	/** A TextLabel's Text must stay under 200000 characters, and the whole text is sent to every player */
+	static readonly maxTextLength = 20_000;
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
 		this.on(({ data, textColor }) => {
+			if (typeIs(data, "string") && data.size() > Logic.maxTextLength) {
+				data = data.sub(1, Logic.maxTextLength);
+			}
 			events.update.sendOrBurn({ block: this.instance, color: textColor, data }, this);
 		});
 
@@ -136,6 +141,7 @@ const page = BlockCreation.page((article) => {
 		"Data is shown as text in Text Color, and every player sees it. It updates when Data or Text Color changes.",
 	);
 	article.addBody("Text goes through Roblox's text filter before it is shown.");
+	article.addBody("Only the first 20000 characters of a long text are shown.");
 
 	article.addPage("How values look");
 	article.addHeader("Each type of value");
