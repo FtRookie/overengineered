@@ -83,6 +83,9 @@ export class PlayerSettingsInterface extends ConfigControlList {
 				.initToObjectPart(value, ["interface", "beacons", "players"]);
 			this.addToggle("Plot") //
 				.initToObjectPart(value, ["interface", "beacons", "plot"]);
+			this.addToggle("Measure from camera") //
+				.initToObjectPart(value, ["interface", "beacons", "fromCamera"])
+				.setDescription("Beacon distances are measured from your camera instead of your character");
 		}
 
 		this.addCategory("Units");

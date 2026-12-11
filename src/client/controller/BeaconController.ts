@@ -1,5 +1,5 @@
 import { Workspace } from "@rbxts/services";
-import { Beacon } from "client/gui/Beacon";
+import { Beacon, ManualBeacon } from "client/gui/Beacon";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Component } from "engine/shared/component/Component";
 import { ComponentKeyedChildren } from "engine/shared/component/ComponentKeyedChildren";
@@ -25,6 +25,12 @@ export class BeaconController extends HostedService {
 		this.event.subscribeObservable(
 			playerData.config.createBased((c) => c.interface.beacons),
 			(beacons) => playerBeacons.setEnabled(beacons.players),
+			true,
+		);
+
+		this.event.subscribeObservable(
+			playerData.config.createBased((c) => c.interface.beacons.fromCamera),
+			(fromCamera) => (ManualBeacon.measureFromCamera = fromCamera),
 			true,
 		);
 	}

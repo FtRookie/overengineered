@@ -12,6 +12,7 @@ declare global {
 	type BeaconsConfiguration = {
 		readonly plot: boolean;
 		readonly players: boolean;
+		readonly fromCamera: boolean;
 	};
 	/** Which readouts ride mode shows under the speedometer */
 	type TelemetryConfiguration = {
@@ -426,6 +427,7 @@ export const PlayerConfigDefinition = {
 			beacons: {
 				plot: true as boolean,
 				players: false as boolean,
+				fromCamera: false as boolean,
 			},
 			telemetry: {
 				altitude: true as boolean,

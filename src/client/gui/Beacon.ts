@@ -10,11 +10,18 @@ const rendering = new Set<ManualBeacon>();
 let renderConnection: RBXScriptConnection | undefined;
 
 const renderAll = () => {
-	const character = Players.LocalPlayer.Character;
-	if (!character) return;
-
-	const from = character.GetPivot().Position;
 	let camera: Camera | undefined;
+	let from: Vector3;
+	if (ManualBeacon.measureFromCamera) {
+		camera = Workspace.CurrentCamera!;
+		from = camera.CFrame.Position;
+	} else {
+		const character = Players.LocalPlayer.Character;
+		if (!character) return;
+
+		from = character.GetPivot().Position;
+	}
+
 	let screenSize: Vector2 | undefined;
 	// resolved lazily: a frame where every beacon is fully transparent reads no camera at all, as before
 	const view = () => {
@@ -29,6 +36,9 @@ const renderAll = () => {
  * Beacon with a public position setter
  */
 export class ManualBeacon extends Component {
+	/** Distances are measured from the camera instead of the character */
+	static measureFromCamera = false;
+
 	readonly billboard;
 	showUpDistance = 30;
 
