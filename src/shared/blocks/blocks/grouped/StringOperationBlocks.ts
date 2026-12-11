@@ -628,6 +628,192 @@ namespace StringSplit {
 	} as const satisfies BlockBuilder;
 }
 
+namespace StringRandom {
+	const maxLength = 1000;
+
+	const charactersOf = (text: string): readonly string[] => {
+		const result: string[] = [];
+		for (let i = 1; i <= text.size(); i++) result.push(text.sub(i, i));
+		return result;
+	};
+	const itemsOf = (text: string): readonly string[] => {
+		const result: string[] = [];
+		for (const [item] of text.gmatch("%S+")) result.push(tostring(item));
+		return result;
+	};
+
+	const alphabets: { readonly [k in string]?: readonly string[] } = {
+		hex: charactersOf("0123456789abcdef"),
+		base64: charactersOf("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"),
+		alphanumeric: charactersOf("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"),
+		letters: charactersOf("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"),
+		digits: charactersOf("0123456789"),
+	};
+
+	const definition = {
+		inputOrder: ["minLength", "maxLength", "characters", "selection", "separator"],
+		input: {
+			minLength: {
+				displayName: "Min length",
+				types: { number: { config: 8 } },
+			},
+			maxLength: {
+				displayName: "Max length",
+				types: { number: { config: 16 } },
+			},
+			characters: {
+				displayName: "Characters",
+				types: {
+					enum: {
+						config: "hex",
+						elementOrder: ["hex", "base64", "alphanumeric", "letters", "digits", "custom"],
+						elements: {
+							hex: { displayName: "Hexadecimal" },
+							base64: { displayName: "Base64" },
+							alphanumeric: { displayName: "Letters and digits" },
+							letters: { displayName: "Letters" },
+							digits: { displayName: "Digits" },
+							custom: { displayName: "Selection" },
+						},
+					},
+				},
+				connectorHidden: true,
+			},
+			selection: {
+				displayName: "Selection",
+				tooltip: "Words or characters to pick from when Characters is Selection, separated by spaces",
+				types: { string: { config: "0 1" } },
+			},
+			separator: {
+				displayName: "Separator",
+				tooltip: "Text put between picks, such as a space between words",
+				types: { string: { config: "" } },
+			},
+		},
+		output: {
+			result: {
+				displayName: "Result",
+				types: ["string"],
+			},
+		},
+	} satisfies BlockLogicFullBothDefinitions;
+
+	class Logic extends BlockLogic<typeof definition> {
+		constructor(block: BlockLogicArgs) {
+			super(definition, block);
+
+			const picked: string[] = [];
+			let selectionText: string | undefined;
+			let selectionItems: readonly string[] = [];
+			this.onAlwaysInputs(({ minLength, maxLength: maxLen, characters, selection, separator }) => {
+				const min = math.clamp(math.floor(minLength), 0, maxLength);
+				const max = math.clamp(math.floor(maxLen), 0, maxLength);
+				if (max < min) return this.disableAndBurn();
+
+				let alphabet = alphabets[characters];
+				if (!alphabet) {
+					if (selection !== selectionText) {
+						selectionText = selection;
+						selectionItems = itemsOf(selection);
+					}
+					alphabet = selectionItems;
+				}
+
+				const size = alphabet.size();
+				if (size === 0) return this.output.result.set("string", "");
+
+				const length = math.random(min, max);
+
+				table.clear(picked);
+				for (let i = 0; i < length; i++) {
+					picked.push(alphabet[math.random(0, size - 1)]);
+				}
+
+				this.output.result.set("string", picked.join(separator));
+			});
+		}
+	}
+
+	const page = BlockCreation.page(
+		(article) => {
+			article.addPage("Random text");
+			{
+				article.addHeader("A new text every logic tick");
+				article.addBody(
+					"Each logic tick, <b>Result</b> is new random text. Every tick it changes, even when nothing else does.",
+				);
+				article.addBody(
+					"To keep one result, wire Result into the <b>Value</b> of a Memory Cell, and turn on its <b>Set</b> for one tick when you want a new one. Read the text from the Memory Cell's Result.",
+				);
+			}
+			{
+				article.addHeader("Length");
+				article.addBody(
+					"The length is a random whole number from <b>Min length</b> to <b>Max length</b>, both included. With Min length 4 and Max length 6, the text is 4, 5 or 6 long.",
+				);
+				article.addBody("Set both to the same number for text that is always that long.");
+				article.addBody(
+					`Fractions are rounded down. Lengths below 0 count as 0, which gives empty text, and lengths above ${maxLength} count as ${maxLength}.`,
+				);
+				article.addBody("If Max length is below Min length, the block burns.");
+			}
+			{
+				article.addHeader("Characters");
+				article.addBody(
+					"<b>Characters</b> picks what the text is made of. It is set in the block's settings and cannot be wired.",
+				);
+				article.addBody("<b>Hexadecimal</b>: 0 to 9 and a to f, such as 3f9a0c.");
+				article.addBody("<b>Base64</b>: A to Z, a to z, 0 to 9, + and /.");
+				article.addBody("<b>Letters and digits</b>: A to Z, a to z and 0 to 9.");
+				article.addBody("<b>Letters</b>: A to Z and a to z.");
+				article.addBody("<b>Digits</b>: 0 to 9. The text can start with 0, so it is text, not a number.");
+				article.addBody("<b>Selection</b>: your own list, typed into the <b>Selection</b> input.");
+				article.addBody("For capital letters only, wire Result into a String upper case block.");
+			}
+			{
+				article.addHeader("Your own list");
+				article.addBody(
+					"<b>Selection</b> is only used when Characters is set to Selection. Type the entries with spaces between them.",
+				);
+				article.addBody(
+					"An entry can be one character or a whole word. 0 1 gives binary, and red green blue picks whole words.",
+				);
+				article.addBody(
+					"Here the lengths count picks, not letters: a length of 3 with red green blue can give redbluered.",
+				);
+				article.addBody(
+					"An entry typed twice comes up twice as often. Entries cannot contain spaces. If Selection is empty, Result is empty text.",
+				);
+				article.addBody("Selection can be wired, so the list can change while you play.");
+			}
+			{
+				article.addHeader("Separator");
+				article.addBody(
+					"<b>Separator</b> is put between picks. It starts empty, so picks are joined with nothing between them.",
+				);
+				article.addBody(
+					"Type a space to get red blue red instead of redbluered, or a dash to split hexadecimal into a-3-f. The separator does not count toward the length.",
+				);
+			}
+		},
+		{ related: ["logicmemory", "stringuppercase"] },
+	);
+
+	export const block = {
+		...BlockCreation.defaults,
+		id: "strrand",
+		displayName: "Random string",
+		description: "Returns random text of a length between min and max, made of the chosen characters",
+		page,
+		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strrand", BlockCreation.Categories.string),
+		search: {
+			aliases: ["text", "random", "hex", "base64"],
+			partialAliases: ["password", "id"],
+		},
+		logic: { definition, ctor: Logic },
+	} as const satisfies BlockBuilder;
+}
+
 export const StringOperationBlocks = [
 	StringSub.block,
 	StringChar.block,
@@ -640,4 +826,5 @@ export const StringOperationBlocks = [
 	StringCast.block,
 	StringToNumber.block,
 	StringSplit.block,
+	StringRandom.block,
 ];
