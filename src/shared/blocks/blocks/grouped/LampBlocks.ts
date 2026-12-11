@@ -1,3 +1,4 @@
+import { RunService } from "@rbxts/services";
 import { Colors } from "engine/shared/Colors";
 import { Element } from "engine/shared/Element";
 import { t } from "engine/shared/t";
@@ -116,7 +117,6 @@ const beamOf = (part: BasePart): Beam => {
 		Name: "Beam",
 		Attachment0: from,
 		Attachment1: to,
-		FaceCamera: true,
 		Segments: 1,
 		Width0: part.Size.X,
 		LightEmission: 1,
@@ -124,6 +124,45 @@ const beamOf = (part: BasePart): Beam => {
 		Transparency: beamFade,
 		Parent: part,
 	});
+};
+
+/** Lit beams, to the level direction their attachments were last turned to */
+const levelBeams = new Map<Beam, Vector3>();
+let leveling: RBXScriptConnection | undefined;
+
+// a beam spreads its width along its attachments' Y axis (measured in Studio), so that axis is kept level and across the beam
+const levelAll = () => {
+	for (const [beam, last] of levelBeams) {
+		const part = beam.Parent as BasePart | undefined;
+		const from = beam.Attachment0;
+		const to = beam.Attachment1;
+		if (!part || !from || !to) {
+			stopLeveling(beam);
+			continue;
+		}
+
+		const across = Vector3.zAxis.Cross(part.CFrame.VectorToObjectSpace(Vector3.yAxis));
+		if (across.Magnitude < 1e-3) continue;
+
+		const level = across.Unit;
+		if (level === last) continue;
+
+		levelBeams.set(beam, level);
+		const right = level.Cross(Vector3.zAxis);
+		from.CFrame = CFrame.fromMatrix(from.Position, right, level);
+		to.CFrame = CFrame.fromMatrix(to.Position, right, level);
+	}
+};
+const startLeveling = (beam: Beam) => {
+	if (!levelBeams.has(beam)) levelBeams.set(beam, Vector3.zero);
+	leveling ??= RunService.PreRender.Connect(levelAll);
+};
+const stopLeveling = (beam: Beam) => {
+	levelBeams.delete(beam);
+	if (levelBeams.size() !== 0) return;
+
+	leveling?.Disconnect();
+	leveling = undefined;
 };
 
 /** Draws a lit SpotLight's cone as far as its Range, as wide as its Angle; the light shines from the part's Back face */
@@ -135,6 +174,7 @@ const showBeam = (part: BasePart, light: SpotLight, color: Color3, brightness: n
 	beam.Color = new ColorSequence(color);
 	beam.Brightness = brightness * beamBrightness;
 	beam.Enabled = true;
+	startLeveling(beam);
 };
 
 const update = ({ block, state, color, material, brightness, range, brightnessAffectsColor }: UpdateData) => {
@@ -160,7 +200,10 @@ const update = ({ block, state, color, material, brightness, range, brightnessAf
 	}
 
 	const beam = part.FindFirstChild("Beam") as Beam | undefined;
-	if (beam) beam.Enabled = false;
+	if (beam) {
+		beam.Enabled = false;
+		stopLeveling(beam);
+	}
 	litLamps.delete(light);
 	part.Color = color;
 	part.Material = material;
