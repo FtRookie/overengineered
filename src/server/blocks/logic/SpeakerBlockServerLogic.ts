@@ -2,6 +2,7 @@ import { t } from "engine/shared/t";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
 import { BLOCKED_SECONDS, SpeakerBlock } from "shared/blocks/blocks/sound/SpeakerBlock";
 import { CustomRemotes } from "shared/Remotes";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { KafkaController } from "server/kafka/KafkaController";
 import type { PlayModeController } from "server/modes/PlayModeController";
@@ -30,15 +31,15 @@ export class SpeakerServerLogic extends ServerBlockLogic<typeof SpeakerBlockLogi
 
 		const events = SpeakerBlock.logic.events;
 		// the default is the game's own content, not the player's
-		const defaultSound = SpeakerBlock.logic.definition.input.sound.types.sound.config.id;
+		const defaultSound = AssetUtils.idOf(SpeakerBlock.logic.definition.input.sound.types.sound.config.id);
 
 		// the sound each speaker last broadcast, which a loud report is about: the client names only the block
 		// `shown` once another player has been sent it, as only that is recorded
-		const lastSound = new Map<BlockModel, { readonly id: string; readonly volume?: number; shown: boolean }>();
+		const lastSound = new Map<BlockModel, { readonly id: number; readonly volume?: number; shown: boolean }>();
 
 		events.update.addServerMiddleware((invoker, arg) => {
 			const id = arg.sound?.id;
-			if (invoker && id !== undefined && id.size() > 0) {
+			if (invoker && id !== undefined) {
 				if (!lastSound.has(arg.block)) arg.block.Destroying.Once(() => lastSound.delete(arg.block));
 				lastSound.set(arg.block, { id, volume: arg.volume, shown: false });
 			}
@@ -46,8 +47,8 @@ export class SpeakerServerLogic extends ServerBlockLogic<typeof SpeakerBlockLogi
 		});
 
 		/** userId to the sound ids blocked from that player, to the os.clock() they are blocked until */
-		const blocked = new Map<number, Map<string, number>>();
-		const isBlocked = (userId: number, id: string): boolean => {
+		const blocked = new Map<number, Map<number, number>>();
+		const isBlocked = (userId: number, id: number): boolean => {
 			const expiry = blocked.get(userId)?.get(id);
 			return expiry !== undefined && os.clock() < expiry;
 		};

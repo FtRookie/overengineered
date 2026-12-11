@@ -17,7 +17,7 @@ export class TextureBlockServerLogic extends ServerBlockLogic<typeof TextureBloc
 		const defaultAssetId = TextureBlock.logic.definition.input.assetid.types.string.config;
 		// per player, so only an image another player is shown is recorded
 		TextureBlock.logic.events.update.addServerMiddlewarePerPlayer((invoker, player, arg) => {
-			if (invoker && arg.assetId !== undefined && tostring(arg.assetId) !== defaultAssetId) {
+			if (invoker && arg.assetId !== undefined && arg.assetId !== 0 && tostring(arg.assetId) !== defaultAssetId) {
 				kafka.reportBlockContent(invoker, "textureblock", "image", arg.assetId);
 			}
 			return { success: true, value: arg };

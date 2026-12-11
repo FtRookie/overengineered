@@ -42,7 +42,8 @@ export class ParticleServerLogic extends ServerBlockLogic<ParticleEmitterBlockLo
 		// last, so only an image another player is shown is recorded
 		events.updateParameters.addServerMiddlewarePerPlayer((invoker, player, arg) => {
 			const id = arg.properties.particleID;
-			if (invoker && id !== defaultParticle) kafka.reportBlockContent(invoker, "particleemitter", "image", id);
+			if (invoker && id !== undefined && tostring(id) !== defaultParticle)
+				kafka.reportBlockContent(invoker, "particleemitter", "image", id);
 			return { success: true, value: arg };
 		});
 		events.emit.addServerMiddleware((invoker, arg) =>

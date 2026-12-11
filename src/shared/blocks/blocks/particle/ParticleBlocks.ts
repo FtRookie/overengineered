@@ -7,6 +7,7 @@ import { ConfigSequences } from "shared/blockLogic/ConfigSequences";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { PublicEffects } from "shared/blocks/PublicEffects";
 import { Colors } from "shared/Colors";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import type {
 	BlockLogicFullBothDefinitions,
 	BlockLogicFullInputDef,
@@ -69,9 +70,11 @@ export namespace ParticleEmitter {
 
 	const numberOrSequence = ConfigSequences.tNumber;
 
+	/** The creator block's particle as other players receive it: the id as a number */
+	type SentParticle = Omit<BlockLogicTypes.ParticleValue, "particleID"> & { readonly particleID?: number };
 	const particleValueType = t.intersection(
-		t.interface({ particleID: t.string }),
 		t.partial({
+			particleID: AssetUtils.tId,
 			flipbookLayout: oneOf("None", "Grid2x2", "Grid4x4", "Grid8x8"),
 			orientation: oneOf("FacingCamera", "FacingCameraWorldUp", "VelocityParallel", "VelocityPerpendicular"),
 			emissionDirection: oneOf("Top", "Bottom", "Front", "Back", "Left", "Right"),
@@ -99,7 +102,7 @@ export namespace ParticleEmitter {
 
 			lockedToPart: t.boolean,
 		}),
-	) as unknown as t.Type<BlockLogicTypes.ParticleValue>;
+	) as unknown as t.Type<SentParticle>;
 
 	type UpdateData = t.Infer<typeof updateDataType>;
 	const updateDataType = t.interface({
@@ -138,7 +141,7 @@ export namespace ParticleEmitter {
 			block.Destroying.Connect(() => applied.delete(block));
 		}
 
-		emitter.Texture = `rbxassetid://${properties.particleID}`;
+		emitter.Texture = properties.particleID !== undefined ? AssetUtils.uri(properties.particleID) : "";
 		if (properties.rate !== undefined) emitter.Rate = properties.rate;
 		if (properties.flipbookLayout !== undefined)
 			emitter.FlipbookLayout = Enum.ParticleFlipbookLayout[properties.flipbookLayout as never];
@@ -240,7 +243,12 @@ export namespace ParticleEmitter {
 			// otherwise get whichever of the two arrived most recently and default the other.
 			const sendState = (enabled: boolean, particle: BlockLogicTypes.ParticleValue, propertiesChanged: boolean) =>
 				events.updateParameters.sendOrBurn(
-					{ block: this.instance, properties: particle, enabled, propertiesChanged },
+					{
+						block: this.instance,
+						properties: { ...particle, particleID: AssetUtils.idOf(particle.particleID) },
+						enabled,
+						propertiesChanged,
+					},
 					this,
 				);
 

@@ -5,6 +5,7 @@ import { InstanceBlockLogic as InstanceBlockLogic } from "shared/blockLogic/Bloc
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockLimits } from "shared/blocks/BlockLimits";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -53,18 +54,19 @@ export type DevMeshBlockModel = BlockModel & {
 	Part: Part & { Mesh: SpecialMesh };
 };
 
-const updateEventType = t.interface({
-	block: t.instance("Model").nominal("blockModel").as<DevMeshBlockModel>(),
-	mesh: t.string,
-	texture: t.string,
-	overrideScale: t.boolean,
-	scale: t.vector3,
-});
+const updateEventType = t.intersection(
+	t.interface({
+		block: t.instance("Model").nominal("blockModel").as<DevMeshBlockModel>(),
+		overrideScale: t.boolean,
+		scale: t.vector3,
+	}),
+	t.partial({ mesh: AssetUtils.tId, texture: AssetUtils.tId }),
+);
 type UpdateData = t.Infer<typeof updateEventType>;
 
 // A mesh asset's dimensions never change, and update() runs on every client for every placed block, so
 // measure once per id rather than once per block.
-const nativeSizes = new Map<string, Vector3>();
+const nativeSizes = new Map<number, Vector3>();
 
 /** Largest uniform scale that keeps a mesh of `native` size inside `bounds`. */
 const fitScale = (bounds: Vector3, native: Vector3): Vector3 => {
@@ -74,9 +76,9 @@ const fitScale = (bounds: Vector3, native: Vector3): Vector3 => {
 
 // Scale caps the mesh to the block, so anything short of a known size renders nothing: a failed cap would
 // otherwise leave the mesh at its native size, stretching past the block it is meant to be bounded by.
-const applyMeshFit = (block: DevMeshBlockModel, meshId: string) => {
+const applyMeshFit = (block: DevMeshBlockModel, meshId: number | undefined) => {
 	const specialMesh = block.Part.Mesh;
-	if (meshId === "") {
+	if (meshId === undefined) {
 		specialMesh.Scale = Vector3.zero;
 		return;
 	}
@@ -94,7 +96,7 @@ const applyMeshFit = (block: DevMeshBlockModel, meshId: string) => {
 	task.spawn(() => {
 		let measured: Vector3;
 		try {
-			const editable = AssetService.CreateEditableMeshAsync(Content.fromUri(`rbxassetid://${meshId}`));
+			const editable = AssetService.CreateEditableMeshAsync(Content.fromUri(AssetUtils.uri(meshId)));
 			measured = editable.GetSize();
 			editable.Destroy();
 		} catch (err) {
@@ -113,8 +115,8 @@ const applyMeshFit = (block: DevMeshBlockModel, meshId: string) => {
 const update = ({ block, mesh, texture, overrideScale, scale }: UpdateData) => {
 	if (!block.FindFirstChild("Part")) return;
 
-	block.Part.Mesh.MeshId = `rbxassetid://${mesh}`;
-	block.Part.Mesh.TextureId = `rbxassetid://${texture}`;
+	block.Part.Mesh.MeshId = mesh !== undefined ? AssetUtils.uri(mesh) : "";
+	block.Part.Mesh.TextureId = texture !== undefined ? AssetUtils.uri(texture) : "";
 
 	// The override hands the cap back to the developer wholesale — no measurement, and no zeroing, since
 	// there is nothing left to fail.
@@ -138,8 +140,8 @@ class Logic extends InstanceBlockLogic<typeof definition, DevMeshBlockModel> {
 			events.update.sendOrBurn(
 				{
 					block: this.instance,
-					mesh,
-					texture,
+					mesh: AssetUtils.idOf(mesh),
+					texture: AssetUtils.idOf(texture),
 					overrideScale,
 					scale,
 				},
@@ -153,8 +155,12 @@ const immediate = BlockCreation.immediate(definition, (block: DevMeshBlockModel,
 	Instances.waitForChild(block, "Part");
 	events.update.send({
 		block,
-		mesh: BlockCreation.defaultIfWiredUnset(config?.mesh, definition.input.mesh.types.string.config),
-		texture: BlockCreation.defaultIfWiredUnset(config?.texture, definition.input.texture.types.string.config),
+		mesh: AssetUtils.idOf(
+			BlockCreation.defaultIfWiredUnset(config?.mesh, definition.input.mesh.types.string.config),
+		),
+		texture: AssetUtils.idOf(
+			BlockCreation.defaultIfWiredUnset(config?.texture, definition.input.texture.types.string.config),
+		),
 		overrideScale: BlockCreation.defaultIfWiredUnset(
 			config?.overrideScale,
 			definition.input.overrideScale.types.bool.config,

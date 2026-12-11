@@ -24,6 +24,7 @@ import {
 	telemetryFeatures,
 } from "shared/Remotes";
 import { MalformedRemote } from "shared/remotes/MalformedRemote";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { SharedPlots } from "shared/building/SharedPlots";
@@ -60,16 +61,6 @@ const MAX_TUTORIAL_STEPS = 100;
 const CONTENT_PER_PLAYER = 100;
 const MAX_CONTENT_LENGTH = 1000;
 export type BlockContentKind = "image" | "sound" | "speech" | "loud";
-
-/** A positive whole number, bare or as `rbxassetid://`; anything else names no asset */
-const assetIdOf = (value: string | number): number | undefined => {
-	const text = tostring(value);
-	const [digits] = text.match("^%s*rbxassetid://(%d+)%s*$");
-	const [bare] = text.match("^%s*(%d+)%s*$");
-	const id = tonumber(digits ?? bare);
-	if (id === undefined || id <= 0) return undefined;
-	return id;
-};
 
 /** Seconds below which a client's next performance sample is refused; clients send one a minute */
 const MIN_SAMPLE_SPACING = 30;
@@ -408,7 +399,7 @@ export class KafkaController extends HostedService {
 		volume?: number,
 		loudness?: { readonly peak: number; readonly mean: number },
 	) {
-		const assetId = kind === "speech" ? undefined : assetIdOf(value);
+		const assetId = kind === "speech" ? undefined : AssetUtils.idOf(value);
 		if (kind !== "speech" && assetId === undefined) {
 			Kafka.tally("blockContent", `${kind} with an invalid id`);
 			return;

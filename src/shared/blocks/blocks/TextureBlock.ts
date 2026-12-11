@@ -6,6 +6,7 @@ import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -46,13 +47,17 @@ const updateType = t.intersection(
 		stretch: t.boolean,
 	}),
 	t.partial({
-		assetId: t.union(t.string, t.number),
+		/** 0 when the entered id names no asset; absent leaves the texture as it is */
+		assetId: t.union(AssetUtils.tId, t.const(0)),
 		transparency: t.numberWithBounds(0, 1),
 		color: t.color,
 		singleFace: t.boolean,
 	}),
 );
 type UpdateType = t.Infer<typeof updateType>;
+
+const sentId = (value: string | number | undefined) =>
+	value === undefined ? undefined : (AssetUtils.idOf(value) ?? 0);
 
 const update = ({ block, stretch, assetId, transparency, color, singleFace }: UpdateType) => {
 	const part = block.FindFirstChild("Part");
@@ -95,7 +100,7 @@ const update = ({ block, stretch, assetId, transparency, color, singleFace }: Up
 	type TextureDecal = Texture & Decal;
 	for (const child of cur) {
 		if (assetId !== undefined) {
-			(child as TextureDecal).Texture = `rbxassetid://${assetId}`;
+			(child as TextureDecal).Texture = assetId === 0 ? "" : AssetUtils.uri(assetId);
 		}
 		if (transparency !== undefined) {
 			(child as TextureDecal).Transparency = transparency;
@@ -127,7 +132,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			events.update.send({
 				block: block.instance,
 				stretch: stretchCache.tryGet() ?? definition.input.stretch.types.bool.config,
-				assetId: assetIdCache.tryGet(),
+				assetId: sentId(assetIdCache.tryGet()),
 				transparency: transparencyCache.tryGet(),
 				color: colorCache.tryGet(),
 				singleFace: singleFaceCache.tryGet(),
@@ -147,7 +152,9 @@ const immediate = BlockCreation.immediate(definition, (block: BlockModel, config
 	events.update.send({
 		block,
 		stretch: BlockCreation.defaultIfWiredUnset(config?.stretch, definition.input.stretch.types.bool.config),
-		assetId: BlockCreation.defaultIfWiredUnset(config?.assetid, definition.input.assetid.types.string.config),
+		assetId: sentId(
+			BlockCreation.defaultIfWiredUnset(config?.assetid, definition.input.assetid.types.string.config),
+		),
 		transparency: BlockCreation.defaultIfWiredUnset(
 			config?.transparency,
 			definition.input.transparency.types.number.config,

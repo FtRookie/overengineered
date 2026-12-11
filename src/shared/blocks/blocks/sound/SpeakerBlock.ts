@@ -7,6 +7,7 @@ import { SoundLogic } from "shared/blockLogic/SoundLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { PublicEffects } from "shared/blocks/PublicEffects";
 import { CustomRemotes } from "shared/Remotes";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -99,8 +100,8 @@ const isBlocked = (id: string): boolean => {
 	return false;
 };
 
-const updateSound = (instance: Sound, sound: BlockLogicTypes.SoundValue): boolean => {
-	if (!sound.id || sound.id.size() === 0) {
+const updateSound = (instance: Sound, sound: SentSound): boolean => {
+	if (sound.id === undefined) {
 		instance.Stop();
 		instance.SoundId = "";
 		return false;
@@ -117,7 +118,7 @@ const updateSound = (instance: Sound, sound: BlockLogicTypes.SoundValue): boolea
 
 	let restart;
 
-	const newId = `rbxassetid://${sound.id}`;
+	const newId = AssetUtils.uri(sound.id);
 	if (instance.SoundId === newId) {
 		restart = false;
 	} else {
@@ -168,17 +169,17 @@ const updateSound = (instance: Sound, sound: BlockLogicTypes.SoundValue): boolea
 	return restart;
 };
 
+/** The sound as other players receive it: the id as a number, none to stop it */
+export type SentSound = Omit<BlockLogicTypes.SoundValue, "id"> & { readonly id?: number };
 const tSound = t.intersection(
-	t.interface({
-		id: t.string,
-	}),
 	t.partial({
+		id: AssetUtils.tId,
 		effects: t.array(t.union(...Objects.values(SoundLogic.effects))),
 		speed: t.number,
 		start: t.number,
 		length: t.number,
 	}),
-) satisfies t.Type<BlockLogicTypes.SoundValue> as t.Type<BlockLogicTypes.SoundValue>;
+) satisfies t.Type<SentSound> as t.Type<SentSound>;
 
 const updateType = t.intersection(
 	t.interface({
@@ -244,7 +245,7 @@ const update = ({ block, play, sound, loop, progress, volume }: UpdateType) => {
 			instance.Play();
 		}
 	} else {
-		if (play && (sound?.id === undefined || sound.id.size() !== 0)) {
+		if (play && (sound === undefined || sound.id !== undefined)) {
 			instance.Play();
 		}
 	}
@@ -296,7 +297,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const state: UpdateType = {
 				block: block.instance,
 				play,
-				sound,
+				sound: sound && { ...sound, id: AssetUtils.idOf(sound.id) },
 				loop: loopCache.tryGet() ?? false,
 				volume: volumeCache.tryGet() ?? 0,
 			};
@@ -305,11 +306,11 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				return;
 			}
 
-			// an empty id is what stops the sound on every other client; play false only stops it looping
+			// a sound with no id is what stops it on every other client; play false only stops it looping
 			update(state);
 			sendingStopToOthers = true;
 			try {
-				events.update.send({ block: block.instance, play: false, sound: { id: "" }, loop: false, volume: 0 });
+				events.update.send({ block: block.instance, play: false, sound: {}, loop: false, volume: 0 });
 			} finally {
 				sendingStopToOthers = false;
 			}

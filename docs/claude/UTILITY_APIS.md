@@ -964,6 +964,14 @@ The game's palette (accent shades and backgrounds) and the nine base colours wit
 - `Colors.toInt(color: Color3): number`
 - `Colors.lightenPressed(color: Color3): Color3`
 
+### `shared/utils/AssetUtils.ts`
+
+Asset ids as players type them, turned into a number before they reach other players: `idOf` accepts digits, bare or after `rbxassetid://`, and returns undefined for anything else; `tId` is the matching validator for a synchronizer payload.
+
+- `AssetUtils.idOf(value: string | number | undefined): number | undefined`
+- `AssetUtils.uri(id: number): string`
+- `const AssetUtils.tId: RealT.Type<number, unknown>`
+
 ### `shared/utils/Expression.ts`
 
 Evaluates an arithmetic expression typed into a value box, with implicit multiplication, returning undefined when it is malformed or not finite.

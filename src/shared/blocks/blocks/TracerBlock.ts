@@ -6,6 +6,7 @@ import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { ConfigSequences } from "shared/blockLogic/ConfigSequences";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { PublicEffects } from "shared/blocks/PublicEffects";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -147,22 +148,24 @@ type TracerBlockModel = BlockModel & {
 /** Attachment offset baked into the model, hoisted so it is not rebuilt on every update. */
 const baseCFrame = new CFrame(0.125, 0, 0);
 
-const updateDataType = t.interface({
-	block: t.instance("Model").nominal("blockModel").as<TracerBlockModel>(),
-	enabled: t.boolean,
-	size: t.numberWithBounds(0, 10),
-	length: t.numberWithBounds(0, 10),
-	transparency: ConfigSequences.tNumber(0, 1),
-	lightEmission: t.numberWithBounds(0, 1),
-	lifetime: t.numberWithBounds(0, 20),
-	color: ConfigSequences.tColor,
-	texture: t.string,
-	textureMode: t.union(
-		t.const("static"), //
-		t.const("stretch"),
-		t.const("wrap"),
-	),
-});
+const updateDataType = t.intersection(
+	t.interface({
+		block: t.instance("Model").nominal("blockModel").as<TracerBlockModel>(),
+		enabled: t.boolean,
+		size: t.numberWithBounds(0, 10),
+		length: t.numberWithBounds(0, 10),
+		transparency: ConfigSequences.tNumber(0, 1),
+		lightEmission: t.numberWithBounds(0, 1),
+		lifetime: t.numberWithBounds(0, 20),
+		color: ConfigSequences.tColor,
+		textureMode: t.union(
+			t.const("static"), //
+			t.const("stretch"),
+			t.const("wrap"),
+		),
+	}),
+	t.partial({ texture: AssetUtils.tId }),
+);
 type UpdateData = t.Infer<typeof updateDataType>;
 
 // fixme: a live client received an update for a tracer with no Emitter (v878 error log); which path removes it is unknown
@@ -208,7 +211,7 @@ const update = ({
 	trail.LightEmission = lightEmission;
 	trail.Color = ConfigSequences.toColorSequence(color);
 	trail.Lifetime = lifetime;
-	trail.Texture = `rbxassetid://${texture}`;
+	trail.Texture = texture !== undefined ? AssetUtils.uri(texture) : "";
 	trail.TextureMode = Logic.textureModeLookup[textureMode];
 
 	const attach0 = emitter.Attachment0;
@@ -251,7 +254,7 @@ export class Logic extends InstanceBlockLogic<typeof definition, TracerBlockMode
 					lightEmission,
 					color,
 					lifetime,
-					texture: textureCache.get(),
+					texture: AssetUtils.idOf(textureCache.get()),
 					textureMode: textureModeCache.get() as UpdateData["textureMode"],
 				};
 				Logic.events.update.sendOrBurn(lastSent, this);

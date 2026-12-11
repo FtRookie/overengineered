@@ -40,7 +40,7 @@ export class TracerServerLogic extends ServerBlockLogic<TracerBlockLogic> {
 		});
 		// last, so only an image another player is shown is recorded
 		events.update.addServerMiddlewarePerPlayer((invoker, player, arg) => {
-			if (invoker && arg.texture !== defaultTexture) {
+			if (invoker && arg.texture !== undefined && tostring(arg.texture) !== defaultTexture) {
 				kafka.reportBlockContent(invoker, "tracerblock", "image", arg.texture);
 			}
 			return { success: true, value: arg };
