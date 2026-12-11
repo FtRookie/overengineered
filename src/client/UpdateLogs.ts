@@ -61,6 +61,7 @@ const logs: PreProcess[] = [
 			- Added About the game to the Help menu (F1): where the game came from
 			- Improved many block help pages, and pages now link to the blocks they mention
 			- ^^^^ The Lua Circuit page now has example code, coloured like the code editor, that you can copy
+			- Help page text no longer stretches across wide windows, so lines are easier to read
 			- Your save slots now keep the order you put them in
 			- Polygon tool points can now be as small as 0.01
 			- Military Wheels and Tires are now unlocked by the achievement Cartographer

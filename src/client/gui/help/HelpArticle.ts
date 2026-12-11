@@ -165,6 +165,9 @@ const clone = <T extends GuiObject>(instance: T): T => {
 	return clone;
 };
 
+/** 75 characters of ordinary prose: a text line is capped at this width in the body font, so it stays easy to read */
+const lineSample = "Wire a key to the motor, then press it in ride mode to see the wheels turn.";
+
 /** Above the StepLabel and PageTitle, which keep their own orders from the template */
 const firstBlockOrder = 100;
 
@@ -192,11 +195,30 @@ type TextBlock =
 export class HelpArticle extends Control<HelpArticleDefinition> {
 	private readonly pages: Page[] = [];
 	private readonly texts: TextBlock[] = [];
+	private readonly lines: GuiObject[] = [];
+	private lineWidth = 1;
 	private order = firstBlockOrder;
 	private shown?: number;
 
 	constructor(gui: HelpArticleDefinition) {
 		super(gui);
+
+		// both measured on screen, so the ratio holds under any UI scale, including text not scaling in proportion
+		const sample = clone(gui.BodyTemplate);
+		sample.Visible = false;
+		sample.TextWrapped = false;
+		sample.RichText = false;
+		sample.Text = lineSample;
+		const measureLines = () => {
+			const full = gui.BodyTemplate.AbsoluteSize.X;
+			if (full <= 0) return;
+
+			this.lineWidth = math.min(1, sample.TextBounds.X / full);
+			for (const line of this.lines) this.capWidth(line);
+		};
+		this.event.subscribe(sample.GetPropertyChangedSignal("TextBounds"), measureLines);
+		this.event.subscribe(gui.BodyTemplate.GetPropertyChangedSignal("AbsoluteSize"), measureLines);
+		measureLines();
 
 		this.$onInjectAuto((playerData: PlayerDataStorage) => {
 			const render = () => {
@@ -271,19 +293,19 @@ export class HelpArticle extends Control<HelpArticleDefinition> {
 		this.pages.push({ title, blocks: [] });
 	}
 	addHeader(text: HelpText) {
-		const header = this.addWrapped(clone(this.gui.HeaderTemplate));
+		const header = this.addLine(this.addWrapped(clone(this.gui.HeaderTemplate)));
 		this.texts.push({ kind: "label", label: this.parent(new Control(header)), text });
 		return header;
 	}
 	/** Rich text. A line naming keybinds is laid out word by word, with each key in its own rounded block. */
 	addBody(text: HelpText) {
 		if (!hasTokens(text)) {
-			const body = this.addWrapped(clone(this.gui.BodyTemplate));
+			const body = this.addLine(this.addWrapped(clone(this.gui.BodyTemplate)));
 			this.texts.push({ kind: "label", label: this.parent(new Control(body)), text });
 			return body;
 		}
 
-		const flow = this.addBlock(clone(this.gui.FlowTemplate));
+		const flow = this.addLine(this.addBlock(clone(this.gui.FlowTemplate)));
 		const layout = flow.FindFirstChildOfClass("UIListLayout");
 		if (layout) {
 			const fit = () => fitHeight(flow, layout.AbsoluteContentSize.Y);
@@ -482,6 +504,15 @@ export class HelpArticle extends Control<HelpArticleDefinition> {
 		}
 	}
 
+	private capWidth(line: GuiObject) {
+		const size = line.Size;
+		line.Size = new UDim2(this.lineWidth, 0, size.Y.Scale, size.Y.Offset);
+	}
+	private addLine<T extends GuiObject>(line: T): T {
+		this.lines.push(line);
+		this.capWidth(line);
+		return line;
+	}
 	private addWrapped(label: TextLabel): TextLabel {
 		const fit = () => fitHeight(label, label.TextBounds.Y);
 		this.event.subscribe(label.GetPropertyChangedSignal("TextBounds"), fit);
