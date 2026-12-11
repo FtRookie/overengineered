@@ -23,6 +23,7 @@ import { BuildTool } from "client/tools/BuildTool";
 import { ConfigTool } from "client/tools/ConfigTool";
 import { DeleteTool } from "client/tools/DeleteTool";
 import { EditTool } from "client/tools/EditTool";
+import { GroupTool } from "client/tools/GroupTool";
 import { PaintTool } from "client/tools/PaintTool";
 import { PolygonTool } from "client/tools/PolygonTool";
 import { WeldTool } from "client/tools/WeldTool";
@@ -327,6 +328,7 @@ export class BuildingMode extends PlayMode {
 			di.registerSingletonClass(WireTool);
 			di.registerSingletonClass(WeldTool);
 			di.registerSingletonClass(PolygonTool);
+			di.registerSingletonClass(GroupTool);
 		});
 
 		this.building = di.resolve<ClientBuilding>();
@@ -450,6 +452,7 @@ export class BuildingMode extends PlayMode {
 			["wireTool", di.resolve<WireTool>()],
 			["weldTool", di.resolve<WeldTool>()],
 			["polygonTool", di.resolve<PolygonTool>()],
+			["groupTool", di.resolve<GroupTool>()],
 		] as const satisfies readonly (readonly [(typeof defaultToolOrder)[number], ToolBase])[];
 		for (const [, tool] of tools) {
 			this.parentDestroyOnly(tool);

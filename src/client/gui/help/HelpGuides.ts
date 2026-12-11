@@ -534,6 +534,42 @@ export class HelpPolygonTool extends HelpArticle {
 	}
 }
 
+export class HelpGroupTool extends HelpArticle {
+	constructor(gui: HelpArticleDefinition) {
+		super(gui);
+
+		this.addPage("Making a group");
+		{
+			this.addHeader("Name a set of blocks");
+			this.addBody({
+				Desktop:
+					"Click blocks to select them. Hold {key:selection_assembly} to grab everything stuck to a block, {key:selection_machine} for the whole machine, or {key:selection_box} to draw a box.",
+				Touch: "Tap blocks to select them. The selection buttons on the right pick every block stuck together, or the whole machine.",
+				Gamepad: "Point at a block and press {key:selection_select} to select it.",
+			});
+			this.addBody(
+				"Type a name in the Groups window and press ADD. With no name, the group is numbered. A block is in one group at most.",
+			);
+		}
+		this.addPage("Opening a group");
+		{
+			this.addHeader("Work on just those blocks");
+			this.addBody(
+				"Press the visibility button next to a group to open it: every other block fades. Press it again to hide them, and once more to close the group.",
+			);
+			this.addBody(
+				"While a group is open, every tool works only on its blocks, and blocks you place join it. It stays open when you switch tools.",
+			);
+			this.addBody("Group fade in Settings, Interface sets how see-through the other blocks are.");
+		}
+		this.addPage("Renaming and removing");
+		{
+			this.addBody("Click a group's name to rename it.");
+			this.addBody("The delete button removes the group but keeps its blocks.");
+		}
+	}
+}
+
 export class HelpWiring extends HelpArticle {
 	constructor(gui: HelpArticleDefinition) {
 		super(gui);

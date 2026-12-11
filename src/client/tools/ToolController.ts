@@ -20,6 +20,7 @@ export const defaultToolOrder = [
 	"wireTool",
 	"weldTool",
 	"polygonTool",
+	"groupTool",
 ] as const;
 
 const slotKeys: readonly KeyCode[] = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];

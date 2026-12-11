@@ -7,6 +7,7 @@ import {
 	HelpDeletingTool,
 	HelpEditingTool,
 	HelpGettingStarted,
+	HelpGroupTool,
 	HelpPaintingTool,
 	HelpPolygonTool,
 	HelpTips,
@@ -296,6 +297,7 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 				addSection("Welding tool", HelpWeldingTool);
 				addSection("Painting tool", HelpPaintingTool);
 				addSection("Polygon tool", HelpPolygonTool);
+				addSection("Group tool", HelpGroupTool);
 			}
 
 			const tutorials = di.tryResolve<TutorialService>();

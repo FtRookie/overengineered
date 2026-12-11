@@ -1,13 +1,12 @@
 import { isOutsideOpenGroup, openBlockGroup } from "client/CursorService";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { LogControl } from "client/gui/static/LogControl";
-import { Action } from "engine/client/Action";
+import { GROUP_TOOL_ICON } from "client/tools/GroupTool";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { initDragging } from "engine/client/gui/Draggable";
 import { Interface } from "engine/client/gui/Interface";
 import { initResizing } from "engine/client/gui/Resizable";
-import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
@@ -15,18 +14,16 @@ import { BlockGroups } from "shared/building/BlockGroups";
 import { BlockManager } from "shared/building/BlockManager";
 import { Colors } from "shared/Colors";
 import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
-import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
-import type { EditTool } from "client/tools/EditTool";
+import type { GroupTool } from "client/tools/GroupTool";
 import type { ToolController } from "client/tools/ToolController";
 
 const CLOSED_ICON = "rbxassetid://125716871945612";
 const OPEN_ICON = "rbxassetid://13321848320";
 const OPEN_HIDING_ICON = "rbxassetid://71984938082856";
-const BUTTON_ICON = 96962286209256;
 const MIN_SIZE = new Vector2(0, 120);
 
 type RowDefinition = GuiObject & {
@@ -51,43 +48,33 @@ type ManagerDefinition = FloatingWindowDefinition & {
 
 /**
  * Named groups of blocks. Opening one fades every other block, and every tool then works on that group alone; blocks
- * placed meanwhile join it. A group exists while any block carries its name.
+ * placed meanwhile join it. A group exists while any block carries its name. The window shows while the Group tool
+ * is equipped; an open group stays open after it is put away.
  */
-const toggleKeybind = Keybinds.registerDefinition("buildMode_groups", ["Build mode", "Block groups"], []);
-
 @injectable
 export class BlockGroupsController extends Component {
 	constructor(
 		@inject mode: BuildingMode,
-		@inject editTool: EditTool,
+		@inject groupTool: GroupTool,
 		@inject clientBuilding: ClientBuilding,
 		@inject actionController: ActionController,
 		@inject toolController: ToolController,
-		@inject mainScreen: MainScreenLayout,
 		@inject playerData: PlayerDataStorage,
-		@inject keybinds: Keybinds,
 	) {
 		super();
-
-		const visible = new ObservableValue(false);
-		const toggle = this.parent(new Action(() => visible.toggle()));
-		toggle.initKeybind(keybinds.fromDefinition(toggleKeybind));
-		this.parent(mainScreen.addTopRightButton("Groups", BUTTON_ICON))
-			.subscribeToAction(toggle)
-			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 
 		const template = Interface.getInterface<{ Floating: { GraphManager: ManagerDefinition } }>().Floating
 			.GraphManager;
 		const gui = template.Clone();
 		gui.Name = "BlockGroups";
 		gui.TextLabel.Text = "GROUPS";
-		gui.TextLabel.Icon.Image.Image = `rbxassetid://${BUTTON_ICON}`;
-		gui.Content.Frame.GroupName.PlaceholderText = "Group the Edit tool's selection";
+		gui.TextLabel.Icon.Image.Image = `rbxassetid://${GROUP_TOOL_ICON}`;
+		gui.Content.Frame.GroupName.PlaceholderText = "Name for the selected blocks";
 		gui.Parent = template.Parent;
 
 		const window = this.parent(FloatingWindow.create(gui));
-		this.event.subscribeObservable(visible, (v) => window.setVisibleAndEnabled(v), true);
-		this.onDisable(() => visible.set(false));
+		this.event.subscribeObservable(groupTool.enabledState, (v) => window.setVisibleAndEnabled(v), true);
+		this.onDisable(() => window.setVisibleAndEnabled(false));
 		initDragging(this.event, gui.TextLabel, gui);
 		initResizing(this.event, gui, { min: MIN_SIZE, edges: { left: false, right: false, top: false } });
 
@@ -117,9 +104,9 @@ export class BlockGroupsController extends Component {
 		const nameBox = gui.Content.Frame.GroupName;
 		this.parent(
 			new ButtonControl(gui.Content.Frame.AddGroup, () => {
-				const selected = [...editTool.selected.get()];
+				const selected = [...groupTool.selected.get()];
 				if (selected.isEmpty()) {
-					LogControl.instance.addLine("Select blocks with the Edit tool first", Colors.red);
+					LogControl.instance.addLine("Select blocks first", Colors.red);
 					return;
 				}
 
@@ -273,7 +260,7 @@ export class BlockGroupsController extends Component {
 		this.event.subscribeObservable(
 			openBlockGroup,
 			() => {
-				editTool.selected.clear();
+				groupTool.selected.clear();
 				refresh();
 
 				// tools build their markers and lists when equipped

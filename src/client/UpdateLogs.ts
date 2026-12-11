@@ -88,6 +88,8 @@ const logs: PreProcess[] = [
 			- ^^^^ Hide interface can be rebound; it is still Shift + G
 			- ^^^^ P pauses and resumes a Ponder
 			- Added Mute in Settings, Sounds: silences every sound and the music without changing your volumes
+			- Block Groups have their own Group tool on the hotbar: select blocks with it, then name the group in its window
+			- ^^^^ An open group stays open when you switch to another tool
 			- Added Measure from camera to Beacons in Settings, Interface
 			- Added Public lasers in Settings, General: Off, Simple or Full
 			- Added help pages for every tool in the Help menu (F1)
