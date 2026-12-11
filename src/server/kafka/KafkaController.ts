@@ -79,8 +79,8 @@ const REPORTS_PER_WINDOW = 3;
 const REPORT_WINDOW = 10 * 60;
 /** The bot keeps codes it reads back to 15 minutes, so a code outlives a bot restart only below that */
 const LINK_CODE_MINUTES = 10;
-/** A-Z and 0-9 without 0, O, 1 and I, which read alike */
-const LINK_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** A-Z and 0-9 without 0, O, 1 and I, which read alike, and without the vowels A, E, U and Y, so no code spells a word */
+const LINK_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ23456789";
 
 const playerReportType = t.strictInterface({ targetId: t.number, reason: t.string, body: t.string });
 
