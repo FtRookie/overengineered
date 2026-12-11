@@ -557,6 +557,7 @@ export const AESARadar = {
 	id: "aesaradar",
 	displayName: "AESA Radar",
 	description: "Invisible 3D lasers, without a doubt the most complex block you will use",
+	limit: 8,
 
 	logic: { definition, ctor: Logic },
 	ponder,

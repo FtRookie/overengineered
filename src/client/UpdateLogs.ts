@@ -64,6 +64,7 @@ const logs: PreProcess[] = [
 			- Custom Display can now draw one pixel at a time
 			- ^^^^ Custom Display, Display and Display16 now share one limit
 			- AESA Radar has a new model
+			- ^^^^ It is now limited to 8
 			- Buttons can now be pressed through other parts
 			- Added Affect Player to the Attractor: it pulls your character like gravity
 			- Lua Circuit is now limited by time instead of steps: Lua Circuit timeout in Settings, Graphics sets how long its code can run in one tick, 1 second by default
