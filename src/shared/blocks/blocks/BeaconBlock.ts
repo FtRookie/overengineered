@@ -1,4 +1,4 @@
-import { RunService } from "@rbxts/services";
+import { RunService, Workspace } from "@rbxts/services";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
@@ -75,19 +75,50 @@ const startColor = Colors.black;
 const blinkProgress = (timePassed: number) => 1 - timePassed / blinkSeconds;
 const blinkColor = (timePassed: number, color: Color3) => startColor.Lerp(color, blinkProgress(timePassed));
 
+/** `start` is `Workspace.GetServerTimeNow()` when the blinking began, so every client fades in step */
 const updateEventType = t.interface({
 	block: t.instance("Model").nominal("blockModel").as<BeaconBlock>(),
+	enabled: t.boolean,
 	color: t.color,
+	start: t.number,
 });
 type UpdateData = t.Infer<typeof updateEventType>;
 
-const updateLedColor = ({ block, color }: UpdateData) => {
+const blinking = new Map<BeaconBlock, { readonly led: BasePart; readonly color: Color3; readonly start: number }>();
+let blinkConnection: RBXScriptConnection | undefined;
+
+const blink = () => {
+	const now = Workspace.GetServerTimeNow();
+	for (const [block, { led, color, start }] of blinking) {
+		if (!block.Parent) {
+			blinking.delete(block);
+			continue;
+		}
+
+		led.Color = blinkColor((now - start) % blinkSeconds, color);
+	}
+
+	if (!blinking.isEmpty()) return;
+	blinkConnection?.Disconnect();
+	blinkConnection = undefined;
+};
+
+const updateLed = ({ block, enabled, color, start }: UpdateData) => {
 	const led = block.FindFirstChild("LED") as BasePart | undefined;
-	if (led) led.Color = color;
+	if (!led) return;
+
+	if (!enabled) {
+		blinking.delete(block);
+		led.Color = startColor;
+		return;
+	}
+
+	blinking.set(block, { led, color, start });
+	blinkConnection ??= RunService.Heartbeat.Connect(blink);
 };
 
 const events = {
-	update: new BlockSynchronizer("beacon_update", updateEventType, updateLedColor),
+	update: new BlockSynchronizer("beacon_update", updateEventType, updateLed),
 } as const;
 
 export type { Logic as BeaconBlockLogic };
@@ -98,25 +129,17 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
-		let timePassed = 0;
-
 		const en = this.initializeInputCache("enabled");
 		const mc = this.initializeInputCache("markerColor");
 		const dst = this.initializeInputCache("showUpDistance");
 		const beacon: BeaconBlock = this.instance as BeaconBlock;
 
+		let lastEnabled: boolean | undefined;
 		let lastColor: Color3 | undefined;
+		let start = 0;
 		let lastShowUpDistance: number | undefined;
 
-		// the send replicates to every client, so it may only fire when the color actually moves
-		const updateColor = (color: Color3) => {
-			if (lastColor === color) return;
-			lastColor = color;
-
-			events.update.sendOrBurn({ block: beacon, color }, this);
-		};
-
-		this.event.subscribe(RunService.PostSimulation, (seconds) => {
+		this.event.subscribe(RunService.PostSimulation, () => {
 			//апдейт минимальной дистанции срабатывания маяка
 			const showUpDistance = dst.tryGet() ?? 0;
 			if (this.beaconInstance !== undefined && showUpDistance !== lastShowUpDistance) {
@@ -126,15 +149,15 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 			// ладно, я знаю как сделать хитрожопо, но потом хуй прочитаешь
 			// да и тем более это было не оптимизировано
-			if (!en.get()) {
-				timePassed = 0;
-				return updateColor(startColor);
-			}
+			// each client fades the light itself, so this sends only when the blinking starts, stops or changes color
+			const enabled = en.get();
+			const color = mc.tryGet() ?? startColor;
+			if (enabled === lastEnabled && (!enabled || color === lastColor)) return;
 
-			timePassed = (timePassed + seconds) % blinkSeconds;
-			if (!blinkProgress(timePassed)) return;
-
-			updateColor(blinkColor(timePassed, mc.tryGet() ?? startColor));
+			if (enabled && !lastEnabled) start = Workspace.GetServerTimeNow();
+			lastEnabled = enabled;
+			lastColor = color;
+			events.update.sendOrBurn({ block: beacon, enabled, color, start }, this);
 		});
 
 		this.onk(["text", "enabled"], ({ text, enabled }) => {
@@ -159,7 +182,12 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			this.beaconInstance.position = position;
 		});
 
-		this.onDisable(() => this.beaconInstance?.destroy());
+		this.onDisable(() => {
+			this.beaconInstance?.destroy();
+			if (lastEnabled && beacon.Parent) {
+				events.update.send({ block: beacon, enabled: false, color: startColor, start });
+			}
+		});
 	}
 
 	//ВЫЗЫВАЕТСЯ ИЗ ВНЕ (RideModeScene.ts)! НЕ МЕНЯТЬ!

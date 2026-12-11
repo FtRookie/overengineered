@@ -133,6 +133,8 @@ const logs: PreProcess[] = [
 			- An Undo or Redo that fails can now be pressed again
 			- Fixed Handle settings with a decimal Torque not reaching the server
 			- Fixed choices in Settings breaking after opening the same page many times
+			- Machines in ride mode send less network data, most of all with parachutes, paragliders and Beacons
+			- A Beacon that breaks while its light is on now goes dark
 		`,
 	},
 	{

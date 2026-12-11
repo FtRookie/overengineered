@@ -57,11 +57,20 @@ namespace RealT {
 				: never;
 	type InferTree<Spec extends InstanceTreeSpec> = { readonly [k in keyof Spec]: InferTreeChild<Spec[k]> };
 
-	const toType = <T, TAdditional>(t: Type<T>["func"], additional?: TAdditional): Type<T, TAdditional> =>
-		({ func: t, props: additional }) as never;
+	const toType = <T, TAdditional>(
+		t: Type<T>["func"],
+		additional?: TAdditional,
+		shape?: TypeShape,
+	): Type<T, TAdditional> => ({ func: t, props: additional, shape }) as never;
+	/** The structure of a type made of other types, which `RemoteCodec` reads to lay a value out without its keys */
+	export type TypeShape =
+		| { readonly kind: "object"; readonly properties: { readonly [k in string]: Type<unknown> } }
+		| { readonly kind: "array"; readonly item: Type<unknown> }
+		| { readonly kind: "union" | "intersection"; readonly items: readonly Type<unknown>[] };
 	export interface Type<T, TAdditional = unknown> extends t_type_propmacro<T> {
 		readonly func: (value: unknown, result?: TypeCheckResult) => value is T;
 		readonly props: TAdditional;
+		readonly shape?: TypeShape;
 	}
 
 	function ofType<K extends keyof CheckableTypes>(name: K): Type<CheckableTypes[K]> {
@@ -272,23 +281,31 @@ namespace RealT {
 		interface: <const T extends { readonly [k in string]: Type<unknown> }>(
 			properties: T,
 		): Type<UnwrapObject<T>, T> =>
-			toType((value, result): value is UnwrapObject<T> => {
-				if (!t.typeCheck(value, t.object, result)) {
-					return false;
-				}
+			toType(
+				(value, result): value is UnwrapObject<T> => {
+					if (!t.typeCheck(value, t.object, result)) {
+						return false;
+					}
 
-				return _checkProperties(value, properties, result);
-			}, properties),
+					return _checkProperties(value, properties, result);
+				},
+				properties,
+				{ kind: "object", properties },
+			),
 		partial: <const T extends { readonly [k in string]: Type<unknown> }>(
 			properties: T,
 		): Type<Partial<UnwrapObject<T>>, T> =>
-			toType((value, result): value is Partial<UnwrapObject<T>> => {
-				if (!t.typeCheck(value, t.object, result)) {
-					return false;
-				}
+			toType(
+				(value, result): value is Partial<UnwrapObject<T>> => {
+					if (!t.typeCheck(value, t.object, result)) {
+						return false;
+					}
 
-				return _checkPropertiesPartial(value, properties, result);
-			}, properties),
+					return _checkPropertiesPartial(value, properties, result);
+				},
+				properties,
+				{ kind: "object", properties },
+			),
 		mappedInterfaceKV: <const K extends t.Type<string | number>, const V extends t.Type<unknown>>(
 			tkey: K,
 			tvalue: V,
@@ -303,66 +320,83 @@ namespace RealT {
 		strictInterface: <const T extends { readonly [k in string]: Type<unknown> }>(
 			properties: T,
 		): Type<UnwrapObject<T>> =>
-			toType((value, result): value is UnwrapObject<T> => {
-				if (!t.typeCheck(value, t.object, result)) {
-					return false;
-				}
-
-				for (const [k] of pairs(value)) {
-					if (!(k in properties)) {
-						result?.setText(`Property ${tostring(k)} of ${pretty(value)} should not exist`);
+			toType(
+				(value, result): value is UnwrapObject<T> => {
+					if (!t.typeCheck(value, t.object, result)) {
 						return false;
 					}
-				}
 
-				return _checkProperties(value, properties, result);
-			}),
+					for (const [k] of pairs(value)) {
+						if (!(k in properties)) {
+							result?.setText(`Property ${tostring(k)} of ${pretty(value)} should not exist`);
+							return false;
+						}
+					}
+
+					return _checkProperties(value, properties, result);
+				},
+				undefined,
+				{ kind: "object", properties },
+			),
 
 		array: <const T>(itemType: Type<T>): Type<T[]> =>
-			toType((value, result): value is T[] => {
-				if (!t.typeCheck(value, t.unknownArray, result)) {
-					return false;
-				}
-
-				for (const item of value) {
-					if (!t.typeCheck(item, itemType, result)) {
+			toType(
+				(value, result): value is T[] => {
+					if (!t.typeCheck(value, t.unknownArray, result)) {
 						return false;
 					}
-				}
 
-				return true;
-			}),
+					for (const item of value) {
+						if (!t.typeCheck(item, itemType, result)) {
+							return false;
+						}
+					}
+
+					return true;
+				},
+				undefined,
+				{ kind: "array", item: itemType },
+			),
 
 		intersection: <const T extends readonly Type<unknown>[]>(...items: T): Type<UnwrapArrayIntersection<T>> =>
-			toType((value, result): value is UnwrapArrayIntersection<T> => {
-				const childr = result?.next();
+			toType(
+				(value, result): value is UnwrapArrayIntersection<T> => {
+					const childr = result?.next();
 
-				for (const item of items) {
-					if (!t.typeCheck(value, item, childr)) {
-						result?.setText(`Value ${pretty(value)} has failed one of the intersection checks`);
-						return false;
+					for (const item of items) {
+						if (!t.typeCheck(value, item, childr)) {
+							result?.setText(`Value ${pretty(value)} has failed one of the intersection checks`);
+							return false;
+						}
 					}
-				}
 
-				return true;
-			}),
+					return true;
+				},
+				undefined,
+				{ kind: "intersection", items },
+			),
 		union: <const T extends readonly Type<unknown>[]>(...items: T): Type<UnwrapArrayUnion<T>> =>
-			toType((value, result): value is UnwrapArrayUnion<T> => {
-				for (const item of items) {
-					if (t.typeCheck(value, item, result?.next())) {
-						return true;
+			toType(
+				(value, result): value is UnwrapArrayUnion<T> => {
+					for (const item of items) {
+						if (t.typeCheck(value, item, result?.next())) {
+							return true;
+						}
 					}
-				}
 
-				result?.setText(`Value ${pretty(value)} has failed all of the union checks`);
-				return false;
-			}),
+					result?.setText(`Value ${pretty(value)} has failed all of the union checks`);
+					return false;
+				},
+				undefined,
+				{ kind: "union", items },
+			),
 	} as const;
 }
 
 export namespace t {
 	export type Infer<T extends Type<unknown>> = RealT.Infer<T>;
 	export interface Type<T, TAdditional = unknown> extends RealT.Type<T, TAdditional> {}
+	export type TypeShape = RealT.TypeShape;
 
 	export interface Interface<T> extends Type<T, T> {}
 }

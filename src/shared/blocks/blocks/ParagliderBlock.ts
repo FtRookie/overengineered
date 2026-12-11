@@ -945,7 +945,7 @@ const receivePose = ({ block, balls }: t.Infer<typeof poseEventType>) => {
 
 const events = {
 	update: new BlockSynchronizer("b_glider_update", updateEventType, update),
-	pose: new BlockSynchronizer("b_glider_pose", poseEventType, receivePose, "UnreliableRemoteEvent"),
+	pose: new BlockSynchronizer("b_glider_pose", poseEventType, receivePose, "UnreliableRemoteEvent", { balls: 0.01 }),
 } as const;
 
 /** Where the machine is going, else along the bag's depth, the axis the canopy's chord runs along in the import */

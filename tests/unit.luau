@@ -570,5 +570,117 @@ test("TTypeMacros.as returns the checker it was given, so .as<T>() validates not
 	assertEq(t:typeCheck("str", TTypeMacros.as(t.any)), true, 't.any.as<number>() accepts "str"')
 end)
 
+local RemoteCodec = rbxRequire("out/engine/shared/event/RemoteCodec").RemoteCodec
+
+local function roundTrip(value, schema, quantize)
+	local encoded = RemoteCodec.encode(value, schema, quantize)
+	return RemoteCodec.decode(encoded.data, encoded.refs, schema), encoded
+end
+
+test("RemoteCodec returns every value it writes unchanged", function()
+	local numbers = { 0, 1, 255, 256, -1, -128, -32768, 32767, -32769, 2147483647, -2147483648, 2147483648, 0.5, 0.1, 1 / 3, 1e300, -1e-300, math.huge, -math.huge }
+	for _, n in numbers do
+		assertEq(roundTrip(n), n, `number {n}`)
+	end
+	local nan = roundTrip(0 / 0)
+	assertTrue(nan ~= nan, "NaN")
+	assertEq(1 / roundTrip(-0), -math.huge, "-0 keeps its sign")
+
+	assertEq(roundTrip("a\0b\255"), "a\0b\255", "binary string")
+	assertEq(roundTrip(""), "", "empty string")
+	assertEq(roundTrip(true), true, "true")
+	assertEq(roundTrip(false), false, "false")
+	assertEq(roundTrip(nil), nil, "nil")
+
+	local v3 = roblox.Vector3.new(0.1, -1 / 3, 12345.678)
+	assertEq(roundTrip(v3), v3, "Vector3")
+	local v2 = roblox.Vector2.new(0.1, -7)
+	assertEq(roundTrip(v2), v2, "Vector2")
+	local color = roblox.Color3.new(0.1, 1 / 3, 1)
+	assertEq(roundTrip(color), color, "Color3")
+	local cf = roblox.CFrame.new(0.1, 2, -3) * roblox.CFrame.Angles(0.3, 0.2, 0.1)
+	assertEq(roundTrip(cf), cf, "CFrame")
+	assertEq(roundTrip(roblox.Enum.Material.Neon), roblox.Enum.Material.Neon, "EnumItem")
+
+	local bytes = buffer.fromstring("\1\2\3")
+	assertEq(buffer.tostring(roundTrip(bytes)), "\1\2\3", "buffer")
+
+	local nested = roundTrip({ 1, "two", { x = roblox.Vector3.one }, [10] = 5 })
+	assertEq(nested[2], "two", "array item")
+	assertEq(nested[3].x, roblox.Vector3.one, "nested map")
+	assertEq(nested[10], 5, "sparse key kept")
+
+	local long = {}
+	for i = 1, 300 do
+		long[i] = i + 0.1
+	end
+	local grown = roundTrip({ long, string.rep("x", 1000), roblox.Vector3.one })
+	for i = 1, 300 do
+		assertEq(grown[1][i], long[i], `item {i} written across the buffer growing`)
+	end
+	assertEq(grown[3], roblox.Vector3.one, "value after growth")
+end)
+
+test("RemoteCodec carries instances beside the buffer, once each", function()
+	local part = roblox.Instance.new("Part")
+	local other = roblox.Instance.new("Model")
+	local decoded, encoded = roundTrip({ part, other, part })
+	assertEq(#encoded.refs, 2, "instances listed once")
+	assertTrue(rawequal(decoded[1], part) and rawequal(decoded[2], other) and rawequal(decoded[3], part), "instances restored")
+
+	local lost = RemoteCodec.decode(encoded.data, { nil, other })
+	assertEq(lost[1], nil, "an instance the receiver cannot see arrives as nil")
+	assertTrue(rawequal(lost[2], other), "the rest keep their place")
+end)
+
+test("RemoteCodec writes an interface's fields without their names and keeps unnamed keys", function()
+	local schema = t.interface({ block = t.number, color = t.color, data = TTypeMacros.orUndefined(t.string) })
+	local value = { block = 300, color = roblox.Color3.new(1, 0, 0), reqid = 7 }
+	local decoded, encoded = roundTrip(value, schema)
+	assertEq(decoded.block, 300, "field")
+	assertEq(decoded.color, value.color, "field")
+	assertEq(decoded.data, nil, "absent field")
+	assertEq(decoded.reqid, 7, "key the type does not name")
+	assertTrue(buffer.len(encoded.data) < buffer.len(RemoteCodec.encode(value).data), "smaller than with names")
+
+	local list = t.array(t.interface({ block = t.number, distance = t.number }))
+	local hits = roundTrip({ { block = 1, distance = 2.5 }, { block = 3, distance = 4 } }, list)
+	assertEq(hits[2].distance, 4, "array of interfaces")
+	local merged = roundTrip({ a = 1, b = 2 }, t.intersection(t.interface({ a = t.number }), t.interface({ b = t.number })))
+	assertEq(merged.a + merged.b, 3, "intersection")
+end)
+
+test("RemoteCodec quantizes listed Vector3 lists to the step and falls back when out of range", function()
+	local schema = t.interface({ rim = t.array(t.vector3) })
+	local rim = {}
+	for i = 1, 24 do
+		local angle = i / 24 * math.pi * 2
+		table.insert(rim, roblox.Vector3.new(100.123 + math.cos(angle) * 12, 5 + i * 0.037, -3 + math.sin(angle) * 12))
+	end
+	local decoded, encoded = roundTrip({ rim = rim }, schema, { rim = 0.01 })
+	for i, v in rim do
+		assertTrue((decoded.rim[i] - v).Magnitude < 0.01, `point {i} within a step`)
+	end
+	assertTrue(buffer.len(encoded.data) < buffer.len(RemoteCodec.encode({ rim = rim }, schema).data), "smaller than exact")
+
+	local far = { roblox.Vector3.zero, roblox.Vector3.new(1000, 0, 0) }
+	local exact = roundTrip({ rim = far }, schema, { rim = 0.01 })
+	assertEq(exact.rim[2], far[2], "beyond 16 bits stays exact")
+end)
+
+test("RemoteCodec refuses malformed buffers", function()
+	local encoded = RemoteCodec.encode({ 1, 2, 3 })
+	local function refuses(data, what)
+		assertEq(pcall(RemoteCodec.decode, data, {}), false, what)
+	end
+	refuses(buffer.fromstring(buffer.tostring(encoded.data):sub(1, -2)), "truncated")
+	refuses(buffer.fromstring(buffer.tostring(encoded.data) .. "\0"), "bytes left over")
+	refuses(buffer.fromstring("\200"), "unknown tag")
+	refuses(buffer.fromstring("\16\255\255\255\127"), "count larger than the buffer")
+	refuses(buffer.fromstring(string.rep("\16\1", 40) .. "\0"), "nested too deep")
+	refuses(buffer.fromstring("\18"), "object without a type")
+	refuses(buffer.fromstring("\17\1\0\1"), "nil map key")
+end)
+
 report.detail(`{passed} passed, {report.failures} failed`)
 report.finish(`{passed} headless unit tests pass`)

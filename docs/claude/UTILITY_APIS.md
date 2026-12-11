@@ -452,7 +452,7 @@ The `ObservableValue` class and its read-only interfaces: a value with a `change
 
 Builds one observable from several: a string switch over boolean observables, one bidirectional object from several observables, and an observable on a path inside an observable object.
 
-- `Observables.createObservableSwitch<T extends string>(sources: { readonly [k in T]: ObservableValue<boolean>; }): FakeObservableValue<T>`
+- `Observables.createObservableSwitch<T extends string>(sources: { readonly [k in T]: ObservableValue<boolean>; }): DestoyableOV<T>`
 - `Observables.createObservableSwitchFromObject<TObj extends object, T extends string>(object: ObservableValue<TObj>, sources: { readonly [k in T]: PartialThrough<TObj>; }): FakeObservableValue<T>`
 - `Observables.createObservableFromMultiple<O extends object>(observables: { readonly [k in keyof O]: ObservableValue<O[k]>; }): FakeObservableValue<O>`
 - `Observables.createObservableFromMultiple<T extends defined, K extends string | number | symbol>(observables: MultiValues<ObservableValue<T>, K>): FakeObservableValue<MultiValues<T, K>>`
@@ -510,13 +510,55 @@ Typed remote events and functions named by direction (`C2S`, `S2C`, `C2C`, `A2S`
 - `class A2SRemoteEvent<TArg = undefined> extends PERemoteEvent<CustomRemoteEventBase<TArg, TArg>>`
 - `readonly A2SRemoteEvent#senderInvoked: ReadonlyArgsSignal<[arg: TArg]>`
 - `readonly A2SRemoteEvent#invoked: ReadonlyArgsSignal<[player: Player | undefined, arg: TArg]>`
-- `new A2SRemoteEvent<TArg = undefined>(name: string, eventType?: CreatableRemoteEvents)`
+- `new A2SRemoteEvent<TArg = undefined>(name: string, eventType?: CreatableRemoteEvents, schema?: t.Type<TArg> | undefined)`
 - `A2SRemoteEvent#send(arg: TArg): void`
 - `class A2OCRemoteEvent<TArg = undefined> extends PERemoteEvent<CustomRemoteEventBase<{ sender?: Player; arg: TArg }, { target: Player; arg: TArg }>>`
 - `readonly A2OCRemoteEvent#invoked: ArgsSignal<[arg: TArg, sender?: Player | undefined]>`
 - `new A2OCRemoteEvent<TArg = undefined>(name: RemoteName, eventType: CreatableRemoteEvents)`
 - `A2OCRemoteEvent#send(target: Player, arg: TArg): void`
 - `A2OCRemoteEvent#addRelayCheck(check: (sender: Player, target: Player, arg: unknown) => boolean): this`
+
+### `engine/shared/event/RemoteCodec.ts`
+
+Writes a remote argument into a buffer plus a list of the Instances it holds, and reads it back. A `t` checker given as the schema drops object field names; `Quantize` sends listed Vector3 arrays as 16-bit offsets. `decode` throws on anything malformed.
+
+- `type RemoteCodec.Quantize`
+- `class RemoteCodec.Writer`
+- `RemoteCodec.Writer#size(): number`
+- `RemoteCodec.Writer#instanceCount(): number`
+- `RemoteCodec.Writer#isEmpty(): boolean`
+- `RemoteCodec.Writer#mark(): LuaTuple<[position: number, instances: number]>`
+- `RemoteCodec.Writer#rollback(position: number, instances: number): void`
+- `RemoteCodec.Writer#take(): { readonly data: buffer; readonly refs: Instance[]; }`
+- `RemoteCodec.Writer#u8(value: number): void`
+- `RemoteCodec.Writer#u16(value: number): void`
+- `RemoteCodec.Writer#i16(value: number): void`
+- `RemoteCodec.Writer#i32(value: number): void`
+- `RemoteCodec.Writer#f32(value: number): void`
+- `RemoteCodec.Writer#f64(value: number): void`
+- `RemoteCodec.Writer#varint(value: number): void`
+- `RemoteCodec.Writer#string(value: string): void`
+- `RemoteCodec.Writer#bytes(value: buffer): void`
+- `RemoteCodec.Writer#instance(value: Instance): void`
+- `class RemoteCodec.Reader`
+- `new RemoteCodec.Reader(data: buffer, refs: readonly (Instance | undefined)[])`
+- `RemoteCodec.Reader#atEnd(): boolean`
+- `RemoteCodec.Reader#remaining(): number`
+- `RemoteCodec.Reader#u8(): number`
+- `RemoteCodec.Reader#u16(): number`
+- `RemoteCodec.Reader#i16(): number`
+- `RemoteCodec.Reader#i32(): number`
+- `RemoteCodec.Reader#f32(): number`
+- `RemoteCodec.Reader#f64(): number`
+- `RemoteCodec.Reader#varint(): number`
+- `RemoteCodec.Reader#count(): number`
+- `RemoteCodec.Reader#string(): string`
+- `RemoteCodec.Reader#bytes(): buffer`
+- `RemoteCodec.Reader#instance(): Instance | undefined`
+- `RemoteCodec.write(w: Writer, value: unknown, schema?: t.Type<unknown>, quantize?: Quantize, depth?: number): void`
+- `RemoteCodec.read(r: Reader, schema?: t.Type<unknown>, depth?: number): unknown`
+- `RemoteCodec.encode(value: unknown, schema?: t.Type<unknown>, quantize?: Quantize): { readonly data: buffer; readonly refs: Instance[]; }`
+- `RemoteCodec.decode(data: buffer, refs: readonly (Instance | undefined)[], schema?: t.Type<unknown>): unknown`
 
 ### `engine/shared/event/Signal.ts`
 
@@ -856,11 +898,12 @@ The repo's runtime type checker: primitive and composite checkers, `typeCheck`/`
 
 - `type t.Infer<T extends Type<unknown>>`
 - `interface t.Type<T, TAdditional = unknown>`
+- `type t.TypeShape`
 - `interface t.Interface<T>`
 - `t.newResult(): TypeCheckResult`
 - `t.typeCheck<T>(value: unknown, vtype: RealT.Type<T>, result?: TypeCheckResult): value is T`
 - `t.typeCheckWithThrow<T>(value: unknown, vtype: RealT.Type<T>): asserts value is T`
-- `t.custom<T, TAdditional>(t: RealT.Type<T>["func"], additional?: TAdditional): RealT.Type<T, TAdditional>`
+- `t.custom<T, TAdditional>(t: RealT.Type<T>["func"], additional?: TAdditional, shape?: RealT.TypeShape): RealT.Type<T, TAdditional>`
 - `t.type<K extends keyof CheckableTypes>(name: K): RealT.Type<CheckableTypes[K]>`
 - `t.enum<T extends EnumItem>(enumObject: Enum & { GetEnumItems(): Array<T>; }): RealT.Type<T>`
 - `t.any: RealT.Type<unknown, unknown>`

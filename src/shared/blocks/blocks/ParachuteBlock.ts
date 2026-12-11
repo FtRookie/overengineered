@@ -982,7 +982,7 @@ const receivePose = ({ block, rim, crown }: t.Infer<typeof poseEventType>) => {
 
 const events = {
 	update: new BlockSynchronizer("b_parachute_update", updateEventType, update),
-	pose: new BlockSynchronizer("b_parachute_pose", poseEventType, receivePose, "UnreliableRemoteEvent"),
+	pose: new BlockSynchronizer("b_parachute_pose", poseEventType, receivePose, "UnreliableRemoteEvent", { rim: 0.01 }),
 } as const;
 
 export type { Logic as ParachuteBlockLogic };

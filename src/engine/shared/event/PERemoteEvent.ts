@@ -1,6 +1,8 @@
 import { Players, ReplicatedStorage, RunService } from "@rbxts/services";
+import { RemoteCodec } from "engine/shared/event/RemoteCodec";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { Strings } from "engine/shared/fixes/String.propmacro";
+import type { t } from "engine/shared/t";
 
 export type CreatableRemoteEvents = "UnreliableRemoteEvent" | "RemoteEvent";
 export type CreatableRemoteFunctions = "RemoteFunction";
@@ -447,22 +449,38 @@ export class A2SRemoteEvent<TArg = undefined> extends PERemoteEvent<CustomRemote
 	/** @server */
 	readonly invoked = this._invoked.asReadonly();
 
-	constructor(name: string, eventType: CreatableRemoteEvents = "RemoteEvent") {
+	/** @param schema sends the argument written by `RemoteCodec`; one that does not decode arrives as `undefined` */
+	constructor(
+		name: string,
+		eventType: CreatableRemoteEvents = "RemoteEvent",
+		private readonly schema?: t.Type<TArg>,
+	) {
 		super(name, eventType);
 
 		if (RunService.IsServer()) {
-			this.event.OnServerEvent.Connect((player, arg) => {
+			this.event.OnServerEvent.Connect((player, payload) => {
+				const arg = schema ? A2SRemoteEvent.decode(payload, schema) : payload;
 				RemoteTraffic.received.Fire(player, this.event.Name, arg);
-				this._invoked.Fire(player, arg);
+				this._invoked.Fire(player, arg as TArg);
 			});
 		}
+	}
+
+	private static decode(payload: unknown, schema: t.Type<unknown>): unknown {
+		if (!typeIs(payload, "table")) return undefined;
+
+		const { data, refs } = payload as { data?: unknown; refs?: unknown };
+		if (!typeIs(data, "buffer") || !typeIs(refs, "table")) return undefined;
+
+		const [ok, arg] = pcall(() => RemoteCodec.decode(data, refs as (Instance | undefined)[], schema));
+		return ok ? arg : undefined;
 	}
 
 	send(arg: TArg): void {
 		this._senderInvoked.Fire(arg);
 
 		if (RunService.IsClient()) {
-			this.event.FireServer(arg);
+			this.event.FireServer((this.schema ? RemoteCodec.encode(arg, this.schema) : arg) as TArg);
 		} else if (RunService.IsServer()) {
 			this._invoked.Fire(undefined, arg);
 		}

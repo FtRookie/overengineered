@@ -1,4 +1,5 @@
 import { A2SRemoteEvent } from "engine/shared/event/PERemoteEvent";
+import { t } from "engine/shared/t";
 import { ExplosionEffect } from "shared/effects/ExplosionEffect";
 import { FireEffect } from "shared/effects/FireEffect";
 import { HeatGlowEffect } from "shared/effects/HeatGlowEffect";
@@ -37,6 +38,15 @@ export type ExplodeArgs = {
 	readonly at: number;
 };
 
+export const explodeType = t.strictInterface({
+	part: t.instance("BasePart"),
+	epicenter: t.vector3,
+	affected: t.array(t.strictInterface({ block: t.instance("Model"), distance: t.number })),
+	direction: t.vector3.orUndefined(),
+	live: t.strictInterface({ radius: t.number, pressure: t.number, flammable: t.boolean }),
+	at: t.number,
+});
+
 /** Only where. Size comes from the shot the server recorded when it relayed the spawn. */
 export type ExplodeAtArgs = {
 	readonly position: Vector3;
@@ -61,7 +71,7 @@ export namespace RemoteEvents {
 
 	export const Burn = new A2SRemoteEvent<BasePart[]>("burn");
 	export const ImpactBreak = new A2SRemoteEvent<BasePart[]>("impact_break");
-	export const Explode = new A2SRemoteEvent<ExplodeArgs>("explode");
+	export const Explode = new A2SRemoteEvent<ExplodeArgs>("explode", "RemoteEvent", explodeType as never);
 	export const ExplodeAt = new A2SRemoteEvent<ExplodeAtArgs>("explode_at");
 	export const Extinguish = new A2SRemoteEvent<ExtinguishArgs>("extinguish");
 

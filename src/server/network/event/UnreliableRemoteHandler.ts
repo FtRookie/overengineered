@@ -11,7 +11,7 @@ import { ExtinguisherBombBlock, popExtinguisherCap } from "shared/blocks/blocks/
 import { TNT } from "shared/blocks/blocks/grouped/TNTBlocks";
 import { BlockManager } from "shared/building/BlockManager";
 import { GameEnvironment } from "shared/data/GameEnvironment";
-import { RemoteEvents } from "shared/RemoteEvents";
+import { explodeType, RemoteEvents } from "shared/RemoteEvents";
 import { CustomRemotes } from "shared/Remotes";
 import { MalformedRemote } from "shared/remotes/MalformedRemote";
 import { PartUtils } from "shared/utils/PartUtils";
@@ -78,14 +78,6 @@ const MAX_BLAST_AGE = 1;
  */
 const MAX_BROKEN_DETONATION_DELAY = 1;
 
-const explodeType = t.strictInterface({
-	part: t.instance("BasePart"),
-	epicenter: t.vector3,
-	affected: t.array(t.strictInterface({ block: t.instance("Model"), distance: t.number })),
-	direction: t.vector3.orUndefined(),
-	live: t.strictInterface({ radius: t.number, pressure: t.number, flammable: t.boolean }),
-	at: t.number,
-});
 const explodeAtType = t.strictInterface({ position: t.vector3 });
 const burnType = t.array(t.instance("BasePart"));
 const extinguishType = t.strictInterface({ part: t.instance("BasePart"), radius: t.number });
