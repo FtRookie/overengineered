@@ -436,7 +436,8 @@ const pose = (block: GliderModel, glider: Glider) => {
 	if (glider.opened >= 1) glider.unfolded = true;
 };
 
-const fly = (block: GliderModel, glider: Glider, wing: Wing, dt: number) => {
+/** `share` is this canopy's part of the machine's weight, when more than one flies the same machine */
+const fly = (block: GliderModel, glider: Glider, wing: Wing, dt: number, share: number) => {
 	const pack = block.Pack;
 	glider.opened = math.min(glider.opened + dt / openSeconds, 1);
 	const opened = smoothstep(glider.opened);
@@ -498,7 +499,7 @@ const fly = (block: GliderModel, glider: Glider, wing: Wing, dt: number) => {
 
 		// the glide falls trimSink for every trimSpeed it travels; a load heavier for the air and the canopy flies it
 		// faster, at the airspeed where the wing's lift carries it
-		const mass = pack.AssemblyMass + wing.ballMass * ballCount;
+		const mass = pack.AssemblyMass * share + wing.ballMass * ballCount;
 		const load = mass * Workspace.Gravity;
 		const carried = ratedWeight * density * opened * glider.area;
 		const glideAirspeed = carried > 0 ? math.min(trimAirspeed * math.sqrt(load / carried), maxGlideAirspeed) : 0;
@@ -607,7 +608,17 @@ const sendPose = (block: GliderModel, glider: Glider) => {
 
 // connected only while a glider is out
 let stepping: RBXScriptConnection | undefined;
+/** How many canopies this client flies on each machine, by assembly root */
+const canopiesOn = new Map<BasePart, number>();
 const step = (dt: number) => {
+	canopiesOn.clear();
+	for (const [block, glider] of gliders) {
+		if (glider.drift || glider.remote || !block.FindFirstChild("Pack")) continue;
+
+		const root = block.Pack.AssemblyRootPart;
+		if (root) canopiesOn.set(root, (canopiesOn.get(root) ?? 0) + 1);
+	}
+
 	for (const [block, glider] of gliders) {
 		if (!block.FindFirstChild("Pack") || !block.FindFirstChild("Bag")) {
 			stow(block);
@@ -625,7 +636,8 @@ const step = (dt: number) => {
 			continue;
 		}
 
-		fly(block, glider, glider.wing!, dt);
+		const root = block.Pack.AssemblyRootPart;
+		fly(block, glider, glider.wing!, dt, 1 / ((root && canopiesOn.get(root)) ?? 1));
 		pose(block, glider);
 
 		glider.sinceSent += dt;
