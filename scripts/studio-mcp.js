@@ -6,6 +6,7 @@
 //   node scripts/studio-mcp.js luau <target> [file.luau]       run Luau (stdin without a file), print every return value
 //   node scripts/studio-mcp.js console [target]                 the window's console output
 //   node scripts/studio-mcp.js play | stop                      solo playtest in the edit window, as the agent's session
+//                                 play waits for the game to load: it fails on block errors or after 90 s, with the console's errors
 //   node scripts/studio-mcp.js agent <command> ['<json arg>']   the game's server half, AgentCommands ('help' lists)
 //   node scripts/studio-mcp.js client <command> ['<json arg>'] [client target]  its client half, AgentClientCommands
 //   node scripts/studio-mcp.js assembly [name [dx,dy,dz] [--run]]  place a test build from scripts/assemblies.json, wired;
@@ -134,13 +135,54 @@ async function luau(client, where, code) {
 	return JSON.parse(textOf(res));
 }
 
-// a solo playtest's window reports as server + client while it runs, and as edit once stopped
+const loadTimeoutMs = 90_000;
+const consoleOf = async (client, studio_id) => textOf(await client.call("get_console_output", { studio_id })) ?? "";
+// the console's error lines, with the indented lines that follow each (a block error lists its blocks below it)
+const errorsIn = (text) => {
+	const lines = text.split("\n");
+	const picked = [];
+	for (let i = 0; i < lines.length; i++) {
+		if (!/error|exception|stack begin/i.test(lines[i])) continue;
+		picked.push(lines[i]);
+		while (i + 1 < lines.length && /^\s/.test(lines[i + 1])) picked.push(lines[++i]);
+	}
+	return picked;
+};
+
+// a solo playtest's window reports as server + client while it runs, and as edit once stopped; returns once the game's
+// client half has loaded, and fails with the console's errors when block errors appear or it has not loaded in time
 async function play(client) {
 	const where = await resolve(client, "edit");
 	const stamped = await luau(client, where, stamp);
 	if (!stamped.ok) return stamped;
+	const before = await consoleOf(client, where.studio_id);
 	const res = await client.call("start_stop_play", { studio_id: where.studio_id, is_start: true });
-	return failed(res) ? { ok: false, error: reasonOf(res) } : { ok: true, values: [textOf(res)] };
+	if (failed(res)) return { ok: false, error: reasonOf(res) };
+
+	const started = Date.now();
+	const since = async () => {
+		const text = await consoleOf(client, where.studio_id);
+		return text.startsWith(before) ? text.slice(before.length) : text;
+	};
+	while (Date.now() - started < loadTimeoutMs) {
+		await sleep(2000);
+		const output = await since();
+		const blockErrors = output.match(/Found block errors:[\s\S]*?(?=\nStack Begin|$)/);
+		if (blockErrors) return { ok: false, error: `the game reported asset errors:\n${blockErrors[0]}` };
+		const loaded = await luau(
+			client,
+			{ studio_id: where.studio_id, datamodel_type: "Client" },
+			`local p = game:GetService("Players").LocalPlayer return p ~= nil and p:FindFirstChild("AgentClient") ~= nil`,
+		);
+		if (loaded.ok && loaded.values[0] === true) {
+			return { ok: true, values: [`${textOf(res)}, loaded in ${Math.round((Date.now() - started) / 1000)} s`] };
+		}
+	}
+	const errors = errorsIn(await since());
+	return {
+		ok: false,
+		error: `the game did not load within ${loadTimeoutMs / 1000} s; console errors:\n${errors.slice(-30).join("\n") || "(none)"}`,
+	};
 }
 async function stop(client) {
 	const where = await resolve(client, "server");
@@ -689,11 +731,10 @@ const commands = [
 
 async function main() {
 	if (!commands.includes(command)) {
+		const lines = fs.readFileSync(__filename, "utf8").split("\n");
 		console.error(
-			fs
-				.readFileSync(__filename, "utf8")
-				.split("\n")
-				.slice(4, 23)
+			lines
+				.slice(4, lines.indexOf("//", 4))
 				.join("\n")
 				.replace(/^\/\/ ?/gm, ""),
 		);
