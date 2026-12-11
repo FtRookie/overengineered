@@ -511,7 +511,14 @@ const page = BlockCreation.page((article) => {
 		article.addHeader("The sandbox");
 		article.addBody("Besides the functions on these pages, your code can use these names:");
 		article.addBody(
-			"math, string, table, bit32, buffer, utf8, coroutine, os, Vector2, Vector3, CFrame, Color3, BrickColor, Enum, Random, Ray, vector, DateTime, JSON.encode, JSON.decode, print, warn, error, assert, pcall, xpcall, type, typeof, tostring, tonumber, pairs, ipairs, next, select, time, rawget, rawset, rawequal, rawlen, setmetatable and getmetatable.",
+			[
+				"<b>Libraries:</b> math, string, table, bit32, buffer, utf8, coroutine, os",
+				"<b>Types:</b> Vector2, Vector3, CFrame, Color3, BrickColor, Enum, Random, Ray, vector, DateTime",
+				"<b>Output:</b> print, warn, error, assert",
+				"<b>Errors:</b> pcall, xpcall",
+				"<b>Values:</b> type, typeof, tostring, tonumber, select, time, JSON.encode, JSON.decode",
+				"<b>Tables:</b> pairs, ipairs, next, rawget, rawset, rawequal, rawlen, setmetatable, getmetatable",
+			].join("\n"),
 		);
 		article.addBody(
 			"There is no game, workspace, Instance or require. You cannot change what the names above mean.",
