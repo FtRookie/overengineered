@@ -77,6 +77,15 @@ const page = BlockCreation.page((article) => {
 		);
 		article.addBody("If Fallback value has no value either, Result uses the last Fallback value it had.");
 	}
+	{
+		article.addHeader("Keeping the last value");
+		article.addBody(
+			"Leave Fallback value unset, and Result keeps the last value Value gave when Value goes missing. Until Value first has a value, Result has none either.",
+		);
+		article.addBody(
+			"Fallbacks in builds saved before May 2026 have their Fallback value unset, because they kept the last value then.",
+		);
+	}
 });
 
 export const FallbackBlock = {

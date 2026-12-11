@@ -1619,17 +1619,34 @@ const v34: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockBase>, typ
 	},
 };
 
-// Fix radio receiver id
+// Fix radio receiver id. Fallback switched back to its Fallback value when Value went missing from 2026-05-22, while
+// v35 was current, and kept its last value before that; every save older than v35 predates the change, so its
+// Fallbacks get an unset Fallback value, with which Result keeps Value's last value. A wired Fallback value is left
+// as it is.
 const v35: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockBase>, typeof v34> = {
 	version: 35,
 
 	upgradeFrom(prev: SerializedBlocks<SerializedBlockBase>): SerializedBlocks<SerializedBlockBase> {
+		const keepLastValue = (b: SerializedBlockBase): SerializedBlockBase => {
+			if (b.id !== "fallback") return b;
+
+			const block = b as SerializedBlockV7;
+			if (block.config?.fallback?.type === "wire") return block;
+
+			return {
+				...block,
+				config: {
+					...(block.config ?? {}),
+					fallback: { type: "unset", config: undefined as never },
+				},
+			} as SerializedBlockV7;
+		};
+
 		return {
 			version: this.version,
-			blocks: prev.blocks.map((b): SerializedBlockBase => ({
-				...b,
-				id: b.id === "radioreciever" ? "radioreceiver" : b.id,
-			})),
+			blocks: prev.blocks.map((b): SerializedBlockBase =>
+				keepLastValue({ ...b, id: b.id === "radioreciever" ? "radioreceiver" : b.id }),
+			),
 		};
 	},
 };
