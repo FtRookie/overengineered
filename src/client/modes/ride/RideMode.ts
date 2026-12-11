@@ -151,12 +151,12 @@ export class RideMode extends PlayMode {
 
 	onSwitchToNext(mode: PlayModes | undefined) {}
 	onSwitchFromPrev(prev: PlayModes | undefined) {
-		this.currentMachine?.destroy();
-		this.currentMachine = undefined;
-
 		if (prev === undefined) {
 			//
 		} else if (prev === "build") {
+			this.currentMachine?.destroy();
+			this.currentMachine = undefined;
+
 			const runLogic = !RideMode.runWithoutLogicThisTime;
 			RideMode.runWithoutLogicThisTime = false;
 
