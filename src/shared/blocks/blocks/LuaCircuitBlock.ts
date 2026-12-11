@@ -21,8 +21,6 @@ declare global {
 
 /** Stands in for the script name in errors, the way a Script's path does in the console. */
 const chunkName = "LuaCircuit";
-// one cycle = one function call or loop back-edge in user code (Fiu interrupt hook); bounds worst-case interpreter time per tick
-const cyclesPerTick = 8192;
 // throttled code parks threads instead of finishing them; cap the pileup
 const maxThreads = 1024;
 
@@ -40,7 +38,7 @@ const definitionPart = {
 const ioNumbers = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 const definition = {
-	inputOrder: ["code", ...ioNumbers.map((i) => `input${i}`)],
+	inputOrder: ["code", "timeout", ...ioNumbers.map((i) => `input${i}`)],
 	outputOrder: ioNumbers.map((i) => `output${i}`),
 	input: {
 		code: {
@@ -71,6 +69,18 @@ const definition = {
 				},
 			},
 			tooltip: "Lua code to run.",
+			connectorHidden: true,
+		},
+		timeout: {
+			displayName: "Timeout",
+			unit: "seconds",
+			tooltip: "How long the code may run in one tick before the task running it is stopped with an error",
+			types: {
+				number: {
+					config: 1,
+					clamp: { showAsSlider: false, min: 0.01, max: 10 },
+				},
+			},
 			connectorHidden: true,
 		},
 		...asObject(
@@ -155,8 +165,10 @@ class Logic extends BlockLogic<typeof definition> {
 			}
 		};
 
-		let remainingCycles = cyclesPerTick;
-		let warnedThrottle = false;
+		const timeoutCache = this.initializeInputCache("timeout");
+		let timeout = definition.input.timeout.types.number.config;
+		let tickStart = os.clock();
+		const timedOut = () => os.clock() - tickStart > timeout;
 		const vmSettings = Modules.vLuau().create_settings();
 
 		// The interpreter runs user code as data, so a fault is raised by *its* Lua and reported at its source
@@ -175,14 +187,10 @@ class Logic extends BlockLogic<typeof definition> {
 			panicMessage = `${chunkName}:${line ?? "?"}: ${stripped}`;
 		};
 
+		// runs on every function call and loop back-edge in user code
 		vmSettings.callHooks.interruptHook = () => {
-			if (remainingCycles-- > 0) return;
-
-			if (!warnedThrottle) {
-				warnedThrottle = true;
-				log(`Cycle budget (${cyclesPerTick}/tick) exceeded; execution throttled`, "warn");
-			}
-			coroutine.yield();
+			if (!timedOut()) return;
+			error(`Script timeout: ran longer than ${timeout} s in one tick`, 0);
 		};
 
 		const tasklib = {
@@ -402,12 +410,15 @@ class Logic extends BlockLogic<typeof definition> {
 			coroutines.push(t);
 		};
 		this.onTicc((ctx) => {
-			remainingCycles = cyclesPerTick;
+			timeout = timeoutCache.tryGet() ?? timeout;
+			tickStart = os.clock();
 			for (const t of coroutines) {
 				if (coroutine.status(t) === "dead") {
 					removedCoroutines.push(t);
 					continue;
 				}
+				// the tasks after one that ran out of time wait for the next tick instead of failing on its time
+				if (timedOut()) break;
 
 				const [success, data] = coroutine.resume(t, ctx.dt, ctx.tick);
 				if (!success) {
@@ -536,7 +547,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Limits");
 		article.addBody(
-			"Code is limited to 8 kilobytes, about 8000 characters. One frame can run 8192 steps, any more waits until the next tick to run.",
+			"Code is limited to 8 kilobytes, about 8000 characters. In each logic tick your code can run for <b>Timeout</b> seconds, 1 by default. A task still running after that stops with an error, so split long work up with task.wait. Tasks that have not run yet that tick wait for the next one.",
 		);
 		article.addBody("At most 1024 tasks can be running or waiting at once, onTick functions included.");
 		article.addHeader("Errors");
