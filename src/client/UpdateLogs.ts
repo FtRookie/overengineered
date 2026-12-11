@@ -90,6 +90,7 @@ const logs: PreProcess[] = [
 			- Added Mute in Settings, Sounds: silences every sound and the music without changing your volumes
 			- Block Groups have their own Group tool on the hotbar: select blocks with it, then name the group in its window
 			- ^^^^ An open group stays open when you switch to another tool
+			- Custom Display pixels are now sharp instead of blurred into each other
 			- Added Measure from camera to Beacons in Settings, Interface
 			- Added Public lasers in Settings, General: Off, Simple or Full
 			- Added help pages for every tool in the Help menu (F1)

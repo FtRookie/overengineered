@@ -106,6 +106,8 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 				TextureContent: Content.fromObject(image),
 				Parent: this.instance.Screen,
 			});
+			// in the Creator Docs, missing from @rbxts/types; the default bilinear filter blurs neighbouring pixels together
+			(decal as Decal & { ResampleMode: Enum.ResamplerMode }).ResampleMode = Enum.ResamplerMode.Pixelated;
 		});
 
 		this.onk(["posx", "posy", "color", "update"], ({ posx, posy, color, update }) => {
