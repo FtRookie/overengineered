@@ -3,6 +3,8 @@ import { Element } from "engine/shared/Element";
 
 // "Thunder Constant Huge Hissing Strikes Cracking 2" by ProSoundEffects, free on the Creator Store
 const thunderSoundId = "rbxassetid://9126099928";
+/** Studs of full volume before the Inverse rolloff starts: the default 10 made it a quarter as loud by 40 studs */
+const thunderFullVolumeDistance = 150;
 const boltHeight = 200;
 const boltSegments = 10;
 const boltSeconds = 0.4;
@@ -46,7 +48,12 @@ export namespace Smite {
 
 		strikeBolt(root.Position);
 
-		const thunder = Element.create("Sound", { SoundId: thunderSoundId, Volume: 1, Parent: root });
+		const thunder = Element.create("Sound", {
+			SoundId: thunderSoundId,
+			Volume: 1,
+			RollOffMinDistance: thunderFullVolumeDistance,
+			Parent: root,
+		});
 		thunder.Play();
 		Debris.AddItem(thunder, 7);
 
