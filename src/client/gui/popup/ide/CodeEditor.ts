@@ -18,10 +18,14 @@ import {
 	unclosedBlocks,
 	unclosedPairs,
 } from "client/gui/popup/ide/LuaSource";
+import { LogControl } from "client/gui/static/LogControl";
 import { Control } from "engine/client/gui/Control";
 import { Colors } from "shared/Colors";
 import type { LineDiagnostic } from "client/gui/popup/ide/highlighter/Highlighter";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
+
+/** A TextBox refuses Text over 200000 characters; the line-number gutter for this many characters stays under that */
+const MAX_CHARS = 20000;
 
 const closerOf: { readonly [k: string]: string | undefined } = { ["("]: ")", ["{"]: "}", ["["]: "]" };
 const openerOf: { readonly [k: string]: string | undefined } = { [")"]: "(", ["}"]: "{", ["]"]: "[" };
@@ -55,7 +59,7 @@ export class CodeEditor extends Control<TextBox> {
 	constructor(textbox: TextBox, code: string) {
 		super(textbox);
 
-		const initial = code.gsub("\t", INDENT)[0];
+		const initial = code.gsub("\t", INDENT)[0].sub(1, MAX_CHARS);
 		this.lastText = initial;
 
 		this.$onInjectAuto((dataStorage: PlayerDataStorage) => {
@@ -86,6 +90,16 @@ export class CodeEditor extends Control<TextBox> {
 			const text = this.gui.Text;
 			// echo of our own write that the suppress flag missed (deferred signals); lastText is synced on every write
 			if (text === this.lastText) return;
+			if (text.size() > MAX_CHARS) {
+				this.suppress = true;
+				this.gui.Text = this.lastText;
+				this.suppress = false;
+				LogControl.instance.addLine(
+					`Code can be at most ${MAX_CHARS} characters long while editing`,
+					Colors.red,
+				);
+				return;
+			}
 			const cursor = this.gui.CursorPosition;
 			const swallowTab = this.swallowTab;
 			this.swallowTab = false;

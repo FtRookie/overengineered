@@ -80,6 +80,8 @@ function populateLabels(textObject: TextBox) {
 
 	const data = textObjectData.get(textObject);
 	if (data === undefined || data.text === src) return;
+	// a TextBox refuses Text over 200000 characters
+	if (src.size() > 200000) return;
 
 	textObject.Text = src;
 

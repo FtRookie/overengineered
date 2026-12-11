@@ -3,6 +3,7 @@ import { CodeEditor } from "client/gui/popup/ide/CodeEditor";
 import { findUnidentifiedTokens } from "client/gui/popup/ide/LuaIdentifiers";
 import { compressIndentation } from "client/gui/popup/ide/LuaSource";
 import { checkLuaSyntax } from "client/gui/popup/ide/LuaSyntaxCheck";
+import { LogControl } from "client/gui/static/LogControl";
 import { TextButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
@@ -120,7 +121,13 @@ export class IDEPopup extends Control<IDEPopupDefinition> {
 		this.parent(new Control(gui.Content.Buttons.CancelButton).addButtonAction(() => this.hideThenDestroy()));
 		this.parent(
 			this.saveButton.addButtonAction(() => {
-				callback(compressIndentation(this.editor.getFullText()));
+				const code = compressIndentation(this.editor.getFullText());
+				if (code.size() > this.lengthLimit) {
+					LogControl.instance.addLine(`The code is over the limit of ${this.lengthLimit} bytes`, Colors.red);
+					return;
+				}
+
+				callback(code);
 				this.hideThenDestroy();
 			}),
 		);
