@@ -1,6 +1,7 @@
 import { Workspace } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
+import { Strings } from "engine/shared/fixes/String.propmacro";
 import { ReplicatedAssets } from "shared/ReplicatedAssets";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockLogicTickContext, DebugInfo, GenericBlockLogic } from "shared/blockLogic/BlockLogic";
@@ -43,6 +44,9 @@ export class LogicVisualizer extends Component {
 					? config.numberPositive.color.ToHex()
 					: config.numberNegative.color.ToHex();
 		};
+		// a TextLabel's Text must stay under 200000 characters or the assignment throws
+		const maxValueLength = 20_000;
+		const maxLabelLength = 199_000;
 		const formatDebugInfo = (info: DebugInfo) => {
 			// The sentinels carry no value; the type name is the text.
 			switch (info.type) {
@@ -58,6 +62,10 @@ export class LogicVisualizer extends Component {
 			if (value === undefined) return info.label;
 
 			let formatted = tostring(value);
+			if (formatted.size() > maxValueLength) {
+				formatted = `${formatted.sub(1, maxValueLength)}... (${formatted.size()} characters)`;
+			}
+			if (typeIs(value, "string")) formatted = Strings.sanitizeRichText(formatted);
 			switch (info.type) {
 				case "bool":
 					formatted = applyColor(formatted, (value === true ? config.true : config.false).color.ToHex());
@@ -98,7 +106,8 @@ export class LogicVisualizer extends Component {
 				});
 
 				const info = block.getDebugInfo(ctx).map((i) => formatDebugInfo(i));
-				label.Label.Text = info.join("\n");
+				const text = info.join("\n");
+				label.Label.Text = text.size() > maxLabelLength ? text.sub(1, maxLabelLength) : text;
 			}
 		};
 		this.event.subscribeRegistration(() => runner.onAfterTick(tick));
