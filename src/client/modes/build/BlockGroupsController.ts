@@ -1,13 +1,9 @@
 import { castCursor, hiddenBlockGroups, lockedBlockGroups, openBlockGroup } from "client/CursorService";
-import { FloatingWindow } from "client/gui/FloatingWindow";
 import { LogControl } from "client/gui/static/LogControl";
-import { GROUP_TOOL_ICON } from "client/tools/GroupTool";
-import { AutoUIScaledComponent } from "engine/client/gui/AutoUIScaledControl";
+import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
-import { initDragging } from "engine/client/gui/Draggable";
 import { Interface } from "engine/client/gui/Interface";
-import { initResizing } from "engine/client/gui/Resizable";
 import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
@@ -16,7 +12,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BlockGroups } from "shared/building/BlockGroups";
 import { BlockManager } from "shared/building/BlockManager";
 import { Colors } from "shared/Colors";
-import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
+import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
@@ -30,9 +26,6 @@ const HIDDEN_ICON = "rbxassetid://125716871945612";
 const LOCK_ICON = "rbxassetid://138299995195175";
 const OPEN_ICON = "rbxassetid://71984938082856";
 const ARROW_ICON = "rbxassetid://121443116751749";
-// in the units of the Blocks and Configure panels, which the window is scaled with
-const SIZE = new Vector2(380, 560);
-const MIN_SIZE = new Vector2(0, 250);
 const HEADER_HEIGHT = 30;
 const BAR_HEIGHT = 50;
 const ROW_HEIGHT = 60;
@@ -40,7 +33,7 @@ const ICON_SIZE = 44;
 const ARROW_SIZE = 22;
 const INDENT = 26;
 const BUTTON_TEXT_SIZE = 26;
-const NAME_TEXT_SIZE = 30;
+const NAME_TEXT_SIZE = 24;
 // how see-through a row's eye or lock is when it is off, and when a group around it already hides or locks it
 const OFF_TRANSPARENCY = 0.75;
 const INHERITED_TRANSPARENCY = 0.45;
@@ -62,10 +55,9 @@ type ButtonRow = GuiObject & {
 	readonly GroupName: TextBox;
 	readonly AddGroup: TextButton;
 };
-type ManagerDefinition = FloatingWindowDefinition & {
-	readonly TextLabel: TextLabel & {
-		readonly Icon: GuiObject & { readonly Image: ImageLabel };
-	};
+type ManagerDefinition = GuiObject & {
+	readonly TextLabel: TextLabel & { readonly Icon: GuiObject };
+	readonly UIScale: UIScale;
 	readonly Content: GuiObject & {
 		readonly Frame: ButtonRow;
 		readonly List: ScrollingFrame & {
@@ -78,8 +70,8 @@ type ManagerDefinition = FloatingWindowDefinition & {
  * Named groups of blocks, nested by path, laid out as an outliner. Opening a group fades every block outside it, and
  * every tool then works on that group and the groups inside it alone; blocks placed meanwhile join it. Isolating hides
  * the other blocks instead of fading them. Any group can also be hidden or locked without opening it, which puts its
- * blocks out of every tool's reach; both last for the session only. The window shows while the Group tool is equipped;
- * an open group stays open after it is put away.
+ * blocks out of every tool's reach; both last for the session only. The panel shows in the left column, where the
+ * Blocks and Configure panels do, while the Group tool is equipped; an open group stays open after it is put away.
  */
 @injectable
 export class BlockGroupsController extends Component {
@@ -92,6 +84,7 @@ export class BlockGroupsController extends Component {
 		@inject playerData: PlayerDataStorage,
 		@inject keybinds: Keybinds,
 		@inject theme: Theme,
+		@inject mainScreen: MainScreenLayout,
 	) {
 		super();
 
@@ -99,14 +92,17 @@ export class BlockGroupsController extends Component {
 			.GraphManager;
 		const gui = template.Clone();
 		gui.Name = "BlockGroups";
-		gui.Size = UDim2.fromOffset(SIZE.X, SIZE.Y);
+		gui.Visible = false;
+		// the left column is already scaled with the screen
+		gui.UIScale.Destroy();
+		gui.Size = UDim2.fromScale(1, 1);
+		gui.AnchorPoint = Vector2.zero;
+		gui.Position = new UDim2();
 		gui.TextLabel.Text = "GROUPS";
-		gui.TextLabel.Icon.Image.Image = `rbxassetid://${GROUP_TOOL_ICON}`;
+		gui.TextLabel.Icon.Destroy();
 
-		// styled after the Blocks and Configure panels, and placed where they sit
+		// styled after the Blocks and Configure panels
 		const color = (key: ThemeColorKey) => theme.get(key).get();
-		gui.AnchorPoint = new Vector2(0, 0.5);
-		gui.Position = new UDim2(0, 10, 0.5, 0);
 		gui.BackgroundColor3 = color("buttonNormal");
 		gui.BackgroundTransparency = 0.05;
 		gui.TextLabel.BackgroundColor3 = color("backgroundSecondary");
@@ -121,7 +117,7 @@ export class BlockGroupsController extends Component {
 			text.TextSize = BUTTON_TEXT_SIZE;
 		}
 		header.GroupName.PlaceholderText = "New group name";
-		header.AddGroup.Text = "NEW";
+		header.AddGroup.Text = "New";
 		header.LayoutOrder = 0;
 		const actions = header.Clone();
 		actions.Name = "Actions";
@@ -131,7 +127,7 @@ export class BlockGroupsController extends Component {
 		isolateButton.Name = "Isolate";
 		const closeButton = isolateButton.Clone();
 		closeButton.Name = "Close";
-		closeButton.Text = "CLOSE";
+		closeButton.Text = "Close";
 		closeButton.LayoutOrder = isolateButton.LayoutOrder + 1;
 		closeButton.Parent = actions;
 		for (const button of [isolateButton, closeButton]) {
@@ -141,14 +137,12 @@ export class BlockGroupsController extends Component {
 		const list = gui.Content.List;
 		list.LayoutOrder = 2;
 		list.Size = new UDim2(1, 0, 1, -2 * (BAR_HEIGHT + 5));
-		gui.Parent = template.Parent;
+		ServiceIntegrityChecker.whitelistInstance(gui);
+		gui.Parent = Interface.getInterface<{ Main: { Left: GuiObject } }>().Main.Left;
 
-		const window = this.parent(FloatingWindow.create(gui));
-		window.getComponent(AutoUIScaledComponent);
-		this.event.subscribeObservable(groupTool.enabledState, (v) => window.setVisibleAndEnabled(v), true);
-		this.onDisable(() => window.setVisibleAndEnabled(false));
-		initDragging(this.event, gui.TextLabel, gui);
-		initResizing(this.event, gui, { min: MIN_SIZE, edges: { left: false, right: false, top: false } });
+		const panel = this.parent(mainScreen.registerLeft<ManagerDefinition>(gui.Name));
+		this.event.subscribeObservable(groupTool.enabledState, (v) => panel.setVisibleAndEnabled(v), true);
+		this.onDisable(() => panel.setVisibleAndEnabled(false));
 
 		const plot = () => mode.targetPlot.get();
 		const groupOf = (block: BlockModel) => BlockManager.manager.group.get(block);
@@ -442,7 +436,7 @@ export class BlockGroupsController extends Component {
 				set.removeRange(gone(set.getArr()));
 			}
 
-			isolateButton.Text = isolated.get() ? "UNISOLATE" : "ISOLATE";
+			isolateButton.Text = isolated.get() ? "Unisolate" : "Isolate";
 			for (const button of [isolateButton, closeButton]) {
 				button.TextTransparency = opened === undefined ? 0.5 : 0;
 			}
