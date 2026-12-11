@@ -38,6 +38,7 @@ const logs: PreProcess[] = [
 		Date: "2026-12-11",
 		Content: `
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
+			- Fixed some old builds failing to load
 		`,
 	},
 	{

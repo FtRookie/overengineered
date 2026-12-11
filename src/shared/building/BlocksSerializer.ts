@@ -1025,6 +1025,7 @@ const v25: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV4>, typeo
 						.input[k];
 					if (!def) {
 						$err(`Got nil trying to load key ${k} in block ${block.id}`);
+						return undefined;
 					}
 
 					assert(def.type !== "multikey");
