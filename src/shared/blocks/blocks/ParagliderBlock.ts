@@ -160,7 +160,7 @@ const maxGlideAirspeed = 300; // studs/s, for a load far too heavy for the canop
 const maxBank = math.rad(15);
 // how far Steer, Brake and Dive move the wing at full input, and how fast the wing follows them, per second
 const controlAuthority = 2 / 3;
-const controlResponse = 2;
+const controlResponse = 6;
 const maxYawLead = math.rad(30); // the furthest the heading runs ahead of where the canopy faces
 const minTurnSpeed = 5; // studs/s; slower, the yaw a bank gives is held at this speed's
 const weathervane = 0.3; // per stud/s of horizontal airspeed, how fast the heading swings into the airflow
