@@ -90,7 +90,6 @@ export class SnowController extends Component {
 		};
 
 		const cover = new RaycastParams();
-		cover.FilterType = Enum.RaycastFilterType.Exclude;
 		cover.IgnoreWater = true;
 
 		let snowfall: ReturnType<typeof createSnowfall> | undefined;
@@ -124,7 +123,7 @@ export class SnowController extends Component {
 				if (++frame >= coverPeriod) {
 					frame = 0;
 					const character = LocalPlayer.character.get();
-					cover.FilterDescendantsInstances = character ? [character] : [];
+					cover.ExcludeInstances = character ? [character] : [];
 					covered = Workspace.Raycast(position, new Vector3(0, coverScan, 0), cover) !== undefined;
 				}
 
