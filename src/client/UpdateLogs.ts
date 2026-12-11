@@ -63,6 +63,7 @@ const logs: PreProcess[] = [
 			- Added Infinite Torque to Turn Table Motors and Servos
 			- Custom Display can now draw one pixel at a time
 			- ^^^^ Custom Display, Display and Display16 now share one limit
+			- AESA Radar has a new model
 			- Added Player nametags in Settings, Interface: hide the names above other players
 			- ^^^^ Set a key for it in Settings, Keybinds
 			- Added Measure from camera to Beacons in Settings, Interface
