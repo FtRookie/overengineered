@@ -6,7 +6,6 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import { Colors } from "shared/Colors";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import type { ManualBeacon } from "client/gui/Beacon";
-import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -181,13 +180,6 @@ const ponder = BlockCreation.ponder((p) => {
 	/** fixme: shown as the Position config, but relative to the floor, not the world coordinates a GPS gives */
 	const spot = new Vector3(6, 0, -3);
 
-	/** Walks the block standing in for the player by `by` over `seconds` of this step */
-	const walk = (s: PonderScope, by: Vector3, seconds: number) => {
-		const you = s.model("you");
-		const from = you.GetPivot();
-		s.ponder.runner.tween(s.step, seconds, (alpha) => you.PivotTo(from.add(by.mul(alpha))));
-	};
-
 	p.setTitle("Beacon", "A marker on your screen")
 		.step(4, (s) => {
 			enabled = true;
@@ -205,14 +197,8 @@ const ponder = BlockCreation.ponder((p) => {
 			});
 		})
 		.step(6, (s) => {
-			s.placeBlock("you", "block", new CFrame(youAt)).text(
-				"This block stands in for you",
-				youAt.add(Vector3.yAxis),
-			);
+			s.character("you", new CFrame(youAt));
 			const you = s.model("you");
-			for (const part of you.GetDescendants()) {
-				if (part.IsA("BasePart")) part.Color = Color3.fromRGB(90, 160, 255);
-			}
 
 			marker = s.beaconMarker(definition.input.text.types.string.config, () => you.GetPivot().Position);
 			marker.position = s.at("beacon").Position;
@@ -227,7 +213,7 @@ const ponder = BlockCreation.ponder((p) => {
 				"Show Up Distance hides the marker while you are closer than that",
 			);
 			marker!.showUpDistance = showUpDistance;
-			walk(s, new Vector3(-9, 0, 0), 4);
+			s.walkTo("you", new Vector3(3, 0, 0), 4);
 		})
 		.step(6, (s) => {
 			color = baseColor;
@@ -237,7 +223,7 @@ const ponder = BlockCreation.ponder((p) => {
 			}).highlightBlock("beacon", "Text and Marker Color change the marker, and the light flashes in that color");
 			marker!.billboard.Title.Text = "Base";
 			marker!.setColor(baseColor);
-			walk(s, new Vector3(9, 0, 3), 3);
+			s.walkTo("you", new Vector3(12, 0, 3), 3);
 		})
 		.step(6, (s) => {
 			s.configure("beacon", { position: { type: "vector3", config: spot } })

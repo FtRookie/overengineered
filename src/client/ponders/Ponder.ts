@@ -109,6 +109,15 @@ class PonderMarker extends MarkerWireVisualizer.Marker {
 	}
 }
 
+/** What a character copy plays, read from its Animate script */
+type CharacterAnimations = {
+	readonly idle?: Animation;
+	readonly walk?: Animation;
+	readonly run?: Animation;
+	/** The script's ScaleDampeningPercent, which slows the animations less for a taller character */
+	readonly dampening?: number;
+};
+
 export class PonderScope {
 	/** Blocks this step has placed with an animation, each landing {@link placementStagger} after the one before */
 	private animatedPlacements = 0;
@@ -233,6 +242,169 @@ export class PonderScope {
 				delay,
 			);
 		}
+		return this;
+	}
+
+	/**
+	 * A copy of the player's own character standing at `position`, moved with {@link walkTo}. Its scripts are removed,
+	 * so it plays the idle and walk animations of its Animate script itself. Like {@link unanchor}, it moves in real
+	 * time: pausing freezes it, but the speed button and a seek do not reach it. Without a character to copy, a plain
+	 * block stands in.
+	 */
+	character(uid: string, position: CFrame): this {
+		const source = LocalPlayer.character.get();
+		if (!source) return this.placeBlock(uid, "block", position, {}, false);
+
+		const archivable = source.Archivable;
+		source.Archivable = true;
+		const model = source.Clone();
+		source.Archivable = archivable;
+		model.Name = uid;
+
+		const animate = model.FindFirstChild("Animate");
+		const animation = (name: string) => {
+			const found = animate?.FindFirstChild(name)?.FindFirstChildOfClass("Animation");
+			if (found) found.Parent = undefined;
+			return found;
+		};
+		const dampening = animate?.FindFirstChild("ScaleDampeningPercent");
+		const animations: CharacterAnimations = {
+			idle: animation("idle"),
+			walk: animation("walk"),
+			run: animation("run"),
+			dampening: dampening?.IsA("NumberValue") ? dampening.Value : undefined,
+		};
+
+		const parts: BasePart[] = [];
+		for (const child of model.GetDescendants()) {
+			if (child.IsA("LuaSourceContainer") || child.IsA("ForceField")) child.Destroy();
+			else if (child.IsA("BasePart")) {
+				child.Anchored = true;
+				parts.push(child);
+			}
+		}
+
+		const humanoid = model.FindFirstChildOfClass("Humanoid");
+		if (humanoid) {
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None;
+			humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff;
+		}
+
+		model.PivotTo(new CFrame());
+		const [box, size] = model.GetBoundingBox();
+		const feet = model.GetPivot().Y - (box.Y - size.Y / 2);
+		model.PivotTo(
+			this.ponder.origin.ToWorldSpace(position).add(new Vector3(0, this.ponder.base.Size.Y / 2 + feet, 0)),
+		);
+		model.Parent = this.ponder.world;
+
+		this.ponder.scene.onDestroy(() => model.Destroy());
+		this.ponder.blocks.set(uid, model);
+		this.ponder.blockPivots.set(uid, model.GetPivot());
+
+		for (const part of parts) this.ponder.setPhysical(part);
+		if (humanoid) this.animateCharacter(model, humanoid, animations);
+		return this;
+	}
+
+	/**
+	 * The idle and walk animations as Roblox's Animate script plays them, R6 and R15 alike: a LocalScript outside a
+	 * player's character does not run, so the copy's own is removed
+	 */
+	private animateCharacter(model: Model, humanoid: Humanoid, animations: CharacterAnimations) {
+		const r15 = humanoid.RigType === Enum.HumanoidRigType.R15;
+		const fade = r15 ? 0.2 : 0.1;
+		const animator = humanoid.FindFirstChildOfClass("Animator") ?? Element.create("Animator", { Parent: humanoid });
+		const load = (animation: Animation | undefined) => {
+			if (!animation) return;
+			const track = animator.LoadAnimation(animation);
+			track.Priority = Enum.AnimationPriority.Core;
+			return track;
+		};
+		const idle = load(animations.idle);
+		const walk = load(animations.walk);
+		const run = r15 ? load(animations.run) : undefined;
+		const scaledR6Walk = animations.walk?.AnimationId === "http://www.roblox.com/asset/?id=180426354";
+
+		const speeds = new Map<AnimationTrack, number>();
+		const setSpeed = (track: AnimationTrack | undefined, speed: number) => {
+			if (!track) return;
+			speeds.set(track, speed);
+			track.AdjustSpeed(this.ponder.isPaused.get() ? 0 : speed);
+		};
+
+		let walking: boolean | undefined;
+		const setWalking = (value: boolean) => {
+			if (walking === value) return;
+			walking = value;
+
+			if (value) {
+				idle?.Stop(fade);
+				walk?.Play(fade);
+				run?.Play(fade);
+			} else {
+				walk?.Stop(fade);
+				run?.Stop(fade);
+				idle?.Play(fade);
+				setSpeed(idle, 1);
+			}
+		};
+
+		const heightScale = () => {
+			if (!humanoid.AutomaticScalingEnabled) return model.GetScale();
+			if (animations.dampening === undefined) return humanoid.HipHeight / 2;
+			return 1 + ((humanoid.HipHeight - 2) * animations.dampening) / 2;
+		};
+		const runningR15 = (speed: number) => {
+			const scale = heightScale();
+			if (speed <= 0.75 * scale) return setWalking(false);
+
+			setWalking(true);
+			const runSpeed = ((speed / 16) * 1.25) / scale;
+			let walkWeight = 0.0001;
+			let runWeight = 0.0001;
+			let timeWarp = 1;
+			if (runSpeed <= 0.5) {
+				walkWeight = 1;
+				timeWarp = runSpeed / 0.5;
+			} else if (runSpeed < 1) {
+				runWeight = (runSpeed - 0.5) / 0.5;
+				walkWeight = 1 - runWeight;
+			} else {
+				timeWarp = runSpeed;
+				runWeight = 1;
+			}
+			walk?.AdjustWeight(walkWeight);
+			run?.AdjustWeight(runWeight);
+			setSpeed(walk, timeWarp);
+			setSpeed(run, timeWarp);
+		};
+		const runningR6 = (speed: number) => {
+			const scaled = speed / model.GetScale();
+			if (scaled <= 0.01) return setWalking(false);
+
+			setWalking(true);
+			setSpeed(walk, scaledR6Walk ? scaled / 14.5 : 1);
+		};
+
+		const scene = this.ponder.scene;
+		scene.event.subscribe(humanoid.Running, r15 ? runningR15 : runningR6);
+		scene.event.subscribeObservable(this.ponder.isPaused, (paused) => {
+			for (const [track, speed] of speeds) track.AdjustSpeed(paused ? 0 : speed);
+		});
+		setWalking(false);
+	}
+
+	/** Walks a character placed with {@link character} to `to`, relative to the floor, arriving after about `seconds` */
+	walkTo(uid: string, to: Vector3, seconds: number): this {
+		const model = this.model(uid);
+		const humanoid = model.FindFirstChildOfClass("Humanoid");
+		if (!humanoid) return this;
+
+		const target = this.ponder.origin.PointToWorldSpace(to);
+		const flat = target.sub(model.GetPivot().Position).mul(new Vector3(1, 0, 1));
+		humanoid.WalkSpeed = flat.Magnitude / seconds;
+		humanoid.MoveTo(target);
 		return this;
 	}
 
