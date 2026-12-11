@@ -84,7 +84,7 @@ const definition = {
 const LOUD_THRESHOLD = 450;
 const LOUD_SECONDS = 1;
 
-/** PlaybackLoudness that stops a speaker's sound and blocks its id from that player for BLOCKED_SECONDS */
+/** PlaybackLoudness that stops a speaker's sound for the other players and blocks its id from that player for BLOCKED_SECONDS */
 const BLOCKED_LOUDNESS = 800;
 export const BLOCKED_SECONDS = 5 * 60;
 
@@ -220,8 +220,11 @@ PublicEffects.register("publicSpeakers", (shouldStop) => {
 	}
 });
 
+/** Set while the owner sends a blocked sound's stop, which is for the other players: the owner keeps hearing it */
+let sendingStopToOthers = false;
 const update = ({ block, play, sound, loop, progress, volume }: UpdateType) => {
 	if (!block) return;
+	if (sendingStopToOthers) return;
 	if (!PublicEffects.isShown("publicSpeakers", block)) return;
 	const instance = getSound(block);
 
@@ -290,19 +293,26 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		// send has to carry the whole state or the missing fields are lost for them
 		const sendAll = (play: boolean) => {
 			const sound = soundCache.tryGet();
-			// an empty id is what stops the sound on every client; play false only stops it looping
-			if (sound && isBlocked(sound.id)) {
-				events.update.send({ block: block.instance, play: false, sound: { id: "" }, loop: false, volume: 0 });
-				return;
-			}
-
-			events.update.send({
+			const state: UpdateType = {
 				block: block.instance,
 				play,
 				sound,
 				loop: loopCache.tryGet() ?? false,
 				volume: volumeCache.tryGet() ?? 0,
-			});
+			};
+			if (!sound || !isBlocked(sound.id)) {
+				events.update.send(state);
+				return;
+			}
+
+			// an empty id is what stops the sound on every other client; play false only stops it looping
+			update(state);
+			sendingStopToOthers = true;
+			try {
+				events.update.send({ block: block.instance, play: false, sound: { id: "" }, loop: false, volume: 0 });
+			} finally {
+				sendingStopToOthers = false;
+			}
 		};
 
 		// a sound held loud is reported once, from the owner's client: the server renders no audio, so it reads 0
@@ -319,7 +329,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				const id = soundCache.tryGet()?.id;
 				if (id !== undefined && id.size() > 0 && !isBlocked(id)) {
 					blockedSounds.set(id, os.clock() + BLOCKED_SECONDS);
-					sendAll(false);
+					sendAll(playCache.tryGet() ?? false);
 					CustomRemotes.telemetry.tooLoudSpeaker.send({ block: this.instance });
 				}
 			}
