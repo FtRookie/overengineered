@@ -18,6 +18,8 @@ const boxWidth = 100;
 const boxHeight = 40;
 /** How far up from the camera a roof counts as cover */
 const coverScan = 500;
+/** Unanchored parts passed through before giving up on finding a roof */
+const maxCoverSkips = 8;
 /** Frames between two cover checks */
 const coverPeriod = 6;
 /** Flakes per second at a Snowfall setting of 1 */
@@ -49,7 +51,7 @@ const createSnowfall = () => {
 	flakes.SpreadAngle = new Vector2(15, 15);
 	flakes.Rotation = new NumberRange(0, 360);
 	flakes.RotSpeed = new NumberRange(-60, 60);
-	flakes.Size = new NumberSequence(0.25, 0.25);
+	flakes.Size = new NumberSequence(0.15, 0.15);
 	flakes.Transparency = new NumberSequence([
 		new NumberSequenceKeypoint(0, 1),
 		new NumberSequenceKeypoint(0.15, 0.1),
@@ -111,6 +113,7 @@ export class SnowController extends Component {
 				following = undefined;
 				if (snowfall) snowfall.box.Parent = undefined;
 				atmosphere.snowFog = 0;
+				atmosphere.snowing = false;
 				return;
 			}
 
@@ -119,6 +122,7 @@ export class SnowController extends Component {
 			flakes.Rate = snowfallRate * amount;
 			box.Parent = Workspace;
 			atmosphere.snowFogEnd = snowFogDistance / amount;
+			atmosphere.snowing = true;
 
 			let frame = coverPeriod;
 			let covered = false;
@@ -130,8 +134,19 @@ export class SnowController extends Component {
 				if (++frame >= coverPeriod) {
 					frame = 0;
 					const character = LocalPlayer.character.get();
-					cover.ExcludeInstances = character ? [character] : [];
-					covered = Workspace.Raycast(position, new Vector3(0, coverScan, 0), cover) !== undefined;
+					const excluded: Instance[] = character ? [character] : [];
+					covered = false;
+					// only fixed things are a roof: a moving build overhead does not hide the snow
+					for (let i = 0; i <= maxCoverSkips; i++) {
+						cover.ExcludeInstances = excluded;
+						const hit = Workspace.Raycast(position, new Vector3(0, coverScan, 0), cover);
+						if (!hit) break;
+						if (!hit.Instance.IsA("BasePart") || hit.Instance.Anchored) {
+							covered = true;
+							break;
+						}
+						excluded.push(hit.Instance);
+					}
 				}
 
 				const falling = !covered && position.Y - GameDefinitions.HEIGHT_OFFSET < snowCeiling;
@@ -147,6 +162,7 @@ export class SnowController extends Component {
 		this.onDisable(() => {
 			setSnowfall(0);
 			setTint(false);
+			atmosphere.snow = false;
 		});
 		this.onDestroy(() => {
 			snowfall?.box.Destroy();
@@ -161,6 +177,7 @@ export class SnowController extends Component {
 			(snow) => {
 				paintSnow(snow);
 				setTint(snow);
+				atmosphere.snow = snow;
 			},
 			true,
 		);

@@ -113,6 +113,12 @@ const NSEQ_HIDDEN = new NumberSequence(1);
 const EXTENT_POS = new Vector3(5, 0, 0);
 const EXTENT_NEG = new Vector3(-5, 0, 0);
 const snowFogColor = Color3.fromRGB(225, 230, 238);
+// at night while Snow is on: a dark blue sky over snow that stays lighter than it
+const nightSnowFogColor = Color3.fromRGB(58, 68, 92);
+const nightSnowAmbient = Color3.fromRGB(62, 72, 98);
+const nightSnowCloudColor = Color3.fromRGB(70, 86, 125);
+/** Snow falls from an unbroken layer of cloud */
+const snowingCloudCover = 0.95;
 const IS_DEFAULT_ATMO_COLOR = Config.AtmosphereColor === Color3.fromRGB(115, 180, 255);
 // mesh extents via CreateMeshPartAsync: DistantSurface 277.99 x 92.54 x 277.99, EarthSurface 50 cubed
 const SURFACE_SCALE = new Vector3(700, 1000, 700);
@@ -155,6 +161,10 @@ export class AtmosphereService extends HostedService {
 	/** 0 to 1, how far the fog has closed in to {@link snowFogEnd}; set by SnowController while snow falls */
 	snowFog = 0;
 	snowFogEnd = math.huge;
+	/** Whether the Snow setting is on; set by SnowController */
+	snow = false;
+	/** Whether snow is falling, set by SnowController: the clouds close over */
+	snowing = false;
 
 	/** A fog distance, drawn in by falling snow and capped by the player's visibility setting */
 	private writeFogDistance(key: "FogStart" | "FogEnd", distance: number) {
@@ -162,13 +172,15 @@ export class AtmosphereService extends HostedService {
 		const snowy = distance + (math.min(distance, key === "FogEnd" ? this.snowFogEnd : 0) - distance) * this.snowFog;
 		this.write(Lighting, key, fog.limit ? math.min(snowy, fog.visibility) : snowy);
 	}
-	/** The fog color, whitened by falling snow, or the player's own in its place */
-	private writeFogColor(color: Color3) {
+	/** The fog color, whitened by falling snow (darkened with `daylight`, 0 to 1), or the player's own in its place */
+	private writeFogColor(color: Color3, daylight: number) {
 		const fog = this.fogConfig;
 		this.write(
 			Lighting,
 			"FogColor",
-			fog.limit && fog.custom ? fog.color.color : color.Lerp(snowFogColor, this.snowFog),
+			fog.limit && fog.custom
+				? fog.color.color
+				: color.Lerp(nightSnowFogColor.Lerp(snowFogColor, daylight), this.snowFog),
 		);
 	}
 
@@ -824,6 +836,7 @@ export class AtmosphereService extends HostedService {
 		const sunElevation = math.deg(math.atan(camToSunDir.Y / math.sqrt(camToSunDir.X ** 2 + camToSunDir.Z ** 2)));
 		const horizElev = -math.deg(math.acos(20925656.2 / (20925656.2 + math.clamp(x, 0, math.huge))));
 		const horizElevSunsetDiff = sunElevation - horizElev;
+		const daylight = math.clamp(horizElevSunsetDiff / 10, 0, 1);
 		const earthTransAltMult = 1 / (1 + 5 ** (horizElevSunsetDiff - 4));
 		const lookAngle = math.deg(
 			math.atan(camCF.LookVector.Y / math.sqrt(camCF.LookVector.X ** 2 + camCF.LookVector.Z ** 2)),
@@ -862,10 +875,11 @@ export class AtmosphereService extends HostedService {
 						fc.G * (1 + 0.2222222222222222 * sunsetFade15 * altitudeFade),
 						fc.B * (1 + 0.4313725490196079 * sunsetFade15 * altitudeFade),
 					),
+					daylight,
 				);
 			} else {
 				this.write(this.atmosphere, "Color", Colors.black);
-				this.writeFogColor(fogBandColor);
+				this.writeFogColor(fogBandColor, daylight);
 			}
 		};
 		const updateEarthApparentMovement = () => {
@@ -1116,12 +1130,19 @@ export class AtmosphereService extends HostedService {
 				this.cloud.coverage = cloud.cover;
 			}
 
-			const atmosphericReflFactor = math.clamp(horizElevSunsetDiff / 10, 0, 1);
 			const reflColor = Config.AtmosphereReflectionColor;
-			this.write(Lighting, "Ambient", reflColor.mul(atmosphericReflFactor));
-			this.write(this.cloud.instance, "Color", Colors.white.mul(atmosphericReflFactor));
+			this.write(Lighting, "Ambient", reflColor.mul(daylight));
+			this.write(
+				this.cloud.instance,
+				"Color",
+				this.snow ? nightSnowCloudColor.Lerp(Colors.white, daylight) : Colors.white.mul(daylight),
+			);
 			this.write(this.cloud.instance, "Density", this.cloud.density * altitudeDensityScalar);
-			this.write(this.cloud.instance, "Cover", this.cloud.coverage);
+			this.write(
+				this.cloud.instance,
+				"Cover",
+				this.snowing ? math.max(this.cloud.coverage, snowingCloudCover) : this.cloud.coverage,
+			);
 		};
 
 		const updateTwilightColors = () => {
@@ -1832,7 +1853,12 @@ export class AtmosphereService extends HostedService {
 				const [sunR2, sunG2, sunB2] = Color3s.toTuple(Config.SunriseSunlightColor);
 				const inv6altExp = 6 * altExp;
 				const hesd10 = this.horizElevSunsetDiff10;
-				this.write(Lighting, "OutdoorAmbient", Color3s.fromValue(outdoorAmbientBrightEq));
+				const outdoorAmbient = Color3s.fromValue(outdoorAmbientBrightEq);
+				this.write(
+					Lighting,
+					"OutdoorAmbient",
+					this.snow ? nightSnowAmbient.Lerp(outdoorAmbient, daylight) : outdoorAmbient,
+				);
 				this.write(Lighting, "Brightness", sunBright);
 				this.write(
 					Lighting,
