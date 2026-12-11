@@ -1,15 +1,16 @@
-import { RunService } from "@rbxts/services";
+import { Players, RunService } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockManager } from "shared/building/BlockManager";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { GameEnvironment } from "shared/data/GameEnvironment";
 import type { BlockLogicFullBothDefinitions } from "shared/blockLogic/BlockLogic";
 import type { InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 import type { ReadonlyPlot } from "shared/building/ReadonlyPlot";
 
 const definition = {
-	inputOrder: ["repel", "strength", "distance"],
+	inputOrder: ["repel", "strength", "distance", "affectPlayer"],
 	input: {
 		repel: {
 			displayName: "Repel",
@@ -35,6 +36,13 @@ const definition = {
 			displayName: "Distance multiplier",
 			types: {
 				number: { config: 1 },
+			},
+		},
+		affectPlayer: {
+			displayName: "Affect Player",
+			tooltip: "Also pulls or pushes your character with Earth gravity at full Strength",
+			types: {
+				bool: { config: false },
 			},
 		},
 	},
@@ -65,6 +73,27 @@ const volumeOf = (part: BasePart): number => {
 	volume = blockScale.X * blockScale.Y * blockScale.Z;
 	volumes.set(part, volume);
 	return volume;
+};
+
+const maxStrength = definition.input.strength.types.number.clamp.max;
+
+/** Earth gravity towards the attractor at full Strength, the same at any distance in range, with no push back on the attractor */
+const pullPlayer = (attr: Logic, attractorPosition: Vector3, dt: number) => {
+	const humanoid = Players.LocalPlayer.Character?.FindFirstChildOfClass("Humanoid");
+	const root = humanoid?.RootPart;
+	// a seated root part is welded into the seat's assembly
+	if (!humanoid || !root || humanoid.SeatPart) return;
+
+	const difference = attractorPosition.sub(root.Position);
+	const magnitude = difference.Magnitude;
+	if (magnitude === 0) return;
+
+	const distance = magnitude / attr.distanceMultiplier;
+	if (!(distance >= 0 && distance <= 10)) return;
+
+	const acceleration = (GameEnvironment.EarthGravity * attr.getStrength()) / maxStrength;
+	const impulse = difference.Unit.mul((attr.repel ? -acceleration : acceleration) * root.AssemblyMass * dt);
+	forcesApplied.set(root, (forcesApplied.get(root) ?? Vector3.zero).add(impulse));
 };
 
 const stepPlot = (plot: ReadonlyPlot, attrs: readonly Logic[], dt: number) => {
@@ -119,6 +148,8 @@ const stepPlot = (plot: ReadonlyPlot, attrs: readonly Logic[], dt: number) => {
 			forcesApplied.set(attractor, (forcesApplied.get(attractor) ?? Vector3.zero).add(appliedForce));
 			forcesApplied.set(otherPart, (forcesApplied.get(otherPart) ?? Vector3.zero).add(appliedForce.mul(-1)));
 		}
+
+		if (attr.affectPlayer) pullPlayer(attr, attractorPosition, dt);
 	}
 
 	for (const [part, force] of forcesApplied) {
@@ -138,6 +169,7 @@ export type { Logic as AttractorBlockLogic };
 @injectable
 class Logic extends InstanceBlockLogic<typeof definition> {
 	repel = false;
+	affectPlayer = false;
 	private strength = 0;
 
 	readonly scale: number;
@@ -155,6 +187,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		this.onk(["repel"], ({ repel }) => (this.repel = repel));
 		this.onk(["strength"], ({ strength }) => (this.strength = strength));
 		this.onk(["distance"], ({ distance }) => (this.distanceMultiplier = distance));
+		this.onk(["affectPlayer"], ({ affectPlayer }) => (this.affectPlayer = affectPlayer));
 
 		this.onEnable(() => {
 			let attrs = attractorsByPlot.get(plot);
@@ -196,6 +229,9 @@ const page = BlockCreation.page((article) => {
 			"Blocks rigidly connected to the attractor, with no hinge or other moving joint between them, are not pulled. The attractor is pulled towards the blocks just as hard.",
 		);
 		article.addBody("<b>Repel</b> pushes the blocks away instead.");
+		article.addBody(
+			"With <b>Affect Player</b> on, it also pulls your character, like gravity: at Strength 100 as hard as Earth gravity, and just as hard anywhere in range. Your character does not pull the attractor back. Other players, and you while seated, are not affected.",
+		);
 		article.addHeader("Strength");
 		article.addBody(
 			"<b>Strength</b> sets how hard it pulls, from 0 to 100. At 0 it does nothing. The force is strongest up close and weakens with distance. Scaling the attractor up multiplies its Strength by its volume.",

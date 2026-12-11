@@ -65,6 +65,7 @@ const logs: PreProcess[] = [
 			- ^^^^ Custom Display, Display and Display16 now share one limit
 			- AESA Radar has a new model
 			- Buttons can now be pressed through other parts
+			- Added Affect Player to the Attractor: it pulls your character like gravity
 			- Added Player nametags in Settings, Interface: hide the names above other players
 			- ^^^^ Set a key for it in Settings, Keybinds
 			- Added Measure from camera to Beacons in Settings, Interface
