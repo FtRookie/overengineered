@@ -1820,14 +1820,30 @@ const v37: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeo
 	},
 };
 
-// the PID integral gain moved inside the integral, so a saved controller keeps the behaviour it was tuned
-// against. Newly placed ones take the definition default instead, which is the new one.
+const jetIds = new ReadonlySet(["jetenginecivil", "jetenginemilitary", "jetenginemilitaryold"]);
+
+// v38 keeps two behaviours saved builds were made with:
+// - The PID integral gain moved inside the integral, so a saved controller keeps the behaviour it was tuned against.
+//   Newly placed ones take the definition default instead, which is the new one.
+// - Exhaust wash (wings behind a jet take its thrust) came in while v38 was current, so every save from before v38
+//   predates it and its jets stay undeflected.
 const v38: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeof v37> = {
 	version: 38,
 
 	upgradeFrom(prev: SerializedBlocks<SerializedBlockV7>): SerializedBlocks<SerializedBlockV7> {
+		const keepJetThrust = (block: SerializedBlockV7): SerializedBlockV7 => {
+			if (!jetIds.has(block.id)) return block;
+
+			return {
+				...block,
+				config: {
+					...(block.config ?? {}),
+					deflectable: { type: "bool", config: false } as PlacedBlockConfig[string],
+				},
+			};
+		};
 		const update = (block: SerializedBlockV7): SerializedBlockV7 => {
-			if (block.id !== "pidcontrollerblock") return block;
+			if (block.id !== "pidcontrollerblock") return keepJetThrust(block);
 
 			return {
 				...block,
