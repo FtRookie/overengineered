@@ -1693,6 +1693,9 @@ const measureVisual = (model: BlockModel): Vector3 => {
 	return max.sub(min);
 };
 
+/** customData key: the deprecated block id a block was converted from (v36), whose weld regions it keeps (PlotWelder) */
+export const convertedFromKey = "convertedFrom";
+
 // rescale deprecated elongated variants (beam/wedge/tetra/cornerwedge Nx1 & 1xN) onto their 1x1 base.
 // the scale is measured from the retained prefabs at load, so the length axis is never hardcoded.
 const v36: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeof v35> = {
@@ -1775,6 +1778,7 @@ const v36: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV7>, typeo
 				...block,
 				id: base as BlockId,
 				scale: (block.scale ?? Vector3.one).mul(scale),
+				customData: { ...(block.customData ?? {}), [convertedFromKey]: block.id },
 			};
 		};
 

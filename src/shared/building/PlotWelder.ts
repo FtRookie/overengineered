@@ -3,12 +3,14 @@ import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockManager } from "shared/building/BlockManager";
-import { legacyWeldRegionsKey } from "shared/building/BlocksSerializer";
+import { BlocksSerializer, convertedFromKey, legacyWeldRegionsKey } from "shared/building/BlocksSerializer";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import type { BuildingPlot } from "shared/building/BuildingPlot";
 
 /** Folders under Placeable/Blocks holding plain geometric shapes; Block and Half Block sit in Blocks itself */
 const basicShapes: ReadonlySet<string> = new Set(["Balls", "Beams", "Cones", "Cylinders", "Trusses", "Wedges"]);
+/** Deprecated block id to how much the v36 conversion to its 1x1 base multiplied its scale by */
+const conversionRatios = new Map<string, Vector3>();
 
 /** {@link PlotWelder} that automatically subscribes to {@link BuildingPlot} block changing */
 @injectable
@@ -107,16 +109,37 @@ export class PlotWelder extends Component {
 	}
 
 	/**
+	 * The block a deprecated variant was converted from (BlocksSerializer v36), and how much the conversion multiplied
+	 * its scale by: its regions are the ones the block was built with, which the 1x1 base's, scaled, do not match (a
+	 * cylinder1x2 is welded along its length, a cylinder1x1 only at its ends)
+	 */
+	private convertedFrom(block: BlockModel): { readonly info: Block; readonly ratio: Vector3 } | undefined {
+		const oldId = BlockManager.manager.customData.get(block)?.[convertedFromKey];
+		if (!typeIs(oldId, "string")) return;
+
+		const old = this.blockList.blocks[oldId];
+		const base = this.blockList.blocks[BlockManager.manager.id.get(block)];
+		if (!old || !base) return;
+
+		const ratio = conversionRatios.getOrSet(oldId, () =>
+			BlocksSerializer.visualSize(old.model).div(BlocksSerializer.visualSize(base.model)),
+		);
+		return { info: old, ratio };
+	}
+
+	/**
 	 * `colliders` is the block's copy of its regions; `placed` the block itself, whose saved data can ask for the
 	 * proportional regions it was built with (BlocksSerializer v40)
 	 */
 	private scaleWeldColliders(colliders: Model, originalModel: Model, placed: BlockModel, info: Block) {
-		const scale = BlockManager.manager.scale.get(placed) ?? Vector3.one;
+		const converted = this.convertedFrom(placed);
+		const placedScale = BlockManager.manager.scale.get(placed) ?? Vector3.one;
+		const scale = converted ? placedScale.div(converted.ratio) : placedScale;
 
 		const origModelCenter = originalModel.GetPivot();
 		const blockCenter = colliders.GetPivot();
 		const legacy = BlockManager.manager.customData.get(placed)?.[legacyWeldRegionsKey] === true;
-		const faces = legacy ? undefined : PlotWelder.keptBorderFaces(info);
+		const faces = legacy ? undefined : PlotWelder.keptBorderFaces(converted?.info ?? info);
 
 		const update = (instance: Instance, origInstance: Instance) => {
 			// assuming no duplicate instance names on a single layer
@@ -188,8 +211,9 @@ export class PlotWelder extends Component {
 		if (!id) return;
 
 		const info = this.blockList.blocks[id];
-		const originalCollider = info?.weldRegions;
-		if (!info || !originalCollider) return;
+		if (!info) return;
+		const originalCollider = (this.convertedFrom(block)?.info ?? info).weldRegions;
+		if (!originalCollider) return;
 
 		const collider = originalCollider.Clone();
 
@@ -271,7 +295,7 @@ export class PlotWelder extends Component {
 		this.unweldFromOtherBlocks(block);
 		child.PivotTo(newpivot);
 		const info = this.blockList.blocks[BlockManager.manager.id.get(block)]!;
-		this.scaleWeldColliders(child, info.weldRegions, block, info);
+		this.scaleWeldColliders(child, (this.convertedFrom(block)?.info ?? info).weldRegions, block, info);
 
 		this.weld(child, block);
 	}
