@@ -48,6 +48,51 @@ export class HelpBuilding extends HelpArticle {
 	}
 }
 
+export class HelpAboutGame extends HelpArticle {
+	constructor(gui: HelpArticleDefinition) {
+		super(gui);
+
+		this.addPage("Where it came from");
+		{
+			this.addHeader("From Build A Plane To Crash to Underengineered");
+			this.addBody(
+				"<b>Maks_gaming</b> first made <b>Build A Plane To Crash</b>. Its successor, <b>Plane Engineers</b>, was made by <b>Maks_gaming</b>, <b>i3ym</b> and <b>samlovebutter</b>. The two games share no code: Build A Plane To Crash was written in Lua, and Plane Engineers in TypeScript.",
+			);
+			this.addBody(
+				"Plane Engineers became <b>Overengineered</b>, and its developers made the game open source, so its code is public on GitHub and players could contribute to it.",
+			);
+			this.addBody(
+				"The developers later left Roblox and archived Overengineered. <b>Underengineered</b>, the game you are playing, is a fork of it.",
+			);
+		}
+		this.addPage("The takedowns");
+		{
+			this.addHeader("What the claims said");
+			this.addBody(
+				"The developer of Plane Crazy filed DMCA takedown notices with Roblox against Plane Engineers and Overengineered. They claimed the wing physics, the interface and a mobile controller were copied, and that the game was being uploaded again on other accounts.",
+			);
+			this.addBody(
+				"No evidence came with those claims, and the game's code is public. People on the Plane Crazy side searched it for stolen assets, and one of them later said they found none.",
+			);
+			this.addBody(
+				"Roblox's copyright team reviewed the claim twice, and both times found the game to be original.",
+			);
+		}
+		{
+			this.addHeader("What happened next");
+			this.addBody(
+				"Disputing each claim took 14 days, and the game was down the whole time. <b>Test Engineers</b>, opened to the public in the meantime, was taken down by a claim as well. The developers' accounts were banned because of the claims, so the game was uploaded again from new ones.",
+			);
+			this.addBody(
+				"The Plane Engineers side then struck videos by Plane Crazy YouTubers, saying the Plane Crazy developer had done the same to their creators first. They offered to lift the strikes if the creators agreed to a list of conditions on a recorded call. Nobody agreed, and several attempts at mediation failed.",
+			);
+			this.addBody(
+				"Most of this record comes from the original developers' own messages and screenshots. Roblox's two reviews and the admission that no stolen assets were found are the parts that do not rest on their word.",
+			);
+		}
+	}
+}
+
 export class HelpTips extends HelpArticle {
 	constructor(gui: HelpArticleDefinition) {
 		super(gui);
