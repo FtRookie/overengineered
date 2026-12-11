@@ -622,8 +622,11 @@ namespace PlayerState {
 			cameraCFrame: Camera.CFrame,
 			cameraFocus: Camera.Focus,
 			fieldOfView: Camera.FieldOfView,
+			// LockCurrentPosition is a right-drag in progress: the release happens during freecam, so restoring it
+			// would hold the pointer with no button down, and the camera's next drag puts it back again
 			mouseBehavior:
-				FFlagUserExitFreecamBreaksWithShiftlock && CheckMouseLockAvailability()
+				(FFlagUserExitFreecamBreaksWithShiftlock && CheckMouseLockAvailability()) ||
+				UserInputService.MouseBehavior === Enum.MouseBehavior.LockCurrentPosition
 					? Enum.MouseBehavior.Default
 					: UserInputService.MouseBehavior,
 			mouseIconEnabled: UserInputService.MouseIconEnabled,
