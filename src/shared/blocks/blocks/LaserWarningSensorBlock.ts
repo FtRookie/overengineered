@@ -169,9 +169,5 @@ export const LaserWarningSensorBlock = {
 	description: "Returns the directions of the lasers hitting the block.",
 	page,
 	search: { aliases: ["lws"], partialAliases: ["laser", "warning"] },
-	modelSource: {
-		model: BlockCreation.Model.fAutoCreated("GenericLogicBlockPrefab", "LWS"),
-		category: () => BlockCreation.Categories.sensor,
-	},
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;
