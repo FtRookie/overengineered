@@ -34,7 +34,7 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
-		Header: "Spokoynaya Noch",
+		Header: "Calm Night",
 		Date: "2026-12-11",
 		Content: `
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
