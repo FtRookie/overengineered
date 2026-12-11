@@ -4,6 +4,7 @@ import { Component } from "engine/shared/component/Component";
 import { Objects } from "engine/shared/fixes/Objects";
 import type { Tooltip } from "client/gui/static/TooltipsControl";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
+import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { ComponentEvents } from "engine/shared/component/ComponentEvents";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
@@ -54,6 +55,9 @@ export abstract class ToolBase extends Component {
 
 	/** Image of the tool*/
 	abstract getImageID(): string;
+
+	/** The key that equips this tool directly, whatever its hotbar slot */
+	abstract getSelectKeybind(): KeybindDefinition;
 
 	protected getTooltips(): readonly Tooltip[] {
 		return Objects.empty;

@@ -15,6 +15,7 @@ import { CustomRemotes } from "shared/Remotes";
 import { PartUtils } from "shared/utils/PartUtils";
 import type { PopupController } from "client/gui/PopupController";
 import type { RideModeSceneDefinition } from "client/gui/ridemode/RideModeScene";
+import type { Keybinds } from "engine/client/Keybinds";
 import type { PlayerInfo } from "engine/shared/PlayerInfo";
 import type { SharedPlot } from "shared/building/SharedPlot";
 import type { ExplosionEffect } from "shared/effects/ExplosionEffect";
@@ -37,6 +38,7 @@ export class RideMode extends PlayMode {
 		@inject private readonly plot: SharedPlot,
 		@inject private readonly di: DIContainer,
 		@inject popupController: PopupController,
+		@inject keybinds: Keybinds,
 	) {
 		super();
 
@@ -44,6 +46,7 @@ export class RideMode extends PlayMode {
 			ClientTelemetry.featureUsed("update_log");
 			popupController.showPopup(new UpdateLogsPopup());
 		});
+		this.openUpdateLogsAction.initKeybind(keybinds.fromDefinition(PlayMode.updateLogsKeybind));
 
 		this.di = di = di.beginScope((builder) => {
 			builder.registerSingletonValue(this);

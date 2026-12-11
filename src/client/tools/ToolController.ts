@@ -64,12 +64,14 @@ class ToolInputController extends Component {
 				);
 
 			toolController.tools.get().forEach((tool, i) => {
+				const toggle = () =>
+					toolController.selectedTool.set(tool === toolController.selectedTool.get() ? undefined : tool);
+				on(tool.getSelectKeybind(), toggle);
+
 				const slot = toolKeybinds.slots[i];
 				if (!slot) return;
 
-				on(slot, () =>
-					toolController.selectedTool.set(tool === toolController.selectedTool.get() ? undefined : tool),
-				);
+				on(slot, toggle);
 			});
 			on(toolKeybinds.unequip, () => toolController.selectedTool.set(undefined));
 			on(toolKeybinds.next, () => gamepadSelectTool(true));

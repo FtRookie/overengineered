@@ -25,15 +25,19 @@ import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuildingTypes } from "client/modes/build/ClientBuilding";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
+import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { BlockLogicBothDefinitions } from "shared/blockLogic/BlockLogic";
 import type { LogicPreview } from "shared/blocks/Block";
+
+const selectKeybind = Keybinds.registerDefinition("config_select", ["Config tool", "Equip"], []);
 
 namespace Scene {
 	const configKeybinds = {
 		copy: Keybinds.registerDefinition("config_copy", ["Config tool", "Copy"], [["C"]]),
 		paste: Keybinds.registerDefinition("config_paste", ["Config tool", "Paste"], [["V"]]),
 		reset: Keybinds.registerDefinition("config_reset", ["Config tool", "Reset"], [["R"]]),
+		preview: Keybinds.registerDefinition("config_preview", ["Config tool", "Preview"], []),
 	} as const;
 
 	@injectable
@@ -189,14 +193,19 @@ namespace Scene {
 			this.event.subscribe(clientBuilding.resetConfigOperation.executed, updatePreviews);
 			this.event.subscribe(actionController.onUndo, updatePreviews);
 			this.event.subscribe(actionController.onRedo, updatePreviews);
+			const togglePreview = this.parent(new Action(() => previewToggle.value.toggle()));
+			togglePreview.initKeybind(keybinds.fromDefinition(configKeybinds.preview));
 			this.parent(new Control(this.configContainer.instance.Content.PreviewButton)) //
-				.addButtonAction(() => previewToggle.value.toggle());
+				.subscribeToAction(togglePreview);
 			this.event.subscribeObservable(
 				selected,
-				(c) =>
-					(this.configContainer.instance.Content.PreviewButton.Visible =
+				(c) => {
+					const hasPreview =
 						!c.isEmpty() &&
-						blockList.blocks[BlockManager.manager.id.get(c.first()!)]?.logic?.preview !== undefined),
+						blockList.blocks[BlockManager.manager.id.get(c.first()!)]?.logic?.preview !== undefined;
+					this.configContainer.instance.Content.PreviewButton.Visible = hasPreview;
+					togglePreview.canExecute.and("hasPreview", hasPreview);
+				},
 				true,
 			);
 			this.event.subscribeObservable(selected, () => previewToggle.value.set(false), true);
@@ -383,6 +392,9 @@ export class ConfigTool extends ToolBase {
 
 	getDisplayName(): string {
 		return "Configuring";
+	}
+	getSelectKeybind(): KeybindDefinition {
+		return selectKeybind;
 	}
 
 	getImageID(): string {

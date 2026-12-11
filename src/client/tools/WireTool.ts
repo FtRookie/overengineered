@@ -3,6 +3,7 @@ import { getCursorPoint, isOutsideOpenGroup, openBlockGroup } from "client/Curso
 import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { LogControl } from "client/gui/static/LogControl";
 import { ToolBase } from "client/tools/ToolBase";
+import { Action } from "engine/client/Action";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
@@ -21,11 +22,14 @@ import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { Theme } from "client/Theme";
+import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
 const wireKeybinds = {
 	hideConnected: Keybinds.registerDefinition("wire_hideConnected", ["Wire tool", "Hide connected markers"], [["F"]]),
+	cancel: Keybinds.registerDefinition("wire_cancel", ["Wire tool", "Cancel"], []),
+	select: Keybinds.registerDefinition("wire_select", ["Wire tool", "Equip"], []),
 	markerSelection: Keybinds.registerDefinition(
 		"wire_markerSelection",
 		["Wire tool", "Marker selection mode"],
@@ -185,7 +189,12 @@ namespace Scene {
 
 	@injectable
 	export class WireToolScene extends Component {
-		constructor(@inject tool: WireTool, @inject mainScreen: MainScreenLayout, @inject theme: Theme) {
+		constructor(
+			@inject tool: WireTool,
+			@inject mainScreen: MainScreenLayout,
+			@inject theme: Theme,
+			@inject keybinds: Keybinds,
+		) {
 			super();
 
 			const update = () => {
@@ -237,13 +246,15 @@ namespace Scene {
 				),
 			);
 
-			const cancelLayer = this.parentGui(mainScreen.bottom.push());
-			cancelLayer
-				.addButton("Cancel") //
-				.addButtonAction(() => {
+			const cancel = this.parent(
+				new Action(() => {
 					tool.stopDragging();
 					update();
-				});
+				}),
+			);
+			cancel.initKeybind(keybinds.fromDefinition(wireKeybinds.cancel));
+			const cancelLayer = this.parentGui(mainScreen.bottom.push());
+			cancelLayer.addButton("Cancel").subscribeToAction(cancel);
 
 			tool.selectedMarker.subscribe(update, true);
 			this.event.subscribe(GuiService.GetPropertyChangedSignal("SelectedObject"), update);
@@ -705,6 +716,9 @@ export class WireTool extends ToolBase {
 
 	getDisplayName(): string {
 		return "Wiring";
+	}
+	getSelectKeybind(): KeybindDefinition {
+		return wireKeybinds.select;
 	}
 
 	getImageID(): string {

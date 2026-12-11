@@ -3,6 +3,7 @@ import { getCursorPoint, isOutsideOpenGroup, openBlockGroup } from "client/Curso
 import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { ToolBase } from "client/tools/ToolBase";
+import { Action } from "engine/client/Action";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
@@ -22,11 +23,16 @@ import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding, ClientBuildingTypes } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
+import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
 const weldKeybinds = {
 	hideWires: Keybinds.registerDefinition("weld_hideWires", ["Weld tool", "Hide wires"], [["F"]]),
+	weldAll: Keybinds.registerDefinition("weld_weldAll", ["Weld tool", "Weld all"], []),
+	unweldAll: Keybinds.registerDefinition("weld_unweldAll", ["Weld tool", "Unweld all"], []),
+	cancel: Keybinds.registerDefinition("weld_cancel", ["Weld tool", "Cancel"], []),
+	select: Keybinds.registerDefinition("weld_select", ["Weld tool", "Equip"], []),
 	markerSelection: Keybinds.registerDefinition(
 		"weld_markerSelection",
 		["Weld tool", "Marker selection mode"],
@@ -308,7 +314,7 @@ namespace Scene {
 
 	@injectable
 	export class Scene extends Component {
-		constructor(@inject tool: WeldTool, @inject mainScreen: MainScreenLayout) {
+		constructor(@inject tool: WeldTool, @inject mainScreen: MainScreenLayout, @inject keybinds: Keybinds) {
 			super();
 
 			const update = () => {
@@ -360,21 +366,23 @@ namespace Scene {
 				),
 			);
 
+			const weldAll = this.parent(new Action(() => tool.confirmSetAllWelds(true)));
+			const unweldAll = this.parent(new Action(() => tool.confirmSetAllWelds(false)));
+			weldAll.initKeybind(keybinds.fromDefinition(weldKeybinds.weldAll));
+			unweldAll.initKeybind(keybinds.fromDefinition(weldKeybinds.unweldAll));
 			const allLayer = this.parentGui(mainScreen.bottom.push());
-			allLayer
-				.addButton("weld all", undefined, "buttonPositive", { width: 150 })
-				.addButtonAction(() => tool.confirmSetAllWelds(true));
-			allLayer
-				.addButton("unweld all", undefined, "buttonNegative", { width: 150 })
-				.addButtonAction(() => tool.confirmSetAllWelds(false));
+			allLayer.addButton("weld all", undefined, "buttonPositive", { width: 150 }).subscribeToAction(weldAll);
+			allLayer.addButton("unweld all", undefined, "buttonNegative", { width: 150 }).subscribeToAction(unweldAll);
 
-			const cancelLayer = this.parentGui(mainScreen.bottom.push());
-			cancelLayer
-				.addButton("Cancel") //
-				.addButtonAction(() => {
+			const cancel = this.parent(
+				new Action(() => {
 					tool.stopDragging();
 					update();
-				});
+				}),
+			);
+			cancel.initKeybind(keybinds.fromDefinition(weldKeybinds.cancel));
+			const cancelLayer = this.parentGui(mainScreen.bottom.push());
+			cancelLayer.addButton("Cancel").subscribeToAction(cancel);
 
 			tool.selectedMarker.subscribe(update, true);
 			this.event.subscribe(GuiService.GetPropertyChangedSignal("SelectedObject"), update);
@@ -539,6 +547,9 @@ export class WeldTool extends ToolBase {
 
 	getDisplayName(): string {
 		return "Welding";
+	}
+	getSelectKeybind(): KeybindDefinition {
+		return weldKeybinds.select;
 	}
 
 	getImageID(): string {

@@ -59,6 +59,7 @@ const buildKeybinds = {
 	pick: Keybinds.registerDefinition("build_pick", ["Build tool", "Pick block"], [["P"]]),
 	multiPlace: Keybinds.registerDefinition("build_multiplace", ["Build tool", "Place several"], [["ButtonR2"]]),
 	fillAxis: Keybinds.registerDefinition("build_fillAxis", ["Build tool", "Turn fill direction"], [["R"]]),
+	select: Keybinds.registerDefinition("build_select", ["Build tool", "Equip"], []),
 };
 
 const fromModelBB = (block: Model, additionalRotation?: CFrame): BB => {
@@ -684,6 +685,12 @@ namespace SinglePlaceController {
 			rotateOn(buildKeybinds.rotateX, "x");
 			rotateOn(buildKeybinds.rotateY, "y");
 			rotateOn(buildKeybinds.rotateZ, "z");
+			this.event.subscribeRegistration(() =>
+				keybinds.fromDefinition(buildKeybinds.place).onDown(() => {
+					this.place();
+					return "Pass";
+				}),
+			);
 		}
 	}
 	@injectable
@@ -727,14 +734,7 @@ namespace SinglePlaceController {
 		constructor(@inject state: BuildTool, @inject di: DIContainer) {
 			super(state, di);
 
-			// picking and the D-pad rotations come from Desktop
-			const keybinds = di.resolve<Keybinds>();
-			this.event.subscribeRegistration(() =>
-				keybinds.fromDefinition(buildKeybinds.place).onDown(() => {
-					this.place();
-					return "Pass";
-				}),
-			);
+			// picking, placing and the D-pad rotations come from Desktop
 		}
 	}
 
@@ -1246,6 +1246,9 @@ export class BuildTool extends ToolBase {
 
 	getDisplayName(): string {
 		return "Building";
+	}
+	getSelectKeybind(): KeybindDefinition {
+		return buildKeybinds.select;
 	}
 	getImageID(): string {
 		return "rbxassetid://12539295858";

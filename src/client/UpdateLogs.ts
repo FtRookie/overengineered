@@ -75,6 +75,9 @@ const logs: PreProcess[] = [
 			- ^^^^ Added parallel: Lua Circuit code can split long calculations across your CPU cores, see its help page
 			- Added Player nametags in Settings, Interface: hide the names above other players
 			- ^^^^ Set a key for it in Settings, Keybinds
+			- Every tool and button can now have a key in Settings, Keybinds: equip a tool directly, Save, Run, Stop, Settings, select all, paint everything, weld all and more
+			- ^^^^ They start without a key, so nothing changes until you set one
+			- ^^^^ Keys for placing blocks and polygon points, which only worked on a controller, now work from the keyboard too
 			- Added Measure from camera to Beacons in Settings, Interface
 			- Added Public lasers in Settings, General: Off, Simple or Full
 			- Added help pages for every tool in the Help menu (F1)

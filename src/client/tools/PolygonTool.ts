@@ -60,6 +60,12 @@ const polygonKeybinds = {
 	winding: Keybinds.registerDefinition("polygon_winding", ["Polygon Tool", "Manual winding"], [["DPadLeft"]]),
 	flip: Keybinds.registerDefinition("polygon_flip", ["Polygon Tool", "Flip normal"], [["DPadRight"]]),
 	alignment: Keybinds.registerDefinition("polygon_alignment", ["Polygon Tool", "Cycle alignment"], [["DPadDown"]]),
+	alignTop: Keybinds.registerDefinition("polygon_alignTop", ["Polygon Tool", "Align top"], []),
+	alignCenter: Keybinds.registerDefinition("polygon_alignCenter", ["Polygon Tool", "Align center"], []),
+	alignBottom: Keybinds.registerDefinition("polygon_alignBottom", ["Polygon Tool", "Align bottom"], []),
+	confirm: Keybinds.registerDefinition("polygon_confirm", ["Polygon Tool", "Confirm"], []),
+	cancel: Keybinds.registerDefinition("polygon_cancel", ["Polygon Tool", "Cancel"], []),
+	select: Keybinds.registerDefinition("polygon_select", ["Polygon Tool", "Equip"], []),
 };
 
 const fromModelBB = (block: Model, additionalRotation?: CFrame): BB => {
@@ -445,15 +451,29 @@ namespace PlaceController {
 
 				ih.onMouse3Down(() => this.pick(), false);
 			});
-			this.event.subscribeRegistration(() =>
-				di
-					.resolve<Keybinds>()
-					.fromDefinition(polygonKeybinds.pick)
-					.onDown(() => {
-						// ignore freecam's shift+p shortcut
-						if (!InputController.isShiftPressed()) this.pick();
+			const keybinds = di.resolve<Keybinds>();
+			const on = (definition: KeybindDefinition, func: () => void) =>
+				this.event.subscribeRegistration(() =>
+					keybinds.fromDefinition(definition).onDown(() => {
+						func();
 						return "Pass";
 					}),
+				);
+			on(polygonKeybinds.addPoint, () => this.tool.addPoint(this.tool.targetPointPosition));
+			on(polygonKeybinds.undoPoint, () => this.tool.undoLastPoint());
+			on(polygonKeybinds.winding, () => this.tool.manualWinding.toggle());
+			on(polygonKeybinds.flip, () => this.tool.flippedNormal.toggle());
+			// D-pad Up rotates, as in the build tool, so alignment cycles on one button
+			on(polygonKeybinds.alignment, () => {
+				const align = this.tool.alignment;
+				align.set(alignmentCycle[(alignmentCycle.indexOf(align.get()) + 1) % alignmentCycle.size()]);
+			});
+			this.event.subscribeRegistration(() =>
+				keybinds.fromDefinition(polygonKeybinds.pick).onDown(() => {
+					// ignore freecam's shift+p shortcut
+					if (!InputController.isShiftPressed()) this.pick();
+					return "Pass";
+				}),
 			);
 		}
 
@@ -485,24 +505,6 @@ namespace PlaceController {
 	class Gamepad extends Desktop {
 		constructor(@inject state: PolygonTool, @inject di: DIContainer) {
 			super(state, di);
-
-			const keybinds = di.resolve<Keybinds>();
-			const on = (definition: KeybindDefinition, func: () => void) =>
-				this.event.subscribeRegistration(() =>
-					keybinds.fromDefinition(definition).onDown(() => {
-						func();
-						return "Pass";
-					}),
-				);
-			on(polygonKeybinds.addPoint, () => this.tool.addPoint(this.tool.targetPointPosition));
-			on(polygonKeybinds.undoPoint, () => this.tool.undoLastPoint());
-			on(polygonKeybinds.winding, () => this.tool.manualWinding.toggle());
-			on(polygonKeybinds.flip, () => this.tool.flippedNormal.toggle());
-			// D-pad Up rotates, as in the build tool, so alignment cycles on one button
-			on(polygonKeybinds.alignment, () => {
-				const align = this.tool.alignment;
-				align.set(alignmentCycle[(alignmentCycle.indexOf(align.get()) + 1) % alignmentCycle.size()]);
-			});
 		}
 
 		protected override pick() {
@@ -1049,6 +1051,7 @@ interface ShapeResult {
 
 interface ShapeDefinition {
 	readonly displayName: string;
+	readonly keybind: KeybindDefinition;
 	readonly fits: PieceFit;
 	readonly minPoints: number;
 	// undefined for shapes finished by hand
@@ -1061,6 +1064,7 @@ const wedgePieces = (wedges: readonly WedgeDetails[]): ShapePiece[] =>
 
 const triangleShape: ShapeDefinition = {
 	displayName: "Triangle",
+	keybind: Keybinds.registerDefinition("polygon_shape_triangle", ["Polygon Tool", "Triangle"], []),
 	fits: "wedge",
 	minPoints: 3,
 	maxPoints: 3,
@@ -1078,6 +1082,7 @@ const triangleShape: ShapeDefinition = {
 
 const lineShape: ShapeDefinition = {
 	displayName: "Line",
+	keybind: Keybinds.registerDefinition("polygon_shape_line", ["Polygon Tool", "Line"], []),
 	fits: "line",
 	minPoints: 2,
 	maxPoints: 2,
@@ -1086,6 +1091,7 @@ const lineShape: ShapeDefinition = {
 
 const polygonShape: ShapeDefinition = {
 	displayName: "Polygon",
+	keybind: Keybinds.registerDefinition("polygon_shape_polygon", ["Polygon Tool", "Polygon"], []),
 	fits: "wedge",
 	minPoints: 3,
 	build: (tool, points) => tool.getPolygon(points),
@@ -1302,25 +1308,36 @@ export class PolygonTool extends ToolBase {
 		actions.setAlignmentTop.subCanExecuteFrom({ noController });
 		actions.setAlignmentCenter.subCanExecuteFrom({ noController });
 		actions.setAlignmentBottom.subCanExecuteFrom({ noController });
+		actions.setAlignmentTop.initKeybind(keybinds.fromDefinition(polygonKeybinds.alignTop));
+		actions.setAlignmentCenter.initKeybind(keybinds.fromDefinition(polygonKeybinds.alignCenter));
+		actions.setAlignmentBottom.initKeybind(keybinds.fromDefinition(polygonKeybinds.alignBottom));
 
 		{
+			const cancel = this.parent(new Action(() => this.hideEverything()));
+			const confirm = this.parent(new Action(() => this.placeTheShape()));
+			cancel.initKeybind(keybinds.fromDefinition(polygonKeybinds.cancel));
+			confirm.initKeybind(keybinds.fromDefinition(polygonKeybinds.confirm));
+
 			const layer = this.parentGui(mainScreen.bottom.push());
 
 			layer
 				.addButton("Cancel", undefined, "buttonNegative") //
-				.addButtonAction(() => this.hideEverything());
+				.subscribeToAction(cancel);
 			layer
 				.addButton("Undo Point", undefined) //
 				.addButtonAction(() => this.undoLastPoint());
 			const confirmButton = layer
 				.addButton("Confirm", undefined, "buttonPositive") //
-				.addButtonAction(() => this.placeTheShape());
+				.subscribeToAction(confirm);
 
 			const check = () => {
 				const controller = noController.get();
 				const pointCount = this.placedPoints.get().size();
-				confirmButton.setVisibleAndEnabled(pointCount >= (this.finishedShape ?? this.shape.get()).minPoints);
+				const complete = pointCount >= (this.finishedShape ?? this.shape.get()).minPoints;
+				confirmButton.setVisibleAndEnabled(complete);
 				layer.setVisibleAndEnabled(controller && pointCount !== 0);
+				confirm.canExecute.and("complete", controller && complete);
+				cancel.canExecute.and("hasPoints", controller && pointCount !== 0);
 			};
 			noController.subscribe((nc) => check());
 			this.pointsChange.Connect(check);
@@ -1366,6 +1383,7 @@ export class PolygonTool extends ToolBase {
 			const buttons = shapes.map((shape) => {
 				const selectShape = this.parent(new Action(() => this.shape.set(shape)));
 				selectShape.subCanExecuteFrom({ noController });
+				selectShape.initKeybind(keybinds.fromDefinition(shape.keybind));
 
 				return layer
 					.addButton(shape.displayName)
@@ -2206,6 +2224,9 @@ export class PolygonTool extends ToolBase {
 
 	getDisplayName(): string {
 		return "Polygon";
+	}
+	getSelectKeybind(): KeybindDefinition {
+		return polygonKeybinds.select;
 	}
 	getImageID(): string {
 		return "rbxassetid://101997657909058";

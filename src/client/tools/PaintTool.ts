@@ -3,6 +3,7 @@ import { MaterialColorEditControl } from "client/gui/buildmode/MaterialColorEdit
 import { ToggleControl } from "client/gui/controls/ToggleControl";
 import { MultiBlockSelector } from "client/tools/highlighters/MultiBlockSelector";
 import { ToolBase } from "client/tools/ToolBase";
+import { Action } from "engine/client/Action";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { Keybinds } from "engine/client/Keybinds";
@@ -14,6 +15,7 @@ import type { ToggleControlDefinition } from "client/gui/controls/ToggleControl"
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
+import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 
 namespace Scene {
@@ -21,7 +23,7 @@ namespace Scene {
 	export class PaintToolScene extends Component {
 		readonly tool;
 
-		constructor(@inject tool: PaintTool, @inject mainScreen: MainScreenLayout) {
+		constructor(@inject tool: PaintTool, @inject mainScreen: MainScreenLayout, @inject keybinds: Keybinds) {
 			super();
 			this.tool = tool;
 
@@ -64,10 +66,18 @@ namespace Scene {
 			topLayer.parentGui(newToggle("Colors", tool.enableColor));
 			topLayer.parentGui(newToggle("Materials", tool.enableMaterial));
 
-			this.parentGui(mainScreen.right.push("PAINT COLORS")) //
-				.addButtonAction(() => this.paintEverything(true, false));
-			this.parentGui(mainScreen.right.push("PAINT MATERIALS")) //
-				.addButtonAction(() => this.paintEverything(false, true));
+			const actions = {
+				toggleColors: this.parent(new Action(() => tool.enableColor.toggle())),
+				toggleMaterials: this.parent(new Action(() => tool.enableMaterial.toggle())),
+				allColors: this.parent(new Action(() => this.paintEverything(true, false))),
+				allMaterials: this.parent(new Action(() => this.paintEverything(false, true))),
+			} as const;
+			for (const [k, action] of pairs(actions)) {
+				action.initKeybind(keybinds.fromDefinition(paintKeybinds[k]));
+			}
+
+			this.parentGui(mainScreen.right.push("PAINT COLORS")).subscribeToAction(actions.allColors);
+			this.parentGui(mainScreen.right.push("PAINT MATERIALS")).subscribeToAction(actions.allMaterials);
 
 			const layer = this.parentGui(mainScreen.bottom.push());
 			const materialColorEditor = layer.parent(MaterialColorEditControl.autoCreate(true));
@@ -86,6 +96,17 @@ namespace Scene {
 }
 
 const pickKeybind = Keybinds.registerDefinition("paint_pick", ["Paint tool", "Pick paint"], [["P"]]);
+const selectKeybind = Keybinds.registerDefinition("paint_select", ["Paint tool", "Equip"], []);
+const paintKeybinds = {
+	toggleColors: Keybinds.registerDefinition("paint_toggleColors", ["Paint tool", "Toggle colors"], []),
+	toggleMaterials: Keybinds.registerDefinition("paint_toggleMaterials", ["Paint tool", "Toggle materials"], []),
+	allColors: Keybinds.registerDefinition("paint_allColors", ["Paint tool", "Paint colors on everything"], []),
+	allMaterials: Keybinds.registerDefinition(
+		"paint_allMaterials",
+		["Paint tool", "Paint materials on everything"],
+		[],
+	),
+} as const;
 
 class Controller extends Component {
 	constructor(tool: PaintTool, keybinds: Keybinds) {
@@ -171,6 +192,9 @@ export class PaintTool extends ToolBase {
 
 	getDisplayName(): string {
 		return "Painting";
+	}
+	getSelectKeybind(): KeybindDefinition {
+		return selectKeybind;
 	}
 	getImageID(): string {
 		return "http://www.roblox.com/asset/?id=15895846447";

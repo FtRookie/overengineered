@@ -31,6 +31,7 @@ import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding, ClientBuildingTypes } from "client/modes/build/ClientBuilding";
 import type { Theme } from "client/Theme";
+import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
@@ -505,6 +506,7 @@ namespace Controllers {
 			blocks: readonly BlockModel[],
 			@inject mainScreen: MainScreenLayout,
 			@inject private readonly clientBuilding: ClientBuilding,
+			@inject keybinds: Keybinds,
 		) {
 			super();
 
@@ -521,16 +523,19 @@ namespace Controllers {
 				),
 			);
 
-			const confirmLayer = this.parentGui(mainScreen.bottom.push());
-			confirmLayer
-				.addButton("Confirm", undefined, "buttonPositive") //
-				.addButtonAction(() => this.destroy());
-			confirmLayer
-				.addButton("Cancel", undefined, "buttonNegative") //
-				.addButtonAction(() => {
+			const confirm = this.parent(new Action(() => this.destroy()));
+			const cancel = this.parent(
+				new Action(() => {
 					this.cancel();
 					this.destroy();
-				});
+				}),
+			);
+			confirm.initKeybind(keybinds.fromDefinition(editKeybinds.finish));
+			cancel.initKeybind(keybinds.fromDefinition(editKeybinds.cancel));
+
+			const confirmLayer = this.parentGui(mainScreen.bottom.push());
+			confirmLayer.addButton("Confirm", undefined, "buttonPositive").subscribeToAction(confirm);
+			confirmLayer.addButton("Cancel", undefined, "buttonNegative").subscribeToAction(cancel);
 
 			const layer = this.parentGui(mainScreen.bottom.push());
 			const materialColorEditor = layer.parent(MaterialColorEditControl.autoCreate(true));
@@ -595,21 +600,25 @@ namespace Controllers {
 			@inject mainScreen: MainScreenLayout,
 			@inject private readonly clientBuilding: ClientBuilding,
 			@inject theme: Theme,
+			@inject keybinds: Keybinds,
 		) {
 			super();
 
 			this.origData = blocks.mapToMap((b) => $tuple(b, BlockManager.manager.collidable.get(b) ?? true));
 
-			const confirmLayer = this.parentGui(mainScreen.bottom.push());
-			confirmLayer
-				.addButton("Confirm", undefined, "buttonPositive") //
-				.addButtonAction(() => this.destroy());
-			confirmLayer
-				.addButton("Cancel", undefined, "buttonNegative") //
-				.addButtonAction(() => {
+			const confirm = this.parent(new Action(() => this.destroy()));
+			const cancel = this.parent(
+				new Action(() => {
 					this.cancel();
 					this.destroy();
-				});
+				}),
+			);
+			confirm.initKeybind(keybinds.fromDefinition(editKeybinds.finish));
+			cancel.initKeybind(keybinds.fromDefinition(editKeybinds.cancel));
+
+			const confirmLayer = this.parentGui(mainScreen.bottom.push());
+			confirmLayer.addButton("Confirm", undefined, "buttonPositive").subscribeToAction(confirm);
+			confirmLayer.addButton("Cancel", undefined, "buttonNegative").subscribeToAction(cancel);
 
 			const collidable = new ObservableValue(true);
 
@@ -677,6 +686,10 @@ const editKeybinds = {
 	),
 	mirrorY: Keybinds.registerDefinition("edit_mirrorY", ["Edit tool", "Mirror Y"], [["K"]]),
 	mirrorZ: Keybinds.registerDefinition("edit_mirrorZ", ["Edit tool", "Mirror Z"], [["M"]]),
+	recollide: Keybinds.registerDefinition("edit_recollide", ["Edit tool", "Collision"], []),
+	selectAll: Keybinds.registerDefinition("edit_selectAll", ["Edit tool", "Select all"], []),
+	deselectAll: Keybinds.registerDefinition("edit_deselectAll", ["Edit tool", "Deselect all"], []),
+	select: Keybinds.registerDefinition("edit_select", ["Edit tool", "Equip"], []),
 } as const;
 
 @injectable
@@ -770,18 +783,22 @@ export class EditTool extends ToolBase {
 		actions.mirrorZ.subCanExecuteFrom({ noControler, someBlocksSelected });
 
 		{
-			this.parentGui(mainScreen.right.push("SELECT ALL")) //
-				.addButtonAction(() =>
+			const selectAll = this.parent(
+				new Action(() =>
 					this.selected.setRange(
 						this.targetPlot
 							.get()
 							.getBlocks()
 							.filter((block) => !isOutsideOpenGroup(block)),
 					),
-				);
+				),
+			);
+			const deselectAll = this.parent(new Action(() => this.selected.clear()));
+			selectAll.initKeybind(keybinds.fromDefinition(editKeybinds.selectAll));
+			deselectAll.initKeybind(keybinds.fromDefinition(editKeybinds.deselectAll));
 
-			this.parentGui(mainScreen.right.push("DESELECT ALL")) //
-				.addButtonAction(() => this.selected.clear());
+			this.parentGui(mainScreen.right.push("SELECT ALL")).subscribeToAction(selectAll);
+			this.parentGui(mainScreen.right.push("DESELECT ALL")).subscribeToAction(deselectAll);
 		}
 
 		{
@@ -953,6 +970,9 @@ export class EditTool extends ToolBase {
 
 	getDisplayName(): string {
 		return "Editing";
+	}
+	getSelectKeybind(): KeybindDefinition {
+		return editKeybinds.select;
 	}
 
 	getImageID(): string {

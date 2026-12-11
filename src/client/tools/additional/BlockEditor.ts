@@ -840,6 +840,9 @@ export class BlockEditor extends Component {
 		move: Keybinds.registerDefinition("edit_move", ["Edit tool", "Move"], [["F"], ["ButtonX"]]),
 		rotate: Keybinds.registerDefinition("edit_rotate", ["Edit tool", "Rotate"], [["R"]]),
 		scale: Keybinds.registerDefinition("edit_scale", ["Edit tool", "Scale"], [["B"]]),
+		drag: Keybinds.registerDefinition("edit_drag", ["Edit tool", "Drag"], []),
+		cancel: Keybinds.registerDefinition("edit_cancel", ["Edit tool", "Cancel"], []),
+		finish: Keybinds.registerDefinition("edit_finish", ["Edit tool", "Finish"], []),
 	} as const satisfies { readonly [k in string]: KeybindDefinition };
 
 	private readonly _completed = new ArgsSignal<[state: "completed" | "cancelled"]>();
@@ -887,6 +890,9 @@ export class BlockEditor extends Component {
 		actions.move.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.move), { priority: -1 });
 		actions.rotate.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.rotate), { priority: -1 });
 		actions.scale.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.scale), { priority: -1 });
+		actions.drag.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.drag), { priority: -1 });
+		actions.cancel.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.cancel), { priority: -1 });
+		actions.finish.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.finish), { priority: -1 });
 
 		actions.move.subCanExecuteFrom({ main: new ObservableValue(true) });
 		actions.drag.subCanExecuteFrom({ main: new ObservableValue(true) });

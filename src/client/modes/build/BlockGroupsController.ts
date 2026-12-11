@@ -1,11 +1,13 @@
 import { isOutsideOpenGroup, openBlockGroup } from "client/CursorService";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { LogControl } from "client/gui/static/LogControl";
+import { Action } from "engine/client/Action";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { initDragging } from "engine/client/gui/Draggable";
 import { Interface } from "engine/client/gui/Interface";
 import { initResizing } from "engine/client/gui/Resizable";
+import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
@@ -51,6 +53,8 @@ type ManagerDefinition = FloatingWindowDefinition & {
  * Named groups of blocks. Opening one fades every other block, and every tool then works on that group alone; blocks
  * placed meanwhile join it. A group exists while any block carries its name.
  */
+const toggleKeybind = Keybinds.registerDefinition("buildMode_groups", ["Build mode", "Block groups"], []);
+
 @injectable
 export class BlockGroupsController extends Component {
 	constructor(
@@ -61,12 +65,15 @@ export class BlockGroupsController extends Component {
 		@inject toolController: ToolController,
 		@inject mainScreen: MainScreenLayout,
 		@inject playerData: PlayerDataStorage,
+		@inject keybinds: Keybinds,
 	) {
 		super();
 
 		const visible = new ObservableValue(false);
+		const toggle = this.parent(new Action(() => visible.toggle()));
+		toggle.initKeybind(keybinds.fromDefinition(toggleKeybind));
 		this.parent(mainScreen.addTopRightButton("Groups", BUTTON_ICON))
-			.addButtonAction(() => visible.toggle())
+			.subscribeToAction(toggle)
 			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 
 		const template = Interface.getInterface<{ Floating: { GraphManager: ManagerDefinition } }>().Floating

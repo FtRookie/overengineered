@@ -63,6 +63,15 @@ declare global {
 	};
 }
 
+const buildModeKeybinds = {
+	save: Keybinds.registerDefinition("buildMode_save", ["Build mode", "Save"], []),
+	run: Keybinds.registerDefinition("buildMode_run", ["Build mode", "Run"], []),
+	runWithoutLogic: Keybinds.registerDefinition("buildMode_runWithoutLogic", ["Build mode", "Run without logic"], []),
+	spawn: Keybinds.registerDefinition("buildMode_spawn", ["Build mode", "Choose spawn"], []),
+	mirror: Keybinds.registerDefinition("buildMode_mirror", ["Build mode", "Mirror settings"], []),
+	teleportToPlot: Keybinds.registerDefinition("buildMode_teleportToPlot", ["Build mode", "Teleport to plot"], []),
+} as const;
+
 // height to place the HumanoidRootPart above a target so the character doesn't clip into it
 const hrpHeightOffset = 3;
 
@@ -110,8 +119,12 @@ export class BuildingModeScene extends Scene {
 		@inject mainScreen: MainScreenLayout,
 		@inject theme: Theme,
 		@inject windowPositions: WindowPositionController,
+		@inject keybinds: Keybinds,
 	) {
 		super();
+
+		const runWithoutLogic = this.parent(new Action(() => mode.runAction.execute(false)));
+		runWithoutLogic.initKeybind(keybinds.fromDefinition(buildModeKeybinds.runWithoutLogic));
 
 		this.parent(mainScreen.top.main.addButton("Save", { iconId: 15266766613 }))
 			.themeButton(theme, "buttonNormal")
@@ -152,8 +165,10 @@ export class BuildingModeScene extends Scene {
 
 			this.onDisable(() => contol.hide());
 
+			const toggle = this.parent(new Action(() => contol.setVisibleAndEnabled(!contol.isInstanceVisible())));
+			toggle.initKeybind(keybinds.fromDefinition(buildModeKeybinds.spawn));
 			const runtp = this.parent(mainScreen.top.main.addButton("Teleport", { iconId: 134399639839028 }))
-				.addButtonAction(() => contol.setVisibleAndEnabled(!contol.isInstanceVisible()))
+				.subscribeToAction(toggle)
 				.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 		}
 
@@ -202,8 +217,11 @@ export class BuildingModeScene extends Scene {
 			mode.mirrorVisualizer.onDisable(() => contol.hide());
 			this.onDisable(() => contol.hide());
 
+			const toggle = this.parent(new Action(() => contol.setVisibleAndEnabled(!contol.isInstanceVisible())));
+			toggle.subCanExecuteFrom({ mirror_enabled: mode.mirrorVisualizer.enabledState });
+			toggle.initKeybind(keybinds.fromDefinition(buildModeKeybinds.mirror));
 			this.parent(mainScreen.addTopRightButton("mirror", 16686412951))
-				.addButtonAction(() => contol.setVisibleAndEnabled(!contol.isInstanceVisible()))
+				.subscribeToAction(toggle)
 				.subscribeVisibilityFrom({
 					main_enabled: this.enabledState,
 					mirror_enabled: mode.mirrorVisualizer.enabledState,
@@ -270,6 +288,10 @@ export class BuildingMode extends PlayMode {
 			ClientTelemetry.featureUsed("update_log");
 			popupController.showPopup(new UpdateLogsPopup());
 		});
+		this.openSavePopupAction.initKeybind(keybinds.fromDefinition(buildModeKeybinds.save));
+		this.runAction.initKeybind(keybinds.fromDefinition(buildModeKeybinds.run));
+		this.teleportToPlotAction.initKeybind(keybinds.fromDefinition(buildModeKeybinds.teleportToPlot));
+		this.openUpdateLogsAction.initKeybind(keybinds.fromDefinition(PlayMode.updateLogsKeybind));
 
 		di = di.beginScope((di) => {
 			di.registerSingletonValue(this);

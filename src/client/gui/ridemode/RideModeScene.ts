@@ -15,6 +15,7 @@ import { Action } from "engine/client/Action";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
+import { Keybinds } from "engine/client/Keybinds";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Colors } from "engine/shared/Colors";
 import { Component } from "engine/shared/component/Component";
@@ -52,6 +53,13 @@ type RideModeControlsDefinition = GuiObject & {
 	readonly Overlay: GuiObject;
 	readonly Button: TextButtonDefinition;
 };
+const rideModeKeybinds = {
+	stop: Keybinds.registerDefinition("rideMode_stop", ["Ride mode", "Stop"], []),
+	sit: Keybinds.registerDefinition("rideMode_sit", ["Ride mode", "Sit"], []),
+	logic: Keybinds.registerDefinition("rideMode_logic", ["Ride mode", "Logic"], []),
+	aero: Keybinds.registerDefinition("rideMode_aero", ["Ride mode", "Aerodynamics"], []),
+} as const;
+
 export class RideModeControls extends Control<RideModeControlsDefinition> {
 	readonly onEnterSettingsMode = new Signal<() => void>();
 	readonly onQuitSettingsMode = new Signal<() => void>();
@@ -313,6 +321,7 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		@inject popupController: PopupController,
 		@inject mainScreen: MainScreenLayout,
 		@inject theme: Theme,
+		@inject keybinds: Keybinds,
 	) {
 		super(gui);
 
@@ -331,6 +340,7 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		const notControlsEditMode = controlsEditMode.fReadonlyCreateBased((b) => !b);
 
 		this.stopAction = this.parent(new Action(() => requestMode("build")));
+		this.stopAction.initKeybind(keybinds.fromDefinition(rideModeKeybinds.stop));
 		this.stopAction.subCanExecuteFrom({
 			ride_editcontrols: notControlsEditMode,
 			ride_isntloading: LoadingController.isNotLoading,
@@ -343,6 +353,7 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 
 		this.sitAction = this.parent(new Action(() => CustomRemotes.modes.ride.teleportOnSeat.send()));
+		this.sitAction.initKeybind(keybinds.fromDefinition(rideModeKeybinds.sit));
 		this.sitAction.subCanExecuteFrom({
 			ride_editcontrols: notControlsEditMode,
 			ride_isntloading: LoadingController.isNotLoading,
@@ -381,16 +392,29 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 				ride_enabled: this.enabledState,
 			});
 
+		const toggleLogic = this.parent(new Action(() => this.logicVisible.toggle()));
+		toggleLogic.subCanExecuteFrom({
+			ride_editcontrols: notControlsEditMode,
+			ride_isntloading: LoadingController.isNotLoading,
+		});
+		toggleLogic.initKeybind(keybinds.fromDefinition(rideModeKeybinds.logic));
 		this.parent(mainScreen.addTopRightButton("Logic", 18626718502)) //
-			.addButtonAction(() => this.logicVisible.toggle())
+			.subscribeToAction(toggleLogic)
 			.subscribeVisibilityFrom({
 				ride_editcontrols: notControlsEditMode,
 				ride_isntloading: LoadingController.isNotLoading,
 				ride_enabled: this.enabledState,
 			});
 
+		const toggleAero = this.parent(new Action(() => this.aeroVisible.toggle()));
+		toggleAero.subCanExecuteFrom({
+			ride_editcontrols: notControlsEditMode,
+			ride_isntloading: LoadingController.isNotLoading,
+			ride_aero: this.aeroAvailable,
+		});
+		toggleAero.initKeybind(keybinds.fromDefinition(rideModeKeybinds.aero));
 		this.parent(mainScreen.addTopRightButton("Aero", 18626659577)) //
-			.addButtonAction(() => this.aeroVisible.toggle())
+			.subscribeToAction(toggleAero)
 			.subscribeVisibilityFrom({
 				ride_editcontrols: notControlsEditMode,
 				ride_isntloading: LoadingController.isNotLoading,
