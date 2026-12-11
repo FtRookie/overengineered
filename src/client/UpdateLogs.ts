@@ -34,6 +34,55 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Group Project",
+		Date: "2026-12-10",
+		Effect: "Halo",
+		Content: `
+			- Added Block Groups: give a set of blocks a name, then open the group to fade out everything else
+			- ^^^^ While a group is open, tools only work on its blocks, and blocks you place join it
+			- Added Glider Parachute: opens a wing you can steer, gliding your build forward
+			- ^^^^ Unlocked by the achievement Fallen Star
+			- Added Straight, T and Cross Gearboxes: pass rotation straight through, or split it three or four ways
+			- ^^^^ Corner Gearbox has a new model, with its discs inside the block
+			- Added Flex Tube: a fabric tube that folds up as its two ends come together
+			- Added Rigid Tube: a ribbed tube that keeps its shape
+			- Added Random String: random text from hexadecimal, Base64, letters, digits, or your own list of words
+			- Added Cooldown: while its input is on, it stays on for a set time, then turns off for one tick and repeats
+			- Added IMPLY, NIMPLY and JK Latch blocks
+			- Added Drag to the Edit tool: your selection follows the cursor and rests on whatever is under it
+			- Added Infinite Torque to Turn Table Motors and Servos
+			- Custom Display can now draw one pixel at a time
+			- ^^^^ Custom Display, Display and Display16 now share one limit
+			- Added Player nametags in Settings, Interface: hide the names above other players
+			- ^^^^ Set a key for it in Settings, Keybinds
+			- Added Measure from camera to Beacons in Settings, Interface
+			- Added Public lasers in Settings, General: Off, Simple or Full
+			- Added help pages for every tool in the Help menu (F1)
+			- Added About the game to the Help menu (F1): where the game came from
+			- Improved many block help pages, and pages now link to the blocks they mention
+			- ^^^^ The Lua Circuit page now has example code
+			- Your save slots now keep the order you put them in
+			- Polygon tool points can now be as small as 0.01
+			- Military Wheels and Tires are now unlocked by the achievement Cartographer
+			- Aircraft Wheels and Tires are now unlocked by the achievement Flight School Graduate
+			- A very loud Speaker sound is now blocked for 5 minutes for the player who played it
+			- Nights are darker
+			- Jet engines in builds saved before wings could block their exhaust now keep their full thrust
+			- Fallbacks in builds saved before May 2026 keep their last value again when Value goes missing
+			- ^^^^ To do this in any Fallback, leave Fallback value unset
+			- Fixed logic debug labels breaking on very long text
+			- ^^^^ Text values in debug labels now show < and > as written
+			- Fixed Screen breaking on very long text: it now shows the first 20000 characters
+			- Fixed old long blocks, like 1x2 cylinders, not welding to everything they used to
+			- Fixed the Enabled switch on wings not stopping their lift
+			- Fixed Impulse Extender pulses ending a tick early
+			- Fixed Speedometer's Angular Velocity being wrong in some units
+			- Fixed Demultiplexer, Shift Register, Byte Rotate and Number to Byte giving wrong results for some values
+			- Fixed getting out of a seat in build mode dragging the seat with you
+			- Fixed removed keybinds coming back the next time you joined
+		`,
+	},
+	{
 		Header: "The Thinker",
 		Date: "2026-12-08",
 		Content: `
