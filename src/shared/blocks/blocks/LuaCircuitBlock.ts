@@ -1,6 +1,7 @@
 import { Colors } from "engine/shared/Colors";
 import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
+import { Strings } from "engine/shared/fixes/String.propmacro";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { Modules } from "shared/Modules";
@@ -440,6 +441,43 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+const examples = {
+	toggle: `-- Input 1: a Key Sensor. Output 1: switches on or off each time the key is pressed
+local on = false
+local wasPressed = false
+onTick(function()
+    local pressed = getInput(1) == true
+    if pressed and not wasPressed then
+        on = not on
+    end
+    wasPressed = pressed
+    setOutput(1, on)
+end)`,
+	average: `-- Input 1: a number. Output 1: its average over the last 10 ticks
+local values = {}
+onTick(function()
+    local value = getInput(1)
+    if type(value) ~= "number" then return end
+
+    table.insert(values, value)
+    if #values > 10 then table.remove(values, 1) end
+
+    local sum = 0
+    for _, v in ipairs(values) do sum = sum + v end
+    setOutput(1, sum / #values)
+end)`,
+	blink: `-- Output 1: on for half a second, then off for half a second, over and over
+task.spawn(function()
+    while true do
+        setOutput(1, true)
+        task.wait(0.5)
+        setOutput(1, false)
+        task.wait(0.5)
+    end
+end)`,
+};
+const code = (source: string) => `<font face="RobotoMono">${Strings.sanitizeRichText(source)}</font>`;
+
 const page = BlockCreation.page((article) => {
 	article.addPage("Running code");
 	{
@@ -453,6 +491,22 @@ const page = BlockCreation.page((article) => {
 		article.addBody(
 			"<b>setOutput(n, value)</b> sets Output n to a number, boolean, string, Vector3 or Color3, and it keeps that value until you set it again. Setting nil clears it.",
 		);
+	}
+	article.addPage("Examples");
+	{
+		article.addHeader("A toggle");
+		article.addBody(
+			"Variables made outside onTick keep their value from one tick to the next, so the code can remember whether the key was already held.",
+		);
+		article.addBody(code(examples.toggle));
+		article.addHeader("An average");
+		article.addBody("A table remembers the last 10 values, which smooths out a value that jumps around.");
+		article.addBody(code(examples.average));
+		article.addHeader("A blinker");
+		article.addBody(
+			"task.wait pauses only the task it runs in, so a loop with waits can run alongside everything else.",
+		);
+		article.addBody(code(examples.blink));
 	}
 	article.addPage("What the code can use");
 	{
