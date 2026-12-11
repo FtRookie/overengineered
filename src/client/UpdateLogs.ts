@@ -34,6 +34,13 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Snowdrift",
+		Date: "2026-12-11",
+		Content: `
+			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
+		`,
+	},
+	{
 		Header: "Group Project",
 		Date: "2026-12-10",
 		Effect: "Halo",
