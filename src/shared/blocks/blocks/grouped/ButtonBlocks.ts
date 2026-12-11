@@ -1,4 +1,4 @@
-import { Players, RunService } from "@rbxts/services";
+import { Players, RunService, Workspace } from "@rbxts/services";
 import { EventHandler } from "engine/shared/event/EventHandler";
 import { A2OCRemoteEvent } from "engine/shared/event/PERemoteEvent";
 import { Instances } from "engine/shared/fixes/Instances";
@@ -80,7 +80,6 @@ type ButtonBlockModel = BlockModel & {
 		AlignPosition: AlignPosition;
 		PressedPosition: Attachment;
 		DepressedPosition: Attachment;
-		ClickDetector: ClickDetector;
 	};
 	LED: BasePart;
 };
@@ -121,13 +120,43 @@ const updateButtonState = ({ block, LEDcolor, buttonState }: UpdateStateData) =>
 	block.Base.AlignPosition.Attachment1 = buttonState ? block.Base.PressedPosition : block.Base.DepressedPosition;
 };
 
+const pressables = new Map<BasePart, () => void>();
+const pressableParams = new RaycastParams();
+const refreshPressableFilter = () => {
+	const bases: BasePart[] = [];
+	for (const [base] of pressables) bases.push(base);
+	pressableParams.IncludeInstances = bases;
+};
+
+// the longest direction a raycast accepts
+const pressReach = 15000;
+
+export namespace ButtonPresses {
+	/** Presses the first button the ray reaches, through anything that is not a button */
+	export function press(ray: Ray): void {
+		if (pressables.isEmpty()) return;
+
+		const hit = Workspace.Raycast(ray.Origin, ray.Direction.Unit.mul(pressReach), pressableParams);
+		if (!hit) return;
+
+		pressables.get(hit.Instance)?.();
+	}
+}
+
 const init = ({ block, owner }: InitButton) => {
 	const handler = new EventHandler();
+	const base = block.Base;
 
-	block.Base.ClickDetector.MaxActivationDistance = math.huge;
-	const onClickEvent = () => clickEvent.send(owner, block);
-	handler.subscribe(block.Base.ClickDetector.MouseClick, onClickEvent);
-	handler.subscribe(block.DescendantRemoving, () => handler.unsubscribeAll());
+	pressables.set(base, () => clickEvent.send(owner, block));
+	refreshPressableFilter();
+
+	const remove = () => {
+		handler.unsubscribeAll();
+		pressables.delete(base);
+		refreshPressableFilter();
+	};
+	handler.subscribe(block.DescendantRemoving, remove);
+	handler.subscribe(block.Destroying, remove);
 };
 
 const events = {

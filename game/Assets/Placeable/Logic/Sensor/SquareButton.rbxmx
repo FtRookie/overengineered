@@ -1150,24 +1150,7 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="ClickDetector" referent="14">
-        <Properties>
-          <string name="Name">ClickDetector</string>
-          <BinaryString name="AttributesSerialize"></BinaryString>
-          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <Content name="CursorIconContent">
-            <null>
-            </null>
-          </Content>
-          <float name="MaxActivationDistance">0</float>
-          <bool name="DefinesCapabilities">false</bool>
-          <BinaryString name="SerializedOverrides">
-          </BinaryString>
-          <int64 name="SourceAssetId">-1</int64>
-          <BinaryString name="Tags"></BinaryString>
-        </Properties>
-      </Item>
-      <Item class="Attachment" referent="15">
+      <Item class="Attachment" referent="14">
         <Properties>
           <string name="Name">PressedPosition</string>
           <BinaryString name="AttributesSerialize"></BinaryString>
@@ -1194,7 +1177,7 @@
           <bool name="Visible">false</bool>
         </Properties>
       </Item>
-      <Item class="Attachment" referent="16">
+      <Item class="Attachment" referent="15">
         <Properties>
           <string name="Name">DepressedPosition</string>
           <BinaryString name="AttributesSerialize"></BinaryString>
@@ -1221,12 +1204,12 @@
           <bool name="Visible">false</bool>
         </Properties>
       </Item>
-      <Item class="AlignPosition" referent="17">
+      <Item class="AlignPosition" referent="16">
         <Properties>
           <string name="Name">AlignPosition</string>
           <bool name="ApplyAtCenterOfMass">false</bool>
           <Ref name="Attachment0">11</Ref>
-          <Ref name="Attachment1">16</Ref>
+          <Ref name="Attachment1">15</Ref>
           <BinaryString name="AttributesSerialize"></BinaryString>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
           <int name="Color">194</int>
@@ -1257,12 +1240,12 @@
           <bool name="Visible">false</bool>
         </Properties>
       </Item>
-      <Item class="AlignOrientation" referent="18">
+      <Item class="AlignOrientation" referent="17">
         <Properties>
           <string name="Name">AlignOrientation</string>
           <token name="AlignType">5</token>
           <Ref name="Attachment0">11</Ref>
-          <Ref name="Attachment1">15</Ref>
+          <Ref name="Attachment1">14</Ref>
           <BinaryString name="AttributesSerialize"></BinaryString>
           <CoordinateFrame name="CFrame">
             <X>0</X>
@@ -1297,7 +1280,7 @@
         </Properties>
       </Item>
     </Item>
-    <Item class="UnionOperation" referent="19">
+    <Item class="UnionOperation" referent="18">
       <Properties>
         <string name="Name">ColoredLine</string>
         <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -1440,7 +1423,7 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="WeldConstraint" referent="20">
+      <Item class="WeldConstraint" referent="19">
         <Properties>
           <string name="Name">WeldConstraint</string>
           <BinaryString name="AttributesSerialize"></BinaryString>
@@ -1459,7 +1442,7 @@
             <R22>1</R22>
           </CoordinateFrame>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <Ref name="Part0Internal">19</Ref>
+          <Ref name="Part0Internal">18</Ref>
           <Ref name="Part1Internal">9</Ref>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
@@ -1470,7 +1453,7 @@
         </Properties>
       </Item>
     </Item>
-    <Item class="UnionOperation" referent="21">
+    <Item class="UnionOperation" referent="20">
       <Properties>
         <string name="Name">LED</string>
         <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -1613,7 +1596,7 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="WeldConstraint" referent="22">
+      <Item class="WeldConstraint" referent="21">
         <Properties>
           <string name="Name">WeldConstraint</string>
           <BinaryString name="AttributesSerialize"></BinaryString>
@@ -1632,7 +1615,7 @@
             <R22>1</R22>
           </CoordinateFrame>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <Ref name="Part0Internal">21</Ref>
+          <Ref name="Part0Internal">20</Ref>
           <Ref name="Part1Internal">9</Ref>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">

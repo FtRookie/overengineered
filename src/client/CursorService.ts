@@ -6,6 +6,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { PlayerUtils } from "engine/shared/utils/PlayerUtils";
+import { ButtonPresses } from "shared/blocks/blocks/grouped/ButtonBlocks";
 import { BlockManager } from "shared/building/BlockManager";
 
 export type CursorHit = {
@@ -208,6 +209,7 @@ export class CursorService extends HostedService {
 
 			if (!holding && isLMB(input)) {
 				holding = true;
+				if (isCursorUsable()) ButtonPresses.press(getCursorRay());
 				const hit = this.getHit();
 				if (hit) this.pressed.Fire(hit);
 				return;
