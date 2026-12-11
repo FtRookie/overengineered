@@ -26,6 +26,7 @@ declare global {
 		readonly strictFollow: boolean;
 		readonly playerCentered: boolean;
 		readonly fov: number;
+		readonly zoomFov: number;
 	};
 	type GraphicsConfiguration = {
 		readonly localShadows: boolean;
@@ -472,6 +473,7 @@ export const PlayerConfigDefinition = {
 				strictFollow: false as boolean,
 				playerCentered: true as boolean,
 				fov: 70 as number,
+				zoomFov: 20 as number,
 			},
 		},
 	},

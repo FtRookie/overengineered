@@ -793,6 +793,7 @@ export class AgentClientCommands extends HostedService {
 
 				const registration = matches[0];
 				if (state !== "up") registration.simulate(true);
+				if (state === "up") registration.simulate(false);
 				if (state === undefined) {
 					task.wait(hold ?? 0);
 					registration.simulate(false);

@@ -51,7 +51,7 @@ const v3: UpdatablePlayerConfigVersion<PlayerConfigV3, PlayerConfigV2> = {
 	},
 };
 
-type PlayerConfigV4 = Replace<PlayerConfigV3, "betterCamera", CameraConfiguration>;
+type PlayerConfigV4 = Replace<PlayerConfigV3, "betterCamera", Omit<CameraConfiguration, "zoomFov">>;
 const v4: UpdatablePlayerConfigVersion<PlayerConfigV4, PlayerConfigV3> = {
 	version: 4,
 
@@ -425,7 +425,7 @@ type PlayerConfigV26Prev = PlayerConfigV25 & {
 	};
 	readonly uiScale?: number;
 	readonly syntaxHighlight?: boolean;
-	readonly betterCamera?: CameraConfiguration;
+	readonly betterCamera?: Omit<CameraConfiguration, "zoomFov">;
 	readonly ragdoll?: RagdollConfiguration;
 	readonly impact_destruction?: boolean;
 	readonly searchBehaviour?: SearchBehaviourConfiguration;
