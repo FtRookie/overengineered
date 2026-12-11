@@ -502,6 +502,61 @@ for _, count in ipairs(counts) do
     total += count
 end
 setOutput(1, total)`,
+	parallelData: `-- Output 1: the furthest of 4000 points from the centre, searched on 4 workers
+parallel.define("furthest", [[
+    return function(points)
+        local best = { distance = -1 }
+        for _, point in ipairs(points) do
+            if point.Magnitude > best.distance then
+                best = { point = point, distance = point.Magnitude }
+            end
+        end
+        return best
+    end
+]])
+
+local random = Random.new(1)
+local points = {}
+for i = 1, 4000 do
+    points[i] = random:NextUnitVector() * random:NextNumber(0, 100)
+end
+
+local jobs = {}
+for i = 0, 3 do
+    -- each job gets only its quarter of the points, wrapped so it arrives as one argument
+    local quarter = table.move(points, i * 1000 + 1, (i + 1) * 1000, 1, {})
+    table.insert(jobs, { quarter })
+end
+
+local best = { distance = -1 }
+for _, found in ipairs(parallel.map("furthest", jobs)) do
+    if found.distance > best.distance then best = found end
+end
+setOutput(1, best.point)`,
+	parallelBackground: `-- Output 1: a sum worked out on 2 workers, while onTick keeps running every tick
+parallel.define("sum", [[
+    return function(from, to)
+        local total = 0
+        for i = from, to do total += i % 7 end
+        return total
+    end
+]])
+
+local handle = nil
+onTick(function()
+    if not handle then
+        handle = parallel.run("sum", { { 1, 100000 }, { 100001, 200000 } })
+    end
+    if not handle.done() then return end
+
+    local ok, results = pcall(handle.await)
+    if ok then
+        setOutput(1, results[1] + results[2])
+    else
+        warn(results)
+    end
+    handle = nil
+end)`,
 };
 
 const sandboxNames: readonly (readonly [string, readonly string[]])[] = [
@@ -564,24 +619,77 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Splitting work across cores");
 		article.addBody(
-			"<b>parallel</b> runs a function many times at once on separate workers, which use the other cores of your computer. It is for long calculations only: a worker cannot read inputs, set outputs or wait.",
+			"<b>parallel</b> runs a function many times at once on separate workers, which use the other cores of your computer. Use it for long calculations: a worker cannot read inputs, set outputs or wait, so everything else stays in your normal code.",
 		);
 		article.addBody(
-			"<b>parallel.define(name, source)</b> compiles source code that returns a function, and saves it under the name. <b>parallel.map(name, jobs)</b> calls that function once for each job and returns the results in the same order as the jobs. A job that is a table is passed as the arguments, so { 1, 2 } calls the function with 1 and 2. Any other value is passed as the only argument.",
+			"<b>parallel.define(name, source)</b> compiles source code that returns a function, and saves it under the name. Write the source as a string, usually between [[ and ]].",
+		);
+		article.addBody(
+			"<b>parallel.map(name, jobs)</b> calls that function once for each job, spread over the workers, and returns a table of the results in the same order as the jobs.",
 		);
 		article.addCode(examples.parallel);
 		article.addBody(
-			"parallel.map waits until every job is done, at least until the next logic tick. <b>parallel.run(name, jobs)</b> starts the jobs without waiting and returns a handle: <b>done()</b> says whether they are finished, <b>await()</b> waits and returns the results, and <b>cancel()</b> stops them. <b>parallel.workers()</b> returns how many workers exist.",
+			"parallel.map waits until every job is done, so it returns on a later logic tick at the earliest. Your other tasks and onTick functions keep running while it waits.",
 		);
-		article.addHeader("What a worker can do");
+	}
+	article.addPage("Parallel: passing data");
+	{
+		article.addHeader("Arguments");
 		article.addBody(
-			"A worker has the same libraries and types as your code, and print and warn. It has no task, onTick, getInput, setOutput or parallel, and it cannot see the variables of your code: everything it needs must be in its arguments.",
+			"A worker cannot see the variables of your code. Everything it needs must be sent with the job, and the job becomes the arguments of the function.",
 		);
 		article.addBody(
-			"Arguments and results can be numbers, strings, booleans, tables, buffers and the types such as Vector3. They are copied, so a change a worker makes to a table does not reach your code. Functions and coroutines cannot be sent.",
+			"A job that is a table holds the arguments: the job { 1, 2 } calls the function with 1 and 2. Any other value is the only argument, so the job 5 calls it with 5. To send one table as one argument, put it inside another: the job { points } calls the function with points.",
+		);
+		article.addCode(examples.parallelData);
+		article.addHeader("What can be sent");
+		article.addBody(
+			"Numbers, strings, booleans, tables, buffers and the types such as Vector3, CFrame and Color3 can be sent, in the arguments and in the result. Functions and coroutines cannot, and sending one is an error.",
 		);
 		article.addBody(
-			"Each job can run for as long as the Lua Circuit timeout. A job that errors, times out or tries to wait makes the whole map or await fail with its error. Workers are started when they are first needed, up to 96, and a job waits when all of them are busy. While a job runs the game waits for it, so very long jobs lower your frame rate.",
+			"Tables arrive as copies. A worker that changes a table changes only its own copy, so send back anything it works out in the result. Only the first value the function returns comes back: return a table to send back more.",
+		);
+		article.addBody(
+			"A table should be either a list (1, 2, 3, ...) or have only named keys. A table with both keeps only the list part, and a list with a gap loses everything after the gap. Use false rather than nil in the middle of a job.",
+		);
+		article.addBody(
+			"Copying takes time, and each job gets its own copy. Send each job only the part of the data it works on, as in the example above, rather than everything to every job.",
+		);
+	}
+	article.addPage("Parallel: without waiting");
+	{
+		article.addHeader("Handles");
+		article.addBody(
+			"<b>parallel.run(name, jobs)</b> starts the jobs like parallel.map, but returns a handle straight away instead of waiting.",
+		);
+		article.addBody(
+			"<b>handle.done()</b> says whether every job is finished. <b>handle.await()</b> waits until they are and returns the results, the same table parallel.map returns; once done() is true it returns at once. <b>handle.cancel()</b> stops jobs that have not started and throws away the results.",
+		);
+		article.addCode(examples.parallelBackground);
+		article.addBody(
+			"await raises the error of a job that failed, and an error inside onTick stops the block, so the example calls it through pcall.",
+		);
+		article.addBody("<b>parallel.workers()</b> returns how many workers have been started so far.");
+	}
+	article.addPage("Parallel: limits and errors");
+	{
+		article.addHeader("What a worker has");
+		article.addBody(
+			"A worker has the same libraries and types as your code, with print and warn. It has no task, onTick, getInput, setOutput or parallel, and a function that tries to wait fails.",
+		);
+		article.addHeader("Limits");
+		article.addBody(
+			"Each job can run for as long as the Lua Circuit timeout in Settings, Graphics, 1 second by default. A job that runs longer stops with an error.",
+		);
+		article.addBody(
+			"Workers are started when they are first needed, up to 96, and a job waits for a free worker when all of them are busy.",
+		);
+		article.addBody(
+			"The game waits for running jobs before it shows the next frame, so jobs that take a long time lower your frame rate. Many short jobs run better than a few long ones.",
+		);
+		article.addHeader("Errors");
+		article.addBody(
+			"A job that errors, runs out of time or tries to wait makes the whole parallel.map, or await, fail with its error and the number of the job. A compile error in parallel.define, or a job that holds a function, fails straight away.",
 		);
 	}
 	article.addPage("Limits and errors");
