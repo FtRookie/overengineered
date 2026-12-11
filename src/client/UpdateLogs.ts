@@ -38,104 +38,43 @@ const logs: PreProcess[] = [
 		Date: "2026-12-10",
 		Effect: "Halo",
 		Content: `
-			- Winter is here: snow now covers the terrain, trees and grass, and light snow falls around you
-			- ^^^^ Turn it off with Snow in Settings, Environment
-			- ^^^^ Snowfall, right below it, sets how much snow falls
-			- ^^^^ A light white fog comes in while snow is falling
-			- Added Block Groups: give a set of blocks a name, then open the group to fade out everything else
-			- ^^^^ While a group is open, tools only work on its blocks, and blocks you place join it
-			- ^^^^ Group fade in Settings, Interface sets how see-through the other blocks are
-			- ^^^^ The eye button goes through three steps: other blocks faded, other blocks hidden, then closed
-			- Added Glider Parachute: opens a wing you can steer, gliding your build forward
-			- ^^^^ Unlocked by the achievement Fallen Star
-			- ^^^^ Its wing now unfolds out of a backpack, and can be coloured with Canopy Color or Canopy Image
-			- ^^^^ Canopy Size sets how wide the wing is; a larger wing lifts more
-			- ^^^^ It now flies like a real wing, banks into its turns, and keeps your build hanging upright beneath it
-			- ^^^^ Added Dive, W by default, to fly faster; Brake is gentler
-			- ^^^^ It settles into a steady glide, 5 studs forward for every stud it drops; flying faster than that makes it climb
-			- ^^^^ Renamed to Paraglider
-			- Added Player Detector: gives the offset and username of the closest player within range, ignoring blacklisted players
-			- Added Straight, T and Cross Gearboxes: pass rotation straight through, or split it three or four ways
-			- ^^^^ Corner Gearbox has a new model, with its discs inside the block
-			- Added Flex Tube: a fabric tube that folds up as its two ends come together
-			- ^^^^ Where a device cannot reshape it, it now still bends between its ends instead of staying straight
-			- Added Rigid Tube: a ribbed tube that keeps its shape
-			- Added Random String: random text from hexadecimal, Base64, letters, digits, or your own list of words
-			- Added Cooldown: while its input is on, it stays on for a set time, then turns off for one tick and repeats
-			- Added IMPLY, NIMPLY and JK Latch blocks
-			- Added Between: true when a number is between Min and Max; Allow Equal decides whether Min and Max themselves count
-			- Added Drag to the Edit tool: your selection follows the cursor and rests on whatever is under it
+			- Winter is here: snow covers the terrain and light snow falls; Snow and Snowfall are in Settings, Environment
+			- Added Block Groups and the Group tool: name a set of blocks, then open the group to fade out or hide everything else
+			- ^^^^ While a group is open, tools only work on its blocks and new blocks join it; Group fade is in Settings, Interface
+			- Added Paraglider, unlocked by Fallen Star: a wing you steer that glides your build 5 studs forward for every stud it drops
+			- ^^^^ Canopy Size, Color and Image change the wing; Dive, W by default, flies faster and Brake slows it
+			- Added Player Detector: the offset and username of the closest player in range
+			- Added Straight, T and Cross Gearboxes, and the Corner Gearbox has a new model
+			- Added Flex Tube and Rigid Tube
+			- Added Random String, Cooldown, Between, IMPLY, NIMPLY and JK Latch blocks
+			- Added Drag to the Edit tool: your selection follows the cursor
 			- Added Infinite Torque to Turn Table Motors and Servos
-			- Custom Display can now draw one pixel at a time
-			- ^^^^ Custom Display, Display and Display16 now share one limit
-			- AESA Radar has a new model
-			- ^^^^ It is now limited to 8
-			- Buttons can now be pressed through other parts
 			- Added Affect Player to the Attractor: it pulls your character like gravity
-			- Lua Circuit is now limited by time instead of steps: Lua Circuit timeout in Settings, Graphics sets how long its code can run in one tick, 1 second by default
-			- ^^^^ Added parallel: Lua Circuit code can split long calculations across your CPU cores, see its help page
-			- Added Player nametags in Settings, Interface: hide the names above other players
-			- ^^^^ Set a key for it in Settings, Keybinds
-			- Every tool and button can now have a key in Settings, Keybinds: equip a tool directly, Save, Run, Stop, Settings, select all, paint everything, weld all and more
-			- ^^^^ They start without a key, so nothing changes until you set one
-			- ^^^^ Keys for placing blocks and polygon points, which only worked on a controller, now work from the keyboard too
-			- ^^^^ Camera keys: Zoom while held, Field of View up and down, and toggles for Improved, Strict Follow and Player Centered
-			- ^^^^ Zoom Field of View in Settings, Camera sets how far Zoom zooms in
-			- ^^^^ A key combination can have up to 4 keys
-			- ^^^^ More keys: FPS counter, UI Scale up and down, Local shadows, Mute, Automatic time, time forward and back, Fog, and Load distance up and down
-			- ^^^^ Keys to show each Telemetry readout and to switch each unit, like km/h to MPH
-			- ^^^^ Keys to pause, step and visualize logic in ride mode, to turn each mirror plane on and off, and to open Graphs
-			- ^^^^ Hide interface can be rebound; it is still Shift + G
-			- ^^^^ P pauses and resumes a Ponder
-			- Added Mute in Settings, Sounds: silences every sound and the music without changing your volumes
-			- Block Groups have their own Group tool on the hotbar: select blocks with it, then name the group in its window
-			- ^^^^ An open group stays open when you switch to another tool
-			- Custom Display pixels are now sharp instead of blurred into each other
-			- Added Measure from camera to Beacons in Settings, Interface
-			- Added Public lasers in Settings, General: Off, Simple or Full
-			- Added help pages for every tool in the Help menu (F1)
-			- Added About the game to the Help menu (F1): where the game came from
-			- Improved many block help pages, and pages now link to the blocks they mention
-			- ^^^^ The Lua Circuit page now has example code, coloured like the code editor, that you can copy
-			- Help page text no longer stretches across wide windows, so lines are easier to read
-			- Your save slots now keep the order you put them in
-			- Polygon tool points can now be as small as 0.01
-			- Spotlight reaches twice as far: a Range of 100 now lights up to 120 studs
-			- Military Wheels and Tires are now unlocked by the achievement Cartographer
-			- Aircraft Wheels and Tires are now unlocked by the achievement Flight School Graduate
-			- A very loud Speaker sound is now blocked for 5 minutes for the player who played it
+			- Custom Display can draw single pixels, and its pixels are sharp
+			- AESA Radar has a new model and is limited to 8
+			- Photocell now sees the light from Lamps and Spotlights
+			- Spotlight reaches twice as far
+			- Buttons can be pressed through other parts
+			- Lua Circuit is limited by time instead of steps, set in Settings, Graphics, and can run code in parallel on your CPU cores
+			- Every tool and button can have a key in Settings, Keybinds, along with camera Zoom, Mute, Telemetry, logic debugging and more
+			- ^^^^ Keys start unbound, and a combination can have up to 4 keys
+			- Added Mute, Player nametags, Measure from camera to Beacons and Public lasers to Settings
+			- Added help pages for every tool and About the game to the Help menu (F1), and improved block help pages
+			- Save slots keep the order you put them in
+			- Polygon tool points can be as small as 0.01
+			- Military Wheels and Tires now unlock with Cartographer, and Aircraft Wheels and Tires with Flight School Graduate
+			- A very loud Speaker sound is blocked for 5 minutes for the player who played it
 			- Nights are darker
-			- Jet engines in builds saved before wings could block their exhaust now keep their full thrust
-			- Fallbacks in builds saved before May 2026 keep their last value again when Value goes missing
-			- ^^^^ To do this in any Fallback, leave Fallback value unset
-			- Fixed logic debug labels breaking on very long text
-			- ^^^^ Text values in debug labels now show < and > as written
-			- Fixed Screen breaking on very long text: it now shows the first 20000 characters
-			- Fixed old long blocks, like 1x2 cylinders, not welding to everything they used to
+			- Machines in ride mode send less network data
+			- A block burns when a Lua Circuit sends it a value of the wrong type, instead of breaking
+			- Fixed old builds: jet engines keep their full thrust, Fallbacks keep their last value, and long blocks weld as they used to
+			- Fixed Screen and logic debug labels breaking on very long text
+			- Fixed wrong results from Speedometer, Demultiplexer, Shift Register, Byte Rotate, Number to Byte and Impulse Extender
 			- Fixed the Enabled switch on wings not stopping their lift
-			- Fixed Impulse Extender pulses ending a tick early
-			- Fixed Speedometer's Angular Velocity being wrong in some units
-			- Fixed Demultiplexer, Shift Register, Byte Rotate and Number to Byte giving wrong results for some values
-			- Fixed getting out of a seat in build mode dragging the seat with you
-			- Fixed removed keybinds coming back the next time you joined
-			- Fixed an error when deleting a row from a color or number list in block settings while editing another row
-			- Fixed machines not starting when a Particle Creator, Tracer or RCS Engine setting list had more than one row
-			- Fixed errors when pressing Undo or Redo again before the last one had finished
-			- Fixed the Config tool keeping blocks selected after Undo removed them
-			- Fixed selecting more than 8000 blocks at once
-			- Lua Circuit code over the size limit can no longer be saved, and pasting over 20000 characters is undone instead of breaking the editor
-			- Fixed the tutorial plane's controls breaking when pressed
-			- Fixed Aero Debug breaking when a wing or seat was destroyed
-			- Fixed errors when a Knob or Thumb was being dragged as the machine stopped
-			- Fixed errors when a window with a slider closed while you dragged it
-			- Fixed errors when blocks being scaled were removed mid-drag
-			- A block now burns when a Lua Circuit sends it a value of a type its input does not take, instead of breaking
-			- An Undo or Redo that fails can now be pressed again
-			- Fixed Handle settings with a decimal Torque not reaching the server
-			- Fixed choices in Settings breaking after opening the same page many times
-			- Machines in ride mode send less network data, most of all with parachutes, paragliders and Beacons
-			- A Beacon that breaks while its light is on now goes dark
-			- Photocell now sees the light from Lamps and Spotlights shining on what it looks at
+			- Fixed Undo and Redo errors, and Handle settings with a decimal Torque
+			- Fixed machines not starting when a Particle Creator, Tracer or RCS Engine list had more than one row
+			- Fixed errors with keybinds, block setting lists, sliders, Knobs, scaling, Settings pages and selecting over 8000 blocks
+			- Fixed seats dragging you in build mode, the tutorial plane's controls and Aero Debug errors
 		`,
 	},
 	{
