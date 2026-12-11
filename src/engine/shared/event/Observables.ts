@@ -11,7 +11,7 @@ export namespace Observables {
 
 	export function createObservableSwitch<T extends string>(sources: {
 		readonly [k in T]: ObservableValue<boolean>;
-	}): FakeObservableValue<T> {
+	}): DestoyableOV<T> {
 		const result = new DestoyableOV<T>(firstKey(sources)!);
 		const subs: SignalConnection[] = [];
 
@@ -40,17 +40,19 @@ export namespace Observables {
 		object: ObservableValue<TObj>,
 		sources: { readonly [k in T]: PartialThrough<TObj> },
 	): FakeObservableValue<T> {
-		return createObservableSwitch(
-			Objects.mapValues(sources, (k, v) =>
-				object.createBothWayBased<boolean>(
-					(c) => {
-						if (!c) return object.get();
-						return Objects.deepCombine(object.get(), v);
-					},
-					(c) => Objects.objectDeepEqualsExisting(c, v),
-				),
+		// each stays subscribed to `object` until destroyed, and a settings page builds a new switch on every visit
+		const bools = Objects.mapValues(sources, (k, v) =>
+			object.fCreateBased<boolean>(
+				(c) => Objects.objectDeepEqualsExisting(c, v),
+				(c, existing) => (c ? Objects.deepCombine(existing, v) : existing),
 			),
 		);
+
+		const result = createObservableSwitch(bools);
+		result.onDestroy(() => {
+			for (const [, b] of pairs(bools)) b.destroy();
+		});
+		return result;
 	}
 
 	/** Create a single observable from multiple, bidirectional. */
