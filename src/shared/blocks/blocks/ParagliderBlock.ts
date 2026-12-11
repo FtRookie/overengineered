@@ -155,8 +155,8 @@ const ratedMass = 20;
 const glideResponse = 2; // per second, how fast the machine settles back onto its glide
 const surplusLift = 0.3; // studs/s of climb for each stud/s flown faster than the glide
 const maxGlideAirspeed = 300; // studs/s, for a load far too heavy for the canopy or the air
-// at full steer the wing rolls this far, times the authority below, and its tilted lift turns the machine: at cruise and
-// Earth gravity, about 1.6 rad/s untempered
+// the wing turns the machine as a bank this far turns it, times the steer and the authority below; the turn grows with
+// the steer rather than the bank angle, whose tangent turns the other way past 90°
 const maxBank = math.rad(30);
 // how far Steer, Brake and Dive move the wing at full input, and how fast the wing follows them, per second
 const controlAuthority = 10 / 3;
@@ -464,7 +464,7 @@ const fly = (block: GliderModel, glider: Glider, wing: Wing, dt: number, share: 
 	applied.steer += (glider.steer * controlAuthority - applied.steer) * ease;
 	applied.brake += (glider.brake * controlAuthority - applied.brake) * ease;
 	applied.dive += (glider.dive * controlAuthority - applied.dive) * ease;
-	const bank = applied.steer * maxBank * opened;
+	const turn = applied.steer * math.tan(maxBank) * opened;
 
 	// the canopy flies the way its leading edge faces; the heading is where the air and the bank yaw it to, and the
 	// balls are pushed round toward it
@@ -475,7 +475,7 @@ const fly = (block: GliderModel, glider: Glider, wing: Wing, dt: number, share: 
 		const across = new Vector3(velocity.X, 0, velocity.Z).Magnitude;
 		glider.heading = glider.heading.Lerp(flat, 1 - math.exp(-dt * weathervane * across)).Unit;
 		// the wing yaws into its bank at the rate the banked lift turns the flight, so it turns without slipping
-		const yawRate = (Workspace.Gravity * math.tan(bank)) / math.max(across, minTurnSpeed);
+		const yawRate = (Workspace.Gravity * turn) / math.max(across, minTurnSpeed);
 		glider.heading = CFrame.fromAxisAngle(Vector3.yAxis, -yawRate * dt).VectorToWorldSpace(glider.heading);
 	}
 	const lead = math.atan2(facing.Cross(glider.heading).Y, facing.Dot(glider.heading));
@@ -835,8 +835,7 @@ const deploy = (block: GliderModel, heading: Vector3, color: Color3, image: numb
 	const pack = block.Pack;
 	const remote = PublicEffects.ownerOf(block) !== Players.LocalPlayer?.UserId;
 	const { canopy, unfold } = opened;
-	// without an editable mesh the lines cannot be drawn in, so the canopy keeps the import's scale for them to meet the bag
-	const scale = unfold ? sized : bagScale;
+	const scale = sized;
 	const rests = restBalls(half);
 	let restCenter = Vector3.zero;
 	for (const rest of rests) restCenter = restCenter.add(rest);

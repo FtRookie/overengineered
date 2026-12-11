@@ -41,6 +41,8 @@ const logs: PreProcess[] = [
 			- Added Flake size, Fall speed, Wind and Snow fog for snowfall, and falling snow drifts with the wind
 			- Camera block fades out its own block as you zoom in close, like your character does
 			- Paraglider flies twice as fast, and Steer, Brake and Dive act more strongly
+			- AESA Radar has an updated model
+			- Laser Warning Sensor has a new model: it lies flat, 2 long, instead of standing tall
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
 			- Fixed some old builds failing to load
 			- Fixed the copied /verify command not working when pasted into Discord
