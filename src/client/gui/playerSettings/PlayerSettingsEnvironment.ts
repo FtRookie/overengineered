@@ -108,8 +108,11 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 			const classicFoliage = this.addToggle("Foliage") //
 				.initToObjectPart(value, ["environment", "terrain", "foliage"]);
 
-			const terrainSnowOnly = this.addToggle("Snow only") //
+			const terrainSnowOnly = this.addToggle("Snow") //
 				.initToObjectPart(value, ["environment", "terrain", "snowOnly"]);
+			const terrainSnowfall = this.addSlider("Snowfall", { min: 0, max: 3, inputStep: 0.1 }) //
+				.setDescription("How much snow falls. 1 is the default, 0 stops it.")
+				.initToObjectPart(value, ["environment", "terrain", "snowfall"]);
 
 			const dfterrain = PlayerConfigDefinition.environment.config.terrain;
 			const terrain = this.event.addObservable(value.fReadonlyCreateBased((c) => c.environment.terrain));
@@ -225,9 +228,9 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 
 					classicFoliage.setVisibleAndEnabled(kind === "Classic");
 
-					terrainSnowOnly.setVisibleAndEnabled(
-						kind !== "Water" && kind !== "Lava" && kind !== "Void" && !override.enabled,
-					);
+					const snowAllowed = kind !== "Water" && kind !== "Lava" && kind !== "Void" && !override.enabled;
+					terrainSnowOnly.setVisibleAndEnabled(snowAllowed);
+					terrainSnowfall.setVisibleAndEnabled(snowAllowed && snowOnly);
 
 					overrideCategory.setVisibleAndEnabled(isTriangle || isFlat);
 					terrainOverride.setVisibleAndEnabled(isTriangle || isFlat);

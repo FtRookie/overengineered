@@ -20,6 +20,7 @@ import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { DayCycleController } from "client/controller/DayCycleController";
 import type { GameEnvironmentController } from "client/controller/GameEnvironmentController";
+import type { SnowController } from "client/controller/SnowController";
 import type { HideInterfaceController } from "client/gui/HideInterfaceController";
 import type { PopupController } from "client/gui/PopupController";
 import type { ToolController } from "client/tools/ToolController";
@@ -973,6 +974,10 @@ export class Ponder extends Control<PonderDefinition> {
 			Workspace.AirDensity = GameEnvironment.EarthAirDensity;
 			Workspace.GlobalWind = Vector3.zero;
 			this.onDestroy(() => environment.enable());
+
+			const snow = di.resolve<SnowController>();
+			snow.disable();
+			this.onDestroy(() => snow.enable());
 
 			const tools = di.resolve<ToolController>();
 			const tool = tools.selectedTool.get();

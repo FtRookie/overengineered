@@ -572,9 +572,29 @@ const v28: UpdatablePlayerConfigVersion<PlayerConfigV28, PlayerConfigV27> = {
 	},
 };
 
+// Set terrain to snow for the winter
+type PlayerConfigV29 = PlayerConfig & { readonly version: number };
+const v29: UpdatablePlayerConfigVersion<PlayerConfigV29, PlayerConfigV28> = {
+	version: 29,
+
+	update(prev: Partial<PlayerConfigV28>): Partial<PlayerConfigV29> {
+		const terrain = prev.environment?.terrain;
+		if (!terrain) return { ...prev, version: this.version };
+
+		return {
+			...prev,
+			version: this.version,
+			environment: {
+				...prev.environment!,
+				terrain: { ...terrain, snowOnly: true },
+			},
+		};
+	},
+};
+
 const versions = [
 	...([v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15] as const),
-	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28] as const),
+	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 

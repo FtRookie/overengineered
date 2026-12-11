@@ -126,6 +126,8 @@ declare global {
 		readonly forwardLoading: boolean;
 		readonly culling: boolean;
 		readonly snowOnly: boolean;
+		/** How much snow falls while {@link snowOnly} is on, as a multiple of the default; 0 stops it */
+		readonly snowfall: number;
 		readonly override?: {
 			readonly enabled: boolean;
 			readonly material: Enum.Material["Name"];
@@ -500,7 +502,8 @@ export const PlayerConfigDefinition = {
 				loadDistance: 24 as number,
 				forwardLoading: false as boolean,
 				culling: true as boolean,
-				snowOnly: false as boolean,
+				snowOnly: true as boolean,
+				snowfall: 1 as number,
 				triangleAddSandBelowSeaLevel: false as boolean,
 				override: {
 					enabled: false as boolean,
