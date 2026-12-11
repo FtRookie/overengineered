@@ -1,3 +1,5 @@
+import { ancestry, ownScale } from "engine/client/gui/WindowGeometry";
+
 // all control chars except \t and \n
 const controlChars = (() => {
 	let chars = "";
@@ -24,9 +26,12 @@ export namespace Utility {
 
 		const padding = textObject.FindFirstChildWhichIsA("UIPadding");
 		if (padding) {
-			const offsetX = padding.PaddingLeft.Offset + padding.PaddingRight.Offset;
+			// padding offsets are multiplied by every UIScale above, like a Size offset
+			const [scale] = ancestry(textObject);
+			const pixels = scale * ownScale(textObject);
+			const offsetX = (padding.PaddingLeft.Offset + padding.PaddingRight.Offset) * pixels;
 			const scaleX = fullSize.X * padding.PaddingLeft.Scale + fullSize.X * padding.PaddingRight.Scale;
-			const offsetY = padding.PaddingTop.Offset + padding.PaddingBottom.Offset;
+			const offsetY = (padding.PaddingTop.Offset + padding.PaddingBottom.Offset) * pixels;
 			const scaleY = fullSize.Y * padding.PaddingTop.Scale + fullSize.Y * padding.PaddingBottom.Scale;
 			return new Vector2(fullSize.X - (scaleX + offsetX), fullSize.Y - (scaleY + offsetY));
 		}
