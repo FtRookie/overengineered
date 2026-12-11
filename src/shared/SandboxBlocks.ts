@@ -89,6 +89,7 @@ import { PhotocellBlock } from "shared/blocks/blocks/PhotocellBlock";
 import { PIDControllerBlock } from "shared/blocks/blocks/PIDControllerBlock";
 import { PingSensor } from "shared/blocks/blocks/PingSensor";
 import { PistonBlock } from "shared/blocks/blocks/PistonBlock";
+import { PlayerDetectorBlock } from "shared/blocks/blocks/PlayerDetectorBlock";
 import { PointToScreenSpaceBlock } from "shared/blocks/blocks/PointToScreenSpaceBlock";
 import { PwmBlock } from "shared/blocks/blocks/PwmBlock";
 import { QueueMemoryBlock } from "shared/blocks/blocks/QueueMemoryBlock";
@@ -288,6 +289,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		MassSensorBlock,
 		MouseSensorBlock,
 		ChatSensorBlock,
+		PlayerDetectorBlock,
 		ClockTimeSensorBlock,
 		JoystickSensorBlock,
 		ControllerSensorBlock,

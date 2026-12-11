@@ -45,6 +45,7 @@ const logs: PreProcess[] = [
 			- Added Glider Parachute: opens a wing you can steer, gliding your build forward
 			- ^^^^ Unlocked by the achievement Fallen Star
 			- ^^^^ Fixed its pack sometimes showing a squashed canopy instead of a backpack
+			- Added Player Detector: gives the offset and username of the closest player within range, ignoring blacklisted players
 			- Added Straight, T and Cross Gearboxes: pass rotation straight through, or split it three or four ways
 			- ^^^^ Corner Gearbox has a new model, with its discs inside the block
 			- Added Flex Tube: a fabric tube that folds up as its two ends come together
