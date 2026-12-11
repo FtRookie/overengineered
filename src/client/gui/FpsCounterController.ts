@@ -1,13 +1,16 @@
 import { Players, RunService } from "@rbxts/services";
 import { Interface } from "engine/client/gui/Interface";
+import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Colors } from "shared/Colors";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
+const fpsCounterKeybind = Keybinds.registerDefinition("interface_fpsCounter", ["Interface", "Toggle FPS counter"], []);
+
 @injectable
 export class FpsCounterController extends HostedService {
-	constructor(@inject playerData: PlayerDataStorage) {
+	constructor(@inject playerData: PlayerDataStorage, @inject keybinds: Keybinds) {
 		super();
 
 		const gui = Interface.getInterface<{ Fps: TextLabel }>().Fps;
@@ -46,6 +49,14 @@ export class FpsCounterController extends HostedService {
 		counter.event.loop(0.5, () => (gui.Text = math.round(fps) + " FPS"));
 		counter.event.loop(1, updatePing);
 
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(fpsCounterKeybind).onDown(() => {
+				playerData.sendPlayerConfig({
+					interface: { fpsCounter: !playerData.config.get().interface.fpsCounter },
+				});
+				return "Sink";
+			}),
+		);
 		this.event.subscribeObservable(
 			playerData.config.createBased((c) => c.interface.fpsCounter),
 			(enabled) => counter.setEnabled(enabled),

@@ -1,5 +1,6 @@
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
+import { LOAD_DISTANCE_WARN } from "client/terrain/TerrainController";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { Observables } from "engine/shared/event/Observables";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
@@ -13,7 +14,6 @@ import type {
 import type { PopupController } from "client/gui/PopupController";
 
 const LOAD_DISTANCE_MAX = 256;
-const LOAD_DISTANCE_WARN = 96; // above this, confirm first: very high distances can crash weaker devices
 
 export class PlayerSettingsEnvironment extends ConfigControlList {
 	constructor(gui: ConfigControlListDefinition & ConfigControlTemplateList, value: ObservableValue<PlayerConfig>) {

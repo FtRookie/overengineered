@@ -18,6 +18,9 @@ export class MirrorEditorSingleControl extends Control<MirrorEditorSingleControl
 	readonly submitted = new ArgsSignal<[number | undefined]>();
 	readonly value = new ObservableValue<number | undefined>(undefined);
 
+	/** Turns this plane on or off, keeping its position */
+	readonly toggle: () => void;
+
 	private readonly enabled;
 	private readonly position;
 
@@ -48,6 +51,10 @@ export class MirrorEditorSingleControl extends Control<MirrorEditorSingleControl
 			this.value.set(this.enabled.value.get() ? this.position.value.get() : undefined);
 			this.submitted.Fire(this.value.get());
 			selfsetting = false;
+		};
+		this.toggle = () => {
+			this.enabled.value.set(!this.enabled.value.get());
+			submit();
 		};
 		this.event.subscribeObservable(
 			this.value,
@@ -124,5 +131,9 @@ export class MirrorEditorControl extends Control<MirrorEditorControlDefinition> 
 		this.x.submitted.Connect(submit);
 		this.y.submitted.Connect(submit);
 		this.z.submitted.Connect(submit);
+	}
+
+	toggleAxis(axis: "x" | "y" | "z") {
+		this[axis].toggle();
 	}
 }

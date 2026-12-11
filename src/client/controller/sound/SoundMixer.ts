@@ -1,5 +1,6 @@
 import { ReplicatedStorage, SoundService } from "@rbxts/services";
 import { Interface } from "engine/client/gui/Interface";
+import { Keybinds } from "engine/client/Keybinds";
 import { HostedService } from "engine/shared/di/HostedService";
 import { BlockManager } from "shared/building/BlockManager";
 import { Sound } from "shared/Sound";
@@ -50,6 +51,8 @@ const deferredEffects = ["Fire", "AchievementUnlock", "Donations"];
 /** Folder names are the group titles now, and "RagdollImpact" reads better split. */
 const prettyGroup = (name: string) => name.gsub("(%l)(%u)", "%1 %2")[0];
 
+const muteKeybind = Keybinds.registerDefinition("sound_mute", ["Sounds", "Toggle Mute"], []);
+
 /**
  * The sound-effects mixer.
  *
@@ -82,6 +85,7 @@ export class SoundMixer extends HostedService {
 		@inject private readonly playerData: PlayerDataStorage,
 		@inject private readonly blockList: BlockList,
 		@inject private readonly di: DIContainer,
+		@inject keybinds: Keybinds,
 	) {
 		super();
 
@@ -94,6 +98,12 @@ export class SoundMixer extends HostedService {
 		this.migrateVolumes();
 		this.apply();
 		this.event.subscribe(this.playerData.config.changed, () => this.apply());
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(muteKeybind).onDown(() => {
+				this.playerData.sendPlayerConfig({ sound: { muted: !this.playerData.config.get().sound.muted } });
+				return "Sink";
+			}),
+		);
 
 		task.spawn(() => this.observePlots());
 	}
@@ -299,6 +309,11 @@ export class SoundMixer extends HostedService {
 		task.delay(10, () => connection.Disconnect());
 	}
 
+	private masterPercent(): number {
+		const config = this.playerData.config.get().sound;
+		return config.muted ? 0 : config.master;
+	}
+
 	/** Group volume from 0-100 percentages: master × per-sound × category. */
 	private groupVolume(entry: SoundEntry, masterPercent: number, ownPercent: number): number {
 		return (masterPercent / 100) * (ownPercent / 100) * categoryVolume(entry.source);
@@ -310,7 +325,7 @@ export class SoundMixer extends HostedService {
 		const group = this.groups.get(address);
 		if (entry === undefined || group === undefined) return;
 
-		group.Volume = this.groupVolume(entry, this.playerData.config.get().sound.master, ownPercent);
+		group.Volume = this.groupVolume(entry, this.masterPercent(), ownPercent);
 	}
 
 	/** Recomputes every group's volume from the config. Cheap, and only runs when a slider moves. */
@@ -320,7 +335,7 @@ export class SoundMixer extends HostedService {
 			const group = this.groups.get(entry.address);
 			if (group === undefined) continue;
 
-			group.Volume = this.groupVolume(entry, config.master, config.volumes[entry.address] ?? 100);
+			group.Volume = this.groupVolume(entry, this.masterPercent(), config.volumes[entry.address] ?? 100);
 		}
 	}
 }

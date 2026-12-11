@@ -3,12 +3,21 @@ import { Anim } from "client/gui/Anim";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Interface } from "engine/client/gui/Interface";
-import { touchButtonsVisible } from "engine/client/Keybinds";
+import { Keybinds, touchButtonsVisible } from "engine/client/Keybinds";
 import { OverlayValueStorage } from "engine/shared/component/OverlayValueStorage";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { SharedPlots } from "shared/building/SharedPlots";
+
+const hideInterfaceKeybind = Keybinds.registerDefinition(
+	"interface_hide",
+	["Interface", "Hide interface"],
+	[
+		["LeftShift", "G"],
+		["RightShift", "G"],
+	],
+);
 
 @injectable
 export class HideInterfaceController extends HostedService {
@@ -23,7 +32,7 @@ export class HideInterfaceController extends HostedService {
 	private readonly hudGuis = [Interface.getUnscaled(), Interface.getInterface()] as const;
 	private currentUnhideScreen?: ScreenGui;
 
-	constructor(@inject mainScreen: MainScreenLayout, @inject plots: SharedPlots) {
+	constructor(@inject mainScreen: MainScreenLayout, @inject plots: SharedPlots, @inject keybinds: Keybinds) {
 		super();
 
 		this.hud.and("player", this.visible);
@@ -47,21 +56,14 @@ export class HideInterfaceController extends HostedService {
 			}
 		});
 
-		this.event.subscribe(UserInputService.InputBegan, (input) => {
-			if (input.UserInputType !== Enum.UserInputType.Keyboard) {
-				return;
-			}
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(hideInterfaceKeybind).onDown(() => {
+				if (UserInputService.GetFocusedTextBox()) return "Pass";
 
-			if (UserInputService.GetFocusedTextBox()) {
-				return;
-			}
-
-			if (!input.IsModifierKeyDown("Shift") || !UserInputService.IsKeyDown(Enum.KeyCode.G)) {
-				return;
-			}
-
-			this.visible.toggle();
-		});
+				this.visible.toggle();
+				return "Sink";
+			}),
+		);
 
 		this.visible.subscribe((visible) => {
 			// the popup layer is only ever hidden by the player: a Ponder lives in it

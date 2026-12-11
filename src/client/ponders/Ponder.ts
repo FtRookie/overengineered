@@ -5,8 +5,10 @@ import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { PonderAnimation } from "client/ponders/PonderAnimation";
 import { SceneRunner } from "client/scene/SceneRunner";
+import { Action } from "engine/client/Action";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
+import { Keybinds } from "engine/client/Keybinds";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Component } from "engine/shared/component/Component";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
@@ -780,6 +782,8 @@ export class PonderBuilder {
 	}
 }
 
+const pauseKeybind = Keybinds.registerDefinition("ponder_pause", ["Ponder", "Pause or resume"], [["P"]]);
+
 /** A timed demonstration of blocks, markers and wires in a turnable scene, shown as a popup */
 export class Ponder extends Control<PonderDefinition> {
 	/** Opens the block's ponder as the only popup; nothing happens for a block without one */
@@ -1302,11 +1306,14 @@ export class Ponder extends Control<PonderDefinition> {
 				this.restart();
 				this.isPaused.set(false);
 			});
-		this.parent(new Control(buttons.PauseButton)) //
-			.addButtonAction(() => {
+		const pause = this.parent(
+			new Action(() => {
 				if (this.isPaused.get() && this.runner.isFinished()) this.restart();
 				this.isPaused.toggle();
-			});
+			}),
+		);
+		this.$onInjectAuto((keybinds: Keybinds) => pause.initKeybind(keybinds.fromDefinition(pauseKeybind)));
+		this.parent(new Control(buttons.PauseButton)).subscribeToAction(pause);
 		this.event.subscribeObservable(
 			this.isPaused,
 			(paused) => {

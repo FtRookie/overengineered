@@ -7,16 +7,44 @@ import { RealisticChunkGenerator } from "client/terrain/RealisticChunkGenerator"
 import { TerrainChunkRenderer } from "client/terrain/TerrainChunkRenderer";
 import { TriangleChunkRenderer } from "client/terrain/TriangleChunkRenderer";
 import { WaterTerrainChunkRenderer } from "client/terrain/WaterTerrainChunkRenderer";
+import { Keybinds } from "engine/client/Keybinds";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Objects } from "engine/shared/fixes/Objects";
 import { CustomRemotes } from "shared/Remotes";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
+/** Above this, the Load distance slider asks first: very high distances can crash weaker devices */
+export const LOAD_DISTANCE_WARN = 96;
+const loadDistanceStep = 8;
+const loadDistanceKeybinds = {
+	up: Keybinds.registerDefinition("environment_loadDistanceUp", ["Environment", "Load distance up"], []),
+	down: Keybinds.registerDefinition("environment_loadDistanceDown", ["Environment", "Load distance down"], []),
+} as const;
+
 @injectable
 export class TerrainController extends HostedService {
-	constructor(@inject playerData: PlayerDataStorage) {
+	constructor(@inject playerData: PlayerDataStorage, @inject keybinds: Keybinds) {
 		super();
+
+		// the keys stop at the distance the slider would ask about, and only lower a distance already past it
+		const stepLoadDistance = (by: number) => {
+			const current = playerData.config.get().environment.terrain.loadDistance;
+			const distance = math.clamp(current + by, 1, math.max(current, LOAD_DISTANCE_WARN));
+			if (distance === current) return;
+			playerData.sendPlayerConfig({ environment: { terrain: { loadDistance: distance } } });
+		};
+		for (const [key, by] of [
+			[loadDistanceKeybinds.up, loadDistanceStep],
+			[loadDistanceKeybinds.down, -loadDistanceStep],
+		] as const) {
+			this.event.subscribeRegistration(() =>
+				keybinds.fromDefinition(key).onDown(() => {
+					stepLoadDistance(by);
+					return "Sink";
+				}),
+			);
+		}
 
 		const loaders = this.parent(new ComponentChildren<ChunkLoader>(true));
 

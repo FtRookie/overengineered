@@ -52,7 +52,7 @@ export class MusicController extends HostedService {
 
 		const applyMusicVolume = () => {
 			const config = playerData.config.get().audio;
-			const volume = config.muted ? 0 : config.masterVolume / 100;
+			const volume = config.muted || playerData.config.get().sound.muted ? 0 : config.masterVolume / 100;
 			this.allPlaylists.forEach((v) => v.setVolume(volume));
 		};
 		this.event.subscribe(playerData.config.changed, applyMusicVolume);

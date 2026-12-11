@@ -1,13 +1,29 @@
 import { Players } from "@rbxts/services";
+import { Keybinds } from "engine/client/Keybinds";
 import { HostedService } from "engine/shared/di/HostedService";
 import { PartUtils } from "shared/utils/PartUtils";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { SharedPlots } from "shared/building/SharedPlots";
 
+const localShadowsKeybind = Keybinds.registerDefinition(
+	"graphics_localShadows",
+	["Graphics", "Toggle Local shadows"],
+	[],
+);
+
 @injectable
 export class GraphicsSettingsController extends HostedService {
-	constructor(@inject plots: SharedPlots, @inject playerData: PlayerDataStorage) {
+	constructor(@inject plots: SharedPlots, @inject playerData: PlayerDataStorage, @inject keybinds: Keybinds) {
 		super();
+
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(localShadowsKeybind).onDown(() => {
+				playerData.sendPlayerConfig({
+					graphics: { localShadows: !playerData.config.get().graphics.localShadows },
+				});
+				return "Sink";
+			}),
+		);
 
 		const graphics = playerData.config.createBased((x) => x.graphics);
 		this.event.subscribeObservable(graphics, ({ localShadows, othersShadows }) => {

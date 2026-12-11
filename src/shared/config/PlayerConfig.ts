@@ -222,6 +222,8 @@ declare global {
 	};
 	type SoundConfiguration = {
 		readonly master: number;
+		/** Silences every sound and the music, leaving the volumes as they are */
+		readonly muted: boolean;
 		readonly volumes: { readonly [address: string]: number };
 		readonly dopplerScale: number;
 		readonly distanceFactor: number;
@@ -401,6 +403,7 @@ export const PlayerConfigDefinition = {
 		type: "sound",
 		config: {
 			master: 100 as number,
+			muted: false as boolean,
 			volumes: {},
 			dopplerScale: 1 as number,
 			distanceFactor: GameDefinitions.METERS_TO_STUDS as number,

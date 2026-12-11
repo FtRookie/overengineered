@@ -4,6 +4,8 @@ import { GraphOutputPicker } from "client/gui/graph/GraphOutputPicker";
 import { GraphSampler } from "client/gui/graph/GraphSampler";
 import { GraphSessionStore } from "client/gui/graph/GraphSessionStore";
 import { GraphWindow } from "client/gui/graph/GraphWindow";
+import { Action } from "engine/client/Action";
+import { Keybinds } from "engine/client/Keybinds";
 import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { HostedService } from "engine/shared/di/HostedService";
@@ -17,6 +19,7 @@ import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
 const BUTTON_ICON = 86496861118770;
+const toggleKeybind = Keybinds.registerDefinition("graphs_toggle", ["Graphs", "Show or hide"], []);
 
 /**
  * Owns the graphing tool for the whole session.
@@ -39,14 +42,18 @@ export class GraphController extends HostedService {
 		@inject plot: SharedPlot,
 		@inject playerData: PlayerDataStorage,
 		@inject di: DIContainer,
+		@inject keybinds: Keybinds,
 	) {
 		super();
 
 		// One picker for every graph: arming a second while one is live would leave orphan markers on screen.
 		const picker = this.parent(di.resolveForeignClass(GraphOutputPicker));
 
+		const toggle = this.parent(new Action(() => this.visible.toggle()));
+		toggle.subCanExecuteFrom({ isntLoading: LoadingController.isNotLoading });
+		toggle.initKeybind(keybinds.fromDefinition(toggleKeybind));
 		this.parent(mainScreen.addTopRightButton("Graphs", BUTTON_ICON)) //
-			.addButtonAction(() => this.visible.toggle())
+			.subscribeToAction(toggle)
 			.subscribeVisibilityFrom({ isntLoading: LoadingController.isNotLoading });
 
 		this.parent(new GraphManagerWindow(this.store, this.visible));

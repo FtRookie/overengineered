@@ -17,6 +17,9 @@ export class PlayerSettingsSounds extends ConfigControlList {
 			this.addCategory("Master");
 			this.addSlider("Master Volume", { min: 0, max: 100, step: 1 }) //
 				.initToObjectPart(value, ["sound", "master"], "value");
+			this.addToggle("Mute") //
+				.setDescription("Silences every sound and the music without changing the volumes")
+				.initToObjectPart(value, ["sound", "muted"]);
 			this.addToggle("Loud Sound Warning") //
 				.setDescription("Warns you once per session when your speaker plays a very loud sound")
 				.initToObjectPart(value, ["sound", "loudWarning"]);

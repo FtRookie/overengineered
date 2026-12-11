@@ -1,5 +1,6 @@
 import { Lighting, Players, RunService, Workspace } from "@rbxts/services";
 import { AtmosphereConfig as Config } from "client/3DAtmosphereConfig";
+import { Keybinds } from "engine/client/Keybinds";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Color3s } from "engine/shared/fixes/Color3.propmacro";
@@ -134,6 +135,8 @@ const SURFACE_RIM_TO_LIMB = 0.861;
  * from running alongside this service.
  */
 type TerminatorParts = { readonly part: Part; readonly mesh: FileMesh; readonly texture: Decal };
+
+const fogKeybind = Keybinds.registerDefinition("environment_fog", ["Environment", "Toggle Fog"], []);
 
 @injectable
 export class AtmosphereService extends HostedService {
@@ -297,8 +300,15 @@ export class AtmosphereService extends HostedService {
 	private cloudConfig: TerrainConfiguration["cloud"];
 	private fogConfig: TerrainConfiguration["fog"];
 
-	constructor(@inject playerData: PlayerDataStorage) {
+	constructor(@inject playerData: PlayerDataStorage, @inject keybinds: Keybinds) {
 		super();
+
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(fogKeybind).onDown(() => {
+				playerData.sendPlayerConfig({ environment: { terrain: { fog: { limit: !this.fogConfig.limit } } } });
+				return "Sink";
+			}),
+		);
 
 		this.fogConfig = playerData.config.get().environment.terrain.fog;
 		this.event

@@ -69,6 +69,9 @@ const buildModeKeybinds = {
 	runWithoutLogic: Keybinds.registerDefinition("buildMode_runWithoutLogic", ["Build mode", "Run without logic"], []),
 	spawn: Keybinds.registerDefinition("buildMode_spawn", ["Build mode", "Choose spawn"], []),
 	mirror: Keybinds.registerDefinition("buildMode_mirror", ["Build mode", "Mirror settings"], []),
+	mirrorX: Keybinds.registerDefinition("buildMode_mirrorX", ["Build mode", "Toggle Mirror X"], []),
+	mirrorY: Keybinds.registerDefinition("buildMode_mirrorY", ["Build mode", "Toggle Mirror Y"], []),
+	mirrorZ: Keybinds.registerDefinition("buildMode_mirrorZ", ["Build mode", "Toggle Mirror Z"], []),
 	teleportToPlot: Keybinds.registerDefinition("buildMode_teleportToPlot", ["Build mode", "Teleport to plot"], []),
 } as const;
 
@@ -220,6 +223,15 @@ export class BuildingModeScene extends Scene {
 			const toggle = this.parent(new Action(() => contol.setVisibleAndEnabled(!contol.isInstanceVisible())));
 			toggle.subCanExecuteFrom({ mirror_enabled: mode.mirrorVisualizer.enabledState });
 			toggle.initKeybind(keybinds.fromDefinition(buildModeKeybinds.mirror));
+			for (const [axis, definition] of [
+				["x", buildModeKeybinds.mirrorX],
+				["y", buildModeKeybinds.mirrorY],
+				["z", buildModeKeybinds.mirrorZ],
+			] as const) {
+				const toggleAxis = this.parent(new Action(() => editor.toggleAxis(axis)));
+				toggleAxis.subCanExecuteFrom({ mirror_enabled: mode.mirrorVisualizer.enabledState });
+				toggleAxis.initKeybind(keybinds.fromDefinition(definition));
+			}
 			this.parent(mainScreen.addTopRightButton("mirror", 16686412951))
 				.subscribeToAction(toggle)
 				.subscribeVisibilityFrom({

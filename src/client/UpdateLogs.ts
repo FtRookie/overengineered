@@ -82,6 +82,12 @@ const logs: PreProcess[] = [
 			- ^^^^ Camera keys: Zoom while held, Field of View up and down, and toggles for Improved, Strict Follow and Player Centered
 			- ^^^^ Zoom Field of View in Settings, Camera sets how far Zoom zooms in
 			- ^^^^ A key combination can have up to 4 keys
+			- ^^^^ More keys: FPS counter, UI Scale up and down, Local shadows, Mute, Automatic time, time forward and back, Fog, and Load distance up and down
+			- ^^^^ Keys to show each Telemetry readout and to switch each unit, like km/h to MPH
+			- ^^^^ Keys to pause, step and visualize logic in ride mode, to turn each mirror plane on and off, and to open Graphs
+			- ^^^^ Hide interface can be rebound; it is still Shift + G
+			- ^^^^ P pauses and resumes a Ponder
+			- Added Mute in Settings, Sounds: silences every sound and the music without changing your volumes
 			- Added Measure from camera to Beacons in Settings, Interface
 			- Added Public lasers in Settings, General: Off, Simple or Full
 			- Added help pages for every tool in the Help menu (F1)

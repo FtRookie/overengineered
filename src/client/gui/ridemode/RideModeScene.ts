@@ -43,6 +43,7 @@ import type { RideMode } from "client/modes/ride/RideMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme } from "client/Theme";
 import type { TextButtonDefinition } from "engine/client/gui/Button";
+import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { ReadonlyComponentChildren } from "engine/shared/component/ComponentChildren";
 import type { InstanceComponent } from "engine/shared/component/InstanceComponent";
 import type { GenericBlockLogic } from "shared/blockLogic/BlockLogic";
@@ -58,7 +59,32 @@ const rideModeKeybinds = {
 	sit: Keybinds.registerDefinition("rideMode_sit", ["Ride mode", "Sit"], []),
 	logic: Keybinds.registerDefinition("rideMode_logic", ["Ride mode", "Logic"], []),
 	aero: Keybinds.registerDefinition("rideMode_aero", ["Ride mode", "Aerodynamics"], []),
+	logicPause: Keybinds.registerDefinition("rideMode_logicPause", ["Ride mode", "Pause or resume logic"], []),
+	logicStep: Keybinds.registerDefinition("rideMode_logicStep", ["Ride mode", "Step logic"], []),
+	logicVisualizer: Keybinds.registerDefinition("rideMode_logicVisualizer", ["Ride mode", "Logic visualizer"], []),
 } as const;
+
+type Telemetry = PlayerConfig["interface"]["telemetry"];
+type Units = PlayerConfig["interface"]["units"];
+const telemetryKeybinds: { readonly [k in keyof Telemetry]: KeybindDefinition } = {
+	altitude: Keybinds.registerDefinition("telemetry_altitude", ["Telemetry", "Toggle Altitude"], []),
+	gravity: Keybinds.registerDefinition("telemetry_gravity", ["Telemetry", "Toggle Gravity"], []),
+	position: Keybinds.registerDefinition("telemetry_position", ["Telemetry", "Toggle Position"], []),
+	time: Keybinds.registerDefinition("telemetry_time", ["Telemetry", "Toggle Time"], []),
+};
+/** Each unit setting's choices, in the order the Interface settings list them */
+const unitCycles: { readonly [k in Exclude<keyof Units, "targetSpeed">]: readonly Units[k][] } = {
+	speed: ["Studs/s", "m/s", "km/h", "MPH", "Mach"],
+	altitude: ["Studs", "Meters", "Kilometers", "Feet"],
+	position: ["Studs", "Meters", "Kilometers", "Miles"],
+	gravity: ["Studs/s²", "Meters/s²"],
+};
+const unitKeybinds: { readonly [k in keyof typeof unitCycles]: KeybindDefinition } = {
+	speed: Keybinds.registerDefinition("units_speed", ["Units", "Next Speedometer unit"], []),
+	altitude: Keybinds.registerDefinition("units_altitude", ["Units", "Next Altimeter unit"], []),
+	position: Keybinds.registerDefinition("units_position", ["Units", "Next Position unit"], []),
+	gravity: Keybinds.registerDefinition("units_gravity", ["Units", "Next Gravity unit"], []),
+};
 
 export class RideModeControls extends Control<RideModeControlsDefinition> {
 	readonly onEnterSettingsMode = new Signal<() => void>();
@@ -321,9 +347,30 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		@inject popupController: PopupController,
 		@inject mainScreen: MainScreenLayout,
 		@inject theme: Theme,
-		@inject keybinds: Keybinds,
+		@inject private readonly keybinds: Keybinds,
 	) {
 		super(gui);
+
+		const on = (definition: KeybindDefinition, func: () => void) =>
+			this.event.subscribeRegistration(() =>
+				keybinds.fromDefinition(definition).onDown(() => {
+					func();
+					return "Sink";
+				}),
+			);
+		for (const [key, definition] of pairs(telemetryKeybinds)) {
+			on(definition, () => {
+				const shown = this.playerData.config.get().interface.telemetry[key];
+				this.playerData.sendPlayerConfig({ interface: { telemetry: { [key]: !shown } } });
+			});
+		}
+		for (const [key, definition] of pairs(unitKeybinds)) {
+			on(definition, () => {
+				const cycle = unitCycles[key] as readonly string[];
+				const at = cycle.indexOf(this.playerData.config.get().interface.units[key]);
+				this.playerData.sendPlayerConfig({ interface: { units: { [key]: cycle[(at + 1) % cycle.size()] } } });
+			});
+		}
 
 		let units = this.playerData.config.get().interface.units;
 		let telemetry = this.playerData.config.get().interface.telemetry;
@@ -704,11 +751,16 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 			}
 		});
 
-		logicDebug.add(new Control(logicDebug.instance.Content.Step).addButtonAction(() => machine.runner.tick()));
+		component
+			.parent(new Action(() => vcb.value.set(!vcb.value.get())))
+			.initKeybind(this.keybinds.fromDefinition(rideModeKeybinds.logicVisualizer));
 
-		const pauseButton = logicDebug.add(new Control(logicDebug.instance.Content.Pause));
-		pauseButton.parent(
-			new Control(pauseButton.instance).addButtonAction(() => {
+		const step = component.parent(new Action(() => machine.runner.tick()));
+		step.initKeybind(this.keybinds.fromDefinition(rideModeKeybinds.logicStep));
+		logicDebug.add(new Control(logicDebug.instance.Content.Step).subscribeToAction(step));
+
+		const pause = component.parent(
+			new Action(() => {
 				if (machine.runner.isRunning.get()) {
 					machine.runner.stopTicking();
 					machine.logicInputs.setEnabled(false);
@@ -718,6 +770,9 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 				}
 			}),
 		);
+		pause.initKeybind(this.keybinds.fromDefinition(rideModeKeybinds.logicPause));
+		const pauseButton = logicDebug.add(new Control(logicDebug.instance.Content.Pause));
+		pauseButton.parent(new Control(pauseButton.instance).subscribeToAction(pause));
 
 		component.event.subscribeObservable(
 			machine.runner.isRunning,
