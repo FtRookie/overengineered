@@ -40,6 +40,8 @@ const logs: PreProcess[] = [
 		Content: `
 			- Added Block Groups: give a set of blocks a name, then open the group to fade out everything else
 			- ^^^^ While a group is open, tools only work on its blocks, and blocks you place join it
+			- ^^^^ Group fade in Settings, Interface sets how see-through the other blocks are
+			- ^^^^ The eye button goes through three steps: other blocks faded, other blocks hidden, then closed
 			- Added Glider Parachute: opens a wing you can steer, gliding your build forward
 			- ^^^^ Unlocked by the achievement Fallen Star
 			- Added Straight, T and Cross Gearboxes: pass rotation straight through, or split it three or four ways

@@ -23,8 +23,8 @@ import type { ToolController } from "client/tools/ToolController";
 
 const CLOSED_ICON = "rbxassetid://125716871945612";
 const OPEN_ICON = "rbxassetid://13321848320";
-const OPEN_HIDING_ICON = "rbxassetid://13321848320";
-const BUTTON_ICON = 12539306575;
+const OPEN_HIDING_ICON = "rbxassetid://71984938082856";
+const BUTTON_ICON = 96962286209256;
 const MIN_SIZE = new Vector2(0, 120);
 
 type RowDefinition = GuiObject & {
@@ -33,7 +33,9 @@ type RowDefinition = GuiObject & {
 	readonly Delete: GuiButton;
 };
 type ManagerDefinition = FloatingWindowDefinition & {
-	readonly TextLabel: TextLabel;
+	readonly TextLabel: TextLabel & {
+		readonly Icon: GuiObject & { readonly Image: ImageLabel };
+	};
 	readonly Content: GuiObject & {
 		readonly Frame: GuiObject & {
 			readonly AddGroup: GuiButton;
@@ -72,6 +74,7 @@ export class BlockGroupsController extends Component {
 		const gui = template.Clone();
 		gui.Name = "BlockGroups";
 		gui.TextLabel.Text = "GROUPS";
+		gui.TextLabel.Icon.Image.Image = `rbxassetid://${BUTTON_ICON}`;
 		gui.Content.Frame.GroupName.PlaceholderText = "Group the Edit tool's selection";
 		gui.Parent = template.Parent;
 
@@ -125,7 +128,6 @@ export class BlockGroupsController extends Component {
 		/** While a group is open: false fades the other blocks by the setting, true hides them */
 		const hideOthers = new ObservableValue(false);
 		const faded = new Set<BasePart | Decal>();
-		// a gui has no local modifier, so its own transparencies are changed and put back
 		const restores: (() => void)[] = [];
 		const unfade = () => {
 			for (const part of faded) part.LocalTransparencyModifier = 0;
