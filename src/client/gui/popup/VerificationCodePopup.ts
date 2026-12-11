@@ -42,7 +42,7 @@ export class VerificationCodePopup extends Control<VerificationCodePopupDefiniti
 		gui.Content.Text.Text = `Run this in our Community Server (linked on the game's page) within ${minutes} minutes to link your account.`;
 
 		const command = gui.Content.Command;
-		command.Text = `/verify ${code}`;
+		command.Text = `/verify code:${code}`;
 		TextCopyPopup.selectAllOnClick(this, command);
 
 		const boxes = command.Boxes;

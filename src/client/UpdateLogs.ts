@@ -39,6 +39,7 @@ const logs: PreProcess[] = [
 		Content: `
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
 			- Fixed some old builds failing to load
+			- Fixed the copied /verify command not working when pasted into Discord
 		`,
 	},
 	{
