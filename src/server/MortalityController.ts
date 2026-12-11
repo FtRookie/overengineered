@@ -14,6 +14,8 @@ const DETACH_OVERKILL = LIMB_HEALTH * 5;
 
 /** A character limb as a Damageable: damage pipeline treats it exactly like a block. */
 class LimbDamageable implements Damageable {
+	readonly isLimb = true;
+
 	constructor(
 		private readonly limb: BasePart,
 		readonly isVital: boolean,

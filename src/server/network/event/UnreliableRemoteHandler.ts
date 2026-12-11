@@ -33,6 +33,7 @@ import type { ImpactSoundEffect } from "shared/effects/ImpactSoundEffect";
 import type { ParticleEffect } from "shared/effects/ParticleEffect";
 import type { SoundEffect } from "shared/effects/SoundEffect";
 import type { SparksEffect } from "shared/effects/SparksEffect";
+import type { SweatEffect } from "shared/effects/SweatEffect";
 import type { VaporConeEffect } from "shared/effects/VaporConeEffect";
 import type { ExplodeArgs, ExplodeAtArgs, ExtinguishArgs } from "shared/RemoteEvents";
 
@@ -106,6 +107,7 @@ export class UnreliableRemoteController extends HostedService {
 		@inject spreadingFire: SpreadingFireController,
 		@inject explosionEffect: ExplosionEffect,
 		@inject sparksEffect: SparksEffect,
+		@inject sweatEffect: SweatEffect,
 		@inject heatGlowEffect: HeatGlowEffect,
 		@inject fireEffect: FireEffect,
 		@inject soundEffect: SoundEffect,
@@ -550,7 +552,14 @@ export class UnreliableRemoteController extends HostedService {
 		this.event.subscribe(Players.PlayerRemoving, (player) => shots.delete(player));
 
 		// sent only by the server, so a client's send is forged
-		for (const effect of [explosionEffect, sparksEffect, impactSoundEffect, heatGlowEffect, fireEffect]) {
+		for (const effect of [
+			explosionEffect,
+			sparksEffect,
+			sweatEffect,
+			impactSoundEffect,
+			heatGlowEffect,
+			fireEffect,
+		]) {
 			effect.addRelayCheck(() => false);
 		}
 		// the sound or emitter sits directly in a block part, which receivers require too

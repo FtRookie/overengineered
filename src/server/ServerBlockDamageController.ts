@@ -22,6 +22,7 @@ import type { BlastCone } from "shared/BlastImpulse";
 import type { SharedPlots } from "shared/building/SharedPlots";
 import type { HeatGlowEffect } from "shared/effects/HeatGlowEffect";
 import type { SparksEffect } from "shared/effects/SparksEffect";
+import type { SweatEffect } from "shared/effects/SweatEffect";
 
 type health = number;
 
@@ -120,6 +121,8 @@ export interface Damageable {
 	ownerId(): number | undefined;
 	id(): string | undefined;
 	readonly isVital: boolean; // head/torso
+	/** A player's limb, which sweats where a block would spark */
+	readonly isLimb: boolean;
 	ignitableParts(): BasePart[];
 	break(queue: BasePart[]): void;
 	broadcastBroken(): void;
@@ -128,6 +131,7 @@ export interface Damageable {
 /** Damageable backed by a placed block; every method delegates to the same BlockManager call it replaced. */
 class BlockDamageable implements Damageable {
 	readonly isVital = false;
+	readonly isLimb = false;
 	constructor(private readonly block: BlockModel) {}
 
 	primaryPart(): BasePart | undefined {
@@ -205,6 +209,7 @@ export class ServerBlockDamageController extends HostedService {
 
 	constructor(
 		@inject private readonly sparksEffect: SparksEffect,
+		@inject private readonly sweatEffect: SweatEffect,
 		@inject private readonly heatGlowEffect: HeatGlowEffect,
 		@inject private readonly blockList: BlockList,
 		@inject private readonly playerDatabase: PlayerDatabase,
@@ -895,13 +900,14 @@ export class ServerBlockDamageController extends HostedService {
 		let stats = this.stats.get(block);
 		heatDamage *= 1 - (stats?.thermalResilience ?? 0);
 
-		const pp = this.getDamageableOf(block).primaryPart();
+		const damageable = this.getDamageableOf(block);
+		const pp = damageable.primaryPart();
 		if (!pp) return;
 
 		// Sparks only
 		const minMod = currentHealth * (stats?.minDamageModifier ?? 0.05);
 		if (impactDamage < minMod && impactDamage > minMod * 0.5) {
-			this.sparksEffect.send(pp, { part: pp });
+			(damageable.isLimb ? this.sweatEffect : this.sparksEffect).send(pp, { part: pp });
 			impactDamage = 0;
 		}
 

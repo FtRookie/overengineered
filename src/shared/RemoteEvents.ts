@@ -7,6 +7,7 @@ import { ImpactSoundEffect } from "shared/effects/ImpactSoundEffect";
 import { ParticleEffect } from "shared/effects/ParticleEffect";
 import { SoundEffect } from "shared/effects/SoundEffect";
 import { SparksEffect } from "shared/effects/SparksEffect";
+import { SweatEffect } from "shared/effects/SweatEffect";
 import { VaporConeEffect } from "shared/effects/VaporConeEffect";
 import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
 import type { BlastHit } from "shared/BlastImpulse";
@@ -60,6 +61,7 @@ export type ExtinguishArgs = {
 export namespace RemoteEvents {
 	export function initializeVisualEffects(host: GameHostBuilder) {
 		host.services.registerSingletonClass(SparksEffect).autoInit();
+		host.services.registerSingletonClass(SweatEffect).autoInit();
 		host.services.registerSingletonClass(ImpactSoundEffect).autoInit();
 		host.services.registerSingletonClass(ExplosionEffect).autoInit();
 		host.services.registerSingletonClass(FireEffect).autoInit();
