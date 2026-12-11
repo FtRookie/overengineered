@@ -2,6 +2,7 @@ import { ContextActionService } from "@rbxts/services";
 import { SelectButtonPopup, SelectButtonPopupWithCustomString } from "client/gui/popup/SelectButtonPopup";
 import { Control } from "engine/client/gui/Control";
 import { InputController } from "engine/client/InputController";
+import { MAX_COMBINATION_KEYS } from "engine/client/Keybinds";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Signal } from "engine/shared/event/Signal";
 import { Keys } from "engine/shared/fixes/Keys";
@@ -88,7 +89,7 @@ export class KeyOrStringChooserControl extends _KeyChooserControl<true> {
 }
 
 /**
- * Captures a whole combination: keys accumulate while any is held, and the set is submitted once everything is
+ * Captures a whole combination: up to {@link MAX_COMBINATION_KEYS} keys accumulate while any is held, and the set is submitted once everything is
  * released. Press order is kept, since Keybinds treats the last key as the trigger and the earlier ones as
  * modifiers to hold first.
  */
@@ -139,7 +140,7 @@ export class KeyCombinationChooserControl extends Control<KeyChooserControlDefin
 					const key = input.KeyCode.Name as KeyCode;
 					if (state === Enum.UserInputState.Begin) {
 						held.add(key);
-						if (!combo.contains(key)) combo.push(key);
+						if (!combo.contains(key) && combo.size() < MAX_COMBINATION_KEYS) combo.push(key);
 						this.value.set([...combo]); // show it building up
 					} else if (state === Enum.UserInputState.End) {
 						held.delete(key);

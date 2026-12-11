@@ -1,3 +1,4 @@
+import { MAX_COMBINATION_KEYS } from "engine/client/Keybinds";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Keys } from "engine/shared/fixes/Keys";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -17,7 +18,7 @@ const sanitize = (overrides: {
 	for (const [action, combos] of pairs(overrides)) {
 		result[action] = combos
 			.map((combo) => combo.filter((key): key is KeyCode => Keys.isKey(key)))
-			.filter((combo) => !combo.isEmpty());
+			.filter((combo) => !combo.isEmpty() && combo.size() <= MAX_COMBINATION_KEYS);
 	}
 
 	return result;

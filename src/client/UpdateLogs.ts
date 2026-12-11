@@ -81,6 +81,7 @@ const logs: PreProcess[] = [
 			- ^^^^ Keys for placing blocks and polygon points, which only worked on a controller, now work from the keyboard too
 			- ^^^^ Camera keys: Zoom while held, Field of View up and down, and toggles for Improved, Strict Follow and Player Centered
 			- ^^^^ Zoom Field of View in Settings, Camera sets how far Zoom zooms in
+			- ^^^^ A key combination can have up to 4 keys
 			- Added Measure from camera to Beacons in Settings, Interface
 			- Added Public lasers in Settings, General: Off, Simple or Full
 			- Added help pages for every tool in the Help menu (F1)

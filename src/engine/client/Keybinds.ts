@@ -242,6 +242,7 @@ class KeybindRegistration {
 }
 
 export type KeyCombination = readonly KeyCode[];
+export const MAX_COMBINATION_KEYS = 4;
 /** An on-screen button for touch devices, where there is no key to press. */
 export interface TouchButtonInfo {
 	readonly description: string;
