@@ -186,6 +186,7 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 			cameraSub?.Disconnect();
 			cameraModeSub?.Disconnect();
 			isFirstPerson.set(false);
+			if (controlling && defaultCamera.CameraSubject === target) transparency?.TeardownTransparency();
 			controlling = false;
 			this.viewing.set(false);
 
@@ -202,6 +203,22 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 			}
 			defaultCamera.FieldOfView = playerData.config.get().graphics.camera.fov ?? 70;
 		};
+
+		// the PlayerModule's own fade for the character, pointed at this block: it fades as the camera zooms into it.
+		// The camera module resets it on every subject change, so it is set up again after each one
+		const transparency = (
+			PlayerInfo.getPlayerModule().GetCameras() as unknown as {
+				readonly activeTransparencyController?: {
+					SetupTransparency(model: Instance): void;
+					TeardownTransparency(): void;
+				};
+			}
+		).activeTransparencyController;
+		const fadeBlock = () =>
+			task.defer(() => {
+				if (controlling && defaultCamera.CameraSubject === target)
+					transparency?.SetupTransparency(this.instance);
+			});
 
 		let cameraModeSub: SignalConnection | undefined;
 		this.onDisable(() => cameraModeSub?.Disconnect());
@@ -225,6 +242,8 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 						const subject = defaultCamera!.CameraSubject;
 						if (subject?.Name !== "Target") {
 							defaultCamera!.CameraSubject = target;
+						} else if (subject === target) {
+							fadeBlock();
 						}
 					});
 					cameraModeSub = this.event.loop(0, () =>
@@ -233,6 +252,7 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 					defaultCamera!.FieldOfView = fovCache.tryGet() ?? definition.input.fov.types.number.config;
 					defaultCamera!.CameraSubject = target;
 					controlling = true;
+					fadeBlock();
 					this.viewing.set(Workspace.CurrentCamera === defaultCamera);
 				} else {
 					enabledCameras.add(cameraLogic);
