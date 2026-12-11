@@ -29,7 +29,7 @@ const Config = {
 	// Environmental lighting
 	EnableEnvironmentalLighting: true,
 	OutdoorAmbientBrightnessDay: 160,
-	OutdoorAmbientBrightnessNight: 110,
+	OutdoorAmbientBrightnessNight: 50,
 	SunlightBrightness: 2.5,
 	NightBrightness: 0,
 	DaytimeSunlightColor: new Color3(1, 1, 1),
