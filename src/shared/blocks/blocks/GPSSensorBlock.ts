@@ -53,19 +53,22 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Global Position");
-	article.addHeader("Where the block is");
-	article.addBody(
-		"Global Position is the position of the block's center in world axes. It does not turn with the block. It updates every frame.",
-	);
-	article.addBody(
-		`Y is the same height the Altimeter gives. With Unit set to Meters, every value is multiplied by ${GameDefinitions.STUDS_TO_METERS}, the meters in one stud.`,
-	);
-	article.addBody(
-		"A Beacon's Position takes the same coordinates in studs, so a GPS set to Studs can mark a spot for a Beacon.",
-	);
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Global Position");
+		article.addHeader("Where the block is");
+		article.addBody(
+			"Global Position is the position of the block's center in world axes. It does not turn with the block. It updates every frame.",
+		);
+		article.addBody(
+			`Y is the same height the Altimeter gives. With Unit set to Meters, every value is multiplied by ${GameDefinitions.STUDS_TO_METERS}, the meters in one stud.`,
+		);
+		article.addBody(
+			"A Beacon's Position takes the same coordinates in studs, so a GPS set to Studs can mark a spot for a Beacon.",
+		);
+	},
+	{ related: ["altimeter", "beacon"] },
+);
 
 export const GPSSensorBlock = {
 	...BlockCreation.defaults,

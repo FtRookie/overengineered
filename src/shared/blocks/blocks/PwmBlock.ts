@@ -96,34 +96,37 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Pulsing");
-	{
-		article.addHeader("One interval");
-		article.addBody(
-			"Each <b>Interval</b>, in seconds, <b>Output</b> gives <b>High Level</b> for the first part and <b>Low Level</b> for the rest.",
-		);
-		article.addBody("<b>Duty Cycle</b> sets how much of the <b>Interval</b> is high, from 0 to 100 percent.");
-		article.addBody("<b>Pulse</b> is true during the high part and false during the low part.");
-		article.addBody(
-			"PWM stands for pulse width modulation: switching between two levels and choosing how long the high one lasts.",
-		);
-	}
-	article.addPage("Timing");
-	{
-		article.addHeader("Counted from the start of ride mode");
-		article.addBody(
-			"The <b>Interval</b> is counted in seconds from when you enter ride mode, so Logic overclock does not change it.",
-		);
-		article.addBody(
-			"While <b>Enabled</b> is false, <b>Output</b> gives <b>Low Level</b> and <b>Pulse</b> is false. Turning it back on does not restart the <b>Interval</b>.",
-		);
-		article.addBody("An <b>Interval</b> of 0 or less keeps <b>Output</b> at <b>Low Level</b>.");
-		article.addBody(
-			"<b>Output</b> is checked once per logic tick. A high part shorter than one tick can be missed.",
-		);
-	}
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Pulsing");
+		{
+			article.addHeader("One interval");
+			article.addBody(
+				"Each <b>Interval</b>, in seconds, <b>Output</b> gives <b>High Level</b> for the first part and <b>Low Level</b> for the rest.",
+			);
+			article.addBody("<b>Duty Cycle</b> sets how much of the <b>Interval</b> is high, from 0 to 100 percent.");
+			article.addBody("<b>Pulse</b> is true during the high part and false during the low part.");
+			article.addBody(
+				"PWM stands for pulse width modulation: switching between two levels and choosing how long the high one lasts.",
+			);
+		}
+		article.addPage("Timing");
+		{
+			article.addHeader("Counted from the start of ride mode");
+			article.addBody(
+				"The <b>Interval</b> is counted in seconds from when you enter ride mode, so Logic overclock does not change it.",
+			);
+			article.addBody(
+				"While <b>Enabled</b> is false, <b>Output</b> gives <b>Low Level</b> and <b>Pulse</b> is false. Turning it back on does not restart the <b>Interval</b>.",
+			);
+			article.addBody("An <b>Interval</b> of 0 or less keeps <b>Output</b> at <b>Low Level</b>.");
+			article.addBody(
+				"<b>Output</b> is checked once per logic tick. A high part shorter than one tick can be missed.",
+			);
+		}
+	},
+	{ related: ["logicoverclock"] },
+);
 
 export const PwmBlock = {
 	...BlockCreation.defaults,

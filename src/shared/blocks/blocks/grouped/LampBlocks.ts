@@ -173,28 +173,31 @@ class Logic extends InstanceBlockLogic<typeof definition, LampBlock> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Light");
-	{
-		article.addHeader("Turning it on");
-		article.addBody(
-			"<b>Enabled</b> turns the lamp on. When it is on, the lamp glows and lights up what is around it. When it is off, it looks as it did when built.",
-		);
-		article.addBody(
-			`<b>Brightness</b> sets how bright the light is. <b>Range</b> sets how far it reaches: 100 lights up to 60 studs away.`,
-		);
-	}
-	article.addPage("Color");
-	{
-		article.addHeader("Color Priority");
-		article.addBody(
-			"<b>Color Priority</b> picks the lamp's color when it is on. <b>Config</b> uses <b>Color</b>. <b>Paint</b> uses the color the lamp is painted. <b>Mixed</b> blends the two evenly. <b>Multiplication</b> multiplies them channel by channel, so white keeps the other color.",
-		);
-		article.addBody(
-			"With <b>Brightness affects color</b> on, a lower <b>Brightness</b> also makes the color darker. It goes from full color at 80 down to a fifth of it at 0.",
-		);
-	}
-}, "Lamps");
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Light");
+		{
+			article.addHeader("Turning it on");
+			article.addBody(
+				"<b>Enabled</b> turns the lamp on. When it is on, the lamp glows and lights up what is around it. When it is off, it looks as it did when built.",
+			);
+			article.addBody(
+				`<b>Brightness</b> sets how bright the light is. <b>Range</b> sets how far it reaches: 100 lights up to 60 studs away.`,
+			);
+		}
+		article.addPage("Color");
+		{
+			article.addHeader("Color Priority");
+			article.addBody(
+				"<b>Color Priority</b> picks the lamp's color when it is on. <b>Config</b> uses <b>Color</b>. <b>Paint</b> uses the color the lamp is painted. <b>Mixed</b> blends the two evenly. <b>Multiplication</b> multiplies them channel by channel, so white keeps the other color.",
+			);
+			article.addBody(
+				"With <b>Brightness affects color</b> on, a lower <b>Brightness</b> also makes the color darker. It goes from full color at 80 down to a fifth of it at 0.",
+			);
+		}
+	},
+	{ family: "Lamps" },
+);
 
 //
 const search = { aliases: ["moth"], partialAliases: ["light", "glow"] };

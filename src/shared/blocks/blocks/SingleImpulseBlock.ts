@@ -67,28 +67,31 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 //
-const page = BlockCreation.page((article) => {
-	article.addPage("Edges");
-	{
-		article.addHeader("One tick of true");
-		article.addBody(
-			"Wire a true/false signal into <b>Impulse</b>. <b>Type</b> picks which change to react to. When that change happens, <b>Output</b> is true for 1 logic tick, then false again.",
-		);
-		article.addBody(
-			"<b>Rise</b> reacts to false turning true, <b>Fall</b> to true turning false, and <b>Both</b> to either.",
-		);
-		article.addBody(
-			"<b>Output</b> starts as false. The first value <b>Impulse</b> gets does not count as a change.",
-		);
-	}
-	article.addPage("Using it");
-	{
-		article.addHeader("Once per press");
-		article.addBody(
-			"Counter and Shift Register (Output) step every logic tick while their input is true. Put this block in front of them to step once per press.",
-		);
-	}
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Edges");
+		{
+			article.addHeader("One tick of true");
+			article.addBody(
+				"Wire a true/false signal into <b>Impulse</b>. <b>Type</b> picks which change to react to. When that change happens, <b>Output</b> is true for 1 logic tick, then false again.",
+			);
+			article.addBody(
+				"<b>Rise</b> reacts to false turning true, <b>Fall</b> to true turning false, and <b>Both</b> to either.",
+			);
+			article.addBody(
+				"<b>Output</b> starts as false. The first value <b>Impulse</b> gets does not count as a change.",
+			);
+		}
+		article.addPage("Using it");
+		{
+			article.addHeader("Once per press");
+			article.addBody(
+				"Counter and Shift Register (Output) step every logic tick while their input is true. Put this block in front of them to step once per press.",
+			);
+		}
+	},
+	{ related: ["counter", "shiftregisteroutput"] },
+);
 
 export const SingleImpulseBlock = {
 	...BlockCreation.defaults,

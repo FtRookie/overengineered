@@ -28,16 +28,19 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Altimeter");
-	article.addHeader("Height in studs");
-	article.addBody(
-		"Altitude is the height of the block's center in studs. It is the same number as the Y of a GPS set to Studs.",
-	);
-	article.addBody(
-		"Gravity gets weaker as Altitude goes up, and the Gravity Sensor works from this same height. It updates every frame.",
-	);
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Altimeter");
+		article.addHeader("Height in studs");
+		article.addBody(
+			"Altitude is the height of the block's center in studs. It is the same number as the Y of a GPS set to Studs.",
+		);
+		article.addBody(
+			"Gravity gets weaker as Altitude goes up, and the Gravity Sensor works from this same height. It updates every frame.",
+		);
+	},
+	{ related: ["gpssensor", "gravitysensor"] },
+);
 
 export const AltimeterBlock = {
 	...BlockCreation.defaults,

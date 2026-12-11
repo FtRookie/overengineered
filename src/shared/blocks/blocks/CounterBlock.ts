@@ -69,31 +69,34 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Counting");
-	{
-		article.addHeader("Adds every logic tick");
-		article.addBody("<b>Output</b> starts at <b>New value</b>.");
-		article.addBody(
-			"Every logic tick that <b>Step</b> is true, <b>Step value</b> is added to <b>Output</b>. Holding <b>Step</b> true keeps adding. A negative <b>Step value</b> counts down.",
-		);
-		article.addBody("While any input has no value, <b>Output</b> stays as it is.");
-	}
-	article.addPage("Rewrite");
-	{
-		article.addHeader("Going back to New value");
-		article.addBody(
-			"<b>Rewrite</b> has to be wired. Every logic tick it is true, <b>Output</b> is set to <b>New value</b>. If <b>Rewrite</b> and <b>Step</b> are both true, <b>Rewrite</b> takes priority.",
-		);
-	}
-	article.addPage("Once per press");
-	{
-		article.addHeader("Counting presses");
-		article.addBody(
-			"To count once per button press, put a Signal Edge Detector between the button and <b>Step</b>.",
-		);
-	}
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Counting");
+		{
+			article.addHeader("Adds every logic tick");
+			article.addBody("<b>Output</b> starts at <b>New value</b>.");
+			article.addBody(
+				"Every logic tick that <b>Step</b> is true, <b>Step value</b> is added to <b>Output</b>. Holding <b>Step</b> true keeps adding. A negative <b>Step value</b> counts down.",
+			);
+			article.addBody("While any input has no value, <b>Output</b> stays as it is.");
+		}
+		article.addPage("Rewrite");
+		{
+			article.addHeader("Going back to New value");
+			article.addBody(
+				"<b>Rewrite</b> has to be wired. Every logic tick it is true, <b>Output</b> is set to <b>New value</b>. If <b>Rewrite</b> and <b>Step</b> are both true, <b>Rewrite</b> takes priority.",
+			);
+		}
+		article.addPage("Once per press");
+		{
+			article.addHeader("Counting presses");
+			article.addBody(
+				"To count once per button press, put a Signal Edge Detector between the button and <b>Step</b>.",
+			);
+		}
+	},
+	{ related: ["singleimpulse"] },
+);
 
 export const CounterBlock = {
 	...BlockCreation.defaults,

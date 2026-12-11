@@ -351,6 +351,11 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 				index.addChapter("Blocks");
 				const first = pages.sectionCount();
 				const last = first + sections.size() - 1;
+				const sectionOf = new Map<string, { readonly name: string; readonly at: number }>();
+				for (let i = 0; i < sections.size(); i++) {
+					const { name, members } = sections[i];
+					for (const member of members) sectionOf.set(member.id, { name, at: first + i });
+				}
 				index.addSection("Discover", () => {
 					let at = math.random(first, last);
 					// skips the page already open, so each press moves somewhere new
@@ -364,6 +369,12 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 							constructor(gui: HelpArticleDefinition) {
 								super(gui);
 								blockPage.write(this);
+
+								const links = (blockPage.related ?? []).mapFiltered((id) => sectionOf.get(id));
+								if (links.isEmpty()) return;
+
+								this.addHeader("See also");
+								for (const link of links) this.addButton(link.name, () => pages.open(link.at, 0));
 							}
 
 							override addPage(title: string) {

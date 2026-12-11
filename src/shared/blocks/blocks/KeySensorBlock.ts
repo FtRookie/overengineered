@@ -113,41 +113,44 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Key Sensor");
-	{
-		article.addHeader("Pressing the key");
-		article.addBody(
-			"<b>Pressed</b> is true while you hold the chosen <b>Key</b>, and false when you let go. Only your own presses count.",
-		);
-		article.addBody(
-			"With <b>Switch</b> on, each press turns <b>Pressed</b> on or off, and it stays that way until the next press. With <b>Reversed</b> on, <b>Pressed</b> is true while the key is not held.",
-		);
-		article.addBody(
-			"On a touch device, a button named after the key appears on screen in ride mode. Blocks that use the same key share one button.",
-		);
-	}
-	article.addPage("Hold Threshold");
-	{
-		article.addHeader("Holding before it counts");
-		article.addBody(
-			"<b>Hold Threshold</b> is how many seconds the key has to be held before <b>Pressed</b> turns true. At 0, the default, it turns true straight away.",
-		);
-		article.addBody(
-			"Letting go before then starts the count again. With <b>Switch</b> on, the count starts when the key switches on.",
-		);
-	}
-	article.addPage("Seat and lamp");
-	{
-		article.addHeader("When the key works");
-		article.addBody(
-			"If your build has a Driver seat, the key stops working once you leave the seat, and works again when you sit back in it.",
-		);
-		article.addBody(
-			"With the Logic Effects graphics setting on, the key on the block lights up while <b>Pressed</b> is true.",
-		);
-	}
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Key Sensor");
+		{
+			article.addHeader("Pressing the key");
+			article.addBody(
+				"<b>Pressed</b> is true while you hold the chosen <b>Key</b>, and false when you let go. Only your own presses count.",
+			);
+			article.addBody(
+				"With <b>Switch</b> on, each press turns <b>Pressed</b> on or off, and it stays that way until the next press. With <b>Reversed</b> on, <b>Pressed</b> is true while the key is not held.",
+			);
+			article.addBody(
+				"On a touch device, a button named after the key appears on screen in ride mode. Blocks that use the same key share one button.",
+			);
+		}
+		article.addPage("Hold Threshold");
+		{
+			article.addHeader("Holding before it counts");
+			article.addBody(
+				"<b>Hold Threshold</b> is how many seconds the key has to be held before <b>Pressed</b> turns true. At 0, the default, it turns true straight away.",
+			);
+			article.addBody(
+				"Letting go before then starts the count again. With <b>Switch</b> on, the count starts when the key switches on.",
+			);
+		}
+		article.addPage("Seat and lamp");
+		{
+			article.addHeader("When the key works");
+			article.addBody(
+				"If your build has a Driver seat, the key stops working once you leave the seat, and works again when you sit back in it.",
+			);
+			article.addBody(
+				"With the Logic Effects graphics setting on, the key on the block lights up while <b>Pressed</b> is true.",
+			);
+		}
+	},
+	{ related: ["vehicleseat"] },
+);
 
 export const KeySensorBlock = {
 	...BlockCreation.defaults,

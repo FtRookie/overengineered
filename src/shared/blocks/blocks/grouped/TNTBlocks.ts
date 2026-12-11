@@ -256,17 +256,22 @@ const triggersPage = BlockCreation.page((article) => {
 	}
 });
 
-const tntPage = BlockCreation.page((article) => {
-	triggersPage.write(article);
-	article.addPage("The blast");
-	{
-		article.addHeader("Radius and pressure");
-		article.addBody(
-			`<b>Explosion radius</b> is how far the blast reaches, in studs, up to ${TNT.maxRadius}. <b>Explosion pressure</b> is how strong it is, up to ${TNT.maxPressure}.`,
-		);
-		article.addBody("Damage and push are strongest at the center and fade to nothing at the edge of the radius.");
-	}
-}, "TNT");
+const tntPage = BlockCreation.page(
+	(article) => {
+		triggersPage.write(article);
+		article.addPage("The blast");
+		{
+			article.addHeader("Radius and pressure");
+			article.addBody(
+				`<b>Explosion radius</b> is how far the blast reaches, in studs, up to ${TNT.maxRadius}. <b>Explosion pressure</b> is how strong it is, up to ${TNT.maxPressure}.`,
+			);
+			article.addBody(
+				"Damage and push are strongest at the center and fade to nothing at the edge of the radius.",
+			);
+		}
+	},
+	{ family: "TNT" },
+);
 
 const shapedChargePage = BlockCreation.page((article) => {
 	triggersPage.write(article);

@@ -1102,43 +1102,48 @@ namespace ShiftRegisterOutput {
 		}
 	}
 
-	const shiftRegisterOutputPage = BlockCreation.page((article) => {
-		article.addPage("Shifting");
-		{
-			article.addHeader("One step every logic tick");
-			article.addBody(
-				"While <b>Shift</b> is true, the register takes the value of <b>Input</b> once every logic tick.",
-			);
-			article.addBody(
-				"The new value appears on <b>Output 0</b>. Every stored value moves to the next output, toward <b>Output 7</b>.",
-			);
-			article.addBody("Until a value reaches an output, that output has no value (AVAILABLELATER).");
-			article.addBody("Keep Input to one type of value, such as always a number.");
-		}
-		article.addPage("Locking and chaining");
-		{
-			article.addHeader("Lock Outputs");
-			article.addBody("While <b>Lock Outputs</b> is true, <b>Output 0</b> to <b>Output 7</b> keep their values.");
-			article.addBody(
-				"The register still takes a value from <b>Input</b> on every shift, and <b>Extender Output</b> still changes.",
-			);
-			article.addBody(
-				"When Lock Outputs turns false, Output 0 to Output 7 show the values stored at that moment.",
-			);
-			article.addHeader("More than 8 outputs");
-			article.addBody("The value pushed out past Output 7 goes to Extender Output.");
-			article.addBody(
-				"Wire Extender Output into the Input of another Shift Register (Output), and give both the same <b>Shift</b> signal.",
-			);
-		}
-		article.addPage("One step per press");
-		{
-			article.addHeader("Holding Shift keeps shifting");
-			article.addBody(
-				"To shift once per button press, put a Signal Edge Detector between the button and <b>Shift</b>.",
-			);
-		}
-	});
+	const shiftRegisterOutputPage = BlockCreation.page(
+		(article) => {
+			article.addPage("Shifting");
+			{
+				article.addHeader("One step every logic tick");
+				article.addBody(
+					"While <b>Shift</b> is true, the register takes the value of <b>Input</b> once every logic tick.",
+				);
+				article.addBody(
+					"The new value appears on <b>Output 0</b>. Every stored value moves to the next output, toward <b>Output 7</b>.",
+				);
+				article.addBody("Until a value reaches an output, that output has no value (AVAILABLELATER).");
+				article.addBody("Keep Input to one type of value, such as always a number.");
+			}
+			article.addPage("Locking and chaining");
+			{
+				article.addHeader("Lock Outputs");
+				article.addBody(
+					"While <b>Lock Outputs</b> is true, <b>Output 0</b> to <b>Output 7</b> keep their values.",
+				);
+				article.addBody(
+					"The register still takes a value from <b>Input</b> on every shift, and <b>Extender Output</b> still changes.",
+				);
+				article.addBody(
+					"When Lock Outputs turns false, Output 0 to Output 7 show the values stored at that moment.",
+				);
+				article.addHeader("More than 8 outputs");
+				article.addBody("The value pushed out past Output 7 goes to Extender Output.");
+				article.addBody(
+					"Wire Extender Output into the Input of another Shift Register (Output), and give both the same <b>Shift</b> signal.",
+				);
+			}
+			article.addPage("One step per press");
+			{
+				article.addHeader("Holding Shift keeps shifting");
+				article.addBody(
+					"To shift once per button press, put a Signal Edge Detector between the button and <b>Shift</b>.",
+				);
+			}
+		},
+		{ related: ["singleimpulse"] },
+	);
 
 	export const block = {
 		...BlockCreation.defaults,

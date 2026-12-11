@@ -523,57 +523,60 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Steering");
-	article.addHeader("Steering with the camera");
-	article.addBody(
-		`Place the block with its arrow pointing to the nose. In ride mode, while you sit in the plane's driver seat, it steers the plane toward the point ${aimDistance} studs ahead of your camera, in the middle of your view.`,
-	);
-	article.addBody(
-		`To turn, it tilts the wings toward where you look, up to ${tunings.simplified.maxBank}° (${tunings.realistic.maxBank}° with realistic aerodynamics). This tilt is called bank. The bank makes the plane turn in a wide curve, while the nose keeps the height you aim at. The <b>Yaw</b> keys add rudder on top of that. If you look behind the plane, it keeps turning the way it started.`,
-	);
-	article.addBody(
-		"<b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> output control surface angles in degrees, never past <b>Max Deflection</b>. They change smoothly. The <b>Throttle</b> output, from 0 to 100, is meant for your engines. The block sets it to hold the speed you ask for.",
-	);
-	article.addBody("Out of the seat, the surfaces return to the middle.");
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Steering");
+		article.addHeader("Steering with the camera");
+		article.addBody(
+			`Place the block with its arrow pointing to the nose. In ride mode, while you sit in the plane's driver seat, it steers the plane toward the point ${aimDistance} studs ahead of your camera, in the middle of your view.`,
+		);
+		article.addBody(
+			`To turn, it tilts the wings toward where you look, up to ${tunings.simplified.maxBank}° (${tunings.realistic.maxBank}° with realistic aerodynamics). This tilt is called bank. The bank makes the plane turn in a wide curve, while the nose keeps the height you aim at. The <b>Yaw</b> keys add rudder on top of that. If you look behind the plane, it keeps turning the way it started.`,
+		);
+		article.addBody(
+			"<b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> output control surface angles in degrees, never past <b>Max Deflection</b>. They change smoothly. The <b>Throttle</b> output, from 0 to 100, is meant for your engines. The block sets it to hold the speed you ask for.",
+		);
+		article.addBody("Out of the seat, the surfaces return to the middle.");
 
-	article.addPage("Wiring servos");
-	article.addHeader("One output per surface");
-	article.addBody(
-		"<b>Left Aileron</b> and <b>Right Aileron</b> both output <b>Roll</b>, for a servo and its mirrored copy. On the ground they also both tilt down as flaps. <b>Left Elevator</b> outputs <b>Pitch</b> times -1 and <b>Right Elevator</b> outputs <b>Pitch</b>, so a mirrored pair moves together. <b>Rudder</b> outputs <b>Yaw</b> times -1.",
-	);
-	article.addBody(
-		"These match servos placed as in the plane tutorial. If a surface moves the wrong way, wire <b>Pitch</b>, <b>Roll</b> or <b>Yaw</b> to it yourself and multiply the value by -1.",
-	);
+		article.addPage("Wiring servos");
+		article.addHeader("One output per surface");
+		article.addBody(
+			"<b>Left Aileron</b> and <b>Right Aileron</b> both output <b>Roll</b>, for a servo and its mirrored copy. On the ground they also both tilt down as flaps. <b>Left Elevator</b> outputs <b>Pitch</b> times -1 and <b>Right Elevator</b> outputs <b>Pitch</b>, so a mirrored pair moves together. <b>Rudder</b> outputs <b>Yaw</b> times -1.",
+		);
+		article.addBody(
+			"These match servos placed as in the plane tutorial. If a surface moves the wrong way, wire <b>Pitch</b>, <b>Roll</b> or <b>Yaw</b> to it yourself and multiply the value by -1.",
+		);
 
-	article.addPage("Speed");
-	article.addHeader("Response");
-	article.addBody(
-		`At <b>Response</b> 100%, the surfaces steer at full strength up to ${fullSpeed} studs per second. <b>Response</b> scales that speed, so at 200% it is ${fullSpeed * 2} studs per second. Above that speed, steering gets gentler as you go faster.`,
-	);
-	article.addBody(
-		"Above that speed, in the air, the block also slowly adds a small extra angle to the elevators and ailerons to keep the plane on the aim. This extra angle is called trim. It is at most half of <b>Max Deflection</b>. It slowly goes back to zero when the plane is slower, on the ground, or has no driver.",
-	);
-	article.addBody(
-		`When the heading is also within ${bankTrimWithin}° of the aim, the block adds trim to the bank too, up to half the most it banks, so the plane flies straight.`,
-	);
+		article.addPage("Speed");
+		article.addHeader("Response");
+		article.addBody(
+			`At <b>Response</b> 100%, the surfaces steer at full strength up to ${fullSpeed} studs per second. <b>Response</b> scales that speed, so at 200% it is ${fullSpeed * 2} studs per second. Above that speed, steering gets gentler as you go faster.`,
+		);
+		article.addBody(
+			"Above that speed, in the air, the block also slowly adds a small extra angle to the elevators and ailerons to keep the plane on the aim. This extra angle is called trim. It is at most half of <b>Max Deflection</b>. It slowly goes back to zero when the plane is slower, on the ground, or has no driver.",
+		);
+		article.addBody(
+			`When the heading is also within ${bankTrimWithin}° of the aim, the block adds trim to the bank too, up to half the most it banks, so the plane flies straight.`,
+		);
 
-	article.addPage("Take-off and throttle");
-	article.addHeader("Take-off");
-	article.addBody(
-		`On the ground, the ailerons tilt down by ${takeoffFlap * 100}% of <b>Max Deflection</b> and the elevators lift the nose by up to ${tunings.simplified.takeoffPull * 100}%, easing off as it rises ${tunings.simplified.takeoffRotate}° (${tunings.realistic.takeoffRotate}° with realistic aerodynamics), with the wings held level. Both fade out over the first ${takeoffFade} studs of height.`,
-	);
-	article.addHeader("Holding speed");
-	article.addBody(
-		"The <b>Throttle</b> input is the speed to hold, as a share of <b>Top Speed</b>. The block raises the <b>Throttle</b> output when the plane is slower than that and lowers it when faster, gradually, so the engines never jump straight to full power.",
-	);
-	article.addBody(
-		`Once in the air, it never holds less than the speed the plane left the ground at, so lowering the throttle cannot slow it into a stall. It changes the output by at most ${throttleSlew}% per second.`,
-	);
-	article.addBody(
-		"With realistic aerodynamics, a plane can need close to its top speed to leave the ground, so on the ground the block gives full throttle whenever <b>Throttle</b> is above 0.",
-	);
-});
+		article.addPage("Take-off and throttle");
+		article.addHeader("Take-off");
+		article.addBody(
+			`On the ground, the ailerons tilt down by ${takeoffFlap * 100}% of <b>Max Deflection</b> and the elevators lift the nose by up to ${tunings.simplified.takeoffPull * 100}%, easing off as it rises ${tunings.simplified.takeoffRotate}° (${tunings.realistic.takeoffRotate}° with realistic aerodynamics), with the wings held level. Both fade out over the first ${takeoffFade} studs of height.`,
+		);
+		article.addHeader("Holding speed");
+		article.addBody(
+			"The <b>Throttle</b> input is the speed to hold, as a share of <b>Top Speed</b>. The block raises the <b>Throttle</b> output when the plane is slower than that and lowers it when faster, gradually, so the engines never jump straight to full power.",
+		);
+		article.addBody(
+			`Once in the air, it never holds less than the speed the plane left the ground at, so lowering the throttle cannot slow it into a stall. It changes the output by at most ${throttleSlew}% per second.`,
+		);
+		article.addBody(
+			"With realistic aerodynamics, a plane can need close to its top speed to leave the ground, so on the ground the block gives full throttle whenever <b>Throttle</b> is above 0.",
+		);
+	},
+	{ related: ["vehicleseat", "servomotorblock"] },
+);
 
 export const FlightControllerBlock = {
 	...BlockCreation.defaults,

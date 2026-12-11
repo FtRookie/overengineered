@@ -291,24 +291,27 @@ class Logic extends InstanceBlockLogic<typeof rocketEngineLogicDefinition, Rocke
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Thrust");
-	{
-		article.addHeader("Thrust and Strength");
-		article.addBody(
-			"The engine pushes with its full force times <b>Thrust</b> times <b>Strength</b>, both in percent. Thrust is the throttle, and Strength scales the whole engine down.",
-		);
-		article.addBody("At 0 Thrust the flame and sound stop.");
-		article.addBody(
-			"The push does not change with speed, height or air density, so the engine works the same in space.",
-		);
-		article.addHeader("Force");
-		article.addBody(
-			"<b>Force</b> gives the engine's full force. It does not change with Thrust. Scaling the engine up raises it, and so does a material denser than 2.",
-		);
-		article.addBody("<b>Flame Color</b> sets the colour of the flame.");
-	}
-}, "Rocket Engines");
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Thrust");
+		{
+			article.addHeader("Thrust and Strength");
+			article.addBody(
+				"The engine pushes with its full force times <b>Thrust</b> times <b>Strength</b>, both in percent. Thrust is the throttle, and Strength scales the whole engine down.",
+			);
+			article.addBody("At 0 Thrust the flame and sound stop.");
+			article.addBody(
+				"The push does not change with speed, height or air density, so the engine works the same in space.",
+			);
+			article.addHeader("Force");
+			article.addBody(
+				"<b>Force</b> gives the engine's full force. It does not change with Thrust. Scaling the engine up raises it, and so does a material denser than 2.",
+			);
+			article.addBody("<b>Flame Color</b> sets the colour of the flame.");
+		}
+	},
+	{ family: "Rocket Engines" },
+);
 
 const logic: BlockLogicInfo = { definition: rocketEngineLogicDefinition, ctor: Logic };
 const heat = { kind: "rocket", generation: 1, max: 1 } as const;

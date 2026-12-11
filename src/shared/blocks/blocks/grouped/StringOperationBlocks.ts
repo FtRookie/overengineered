@@ -471,18 +471,21 @@ namespace StringCast {
 		}
 	}
 
-	const page = BlockCreation.page((article) => {
-		article.addPage("Value to text");
-		{
-			article.addHeader("Any value as text");
-			article.addBody(
-				"<b>Result</b> is <b>Value</b> written out as text. For example, the number 5 becomes the text 5, and the value true becomes the text true.",
-			);
-			article.addBody(
-				"Numbers are written with all their decimal places: 1 divided by 3 becomes 0.3333333333333333. Use the Round block first for a shorter number.",
-			);
-		}
-	});
+	const page = BlockCreation.page(
+		(article) => {
+			article.addPage("Value to text");
+			{
+				article.addHeader("Any value as text");
+				article.addBody(
+					"<b>Result</b> is <b>Value</b> written out as text. For example, the number 5 becomes the text 5, and the value true becomes the text true.",
+				);
+				article.addBody(
+					"Numbers are written with all their decimal places: 1 divided by 3 becomes 0.3333333333333333. Use the Round block first for a shorter number.",
+				);
+			}
+		},
+		{ related: ["round"] },
+	);
 
 	export const block = {
 		...BlockCreation.defaults,

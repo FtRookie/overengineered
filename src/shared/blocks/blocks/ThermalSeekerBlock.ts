@@ -416,65 +416,70 @@ const ponder = BlockCreation.ponder((p) => {
 		});
 });
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Seeking heat");
-	{
-		article.addHeader("What it sees");
-		article.addBody(
-			"The Thermal Seeker looks in a cone straight out of its lens. It locks on to the strongest heat in that cone.",
-		);
-		article.addBody(
-			"These things are hot: burning blocks, players, rocket and jet engines that are running, motors and servos that are turning, Synthesizers that are extruding, and IR Spotlights that are on.",
-		);
-		article.addBody(
-			"Engines get hotter the higher their throttle. Everything takes about 2 seconds to heat up and about 8 seconds to cool down.",
-		);
-		article.addBody(
-			"<b>Max Distance</b> is how far it sees. <b>Field Of View</b> is how wide the cone is, in degrees. Heat closer than <b>Minimal Detection Distance</b> (5 studs by default) is ignored.",
-		);
-		article.addHeader("Distance and the sun");
-		article.addBody(
-			"Heat reaching the seeker falls with the square of the distance. Something twice as far away counts for a quarter as much. So a player close by can count for more than a rocket engine far away.",
-		);
-		article.addBody(
-			"Heat too faint to lock on to is not reported at all. A rocket engine at full throttle becomes too faint at 2048 studs, and anything cooler becomes too faint sooner.",
-		);
-		article.addBody(
-			`The sun is hot too. The seeker sees it as a rocket engine at full throttle ${sunDistance} studs away, so it only sees the sun while the sun is up, in the cone, and <b>Max Distance</b> is at least ${sunDistance}. Almost anything warm that is much closer counts for more.`,
-		);
-		article.addBody(
-			`When the seeker picks the sun, <b>Target Position</b> points toward the sun, ${sunDistance} studs away, and <b>Heat Value</b> is 1.`,
-		);
-		article.addHeader("Jamming");
-		article.addBody(
-			"An IR Spotlight switched on and off 8 or more times in 1 second jams the seeker while the spotlight is in the cone and in range.",
-		);
-		article.addBody(
-			"While jammed, <b>Target Position</b> goes to a random point in the cone and <b>Heat Value</b> is 1, whatever the seeker was tracking.",
-		);
-		article.addBody("<b>Detect Self</b> lets the seeker see your own machine and character. It is off by default.");
-	}
-	article.addPage("Changing target");
-	{
-		article.addHeader("When it looks again");
-		article.addBody(
-			"Like the radar, it keeps its target until the target leaves the cone or cools down, something new comes into the cone, or 5 seconds pass. Then it picks the strongest heat again.",
-		);
-		article.addBody(
-			"With <b>Hold Lost Target</b> on, the seeker reports a lost target for 1 more logic tick before letting go.",
-		);
-	}
-	article.addPage("Outputs");
-	{
-		article.addHeader("Target Position and Heat Value");
-		article.addBody(
-			"<b>Target Position</b> is where the heat it picked is, measured from the seeker. It uses the seeker's own axes while <b>Object-Relative Output</b> is on, and world axes while it is off. It is on by default.",
-		);
-		article.addBody(
-			"<b>Heat Value</b> is how hot that thing is, from 0 to 1. With nothing in view, <b>Target Position</b> is (0, 0, 0) and <b>Heat Value</b> is 0.",
-		);
-	}
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Seeking heat");
+		{
+			article.addHeader("What it sees");
+			article.addBody(
+				"The Thermal Seeker looks in a cone straight out of its lens. It locks on to the strongest heat in that cone.",
+			);
+			article.addBody(
+				"These things are hot: burning blocks, players, rocket and jet engines that are running, motors and servos that are turning, Synthesizers that are extruding, and IR Spotlights that are on.",
+			);
+			article.addBody(
+				"Engines get hotter the higher their throttle. Everything takes about 2 seconds to heat up and about 8 seconds to cool down.",
+			);
+			article.addBody(
+				"<b>Max Distance</b> is how far it sees. <b>Field Of View</b> is how wide the cone is, in degrees. Heat closer than <b>Minimal Detection Distance</b> (5 studs by default) is ignored.",
+			);
+			article.addHeader("Distance and the sun");
+			article.addBody(
+				"Heat reaching the seeker falls with the square of the distance. Something twice as far away counts for a quarter as much. So a player close by can count for more than a rocket engine far away.",
+			);
+			article.addBody(
+				"Heat too faint to lock on to is not reported at all. A rocket engine at full throttle becomes too faint at 2048 studs, and anything cooler becomes too faint sooner.",
+			);
+			article.addBody(
+				`The sun is hot too. The seeker sees it as a rocket engine at full throttle ${sunDistance} studs away, so it only sees the sun while the sun is up, in the cone, and <b>Max Distance</b> is at least ${sunDistance}. Almost anything warm that is much closer counts for more.`,
+			);
+			article.addBody(
+				`When the seeker picks the sun, <b>Target Position</b> points toward the sun, ${sunDistance} studs away, and <b>Heat Value</b> is 1.`,
+			);
+			article.addHeader("Jamming");
+			article.addBody(
+				"An IR Spotlight switched on and off 8 or more times in 1 second jams the seeker while the spotlight is in the cone and in range.",
+			);
+			article.addBody(
+				"While jammed, <b>Target Position</b> goes to a random point in the cone and <b>Heat Value</b> is 1, whatever the seeker was tracking.",
+			);
+			article.addBody(
+				"<b>Detect Self</b> lets the seeker see your own machine and character. It is off by default.",
+			);
+		}
+		article.addPage("Changing target");
+		{
+			article.addHeader("When it looks again");
+			article.addBody(
+				"Like the radar, it keeps its target until the target leaves the cone or cools down, something new comes into the cone, or 5 seconds pass. Then it picks the strongest heat again.",
+			);
+			article.addBody(
+				"With <b>Hold Lost Target</b> on, the seeker reports a lost target for 1 more logic tick before letting go.",
+			);
+		}
+		article.addPage("Outputs");
+		{
+			article.addHeader("Target Position and Heat Value");
+			article.addBody(
+				"<b>Target Position</b> is where the heat it picked is, measured from the seeker. It uses the seeker's own axes while <b>Object-Relative Output</b> is on, and world axes while it is off. It is on by default.",
+			);
+			article.addBody(
+				"<b>Heat Value</b> is how hot that thing is, from 0 to 1. With nothing in view, <b>Target Position</b> is (0, 0, 0) and <b>Heat Value</b> is 0.",
+			);
+		}
+	},
+	{ related: ["irspotlight", "synthesizer", "rocketengine", "motorblock", "servomotorblock"] },
+);
 
 export const ThermalSeekerBlock = {
 	...BlockCreation.defaults,

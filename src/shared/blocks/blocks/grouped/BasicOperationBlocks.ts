@@ -446,19 +446,22 @@ const clampPage = BlockCreation.page((article) => {
 	}
 });
 
-const equalityPage = BlockCreation.page((article) => {
-	article.addPage("Comparing values");
-	{
-		article.addHeader("Exact comparison");
-		article.addBody(
-			"<b>Equals</b> gives true when <b>Value 1</b> and <b>Value 2</b> are exactly the same. <b>Not Equals</b> gives the opposite.",
-		);
-		article.addBody("Vectors and colors are equal only when every part matches.");
-		article.addBody(
-			"Numbers that come out of math can differ by a tiny fraction: 0.1 + 0.2 is not exactly 0.3. Round them first, or compare with Less Than and Greater Than.",
-		);
-	}
-}, "Equals and Not Equals");
+const equalityPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Comparing values");
+		{
+			article.addHeader("Exact comparison");
+			article.addBody(
+				"<b>Equals</b> gives true when <b>Value 1</b> and <b>Value 2</b> are exactly the same. <b>Not Equals</b> gives the opposite.",
+			);
+			article.addBody("Vectors and colors are equal only when every part matches.");
+			article.addBody(
+				"Numbers that come out of math can differ by a tiny fraction: 0.1 + 0.2 is not exactly 0.3. Round them first, or compare with Less Than and Greater Than.",
+			);
+		}
+	},
+	{ family: "Equals and Not Equals", related: ["round"] },
+);
 
 const logPage = BlockCreation.page((article) => {
 	article.addPage("Logarithm");
@@ -474,21 +477,24 @@ const logPage = BlockCreation.page((article) => {
 	}
 });
 
-const logFixedBasePage = BlockCreation.page((article) => {
-	article.addPage("Logarithm");
-	{
-		article.addHeader("What a logarithm is");
-		article.addBody("<b>Result</b> is the power you raise the base to in order to get <b>Value</b>.");
-		article.addBody(
-			"Logarithm (10 base) uses 10 as the base, so Value 1000 gives 3. Logarithm (Natural) uses the number e, about 2.718, as the base.",
-		);
-		article.addHeader("Which numbers work");
-		article.addBody("Value must be above 0. Otherwise Result has no value (AVAILABLELATER).");
-		article.addBody(
-			"A vector is worked out on each axis. If any axis is 0 or below, the whole Result has no value (AVAILABLELATER).",
-		);
-	}
-}, "Logarithm (10 base and Natural)");
+const logFixedBasePage = BlockCreation.page(
+	(article) => {
+		article.addPage("Logarithm");
+		{
+			article.addHeader("What a logarithm is");
+			article.addBody("<b>Result</b> is the power you raise the base to in order to get <b>Value</b>.");
+			article.addBody(
+				"Logarithm (10 base) uses 10 as the base, so Value 1000 gives 3. Logarithm (Natural) uses the number e, about 2.718, as the base.",
+			);
+			article.addHeader("Which numbers work");
+			article.addBody("Value must be above 0. Otherwise Result has no value (AVAILABLELATER).");
+			article.addBody(
+				"A vector is worked out on each axis. If any axis is 0 or below, the whole Result has no value (AVAILABLELATER).",
+			);
+		}
+	},
+	{ family: "Logarithm (10 base and Natural)" },
+);
 
 const maths = {
 	negate: {
@@ -1325,19 +1331,22 @@ const maths = {
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
 
-const inverseSinCosPage = BlockCreation.page((article) => {
-	article.addPage("Inverse sine and cosine");
-	{
-		article.addHeader("Value from -1 to 1");
-		article.addBody(
-			"<b>Value</b> must be from -1 to 1. Outside that, <b>Result</b> has no value (AVAILABLELATER).",
-		);
-		article.addBody("Result is an angle in radians. Use the To degrees block to turn it into degrees.");
-		article.addBody(
-			"A vector is worked out on each axis. If any axis is outside -1 to 1, the whole Result has no value (AVAILABLELATER).",
-		);
-	}
-}, "Arcsine and Arccosine");
+const inverseSinCosPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Inverse sine and cosine");
+		{
+			article.addHeader("Value from -1 to 1");
+			article.addBody(
+				"<b>Value</b> must be from -1 to 1. Outside that, <b>Result</b> has no value (AVAILABLELATER).",
+			);
+			article.addBody("Result is an angle in radians. Use the To degrees block to turn it into degrees.");
+			article.addBody(
+				"A vector is worked out on each axis. If any axis is outside -1 to 1, the whole Result has no value (AVAILABLELATER).",
+			);
+		}
+	},
+	{ family: "Arcsine and Arccosine" },
+);
 
 const atan2Page = BlockCreation.page((article) => {
 	article.addPage("Slope to Angle");
@@ -1605,31 +1614,37 @@ const objectWorldTransformerPage = BlockCreation.page((article) => {
 	}
 });
 
-const orientationToDirectionPage = BlockCreation.page((article) => {
-	article.addPage("Orientation to direction");
-	{
-		article.addHeader("Which way it faces");
-		article.addBody("<b>Orientation</b> is a rotation in radians around X, Y and Z.");
-		article.addBody(
-			"<b>Direction</b> is the way the front of an object faces after that rotation. It is always 1 long.",
-		);
-		article.addBody("An Orientation of (0, 0, 0) gives a Direction of (0, 0, -1).");
-		article.addBody("Direction To Orientation does the reverse.");
-	}
-});
+const orientationToDirectionPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Orientation to direction");
+		{
+			article.addHeader("Which way it faces");
+			article.addBody("<b>Orientation</b> is a rotation in radians around X, Y and Z.");
+			article.addBody(
+				"<b>Direction</b> is the way the front of an object faces after that rotation. It is always 1 long.",
+			);
+			article.addBody("An Orientation of (0, 0, 0) gives a Direction of (0, 0, -1).");
+			article.addBody("Direction To Orientation does the reverse.");
+		}
+	},
+	{ related: ["vec3directiontorot"] },
+);
 
-const directionToOrientationPage = BlockCreation.page((article) => {
-	article.addPage("Direction to orientation");
-	{
-		article.addHeader("A rotation that faces a direction");
-		article.addBody("<b>Direction</b> can be any length; only the way it points matters.");
-		article.addBody(
-			"<b>Orientation</b> is the rotation in radians around X, Y and Z that turns the front of an object toward Direction.",
-		);
-		article.addBody("The object is not tilted to the side: its top stays as close to world up as it can.");
-		article.addBody("Orientation To Direction does the reverse.");
-	}
-});
+const directionToOrientationPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Direction to orientation");
+		{
+			article.addHeader("A rotation that faces a direction");
+			article.addBody("<b>Direction</b> can be any length; only the way it points matters.");
+			article.addBody(
+				"<b>Orientation</b> is the rotation in radians around X, Y and Z that turns the front of an object toward Direction.",
+			);
+			article.addBody("The object is not tilted to the side: its top stays as close to world up as it can.");
+			article.addBody("Orientation To Direction does the reverse.");
+		}
+	},
+	{ related: ["vec3rottodirection"] },
+);
 
 const normalizePage = BlockCreation.page((article) => {
 	article.addPage("Unit vector");
@@ -2022,14 +2037,17 @@ const colorFromHexPage = BlockCreation.page((article) => {
 	}
 });
 
-const colorToHexPage = BlockCreation.page((article) => {
-	article.addPage("Color to text");
-	{
-		article.addHeader("The HEX code");
-		article.addBody("<b>Result</b> is the color as six characters, like FFAA00, with no # in front.");
-		article.addBody("Color From HEX String turns it back into the same color.");
-	}
-});
+const colorToHexPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Color to text");
+		{
+			article.addHeader("The HEX code");
+			article.addBody("<b>Result</b> is the color as six characters, like FFAA00, with no # in front.");
+			article.addBody("Color From HEX String turns it back into the same color.");
+		}
+	},
+	{ related: ["colorfromhex"] },
+);
 
 const colorFromHsvPage = BlockCreation.page((article) => {
 	article.addPage("Hue, saturation, value");
@@ -2321,29 +2339,35 @@ const bool = {
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;
 
-const byteMakerPage = BlockCreation.page((article) => {
-	article.addPage("Building a byte");
-	{
-		article.addHeader("Adding up bits");
-		article.addBody(
-			"Each input is one bit, worth the number in its name: 1, 2, 4, 8, 16, 32, 64 or 128. <b>Result</b> is the sum of the inputs that are true, from 0 to 255.",
-		);
-		article.addBody("For example, inputs 1 and 4 true give 5.");
-		article.addBody("Byte Splitter does the reverse.");
-	}
-});
+const byteMakerPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Building a byte");
+		{
+			article.addHeader("Adding up bits");
+			article.addBody(
+				"Each input is one bit, worth the number in its name: 1, 2, 4, 8, 16, 32, 64 or 128. <b>Result</b> is the sum of the inputs that are true, from 0 to 255.",
+			);
+			article.addBody("For example, inputs 1 and 4 true give 5.");
+			article.addBody("Byte Splitter does the reverse.");
+		}
+	},
+	{ related: ["bytesplitter"] },
+);
 
-const byteSplitterPage = BlockCreation.page((article) => {
-	article.addPage("Splitting a byte");
-	{
-		article.addHeader("One output per bit");
-		article.addBody(
-			"Each output is named for the bit it shows: 1, 2, 4, 8, 16, 32, 64 and 128. It is true when that bit is part of <b>Byte</b>.",
-		);
-		article.addBody("For example, 5 turns on 1 and 4, and 255 turns on all eight.");
-		article.addBody("Byte Maker does the reverse.");
-	}
-});
+const byteSplitterPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Splitting a byte");
+		{
+			article.addHeader("One output per bit");
+			article.addBody(
+				"Each output is named for the bit it shows: 1, 2, 4, 8, 16, 32, 64 and 128. It is true when that bit is part of <b>Byte</b>.",
+			);
+			article.addBody("For example, 5 turns on 1 and 4, and 255 turns on all eight.");
+			article.addBody("Byte Maker does the reverse.");
+		}
+	},
+	{ related: ["bytemaker"] },
+);
 
 const numberToBytePage = BlockCreation.page((article) => {
 	article.addPage("Number to byte");

@@ -71,20 +71,23 @@ class Logic extends CalculatableBlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Power");
-	article.addHeader("Torque times speed");
-	article.addBody(
-		"Power is Torque multiplied by Angular Speed, turned into the chosen Unit. The block measures nothing itself: it only works with the two numbers you give it.",
-	);
-	article.addBody(
-		"Torque is in the same units you set on a motor or servo. Angular Speed must be in radians per second, so set a Speedometer feeding it to Radian/s.",
-	);
-	article.addBody(
-		"Angular Speed is one number, but the Speedometer's Angular Velocity has X, Y and Z. Take the one axis the part spins around.",
-	);
-	article.addBody("If Torque and Angular Speed have opposite signs, Power is negative.");
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Power");
+		article.addHeader("Torque times speed");
+		article.addBody(
+			"Power is Torque multiplied by Angular Speed, turned into the chosen Unit. The block measures nothing itself: it only works with the two numbers you give it.",
+		);
+		article.addBody(
+			"Torque is in the same units you set on a motor or servo. Angular Speed must be in radians per second, so set a Speedometer feeding it to Radian/s.",
+		);
+		article.addBody(
+			"Angular Speed is one number, but the Speedometer's Angular Velocity has X, Y and Z. Take the one axis the part spins around.",
+		);
+		article.addBody("If Torque and Angular Speed have opposite signs, Power is negative.");
+	},
+	{ related: ["speedometer", "motorblock", "servomotorblock"] },
+);
 
 export const DynamometerBlock = {
 	...BlockCreation.defaults,

@@ -100,7 +100,9 @@ local function collectLive(): ({ [string]: any }, number, number)
 						and type(block.displayName) == "string"
 						and byId[block.id] == nil
 					then
-						byId[block.id] = normalise(block.id, block.logic, block.search, "live")
+						local entry = normalise(block.id, block.logic, block.search, "live")
+						entry.page = block.page
+						byId[block.id] = entry
 					end
 				end
 			end

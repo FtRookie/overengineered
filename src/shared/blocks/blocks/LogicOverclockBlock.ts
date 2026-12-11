@@ -53,33 +53,36 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Logic speed");
-	{
-		article.addHeader("Faster or slower logic");
-		article.addBody(
-			"A logic tick normally happens once every frame. This block changes that for your whole build.",
-		);
-		article.addBody(
-			"<b>Speedup</b> runs <b>Multiplier</b> logic ticks every frame. <b>Slowdown</b> runs 1 logic tick every <b>Multiplier</b> frames.",
-		);
-		article.addBody(
-			"<b>Multiplier</b> is kept between 1 and 1,000,000. At 1, logic runs at normal speed. Use a whole number: a wired value is not rounded.",
-		);
-	}
-	article.addPage("What it changes");
-	{
-		article.addHeader("Ticks and seconds");
-		article.addBody(
-			"Anything counted in logic ticks runs faster with <b>Speedup</b> and slower with <b>Slowdown</b>. For example, a Delay Block or Impulse Generator set to ticks.",
-		);
-		article.addBody("When those blocks are set to seconds, their timing keeps its real length.");
-		article.addHeader("Setting it up");
-		article.addBody(
-			"<b>Type</b> is set with the Configuring tool. <b>Multiplier</b> can be wired to change the speed in ride mode. You can place only 1 Logic overclock in a build.",
-		);
-	}
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Logic speed");
+		{
+			article.addHeader("Faster or slower logic");
+			article.addBody(
+				"A logic tick normally happens once every frame. This block changes that for your whole build.",
+			);
+			article.addBody(
+				"<b>Speedup</b> runs <b>Multiplier</b> logic ticks every frame. <b>Slowdown</b> runs 1 logic tick every <b>Multiplier</b> frames.",
+			);
+			article.addBody(
+				"<b>Multiplier</b> is kept between 1 and 1,000,000. At 1, logic runs at normal speed. Use a whole number: a wired value is not rounded.",
+			);
+		}
+		article.addPage("What it changes");
+		{
+			article.addHeader("Ticks and seconds");
+			article.addBody(
+				"Anything counted in logic ticks runs faster with <b>Speedup</b> and slower with <b>Slowdown</b>. For example, a Delay Block or Impulse Generator set to ticks.",
+			);
+			article.addBody("When those blocks are set to seconds, their timing keeps its real length.");
+			article.addHeader("Setting it up");
+			article.addBody(
+				"<b>Type</b> is set with the Configuring tool. <b>Multiplier</b> can be wired to change the speed in ride mode. You can place only 1 Logic overclock in a build.",
+			);
+		}
+	},
+	{ related: ["delayblock", "impulsegenerator"] },
+);
 
 export const LogicOverclockBlock = {
 	...BlockCreation.defaults,

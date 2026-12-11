@@ -338,39 +338,44 @@ const ramPage = BlockCreation.page((article) => {
 	}
 });
 
-const dpramPage = BlockCreation.page((article) => {
-	article.addPage("Two addresses");
-	{
-		article.addHeader("Write Address and Read Address");
-		article.addBody("Works like RAM, but writing and reading each have their own address.");
-		article.addBody(
-			"When <b>Write</b> turns on, <b>Input</b> is stored at <b>Write Address</b>. While <b>Write</b> stays on, every change to <b>Write Address</b> or <b>Input</b> stores <b>Input</b> again.",
-		);
-		article.addBody(
-			"When <b>Read</b> turns on, <b>Output</b> shows the value at <b>Read Address</b>. While <b>Read</b> stays on, <b>Output</b> follows <b>Read Address</b>.",
-		);
-	}
-	article.addPage("Addresses");
-	{
-		article.addHeader("0 to 65535");
-		article.addBody("Addresses are whole numbers from 0 to 65535. Any other address burns the block.");
-		article.addBody("Reading an address that holds nothing leaves <b>Output</b> with no value (AVAILABLELATER).");
-		article.addBody(
-			"Writes happen before reads in the same logic tick. So writing to <b>Read Address</b> while <b>Read</b> is on updates <b>Output</b> right away.",
-		);
-	}
-	article.addPage("Size and Clear");
-	{
-		article.addHeader("Starting empty");
-		article.addBody("<b>Size</b> is the number of addresses holding a value.");
-		article.addBody(
-			"When <b>Clear</b> turns on, everything is erased, <b>Output</b> loses its value and <b>Size</b> goes to 0. Writes in the same logic tick happen after the clear.",
-		);
-		article.addBody(
-			"The memory is empty each time you enter ride mode. <b>Input</b> needs a wire or a configured value, or nothing is written or read.",
-		);
-	}
-});
+const dpramPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Two addresses");
+		{
+			article.addHeader("Write Address and Read Address");
+			article.addBody("Works like RAM, but writing and reading each have their own address.");
+			article.addBody(
+				"When <b>Write</b> turns on, <b>Input</b> is stored at <b>Write Address</b>. While <b>Write</b> stays on, every change to <b>Write Address</b> or <b>Input</b> stores <b>Input</b> again.",
+			);
+			article.addBody(
+				"When <b>Read</b> turns on, <b>Output</b> shows the value at <b>Read Address</b>. While <b>Read</b> stays on, <b>Output</b> follows <b>Read Address</b>.",
+			);
+		}
+		article.addPage("Addresses");
+		{
+			article.addHeader("0 to 65535");
+			article.addBody("Addresses are whole numbers from 0 to 65535. Any other address burns the block.");
+			article.addBody(
+				"Reading an address that holds nothing leaves <b>Output</b> with no value (AVAILABLELATER).",
+			);
+			article.addBody(
+				"Writes happen before reads in the same logic tick. So writing to <b>Read Address</b> while <b>Read</b> is on updates <b>Output</b> right away.",
+			);
+		}
+		article.addPage("Size and Clear");
+		{
+			article.addHeader("Starting empty");
+			article.addBody("<b>Size</b> is the number of addresses holding a value.");
+			article.addBody(
+				"When <b>Clear</b> turns on, everything is erased, <b>Output</b> loses its value and <b>Size</b> goes to 0. Writes in the same logic tick happen after the clear.",
+			);
+			article.addBody(
+				"The memory is empty each time you enter ride mode. <b>Input</b> needs a wire or a configured value, or nothing is written or read.",
+			);
+		}
+	},
+	{ related: ["randomaccessmemory"] },
+);
 
 export const RandomAccessMemoryBlocks = [
 	{

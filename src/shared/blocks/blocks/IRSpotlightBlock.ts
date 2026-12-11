@@ -69,29 +69,32 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Infrared light");
-	{
-		article.addHeader("A light only heat sensors see");
-		article.addBody(
-			"The IR Spotlight gives off no light you can see. While it is on, only its lens glows a faint dark red. To a Thermal Seeker or a Thermal Camera, it is as hot as a rocket engine at full throttle.",
-		);
-		article.addBody("<b>Enabled</b> turns it on and off.");
-		article.addBody(
-			"Through a Thermal Camera it lights up what it points at, like a Spotlight. <b>Brightness</b> sets how bright that light is, and <b>Range</b> how far it and its beam reach: 100 is 60 studs.",
-		);
-	}
-	article.addPage("Countermeasures");
-	{
-		article.addHeader("Jamming seekers");
-		article.addBody(
-			"Switch it on or off 8 times or more within 1 second to jam Thermal Seekers. Every Thermal Seeker that has it in its cone and range then reports a random position in its cone, whatever it was tracking.",
-		);
-		article.addBody(
-			"A Thermal Camera shows a steady beam as a cone. If the spotlight switches on and off this fast and points at a Thermal Camera, the camera's picture fills with its hot color.",
-		);
-	}
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Infrared light");
+		{
+			article.addHeader("A light only heat sensors see");
+			article.addBody(
+				"The IR Spotlight gives off no light you can see. While it is on, only its lens glows a faint dark red. To a Thermal Seeker or a Thermal Camera, it is as hot as a rocket engine at full throttle.",
+			);
+			article.addBody("<b>Enabled</b> turns it on and off.");
+			article.addBody(
+				"Through a Thermal Camera it lights up what it points at, like a Spotlight. <b>Brightness</b> sets how bright that light is, and <b>Range</b> how far it and its beam reach: 100 is 60 studs.",
+			);
+		}
+		article.addPage("Countermeasures");
+		{
+			article.addHeader("Jamming seekers");
+			article.addBody(
+				"Switch it on or off 8 times or more within 1 second to jam Thermal Seekers. Every Thermal Seeker that has it in its cone and range then reports a random position in its cone, whatever it was tracking.",
+			);
+			article.addBody(
+				"A Thermal Camera shows a steady beam as a cone. If the spotlight switches on and off this fast and points at a Thermal Camera, the camera's picture fills with its hot color.",
+			);
+		}
+	},
+	{ related: ["thermalseeker", "rocketengine"] },
+);
 
 export const IRSpotlightBlock = {
 	...BlockCreation.defaults,

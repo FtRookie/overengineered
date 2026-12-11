@@ -324,33 +324,39 @@ class ProximityReceiverBlock extends LogicShared<typeof definitionReceiver> {
 	}
 }
 
-const proximityScannerPage = BlockCreation.page((article) => {
-	article.addPage("Proximity Scanner");
-	article.addHeader("Finding receivers");
-	article.addBody(
-		"The scanner connects to every Proximity Receiver on the same <b>Frequency</b> that overlaps the scanner's sphere. A receiver overlaps when its sphere does, or when the receiver block itself does. The scanner checks this each logic tick.",
-	);
-	article.addBody(
-		"<b>Diameter</b> sets the width of the sphere in studs, up to 2048. <b>Frequency</b> goes from 434 to 1500 and has to match exactly. Only receivers on your own build count.",
-	);
-	article.addBody(
-		"<b>Connected</b> is true while at least 1 receiver is connected, and false otherwise. Turning <b>Enabled</b> off drops every connection. <b>Detection Area Visibility</b> shows the sphere, to you only.",
-	);
-});
+const proximityScannerPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Proximity Scanner");
+		article.addHeader("Finding receivers");
+		article.addBody(
+			"The scanner connects to every Proximity Receiver on the same <b>Frequency</b> that overlaps the scanner's sphere. A receiver overlaps when its sphere does, or when the receiver block itself does. The scanner checks this each logic tick.",
+		);
+		article.addBody(
+			"<b>Diameter</b> sets the width of the sphere in studs, up to 2048. <b>Frequency</b> goes from 434 to 1500 and has to match exactly. Only receivers on your own build count.",
+		);
+		article.addBody(
+			"<b>Connected</b> is true while at least 1 receiver is connected, and false otherwise. Turning <b>Enabled</b> off drops every connection. <b>Detection Area Visibility</b> shows the sphere, to you only.",
+		);
+	},
+	{ related: ["proximityreceiver"] },
+);
 
-const proximityReceiverPage = BlockCreation.page((article) => {
-	article.addPage("Proximity Receiver");
-	article.addHeader("Found by scanners");
-	article.addBody(
-		"A Proximity Scanner on the same <b>Frequency</b> connects when its sphere overlaps this receiver. It overlaps when it touches this receiver's sphere or the receiver block itself. Only scanners on your own build count.",
-	);
-	article.addBody(
-		"<b>Diameter</b> sets the width of the sphere in studs, up to 2048. <b>Frequency</b> goes from 434 to 1500 and has to match exactly.",
-	);
-	article.addBody(
-		"<b>Connected</b> is true while at least 1 scanner is connected. <b>Scanners</b> is how many are connected. They start at false and 0.",
-	);
-});
+const proximityReceiverPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Proximity Receiver");
+		article.addHeader("Found by scanners");
+		article.addBody(
+			"A Proximity Scanner on the same <b>Frequency</b> connects when its sphere overlaps this receiver. It overlaps when it touches this receiver's sphere or the receiver block itself. Only scanners on your own build count.",
+		);
+		article.addBody(
+			"<b>Diameter</b> sets the width of the sphere in studs, up to 2048. <b>Frequency</b> goes from 434 to 1500 and has to match exactly.",
+		);
+		article.addBody(
+			"<b>Connected</b> is true while at least 1 scanner is connected. <b>Scanners</b> is how many are connected. They start at false and 0.",
+		);
+	},
+	{ related: ["proximityscanner"] },
+);
 
 export const ProximityBlocks = [
 	{

@@ -283,6 +283,20 @@ else
 		end
 	end
 
+	-- a help page's See also list is typed as plain strings, so a mistyped or renamed id would only drop the link
+	for id, entry in collected.byId do
+		local related = entry.page and entry.page.related
+		if related == nil then continue end
+		for _, target in related do
+			local linked = collected.byId[target]
+			if linked == nil then
+				fail(`{id}: help page links to {target}, which is not a block`)
+			elseif linked.source == "live" and linked.page == nil then
+				fail(`{id}: help page links to {target}, which has no help page`)
+			end
+		end
+	end
+
 	report.detail(
 		`{definitionsChecked} block definitions checked ({collected.liveCount} from real objects, `
 			.. `{collected.generatedCount} statically extracted)`

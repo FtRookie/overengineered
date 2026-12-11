@@ -266,10 +266,10 @@ export namespace BlockCreation {
 	}
 	/**
 	 * A help article about the block, written on the client when the player opens it in the help popup.
-	 * Blocks given the same page are listed once, as `family`.
+	 * Blocks given the same page are listed once, as `family`. Every block the page names goes in `related`.
 	 */
-	export function page(write: BlockHelpPage["write"], family?: string): BlockHelpPage {
-		return { write, family };
+	export function page(write: BlockHelpPage["write"], options?: Omit<BlockHelpPage, "write">): BlockHelpPage {
+		return { write, ...options };
 	}
 
 	export function defaultIfWiredUnset<T extends keyof BlockLogicTypes.Primitives>(

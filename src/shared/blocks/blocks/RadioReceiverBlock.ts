@@ -90,19 +90,22 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Radio Receiver");
-	article.addHeader("Listening on a frequency");
-	article.addBody(
-		"Output is the last value received on its Frequency, from your Radio Transmitters or other players'. It keeps that value until a new one arrives.",
-	);
-	article.addBody(
-		"Until something is received, Output has no value (AVAILABLELATER). A transmitter only sends when its value changes, so a receiver tuned in later waits for the next change.",
-	);
-	article.addBody(
-		"Frequency goes from 434 to 1500 and has to match exactly. The light blinks each time a value arrives.",
-	);
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Radio Receiver");
+		article.addHeader("Listening on a frequency");
+		article.addBody(
+			"Output is the last value received on its Frequency, from your Radio Transmitters or other players'. It keeps that value until a new one arrives.",
+		);
+		article.addBody(
+			"Until something is received, Output has no value (AVAILABLELATER). A transmitter only sends when its value changes, so a receiver tuned in later waits for the next change.",
+		);
+		article.addBody(
+			"Frequency goes from 434 to 1500 and has to match exactly. The light blinks each time a value arrives.",
+		);
+	},
+	{ related: ["radiotransmitter"] },
+);
 
 export const RadioReceiverBlock = {
 	...BlockCreation.defaults,

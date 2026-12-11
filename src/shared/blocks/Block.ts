@@ -20,6 +20,8 @@ export type BlockHelpPage = {
 	readonly write: (article: HelpArticle) => void;
 	/** The help menu name for every block sharing this page, listed once under it */
 	readonly family?: string;
+	/** Blocks the page names, linked under it */
+	readonly related?: readonly string[];
 };
 export type BlockLogicInfo = {
 	readonly definition: BlockLogicFullBothDefinitions;

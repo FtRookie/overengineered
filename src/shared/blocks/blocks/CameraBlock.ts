@@ -266,40 +266,43 @@ class Logic extends CameraLogicBase<CameraDefinition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Looking through the camera");
-	{
-		article.addHeader("Enabled");
-		article.addBody(
-			"While <b>Enabled</b> is true, your view comes from the camera block and moves and turns with it. When it turns false, your view goes back to your character, or to another Camera block that is still enabled.",
-		);
-		article.addBody(
-			"By default, the F key switches it on and off. You can also wire <b>Enabled</b>. If your build has a Driver seat, the key stops working once you leave the seat, and works again when you sit back in it.",
-		);
-		article.addBody(
-			"If several Camera blocks are enabled, the one enabled last is used. The light on the block is green while enabled and red while not.",
-		);
-	}
-	article.addPage("Controllable");
-	{
-		article.addHeader("Turning the view yourself");
-		article.addBody(
-			"With <b>Controllable</b> on, your usual camera follows the block instead of your character, so you can still turn it around the block.",
-		);
-		article.addBody("Saturation, Brightness, Contrast and Tint are not shown in this mode.");
-	}
-	article.addPage("Picture settings");
-	{
-		article.addHeader("Field of view and colors");
-		article.addBody(
-			"<b>Field Of View</b> is how wide the view is, in degrees. When the camera turns off, the field of view goes back to the one in your settings.",
-		);
-		article.addBody(
-			"<b>Saturation</b>, <b>Brightness</b> and <b>Contrast</b> go from -1 to 1, and 0 leaves the picture unchanged. <b>Tint</b> colors the whole picture; white leaves it unchanged.",
-		);
-		article.addBody("These change only your own view.");
-	}
-});
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Looking through the camera");
+		{
+			article.addHeader("Enabled");
+			article.addBody(
+				"While <b>Enabled</b> is true, your view comes from the camera block and moves and turns with it. When it turns false, your view goes back to your character, or to another Camera block that is still enabled.",
+			);
+			article.addBody(
+				"By default, the F key switches it on and off. You can also wire <b>Enabled</b>. If your build has a Driver seat, the key stops working once you leave the seat, and works again when you sit back in it.",
+			);
+			article.addBody(
+				"If several Camera blocks are enabled, the one enabled last is used. The light on the block is green while enabled and red while not.",
+			);
+		}
+		article.addPage("Controllable");
+		{
+			article.addHeader("Turning the view yourself");
+			article.addBody(
+				"With <b>Controllable</b> on, your usual camera follows the block instead of your character, so you can still turn it around the block.",
+			);
+			article.addBody("Saturation, Brightness, Contrast and Tint are not shown in this mode.");
+		}
+		article.addPage("Picture settings");
+		{
+			article.addHeader("Field of view and colors");
+			article.addBody(
+				"<b>Field Of View</b> is how wide the view is, in degrees. When the camera turns off, the field of view goes back to the one in your settings.",
+			);
+			article.addBody(
+				"<b>Saturation</b>, <b>Brightness</b> and <b>Contrast</b> go from -1 to 1, and 0 leaves the picture unchanged. <b>Tint</b> colors the whole picture; white leaves it unchanged.",
+			);
+			article.addBody("These change only your own view.");
+		}
+	},
+	{ related: ["vehicleseat"] },
+);
 
 export const CameraBlock = {
 	...BlockCreation.defaults,

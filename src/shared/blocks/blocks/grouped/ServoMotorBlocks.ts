@@ -407,49 +407,52 @@ class Logic extends InstanceBlockLogic<typeof servoDefinition, ServoMotorModel> 
 	}
 }
 
-const servoPage = BlockCreation.page((article) => {
-	article.addPage("Turning to an angle");
-	{
-		article.addHeader("Target Angle");
-		article.addBody(
-			"<b>Target Angle</b> is the angle the servo turns to, in degrees. Values past 180 wrap around, so 270 is the same as -90.",
-		);
-		article.addBody(
-			`<b>Angular Speed</b> is how fast it turns there, in radians per second, up to ${servoDefinition.input.speed.types.number.clamp.max}.`,
-		);
-		article.addBody(
-			"<b>Max Torque</b> is the most torque it uses. <b>Responsiveness</b> is how sharply it reaches the angle. Scaling the servo up raises its torque.",
-		);
-		article.addBody("<b>Clutch release</b> stops the servo driving, so it swings freely.");
-		article.addBody("<b>Encoder</b> gives the servo's current angle in degrees.");
-	}
-	article.addPage("Angle limits");
-	{
-		article.addHeader("Angles Limited");
-		article.addBody(
-			"With <b>Angles Limited</b> on, Target Angle stays between <b>Lower Angle</b> and <b>Upper Angle</b>. Without Infinite torque, the servo cannot be pushed past them either.",
-		);
-		article.addBody("If Lower Angle is above Upper Angle, the servo burns.");
-	}
-	article.addPage("Infinite torque");
-	{
-		article.addHeader("Turning at an exact speed");
-		article.addBody(
-			"With <b>Infinite torque</b> on, the servo turns to Target Angle at a steady speed whatever is attached. Max Torque and Responsiveness do nothing.",
-		);
-		article.addBody(
-			"In this mode Angular Speed is capped at 20 radians per second, and at 0 the servo jumps straight to the angle.",
-		);
-		article.addBody("Turning on Clutch release while Infinite torque is on burns the servo.");
-	}
-	article.addPage("Breaking");
-	{
-		article.addHeader("Breaking distance");
-		article.addBody(
-			"Without Infinite torque, the servo breaks if its two halves are forced more than 3 studs apart. Scaling its height scales that distance.",
-		);
-	}
-}, "Servos");
+const servoPage = BlockCreation.page(
+	(article) => {
+		article.addPage("Turning to an angle");
+		{
+			article.addHeader("Target Angle");
+			article.addBody(
+				"<b>Target Angle</b> is the angle the servo turns to, in degrees. Values past 180 wrap around, so 270 is the same as -90.",
+			);
+			article.addBody(
+				`<b>Angular Speed</b> is how fast it turns there, in radians per second, up to ${servoDefinition.input.speed.types.number.clamp.max}.`,
+			);
+			article.addBody(
+				"<b>Max Torque</b> is the most torque it uses. <b>Responsiveness</b> is how sharply it reaches the angle. Scaling the servo up raises its torque.",
+			);
+			article.addBody("<b>Clutch release</b> stops the servo driving, so it swings freely.");
+			article.addBody("<b>Encoder</b> gives the servo's current angle in degrees.");
+		}
+		article.addPage("Angle limits");
+		{
+			article.addHeader("Angles Limited");
+			article.addBody(
+				"With <b>Angles Limited</b> on, Target Angle stays between <b>Lower Angle</b> and <b>Upper Angle</b>. Without Infinite torque, the servo cannot be pushed past them either.",
+			);
+			article.addBody("If Lower Angle is above Upper Angle, the servo burns.");
+		}
+		article.addPage("Infinite torque");
+		{
+			article.addHeader("Turning at an exact speed");
+			article.addBody(
+				"With <b>Infinite torque</b> on, the servo turns to Target Angle at a steady speed whatever is attached. Max Torque and Responsiveness do nothing.",
+			);
+			article.addBody(
+				"In this mode Angular Speed is capped at 20 radians per second, and at 0 the servo jumps straight to the angle.",
+			);
+			article.addBody("Turning on Clutch release while Infinite torque is on burns the servo.");
+		}
+		article.addPage("Breaking");
+		{
+			article.addHeader("Breaking distance");
+			article.addBody(
+				"Without Infinite torque, the servo breaks if its two halves are forced more than 3 studs apart. Scaling its height scales that distance.",
+			);
+		}
+	},
+	{ family: "Servos" },
+);
 
 const list: BlockBuildersWithoutIdAndDefaults = {
 	servomotorblock: {

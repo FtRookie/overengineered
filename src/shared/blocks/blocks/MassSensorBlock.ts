@@ -91,20 +91,23 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
-const page = BlockCreation.page((article) => {
-	article.addPage("Mass");
-	article.addHeader("What it weighs");
-	article.addBody(
-		"With Assembly Only off, Mass adds up every part of the blocks connected to the sensor. With it on, Mass is only the rigid group the sensor is fixed to.",
-	);
-	article.addBody(`Unit picks RMU, kilograms or pounds. One RMU is ${GameDefinitions.RMU_TO_KG} kilograms.`);
+const page = BlockCreation.page(
+	(article) => {
+		article.addPage("Mass");
+		article.addHeader("What it weighs");
+		article.addBody(
+			"With Assembly Only off, Mass adds up every part of the blocks connected to the sensor. With it on, Mass is only the rigid group the sensor is fixed to.",
+		);
+		article.addBody(`Unit picks RMU, kilograms or pounds. One RMU is ${GameDefinitions.RMU_TO_KG} kilograms.`);
 
-	article.addPage("When it updates");
-	article.addHeader("When mass is measured");
-	article.addBody(
-		"Mass is measured when ride mode starts, not every tick. It is measured again when a Disconnector or a Propellant Charge splits your machine. It is also measured again when one of your motor, servo, hinge or turntable joints breaks.",
-	);
-});
+		article.addPage("When it updates");
+		article.addHeader("When mass is measured");
+		article.addBody(
+			"Mass is measured when ride mode starts, not every tick. It is measured again when a Disconnector or a Propellant Charge splits your machine. It is also measured again when one of your motor, servo, hinge or turntable joints breaks.",
+		);
+	},
+	{ related: ["disconnectblock", "propellantblock", "motorblock", "servomotorblock", "hingeblock"] },
+);
 
 export const MassSensorBlock = {
 	...BlockCreation.defaults,
