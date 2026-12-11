@@ -4,6 +4,7 @@ import { Component } from "engine/shared/component/Component";
 import { Instances } from "engine/shared/fixes/Instances";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { GetUnloadables } from "shared/MapLoadingConfigurator";
+import type { AtmosphereService } from "client/AtmosphereService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 /** The snow-only terrain colour, so the map matches the ground around it */
@@ -21,6 +22,10 @@ const coverScan = 500;
 const coverPeriod = 6;
 /** Flakes per second at a Snowfall setting of 1 */
 const snowfallRate = 250;
+/** Where the fog is full while snow falls, at a Snowfall setting of 1; more snow brings it closer */
+const snowFogDistance = 3000;
+/** Seconds for the fog to come in or clear */
+const snowFogFade = 2;
 
 /** Flakes falling through a box over and ahead of the camera, lit by the scene instead of glowing */
 const createSnowfall = () => {
@@ -70,7 +75,7 @@ const createWinterTint = () => {
 /** The winter look while the Snow setting is on: snow on the map's grass and leaves, falling snow, and a cooler tint */
 @injectable
 export class SnowController extends Component {
-	constructor(@inject playerData: PlayerDataStorage) {
+	constructor(@inject playerData: PlayerDataStorage, @inject atmosphere: AtmosphereService) {
 		super();
 
 		// the map's grass and tree leaves, each with its own look to restore when snow is turned off
@@ -105,6 +110,7 @@ export class SnowController extends Component {
 				following?.Disconnect();
 				following = undefined;
 				if (snowfall) snowfall.box.Parent = undefined;
+				atmosphere.snowFog = 0;
 				return;
 			}
 
@@ -112,10 +118,11 @@ export class SnowController extends Component {
 			const { box, flakes } = snowfall;
 			flakes.Rate = snowfallRate * amount;
 			box.Parent = Workspace;
+			atmosphere.snowFogEnd = snowFogDistance / amount;
 
 			let frame = coverPeriod;
 			let covered = false;
-			following ??= RunService.PreRender.Connect(() => {
+			following ??= RunService.PreRender.Connect((dt) => {
 				const camera = Workspace.CurrentCamera;
 				if (!camera) return;
 
@@ -129,6 +136,7 @@ export class SnowController extends Component {
 
 				const falling = !covered && position.Y - GameDefinitions.HEIGHT_OFFSET < snowCeiling;
 				if (flakes.Enabled !== falling) flakes.Enabled = falling;
+				atmosphere.snowFog = math.clamp(atmosphere.snowFog + (falling ? dt : -dt) / snowFogFade, 0, 1);
 				if (!falling) return;
 
 				const look = camera.CFrame.LookVector;

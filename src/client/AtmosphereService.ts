@@ -111,6 +111,7 @@ type AtmosphereModel = Folder & {
 const NSEQ_HIDDEN = new NumberSequence(1);
 const EXTENT_POS = new Vector3(5, 0, 0);
 const EXTENT_NEG = new Vector3(-5, 0, 0);
+const snowFogColor = Color3.fromRGB(225, 230, 238);
 const IS_DEFAULT_ATMO_COLOR = Config.AtmosphereColor === Color3.fromRGB(115, 180, 255);
 // mesh extents via CreateMeshPartAsync: DistantSurface 277.99 x 92.54 x 277.99, EarthSurface 50 cubed
 const SURFACE_SCALE = new Vector3(700, 1000, 700);
@@ -148,15 +149,24 @@ export class AtmosphereService extends HostedService {
 	private readonly _inSpace = new ObservableValue(false);
 	readonly inSpace = this._inSpace.asReadonly(); // camera above ZeroAirHeight, where the sky is fully black
 
-	/** A fog distance, capped by the player's visibility setting */
+	/** 0 to 1, how far the fog has closed in to {@link snowFogEnd}; set by SnowController while snow falls */
+	snowFog = 0;
+	snowFogEnd = math.huge;
+
+	/** A fog distance, drawn in by falling snow and capped by the player's visibility setting */
 	private writeFogDistance(key: "FogStart" | "FogEnd", distance: number) {
 		const fog = this.fogConfig;
-		this.write(Lighting, key, fog.limit ? math.min(distance, fog.visibility) : distance);
+		const snowy = distance + (math.min(distance, key === "FogEnd" ? this.snowFogEnd : 0) - distance) * this.snowFog;
+		this.write(Lighting, key, fog.limit ? math.min(snowy, fog.visibility) : snowy);
 	}
-	/** The fog color, or the player's own in its place */
+	/** The fog color, whitened by falling snow, or the player's own in its place */
 	private writeFogColor(color: Color3) {
 		const fog = this.fogConfig;
-		this.write(Lighting, "FogColor", fog.limit && fog.custom ? fog.color.color : color);
+		this.write(
+			Lighting,
+			"FogColor",
+			fog.limit && fog.custom ? fog.color.color : color.Lerp(snowFogColor, this.snowFog),
+		);
 	}
 
 	private write<T extends Instance, K extends keyof WritableInstanceProperties<T> & string>(

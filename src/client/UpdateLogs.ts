@@ -41,6 +41,7 @@ const logs: PreProcess[] = [
 			- Winter is here: snow now covers the terrain, trees and grass, and light snow falls around you
 			- ^^^^ Turn it off with Snow in Settings, Environment
 			- ^^^^ Snowfall, right below it, sets how much snow falls
+			- ^^^^ A light white fog comes in while snow is falling
 			- Added Block Groups: give a set of blocks a name, then open the group to fade out everything else
 			- ^^^^ While a group is open, tools only work on its blocks, and blocks you place join it
 			- ^^^^ Group fade in Settings, Interface sets how see-through the other blocks are
