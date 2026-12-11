@@ -3,10 +3,11 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { Kafka } from "server/kafka/Kafka";
 import { Smite } from "server/Smite";
 import { CustomRemotes } from "shared/Remotes";
+import type { AnnouncementController } from "server/AnnouncementController";
 
 @injectable
 export class BanInvoker extends HostedService {
-	constructor() {
+	constructor(@inject announcements: AnnouncementController) {
 		super();
 		this.event.subscribe(CustomRemotes.integrityViolation.invoked, (invoker: Player, reason: string) => {
 			// needs to be validated otherwise anything can be sent
@@ -28,6 +29,7 @@ export class BanInvoker extends HostedService {
 			const details = Kafka.truncate(safeReason, 975);
 			Kafka.publish("game.anticheat", { userId: invoker.UserId, kind: "integrity", details });
 			if (success) {
+				announcements.chat(`${invoker.Name} was banned.`);
 				Kafka.publish("game.player_ban", {
 					userId: invoker.UserId,
 					source: "anticheat",

@@ -18,6 +18,7 @@ import { Smite } from "server/Smite";
 import { CustomRemotes } from "shared/Remotes";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { AchievementController } from "server/AchievementController";
+import type { AnnouncementController } from "server/AnnouncementController";
 import type { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import type { PlayerDatabase, PlayerDatabaseData } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
@@ -81,6 +82,7 @@ export class ServerPlayersController extends HostedService {
 		@inject blockList: BlockList,
 		@inject sharedPlots: SharedPlots,
 		@inject di: DIContainer,
+		@inject announcements: AnnouncementController,
 	) {
 		super();
 
@@ -319,6 +321,7 @@ export class ServerPlayersController extends HostedService {
 					);
 					if (!ok) return { success: false, message: `BanAsync failed: ${err}` };
 
+					if (target) announcements.chat(`${target.Name} was banned.`);
 					Kafka.publish("game.player_ban", {
 						userId: plrID,
 						source: "admin",
