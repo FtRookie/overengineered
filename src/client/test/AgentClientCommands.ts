@@ -1,6 +1,7 @@
 import { Base64 } from "@rbxts/crypto";
 import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { ExportCodeParts } from "client/controller/SaveImportController";
+import { castCursor, openBlockGroup } from "client/CursorService";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
@@ -28,6 +29,7 @@ import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { SaveImportController } from "client/controller/SaveImportController";
+import type { CursorFilter } from "client/CursorService";
 import type { HelpArticle } from "client/gui/help/HelpArticle";
 import type { PopupController } from "client/gui/PopupController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
@@ -41,7 +43,7 @@ import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { GenericBlockLogic } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { ReadonlyLogicValueStorage } from "shared/blockLogic/BlockLogicValueStorage";
-import type { PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRemotes";
+import type { PlayerDataStorageRemotes, PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRemotes";
 
 /**
  * The agent's client half, in Studio only (`AgentMode`): what the client alone holds (input type, the Run button, its block
@@ -58,6 +60,7 @@ export class AgentClientCommands extends HostedService {
 		@inject blockList: BlockList,
 		@inject popupController: PopupController,
 		@inject slotRemotes: PlayerDataStorageRemotesSlots,
+		@inject buildingRemotes: PlayerDataStorageRemotes,
 		@inject saveImports: SaveImportController,
 		@inject rideMode: RideMode,
 		@inject toolController: ToolController,
@@ -437,6 +440,61 @@ export class AgentClientCommands extends HostedService {
 				}
 
 				return wires.size();
+			},
+			// the open group and every grouped block's group, keyed by uuid
+			groups: () => {
+				const grouped: Record<string, string> = {};
+				for (const block of plot().getBlocks()) {
+					const group = BlockManager.manager.group.get(block);
+					if (group !== undefined) grouped[BlockManager.manager.uuid.get(block)] = group;
+				}
+
+				return { open: openBlockGroup.get() ?? "none", grouped };
+			},
+			// opens a group as its eye button does; no name closes it
+			openGroup: (name?: string) => {
+				const started = os.clock();
+				openBlockGroup.set(name);
+				return { open: openBlockGroup.get() ?? "none", ms: (os.clock() - started) * 1000 };
+			},
+			// through the client's own regroup operation, as the Groups window does; no group ungroups
+			regroup: (arg: { readonly uuids: readonly string[]; readonly group?: string }) => {
+				const response = buildingMode.building.regroupOperation.execute({
+					plot: plot(),
+					blocks: arg.uuids.map(blockNamed),
+					group: arg.group,
+				});
+				if (!response.success) throw response.message;
+
+				return arg.uuids.size();
+			},
+			// a regroup request straight to the server, past the client's checks; plot is a Workspace.Plots child name
+			regroupRaw: (arg: {
+				readonly plot?: string;
+				readonly datas: readonly { readonly uuid: string; readonly group?: unknown }[];
+			}) => {
+				const target =
+					arg.plot === undefined ? plot().instance : Workspace.WaitForChild("Plots").FindFirstChild(arg.plot);
+				if (!target) throw `no plot '${arg.plot}'`;
+
+				return buildingRemotes.building.regroup.send({ plot: target, datas: arg.datas } as never);
+			},
+			// the uuids the edit tool holds selected
+			editSelected: () =>
+				[...buildingMode.tools.editTool.selected.get()].map((b) => BlockManager.manager.uuid.get(b)),
+			// what the tools see under the cursor this frame
+			cursorHit: (filter?: CursorFilter) => {
+				const started = os.clock();
+				const hit = castCursor(filter);
+				const ms = (os.clock() - started) * 1000;
+				if (!hit) return { hit: "nothing", ms };
+
+				return {
+					block: hit.block ? BlockManager.manager.uuid.get(hit.block) : "none",
+					ms,
+					part: hit.part.GetFullName(),
+					position: ((p) => [p.X, p.Y, p.Z])(VectorUtils.roundVector3To(hit.position, 0.01)),
+				};
 			},
 			// the plot as TypeScript, as the tutorial recordings write it: uuid, id, location from the plot origin, config
 			serializePlot: () => BuildingDiffer.serializePlotToTsCode(plot()),
