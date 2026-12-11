@@ -1,4 +1,5 @@
 import { Colors } from "engine/shared/Colors";
+import { Element } from "engine/shared/Element";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { inferEnumLogicType } from "shared/blockLogic/BlockLogicTypes";
@@ -101,6 +102,41 @@ type LampBlock = BlockModel & {
 /** The lights of lamps this client shows as on; the Photocell adds their light to what it sees */
 export const litLamps = new Set<PointLight | SpotLight>();
 
+// tuned at midnight in a playtest: full Brightness reads as haze over the lit ground, not as a solid wedge
+const beamFade = new NumberSequence(0.75, 1);
+const beamBrightness = 1 / 20;
+
+const beamOf = (part: BasePart): Beam => {
+	const existing = part.FindFirstChild("Beam") as Beam | undefined;
+	if (existing) return existing;
+
+	const from = Element.create("Attachment", { Name: "BeamFrom", Parent: part });
+	const to = Element.create("Attachment", { Name: "BeamTo", Parent: part });
+	return Element.create("Beam", {
+		Name: "Beam",
+		Attachment0: from,
+		Attachment1: to,
+		FaceCamera: true,
+		Segments: 1,
+		Width0: part.Size.X,
+		LightEmission: 1,
+		LightInfluence: 0,
+		Transparency: beamFade,
+		Parent: part,
+	});
+};
+
+/** Draws a lit SpotLight's cone as far as its Range, as wide as its Angle; the light shines from the part's Back face */
+const showBeam = (part: BasePart, light: SpotLight, color: Color3, brightness: number, range: number) => {
+	const beam = beamOf(part);
+	beam.Attachment1!.Position = new Vector3(0, 0, range);
+	// Angle is the whole cone: 180 lights a half sphere (Creator Docs, Light sources)
+	beam.Width1 = 2 * range * math.tan(math.rad(light.Angle / 2));
+	beam.Color = new ColorSequence(color);
+	beam.Brightness = brightness * beamBrightness;
+	beam.Enabled = true;
+};
+
 const update = ({ block, state, color, material, brightness, range, brightnessAffectsColor }: UpdateData) => {
 	const part = block.FindFirstChild("GlowingPart") as typeof block.GlowingPart;
 	if (!part) return;
@@ -119,9 +155,12 @@ const update = ({ block, state, color, material, brightness, range, brightnessAf
 		light.Color = commonColor;
 		part.Material = material;
 		light.Brightness = brightness * 10;
+		if (light.IsA("SpotLight")) showBeam(part, light, commonColor, brightness, range);
 		return;
 	}
 
+	const beam = part.FindFirstChild("Beam") as Beam | undefined;
+	if (beam) beam.Enabled = false;
 	litLamps.delete(light);
 	part.Color = color;
 	part.Material = material;
