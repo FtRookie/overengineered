@@ -113,6 +113,98 @@ const reflect = (incomingVector: Vector3, normalVector: Vector3) => {
 
 const DOT_SIZE = 0.3;
 const MAX_BEAM_COUNT = math.ceil(absoluteMaxDistance / partMaxSize) - 1;
+const LASER_MAX_BOUNCES = MAX_BEAM_COUNT + 1; // readd back cause funny
+
+/** Where one laser's beam goes: shared by the laser itself and by sensors that rebuild other players' beams */
+export class LaserTrace {
+	readonly origins: Vector3[] = [];
+	readonly ends: Vector3[] = [];
+	result: RaycastResult | undefined;
+	/** Studs along the whole path, every bounce added up; -1 past the bounce limit */
+	totalDist = 0;
+	endOrigin = Vector3.zero;
+	endDir = Vector3.zero;
+
+	private readonly params = new RaycastParams();
+	private readonly selfFilter: Instance[];
+	private filterCleared = false;
+
+	constructor(laser: Instance) {
+		this.selfFilter = [laser];
+		this.params.ExcludeInstances = this.selfFilter;
+	}
+
+	private pushSegment(from: Vector3, to: Vector3) {
+		this.origins.push(from);
+		this.ends.push(to);
+	}
+
+	cast(origin: Vector3, direction: Vector3, maxDist: number, enableReflections: boolean, alwaysEnabled: boolean) {
+		table.clear(this.origins);
+		table.clear(this.ends);
+		if (this.filterCleared) {
+			this.params.ExcludeInstances = this.selfFilter;
+			this.filterCleared = false;
+		}
+
+		this.result = undefined;
+		this.totalDist = 0;
+		let distanceLeft = maxDist;
+		let bounces = 0;
+		while (distanceLeft > 0) {
+			const offset = direction.mul(0.001);
+			let raycastRemaining = distanceLeft;
+
+			let segmentStart = origin;
+			let /** me */ hit: RaycastResult | undefined;
+
+			// Raycast limit is 15,000 studs so it has to be segmented
+			while (raycastRemaining > 0) {
+				const rayDir = direction.mul(math.min(raycastRemaining, raycastInterval));
+				hit = Workspace.Raycast(segmentStart.add(offset), rayDir, this.params);
+				if (hit) break;
+				raycastRemaining -= raycastInterval;
+				segmentStart = segmentStart.add(rayDir);
+			}
+
+			if (hit) {
+				const hitPos = hit.Position;
+				const segmentDist = origin.sub(hitPos).Magnitude;
+
+				this.pushSegment(origin, hitPos);
+				this.result = hit;
+				this.totalDist += segmentDist;
+
+				if (!enableReflections || !isReflective(hit.Instance)) break;
+				// [debug] display bounces
+				// moveDisplay(db_normals[bounces], hitPos, undefined);
+				const reflected = reflect(hitPos.sub(origin).Unit, hit.Normal);
+				if (bounces === 0) {
+					this.params.ExcludeInstances = emptyFilter;
+					this.filterCleared = true;
+				}
+				origin = hitPos;
+				direction = reflected;
+				distanceLeft -= segmentDist;
+				bounces++;
+
+				if (bounces >= LASER_MAX_BOUNCES) {
+					this.totalDist = -1;
+					break;
+				}
+			} else {
+				const missEnd = segmentStart;
+				if (bounces !== 0 || alwaysEnabled) this.pushSegment(origin, missEnd);
+				origin = missEnd;
+				this.result = undefined;
+				break;
+			}
+		}
+
+		this.endOrigin = origin;
+		this.endDir = direction;
+	}
+}
 
 /**
  * Beam pool and dot for one laser model. The owning client raycasts and draws through this; a spectator is handed
@@ -246,6 +338,26 @@ const updateDataType = t.interface({
 });
 type UpdateData = t.Infer<typeof updateDataType>;
 
+// what another client needs to rebuild the beam from the block's own position; sent whatever Public lasers says,
+// since a sensor has to see a laser its owner chose not to show
+const stateType = t.interface({
+	block: t.instance("Model").nominal("blockModel"),
+	color: t.color,
+	maxDistance: t.numberWithBounds(0.1, absoluteMaxDistance),
+	reflections: t.boolean,
+});
+export type LaserState = t.Infer<typeof stateType>;
+
+/** Every running laser this client knows of, its own and other players' */
+export const laserStates = new Map<BlockModel, LaserState>();
+const recordState = (state: LaserState) => {
+	if (!state.block.IsDescendantOf(Workspace)) return;
+
+	const known = laserStates.has(state.block);
+	laserStates.set(state.block, state);
+	if (!known) state.block.Destroying.Once(() => laserStates.delete(state.block));
+};
+
 /** Lasers this client owns. Their own logic draws every frame, so a replicated payload must not fight it. */
 const locallyDriven = new Set<LaserModel>();
 const spectated = new Map<LaserModel, LaserBeams>();
@@ -335,11 +447,11 @@ export type LaserBlockLogic = typeof Logic;
 class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 	static readonly events = {
 		update: new BlockSynchronizer<UpdateData>("laser_update", updateDataType, update),
+		state: new BlockSynchronizer<LaserState>("laser_state", stateType, recordState),
 	} as const;
 
 	constructor(block: InstanceBlockLogicArgs, @tryInject playerData?: PlayerDataStorage) {
 		super(definition, block);
-		const rayMaxBounces = MAX_BEAM_COUNT + 1; // readd back cause funny
 
 		const beams = new LaserBeams(this.instance);
 
@@ -371,23 +483,7 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 		this.onDisable(release);
 		this.onDestroy(release);
 
-		const newParams = new RaycastParams();
-		const selfFilter: Instance[] = [this.instance];
-		newParams.ExcludeInstances = selfFilter;
-		const segmentOrigins: Vector3[] = [];
-		const segmentEnds: Vector3[] = [];
-
-		const pushSegment = (from: Vector3, to: Vector3) => {
-			segmentOrigins.push(from);
-			segmentEnds.push(to);
-		};
-
-		// out-variables written by castRay, read by the callback below
-		let filterCleared = false;
-		let castResult: RaycastResult | undefined;
-		let castTotalDist = 0;
-		let castEndOrigin = Vector3.zero;
-		let castEndDir = Vector3.zero;
+		const trace = new LaserTrace(this.instance);
 
 		let pendingSend = false;
 		let lastSend = 0;
@@ -397,71 +493,6 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 		let lastAlwaysEnabled = false;
 		let lastTransparency = 0;
 		let needsRedraw = true;
-
-		const castRay = (
-			origin: Vector3,
-			direction: Vector3,
-			maxDist: number,
-			enableReflections: boolean,
-			alwaysEnabled: boolean,
-		) => {
-			castResult = undefined;
-			castTotalDist = 0;
-			let distanceLeft = maxDist;
-			let bounces = 0;
-			while (distanceLeft > 0) {
-				const offset = direction.mul(0.001);
-				let raycastRemaining = distanceLeft;
-
-				let segmentStart = origin;
-				let /** me */ hit: RaycastResult | undefined;
-
-				// Raycast limit is 15,000 studs so it has to be segmented
-				while (raycastRemaining > 0) {
-					const rayDir = direction.mul(math.min(raycastRemaining, raycastInterval));
-					hit = Workspace.Raycast(segmentStart.add(offset), rayDir, newParams);
-					if (hit) break;
-					raycastRemaining -= raycastInterval;
-					segmentStart = segmentStart.add(rayDir);
-				}
-
-				if (hit) {
-					const hitPos = hit.Position;
-					const segmentDist = origin.sub(hitPos).Magnitude;
-
-					pushSegment(origin, hitPos);
-					castResult = hit;
-					castTotalDist += segmentDist;
-
-					if (!enableReflections || !isReflective(hit.Instance)) break;
-					// [debug] display bounces
-					// moveDisplay(db_normals[bounces], hitPos, undefined);
-					const reflected = reflect(hitPos.sub(origin).Unit, hit.Normal);
-					if (bounces === 0) {
-						newParams.ExcludeInstances = emptyFilter;
-						filterCleared = true;
-					}
-					origin = hitPos;
-					direction = reflected;
-					distanceLeft -= segmentDist;
-					bounces++;
-
-					if (bounces >= rayMaxBounces) {
-						castTotalDist = -1;
-						break;
-					}
-				} else {
-					const missEnd = segmentStart;
-					if (bounces !== 0 || alwaysEnabled) pushSegment(origin, missEnd);
-					origin = missEnd;
-					castResult = undefined;
-					break;
-				}
-			}
-
-			castEndOrigin = origin;
-			castEndDir = direction;
-		};
 
 		// Kept for the payload as well as the draw: every send carries complete state, so a joining player is
 		// replayed the colours too rather than a beam in the template's default.
@@ -481,17 +512,13 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 			beams.setTransparency(rayTransparency);
 		});
 
+		let lastMaxDistance: number | undefined;
+		let lastReflections = false;
 		this.onAlwaysInputs(({ maxDistance, alwaysEnabled, rayTransparency, enableReflections }) => {
-			table.clear(segmentOrigins);
-			table.clear(segmentEnds);
-
+			lastMaxDistance = maxDistance;
+			lastReflections = enableReflections;
 			const pivot = this.instance.GetPivot();
-			if (filterCleared) {
-				newParams.ExcludeInstances = selfFilter;
-				filterCleared = false;
-			}
-
-			castRay(
+			trace.cast(
 				pivot.Position,
 				pivot.UpVector,
 				math.min(maxDistance, absoluteMaxDistance),
@@ -505,11 +532,11 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 			let changed =
 				alwaysEnabled !== lastAlwaysEnabled ||
 				rayTransparency !== lastTransparency ||
-				(castResult !== undefined) !== prevHadResult ||
-				segmentOrigins.size() !== prevSegmentOrigins.size();
+				(trace.result !== undefined) !== prevHadResult ||
+				trace.origins.size() !== prevSegmentOrigins.size();
 			if (!changed) {
-				for (let i = 0; i < segmentOrigins.size(); i++) {
-					if (segmentOrigins[i] !== prevSegmentOrigins[i] || segmentEnds[i] !== prevSegmentEnds[i]) {
+				for (let i = 0; i < trace.origins.size(); i++) {
+					if (trace.origins[i] !== prevSegmentOrigins[i] || trace.ends[i] !== prevSegmentEnds[i]) {
 						changed = true;
 						break;
 					}
@@ -518,16 +545,16 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 			if (changed) {
 				needsRedraw = true;
 				pendingSend = true;
-				prevHadResult = castResult !== undefined;
+				prevHadResult = trace.result !== undefined;
 				lastAlwaysEnabled = alwaysEnabled;
 				lastTransparency = rayTransparency;
-				prevSegmentOrigins = table.clone(segmentOrigins);
-				prevSegmentEnds = table.clone(segmentEnds);
+				prevSegmentOrigins = table.clone(trace.origins);
+				prevSegmentEnds = table.clone(trace.ends);
 			}
 
-			const hitColor = castResult?.Instance.Color;
+			const hitColor = trace.result?.Instance.Color;
 			this.output.targetColor.set("vector3", hitColor ? hitColor.toVector3() : Vector3.zero);
-			this.output.distance.set("number", castResult !== undefined ? castTotalDist : -1);
+			this.output.distance.set("number", trace.result !== undefined ? trace.totalDist : -1);
 		});
 
 		if (!RunService.IsClient()) return;
@@ -536,12 +563,33 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 			needsRedraw = false;
 
 			beams.draw(
-				segmentOrigins,
-				segmentEnds,
-				lastAlwaysEnabled || castResult !== undefined,
-				castResult?.Position ?? castEndOrigin,
-				castEndDir,
+				trace.origins,
+				trace.ends,
+				lastAlwaysEnabled || trace.result !== undefined,
+				trace.result?.Position ?? trace.endOrigin,
+				trace.endDir,
 			);
+		});
+
+		let lastState: LaserState | undefined;
+		let stateSentAt = 0;
+		this.event.subscribe(RunService.PostSimulation, () => {
+			if (lastMaxDistance === undefined) return;
+
+			const maxDistance = math.clamp(lastMaxDistance, 0.1, absoluteMaxDistance);
+			if (
+				lastState?.color === lastRayColor &&
+				lastState.maxDistance === maxDistance &&
+				lastState.reflections === lastReflections
+			)
+				return;
+
+			const now = time();
+			if (now - stateSentAt < SEND_INTERVAL) return;
+
+			stateSentAt = now;
+			lastState = { block: this.instance, color: lastRayColor, maxDistance, reflections: lastReflections };
+			Logic.events.state.sendOrBurn(lastState, this);
 		});
 
 		// Rate-limited rather than per-tick: a laser on a moving machine changes every frame, and one send per
@@ -560,9 +608,9 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 			// Contiguous by construction: each bounce continues from the previous hit, so the segment pairs are
 			// one polyline and only the ends need sending after the first origin.
 			const points: Vector3[] = [];
-			if (segmentOrigins.size() > 0) {
-				points.push(segmentOrigins[0]);
-				for (const to of segmentEnds) {
+			if (trace.origins.size() > 0) {
+				points.push(trace.origins[0]);
+				for (const to of trace.ends) {
 					points.push(to);
 				}
 			}
@@ -574,8 +622,8 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 					block: this.instance,
 					points,
 					showDot: lastAlwaysEnabled || prevHadResult,
-					dotAt: castResult?.Position ?? castEndOrigin,
-					dotDir: castEndDir,
+					dotAt: trace.result?.Position ?? trace.endOrigin,
+					dotDir: trace.endDir,
 					transparency: lastTransparency,
 					rayColor: lastRayColor,
 					dotColor: lastDotColor,
