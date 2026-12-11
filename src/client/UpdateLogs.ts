@@ -37,6 +37,10 @@ const logs: PreProcess[] = [
 		Header: "Calm Night",
 		Date: "2026-12-11",
 		Content: `
+			- Added Environment presets in Settings, Environment: pick a look like Blizzard, Foggy or Ocean from a dropdown
+			- Added Flake size, Fall speed, Wind and Snow fog for snowfall, and falling snow drifts with the wind
+			- Camera block fades out its own block as you zoom in close, like your character does
+			- Paraglider flies twice as fast, and Steer, Brake and Dive act more strongly
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
 			- Fixed some old builds failing to load
 			- Fixed the copied /verify command not working when pasted into Discord

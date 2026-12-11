@@ -4,6 +4,7 @@ import { LOAD_DISTANCE_WARN } from "client/terrain/TerrainController";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { Observables } from "engine/shared/event/Observables";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { Objects } from "engine/shared/fixes/Objects";
 import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
 import { destructibleSpecs } from "shared/environment/Destructibles";
 import { GetDescription, GetUnloadables } from "shared/MapLoadingConfigurator";
@@ -15,9 +16,159 @@ import type { PopupController } from "client/gui/PopupController";
 
 const LOAD_DISTANCE_MAX = 256;
 
+/** The terrain settings a preset sets; performance ones such as load distance and resolution are left alone */
+type TerrainLook = Pick<
+	TerrainConfiguration,
+	| "kind"
+	| "generator"
+	| "foliage"
+	| "snowOnly"
+	| "snowfall"
+	| "snowFlakeSize"
+	| "snowFallSpeed"
+	| "snowWind"
+	| "snowFog"
+	| "triangleAddSandBelowSeaLevel"
+	| "override"
+	| "cloud"
+	| "fog"
+	| "water"
+>;
+const defaultLook = ((t): TerrainLook => ({
+	kind: t.kind,
+	generator: t.generator,
+	foliage: t.foliage,
+	snowOnly: t.snowOnly,
+	snowfall: t.snowfall,
+	snowFlakeSize: t.snowFlakeSize,
+	snowFallSpeed: t.snowFallSpeed,
+	snowWind: t.snowWind,
+	snowFog: t.snowFog,
+	triangleAddSandBelowSeaLevel: t.triangleAddSandBelowSeaLevel,
+	override: t.override,
+	cloud: t.cloud,
+	fog: t.fog,
+	water: t.water,
+}))(PlayerConfigDefinition.environment.config.terrain);
+
+type PresetId = "default" | "clear" | "overcast" | "foggy" | "blizzard" | "ocean" | "lava";
+/** Every preset sets the whole look, so choosing one never leaves part of another behind */
+const environmentPresets: readonly (readonly [PresetId, { name: string; description: string; look: TerrainLook }])[] = [
+	["default", { name: "Default", description: "The game's own look", look: defaultLook }],
+	[
+		"clear",
+		{
+			name: "Clear",
+			description: "No snow and a nearly empty sky",
+			look: { ...defaultLook, snowOnly: false, cloud: { auto: false, density: 0.3, cover: 0.15 } },
+		},
+	],
+	[
+		"overcast",
+		{
+			name: "Overcast",
+			description: "No snow, a grey sky and a distant haze",
+			look: {
+				...defaultLook,
+				snowOnly: false,
+				cloud: { auto: false, density: 0.8, cover: 0.9 },
+				fog: { ...defaultLook.fog, limit: true, visibility: 3000 },
+			},
+		},
+	],
+	[
+		"foggy",
+		{
+			name: "Foggy",
+			description: "No snow and thick grey fog",
+			look: {
+				...defaultLook,
+				snowOnly: false,
+				cloud: { auto: false, density: 0.6, cover: 0.7 },
+				fog: {
+					limit: true,
+					visibility: 400,
+					custom: true,
+					color: { color: Color3.fromRGB(200, 205, 210), alpha: 1 },
+				},
+			},
+		},
+	],
+	[
+		"blizzard",
+		{
+			name: "Blizzard",
+			description: "Heavy snow blown sideways by a strong wind",
+			look: {
+				...defaultLook,
+				snowOnly: true,
+				snowfall: 3,
+				snowFlakeSize: 1.2,
+				snowFallSpeed: 1.5,
+				snowWind: 25,
+				snowFog: 3,
+				cloud: { auto: false, density: 0.9, cover: 1 },
+			},
+		},
+	],
+	[
+		"ocean",
+		{
+			name: "Ocean",
+			description: "Water everywhere",
+			look: { ...defaultLook, kind: "Water", snowOnly: false },
+		},
+	],
+	[
+		"lava",
+		{
+			name: "Lava",
+			description: "Lava everywhere",
+			look: { ...defaultLook, kind: "Lava", snowOnly: false },
+		},
+	],
+];
+
 export class PlayerSettingsEnvironment extends ConfigControlList {
 	constructor(gui: ConfigControlListDefinition & ConfigControlTemplateList, value: ObservableValue<PlayerConfig>) {
 		super(gui);
+
+		this.addCategory("Presets");
+		{
+			const presets = this.addDropdown<PresetId | "custom">("Preset", [
+				...environmentPresets,
+				["custom", { name: "Custom", description: "Your own settings, which match no preset" }],
+			])
+				.setDescription("Sets the terrain, snow, clouds, fog and water at once")
+				.submittedMulti((id) => {
+					const look = environmentPresets.find(([key]) => key === id)?.[1].look;
+					if (!look) return;
+
+					const config = value.get();
+					value.set({
+						...config,
+						environment: {
+							...config.environment,
+							// the definition infers alpha as the literal 1, which a preset's colors are not
+							terrain: {
+								...config.environment.terrain,
+								...look,
+							} as PlayerConfig["environment"]["terrain"],
+						},
+					});
+				});
+
+			this.event.subscribeObservable(
+				this.event.addObservable(value.fReadonlyCreateBased((c) => c.environment.terrain)),
+				(terrain) => {
+					const match = environmentPresets.find(([, { look }]) =>
+						Objects.objectDeepEqualsExisting(terrain, look),
+					);
+					presets.setValues({ _: match?.[0] ?? "custom" });
+				},
+				true,
+			);
+		}
 
 		this.addCategory("Day cycle");
 		{
@@ -113,6 +264,20 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 			const terrainSnowfall = this.addSlider("Snowfall", { min: 0, max: 3, inputStep: 0.1 }) //
 				.setDescription("How much snow falls. 1 is the default, 0 stops it.")
 				.initToObjectPart(value, ["environment", "terrain", "snowfall"]);
+			const snowSliders = [
+				this.addSlider("Flake size", { min: 0.2, max: 4, inputStep: 0.1 }) //
+					.setDescription("1 is the default.")
+					.initToObjectPart(value, ["environment", "terrain", "snowFlakeSize"]),
+				this.addSlider("Fall speed", { min: 0.2, max: 4, inputStep: 0.1 }) //
+					.setDescription("How fast the flakes fall. 1 is the default.")
+					.initToObjectPart(value, ["environment", "terrain", "snowFallSpeed"]),
+				this.addSlider("Wind", { min: 0, max: 30, inputStep: 1 }) //
+					.setDescription("How fast the wind blows the flakes sideways, in studs per second.")
+					.initToObjectPart(value, ["environment", "terrain", "snowWind"]),
+				this.addSlider("Snow fog", { min: 0, max: 3, inputStep: 0.1 }) //
+					.setDescription("How thick the fog gets while it snows. 1 is the default, 0 is none.")
+					.initToObjectPart(value, ["environment", "terrain", "snowFog"]),
+			];
 
 			const dfterrain = PlayerConfigDefinition.environment.config.terrain;
 			const terrain = this.event.addObservable(value.fReadonlyCreateBased((c) => c.environment.terrain));
@@ -231,6 +396,7 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 					const snowAllowed = kind !== "Water" && kind !== "Lava" && kind !== "Void" && !override.enabled;
 					terrainSnowOnly.setVisibleAndEnabled(snowAllowed);
 					terrainSnowfall.setVisibleAndEnabled(snowAllowed && snowOnly);
+					for (const slider of snowSliders) slider.setVisibleAndEnabled(snowAllowed && snowOnly);
 
 					overrideCategory.setVisibleAndEnabled(isTriangle || isFlat);
 					terrainOverride.setVisibleAndEnabled(isTriangle || isFlat);

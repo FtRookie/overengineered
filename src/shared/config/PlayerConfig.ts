@@ -131,6 +131,14 @@ declare global {
 		readonly snowOnly: boolean;
 		/** How much snow falls while {@link snowOnly} is on, as a multiple of the default; 0 stops it */
 		readonly snowfall: number;
+		/** Flake size, as a multiple of the default */
+		readonly snowFlakeSize: number;
+		/** How fast the flakes fall, as a multiple of the default */
+		readonly snowFallSpeed: number;
+		/** How fast the wind blows the flakes sideways, in studs per second */
+		readonly snowWind: number;
+		/** How thick the fog gets while snow falls, as a multiple of the default; 0 for none */
+		readonly snowFog: number;
 		readonly override?: {
 			readonly enabled: boolean;
 			readonly material: Enum.Material["Name"];
@@ -512,6 +520,10 @@ export const PlayerConfigDefinition = {
 				culling: true as boolean,
 				snowOnly: true as boolean,
 				snowfall: 1 as number,
+				snowFlakeSize: 1 as number,
+				snowFallSpeed: 1 as number,
+				snowWind: 0 as number,
+				snowFog: 1 as number,
 				triangleAddSandBelowSeaLevel: false as boolean,
 				override: {
 					enabled: false as boolean,
