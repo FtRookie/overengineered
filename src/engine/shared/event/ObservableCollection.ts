@@ -35,16 +35,20 @@ abstract class ObservableCollectionBase<T extends defined> implements ReadonlyOb
 	/** Clear the collection and add the provided items */
 	setRange(items: readonly T[]) {
 		this.clear();
-		this.add(...items);
+		this.addRange(items);
 	}
 
-	protected abstract _add(...items: readonly T[]): readonly T[];
-	protected abstract _remove(...items: readonly T[]): readonly T[];
+	protected abstract _add(items: readonly T[]): readonly T[];
+	protected abstract _remove(items: readonly T[]): readonly T[];
 	protected abstract _clear(): void;
 
 	/** Add the provided items */
 	add(...items: readonly T[]) {
-		items = this._add(...items);
+		this.addRange(items);
+	}
+	/** Add the provided items; unlike `add(...items)`, not limited by how many values Luau can unpack */
+	addRange(items: readonly T[]) {
+		items = this._add(items);
 		if (items.size() === 0) return;
 
 		this._changed.Fire({ kind: "add", added: items });
@@ -56,7 +60,11 @@ abstract class ObservableCollectionBase<T extends defined> implements ReadonlyOb
 
 	/** Remove the provided items */
 	remove(...items: readonly T[]) {
-		items = this._remove(...items);
+		this.removeRange(items);
+	}
+	/** Remove the provided items; unlike `remove(...items)`, not limited by how many values Luau can unpack */
+	removeRange(items: readonly T[]) {
+		items = this._remove(items);
 		if (items.size() === 0) return;
 
 		this._changed.Fire({ kind: "remove", removed: items });
@@ -105,7 +113,7 @@ export class ObservableCollectionArr<T extends defined>
 	/** Clear the collection and add the provided items. For compatibility with ObservableValue. */
 	set(items: readonly T[]): void {
 		this.clear();
-		this.add(...items);
+		this.addRange(items);
 	}
 
 	size(): number {
@@ -126,14 +134,14 @@ export class ObservableCollectionArr<T extends defined>
 		return item;
 	}
 
-	protected _add(...items: readonly T[]): readonly T[] {
+	protected _add(items: readonly T[]): readonly T[] {
 		for (const item of items) {
 			this.items.push(item);
 		}
 
 		return items;
 	}
-	protected _remove(...items: readonly T[]): readonly T[] {
+	protected _remove(items: readonly T[]): readonly T[] {
 		for (const item of items) {
 			this.items.remove(this.items.indexOf(item));
 		}
@@ -176,7 +184,7 @@ export class ObservableCollectionSet<T extends defined>
 	/** Clear the collection and add the provided items. For compatibility with ObservableValue. */
 	set(items: ReadonlySet<T>): void {
 		this.clear();
-		this.add(...items);
+		this.addRange([...items]);
 	}
 
 	size(): number {
@@ -186,7 +194,7 @@ export class ObservableCollectionSet<T extends defined>
 		return this.items.has(item);
 	}
 
-	protected _add(...items: readonly T[]): readonly T[] {
+	protected _add(items: readonly T[]): readonly T[] {
 		const added: T[] = [];
 		for (const item of items) {
 			if (this.items.has(item)) {
@@ -199,7 +207,7 @@ export class ObservableCollectionSet<T extends defined>
 
 		return added;
 	}
-	protected _remove(...items: readonly T[]): readonly T[] {
+	protected _remove(items: readonly T[]): readonly T[] {
 		const deleted: T[] = [];
 		for (const item of items) {
 			if (!this.items.has(item)) {

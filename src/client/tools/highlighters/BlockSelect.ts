@@ -29,7 +29,7 @@ export namespace BlockSelect {
 
 		const allBlocksAlreadySelected = blocks.all((b) => selected.has(b));
 		if (!allBlocksAlreadySelected) {
-			selected.add(...blocks);
+			selected.addRange(blocks);
 		} else {
 			for (const block of blocks) {
 				const existing = selected.has(block);
