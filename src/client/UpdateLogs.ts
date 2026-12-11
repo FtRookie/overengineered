@@ -47,7 +47,7 @@ const logs: PreProcess[] = [
 			- ^^^^ The eye button goes through three steps: other blocks faded, other blocks hidden, then closed
 			- Added Glider Parachute: opens a wing you can steer, gliding your build forward
 			- ^^^^ Unlocked by the achievement Fallen Star
-			- ^^^^ Fixed its pack sometimes showing a squashed canopy instead of a backpack
+			- ^^^^ Its wing now unfolds out of a backpack, and can be coloured with Canopy Color or Canopy Image
 			- Added Player Detector: gives the offset and username of the closest player within range, ignoring blacklisted players
 			- Added Straight, T and Cross Gearboxes: pass rotation straight through, or split it three or four ways
 			- ^^^^ Corner Gearbox has a new model, with its discs inside the block

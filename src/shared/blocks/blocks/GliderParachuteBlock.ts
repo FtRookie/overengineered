@@ -1,17 +1,17 @@
-import { AssetService, CollectionService, Players, RunService, Workspace } from "@rbxts/services";
+import { AssetService, Players, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockLimits } from "shared/blocks/BlockLimits";
 import { PublicEffects } from "shared/blocks/PublicEffects";
+import { Colors } from "shared/Colors";
 import { GameEnvironment } from "shared/data/GameEnvironment";
-import { TagUtils } from "shared/utils/TagUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
 const definition = {
-	inputOrder: ["deploy", "steer", "brake"],
+	inputOrder: ["deploy", "steer", "brake", "canopyColor", "canopyImage"],
 	input: {
 		deploy: {
 			displayName: "Deploy",
@@ -78,22 +78,37 @@ const definition = {
 				},
 			},
 		},
+		canopyColor: {
+			displayName: "Canopy Color",
+			types: { color: { config: Colors.white } },
+			connectorHidden: true,
+		},
+		canopyImage: {
+			displayName: "Canopy Image",
+			tooltip: "The ID of an image to wrap over the whole canopy in place of Canopy Color; empty for none",
+			types: { string: { config: "" } },
+			connectorHidden: true,
+		},
 	},
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
 
 type GliderModel = BlockModel & {
 	Pack: BasePart;
-	/** The canopy mesh, which each client folds into the pack's shape; painted with the block */
-	Canopy: MeshPart;
+	/** The canopy unfolds out of it */
+	Bag: BasePart;
 };
 
-// the Parachute's pack: pack-local point where the lines meet
-const apex = new Vector3(-1.65, 0, 0);
+const template = () => ReplicatedStorage.Assets.Effects.GliderCanopy;
 
 // the canopy mesh, measured in Studio: the lines meet at this fraction of its size from its centre, the chord runs
 // along X and the canopy opens along +Y
 const meetFraction = new Vector3(-0.3 / 8.74, -0.5, 0);
+
+// from the parachute2 import, where the bag mesh is 5 x 10 x 8.42 and the canopy hangs from it: the canopy keeps that
+// scale to the bag, and its lines meet at this fraction of the bag's size from the bag's centre
+const bagMeshHeight = 10;
+const bagMeet = new Vector3(0.779 / 5, 2.599 / 10, -0.309 / 8.4189);
 // fixme: which end of the chord leads is not checked against the model
 const chordForward = 1;
 
@@ -115,9 +130,9 @@ const poseInterval = 1 / 15;
 const poseSmoothing = 15; // per second
 
 /*
- * The pack is the canopy mesh folded: its chord wrapped round the pack's cross-section, its span up the pack's height
+ * The canopy mesh folded into the bag: its chord wrapped round the bag's cross-section, its span up the bag's height
  * and gathered in at its very ends, and its lines, which hang below it, drawn inside. A point comes out within a unit box,
- * which the pack's Canopy part sizes.
+ * which the bag sizes.
  */
 const foldPoint = (open: Vector3, low: Vector3, high: Vector3) => {
 	const chord = (open.X - low.X) / (high.X - low.X);
@@ -140,99 +155,12 @@ const foldPoint = (open: Vector3, low: Vector3, high: Vector3) => {
 	);
 };
 
-interface Folding {
-	readonly meshId: string;
-	readonly low: Vector3;
-	readonly high: Vector3;
-	/** Every pack shows this; its mesh is kept for the session */
-	readonly packed: MeshPart;
-}
-
-let folding: Folding | false | undefined;
-let foldingStarted = false;
-// yields
-const loadFolding = (meshId: string): Folding | undefined => {
-	if (foldingStarted) {
-		while (folding === undefined) task.wait();
-		return folding || undefined;
-	}
-	foldingStarted = true;
-
-	try {
-		const mesh = AssetService.CreateEditableMeshAsync(Content.fromUri(meshId));
-		let low = new Vector3(math.huge, math.huge, math.huge);
-		let high = low.mul(-1);
-		for (const id of mesh.GetVertices()) {
-			const position = mesh.GetPosition(id);
-			low = low.Min(position);
-			high = high.Max(position);
-		}
-		for (const id of mesh.GetVertices()) mesh.SetPosition(id, foldPoint(mesh.GetPosition(id), low, high));
-		for (const id of mesh.GetNormals() as number[]) mesh.ResetNormal(id);
-
-		const packed = AssetService.CreateMeshPartAsync(Content.fromObject(mesh), {
-			CollisionFidelity: Enum.CollisionFidelity.Box,
-		});
-		folding = { meshId, low, high, packed };
-	} catch {
-		folding = false;
-	}
-	return folding || undefined;
-};
-
-/** The backpack mesh from the parachute2 import, shown where the canopy cannot be folded */
-const packedMeshId = "rbxassetid://104937872969964";
-let packedFallback: MeshPart | false | undefined;
-let packedFallbackStarted = false;
-// yields
-const loadPackedFallback = (): MeshPart | undefined => {
-	if (packedFallbackStarted) {
-		while (packedFallback === undefined) task.wait();
-		return packedFallback || undefined;
-	}
-	packedFallbackStarted = true;
-
-	try {
-		packedFallback = AssetService.CreateMeshPartAsync(Content.fromUri(packedMeshId), {
-			CollisionFidelity: Enum.CollisionFidelity.Box,
-		});
-	} catch {
-		packedFallback = false;
-	}
-	return packedFallback || undefined;
-};
-
-/** The pack folded on this client, so the open canopy can unfold from where it lies */
-const packs = new Map<MeshPart, string>();
-
-const foldPack = (canopy: MeshPart) => {
-	if (!canopy.IsDescendantOf(Workspace) || packs.has(canopy)) return;
-
-	const meshId = canopy.MeshId;
-	packs.set(canopy, meshId);
-	canopy.AncestryChanged.Connect(() => {
-		if (!canopy.IsDescendantOf(Workspace)) packs.delete(canopy);
-	});
-
-	task.spawn(() => {
-		const packed = loadFolding(meshId)?.packed ?? loadPackedFallback();
-		if (packed && canopy.Parent) canopy.ApplyMesh(packed);
-	});
-};
-
-if (RunService.IsClient()) {
-	CollectionService.GetInstanceAddedSignal(TagUtils.allTags.GLIDER_PACK).Connect((instance) => {
-		if (instance.IsA("MeshPart")) foldPack(instance);
-	});
-	for (const instance of CollectionService.GetTagged(TagUtils.allTags.GLIDER_PACK)) {
-		if (instance.IsA("MeshPart")) foldPack(instance);
-	}
-}
-
 interface Glider {
 	readonly canopy: MeshPart;
 	readonly openSize: Vector3;
-	/** Unfolding from the pack: the canopy's vertices, open as modelled and as folded in the pack */
+	/** Studs per unit of the canopy mesh */
+	readonly scale: number;
+	/** Unfolding from the bag: the canopy's vertices, open as modelled and as folded in the bag */
 	unfold?: {
 		readonly mesh: EditableMesh;
 		readonly ids: readonly number[];
@@ -272,8 +200,6 @@ const stow = (block: GliderModel) => {
 	glider.canopy.Destroy();
 	glider.unfold?.mesh.Destroy();
 	gliders.delete(block);
-	// a canopy cut away has left the pack empty
-	if (!glider.drift) block.Canopy.LocalTransparencyModifier = 0;
 };
 
 PublicEffects.register("publicParachutes", (shouldStop) => {
@@ -282,24 +208,26 @@ PublicEffects.register("publicParachutes", (shouldStop) => {
 	}
 });
 
+const meetOf = (block: GliderModel) => block.Bag.CFrame.PointToWorldSpace(bagMeet.mul(block.Bag.Size));
+
 const pose = (block: GliderModel, glider: Glider) => {
 	const opened = smoothstep(glider.opened);
 	const unfold = glider.unfold;
 	const size = unfold ? glider.openSize : glider.openSize.mul(packedFraction + (1 - packedFraction) * opened);
 	const forward = glider.heading.sub(glider.up.mul(glider.heading.Dot(glider.up)));
 	const chord = forward.Magnitude > 1e-3 ? forward.Unit.mul(chordForward) : glider.heading;
-	const meet = block.Pack.CFrame.PointToWorldSpace(apex);
+	const meet = meetOf(block);
 
 	if (glider.canopy.Size !== size) glider.canopy.Size = size;
 	const at = CFrame.fromMatrix(meet, chord, glider.up).mul(new CFrame(size.mul(meetFraction).mul(-1)));
 	glider.canopy.CFrame = at;
 	if (!unfold || glider.unfolded) return;
 
-	// each vertex from where it lies folded in the pack out to where it is modelled
-	const pack = block.Canopy.CFrame;
-	const packSize = block.Canopy.Size;
+	// each vertex from where it lies folded in the bag out to where it is modelled
+	const bag = block.Bag.CFrame;
+	const bagSize = block.Bag.Size;
 	for (let i = 0; i < unfold.ids.size(); i++) {
-		const folded = at.PointToObjectSpace(pack.PointToWorldSpace(unfold.packed[i].mul(packSize)));
+		const folded = at.PointToObjectSpace(bag.PointToWorldSpace(unfold.packed[i].mul(bagSize))).div(glider.scale);
 		unfold.mesh.SetPosition(unfold.ids[i], folded.Lerp(unfold.open[i], opened));
 	}
 	if (glider.opened >= 1) glider.unfolded = true;
@@ -366,7 +294,7 @@ const sendPose = (block: GliderModel, glider: Glider) => {
 let stepping: RBXScriptConnection | undefined;
 const step = (dt: number) => {
 	for (const [block, glider] of gliders) {
-		if (!block.FindFirstChild("Pack")) {
+		if (!block.FindFirstChild("Pack") || !block.FindFirstChild("Bag")) {
 			stow(block);
 			continue;
 		}
@@ -396,59 +324,59 @@ const step = (dt: number) => {
 	stepping = undefined;
 };
 
-/** The open canopy, unfolding from the pack where this client could fold one; yields */
-const openCanopy = (block: GliderModel): Pick<Glider, "canopy" | "unfold"> | undefined => {
-	const meshId = (folding || undefined)?.meshId ?? packs.get(block.Canopy) ?? block.Canopy.MeshId;
+/** The open canopy, unfolding from the bag where this client can edit meshes, else growing from it; yields */
+const openCanopy = (color: Color3, image: number): Pick<Glider, "canopy" | "unfold"> => {
+	const source = template();
+	let canopy: MeshPart;
+	let unfold: Glider["unfold"];
 	let mesh: EditableMesh | undefined;
 	try {
-		let unfold: Glider["unfold"];
-		let created: MeshPart;
-		if (folding) {
-			mesh = AssetService.CreateEditableMeshAsync(Content.fromUri(meshId));
-			const ids = mesh.GetVertices();
-			const open = ids.map((id) => mesh!.GetPosition(id));
-			const packed = open.map((p) => foldPoint(p, folding ? folding.low : p, folding ? folding.high : p));
-			for (const id of mesh.GetNormals() as number[]) mesh.ResetNormal(id);
-			// created open, so the part's size holds the mesh at one stud per unit
-			created = AssetService.CreateMeshPartAsync(Content.fromObject(mesh), {
-				CollisionFidelity: Enum.CollisionFidelity.Box,
-			});
-			unfold = { mesh, ids, open, packed };
-		} else {
-			created = AssetService.CreateMeshPartAsync(Content.fromUri(meshId), {
-				CollisionFidelity: Enum.CollisionFidelity.Box,
-			});
+		mesh = AssetService.CreateEditableMeshAsync(Content.fromUri(source.MeshId));
+		const ids = mesh.GetVertices();
+		const open = ids.map((id) => mesh!.GetPosition(id));
+		let low = new Vector3(math.huge, math.huge, math.huge);
+		let high = low.mul(-1);
+		for (const position of open) {
+			low = low.Min(position);
+			high = high.Max(position);
 		}
+		const packed = open.map((p) => foldPoint(p, low, high));
+		for (const id of mesh.GetNormals() as number[]) mesh.ResetNormal(id);
+		// created open, so the part's size holds the mesh at one stud per unit
+		const created = AssetService.CreateMeshPartAsync(Content.fromObject(mesh), {
+			CollisionFidelity: Enum.CollisionFidelity.Box,
+		});
 
-		// ApplyMesh leaves the asset's rendering (DoubleSided, paint) on the clone
-		const canopy = block.Canopy.Clone();
+		// ApplyMesh leaves the template's rendering (DoubleSided, material) on the clone
+		canopy = source.Clone();
 		canopy.ClearAllChildren();
-		canopy.RemoveTag(TagUtils.allTags.GLIDER_PACK);
 		canopy.ApplyMesh(created);
 		canopy.Size = created.Size;
 		created.Destroy();
-
-		canopy.Name = "GliderCanopy";
-		canopy.Anchored = true;
-		canopy.CanCollide = false;
-		canopy.CanQuery = false;
-		canopy.CanTouch = false;
-		canopy.Parent = Workspace;
-		return { canopy, unfold };
+		unfold = { mesh, ids, open, packed };
 	} catch {
 		mesh?.Destroy();
-		return undefined;
+		canopy = source.Clone();
+		canopy.ClearAllChildren();
 	}
+
+	canopy.Color = color;
+	if (image > 0) canopy.TextureID = `rbxassetid://${image}`;
+	canopy.Anchored = true;
+	canopy.CanCollide = false;
+	canopy.CanQuery = false;
+	canopy.CanTouch = false;
+	canopy.Parent = Workspace;
+	return { canopy, unfold };
 };
 
 const deploying = new Set<GliderModel>();
 // yields
-const deploy = (block: GliderModel, heading: Vector3) => {
+const deploy = (block: GliderModel, heading: Vector3, color: Color3, image: number) => {
 	deploying.add(block);
-	const opened = openCanopy(block);
+	const opened = openCanopy(color, image);
 	deploying.delete(block);
-	if (!opened) return;
-	if (!block.FindFirstChild("Pack") || gliders.has(block)) {
+	if (!block.FindFirstChild("Pack") || !block.FindFirstChild("Bag") || gliders.has(block)) {
 		opened.canopy.Destroy();
 		opened.unfold?.mesh.Destroy();
 		return;
@@ -457,13 +385,14 @@ const deploy = (block: GliderModel, heading: Vector3) => {
 	const pack = block.Pack;
 	const remote = PublicEffects.ownerOf(block) !== Players.LocalPlayer?.UserId;
 	const { canopy, unfold } = opened;
-	block.Canopy.LocalTransparencyModifier = 1;
+	const scale = block.Bag.Size.Y / bagMeshHeight;
 
 	const glider: Glider = {
 		canopy,
 		unfold,
 		unfolded: false,
-		openSize: canopy.Size,
+		openSize: canopy.Size.mul(scale),
+		scale,
 		remote,
 		heading,
 		up: pack.CFrame.RightVector.mul(-1),
@@ -476,7 +405,7 @@ const deploy = (block: GliderModel, heading: Vector3) => {
 	if (!remote) {
 		const hook = new Instance("Attachment");
 		hook.Name = "GliderLines";
-		hook.Position = apex;
+		hook.Position = pack.CFrame.PointToObjectSpace(meetOf(block));
 		hook.Parent = pack;
 
 		const force = new Instance("VectorForce");
@@ -515,11 +444,13 @@ const updateEventType = t.interface({
 	block: t.instance("Model").nominal("blockModel").as<GliderModel>(),
 	action: t.union(t.const("deploy"), t.const("detach")),
 	heading: t.vector3,
+	color: t.color,
+	image: t.numberWithBounds(0, 2 ** 53),
 });
 
-const update = ({ block, action, heading }: t.Infer<typeof updateEventType>) => {
+const update = ({ block, action, heading, color, image }: t.Infer<typeof updateEventType>) => {
 	if (!PublicEffects.isShown("publicParachutes", block)) return;
-	if (!block.FindFirstChild("Pack")) return;
+	if (!block.FindFirstChild("Pack") || !block.FindFirstChild("Bag")) return;
 	if (action === "detach") {
 		detach(block);
 		return;
@@ -528,7 +459,7 @@ const update = ({ block, action, heading }: t.Infer<typeof updateEventType>) => 
 
 	const flat = horizontal(heading);
 	if (!flat) return;
-	task.spawn(() => deploy(block, flat)); // the mesh APIs yield
+	task.spawn(() => deploy(block, flat, color, image % 1 === 0 ? image : 0)); // the mesh APIs yield
 };
 
 const poseEventType = t.interface({
@@ -570,6 +501,13 @@ class Logic extends InstanceBlockLogic<typeof definition, GliderModel> {
 
 		const steer = this.initializeInputCache("steer");
 		const brake = this.initializeInputCache("brake");
+		let canopyColor: Color3 = definition.input.canopyColor.types.color.config;
+		this.onkFirstInputs(["canopyColor"], ({ canopyColor: value }) => (canopyColor = value));
+		let canopyImage = 0;
+		this.onkFirstInputs(["canopyImage"], ({ canopyImage: value }) => {
+			const id = tonumber(value.gsub("^%s*rbxassetid://", "")[0]);
+			canopyImage = id !== undefined && id > 0 && id % 1 === 0 && id <= 2 ** 53 ? id : 0;
+		});
 
 		// first true deploys, the next cuts it away
 		let deployed = false;
@@ -580,7 +518,16 @@ class Logic extends InstanceBlockLogic<typeof definition, GliderModel> {
 			const action = deployed ? "detach" : "deploy";
 			if (deployed) detached = true;
 			deployed = true;
-			events.update.sendOrBurn({ block: this.instance, action, heading: initialHeading(this.instance) }, this);
+			events.update.sendOrBurn(
+				{
+					block: this.instance,
+					action,
+					heading: initialHeading(this.instance),
+					color: canopyColor,
+					image: canopyImage,
+				},
+				this,
+			);
 		});
 
 		this.onTicc(() => {
