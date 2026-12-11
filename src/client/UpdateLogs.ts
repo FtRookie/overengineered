@@ -67,6 +67,7 @@ const logs: PreProcess[] = [
 			- Help page text no longer stretches across wide windows, so lines are easier to read
 			- Your save slots now keep the order you put them in
 			- Polygon tool points can now be as small as 0.01
+			- Spotlight reaches twice as far: a Range of 100 now lights up to 120 studs
 			- Military Wheels and Tires are now unlocked by the achievement Cartographer
 			- Aircraft Wheels and Tires are now unlocked by the achievement Flight School Graduate
 			- A very loud Speaker sound is now blocked for 5 minutes for the player who played it

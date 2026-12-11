@@ -9,79 +9,87 @@ import { BlockManager } from "shared/building/BlockManager";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuildersWithoutIdAndDefaults, BlockLogicInfo } from "shared/blocks/Block";
 
-const definition = {
-	input: {
-		enabled: {
-			displayName: "Enabled",
-			tooltip: "Turns this lamp on/off",
-			types: BlockConfigDefinitions.bool,
-		},
-		brightnessAffectsColor: {
-			displayName: "Brightness affects color",
-			tooltip: "Enable to make brightness affect the color of the block",
-			types: {
-				bool: {
-					config: false,
-				},
+const lampMaxRange = 60;
+/** Roblox clamps a light's Range to 120 */
+const spotlightMaxRange = 120;
+
+const lampDefinitionFor = (maxRange: number) =>
+	({
+		input: {
+			enabled: {
+				displayName: "Enabled",
+				tooltip: "Turns this lamp on/off",
+				types: BlockConfigDefinitions.bool,
 			},
-		},
-		brightness: {
-			displayName: "Brightness",
-			tooltip: "How bright the light is",
-			types: {
-				number: {
-					clamp: {
-						showAsSlider: true,
-						min: 0,
-						max: 100,
+			brightnessAffectsColor: {
+				displayName: "Brightness affects color",
+				tooltip: "Enable to make brightness affect the color of the block",
+				types: {
+					bool: {
+						config: false,
 					},
-					config: 20,
 				},
 			},
-		},
-		color: {
-			displayName: "Color",
-			tooltip: "The color of the light and the block",
-			types: {
-				color: {
-					config: Colors.white,
-				},
-			},
-		},
-		lightRange: {
-			displayName: "Range",
-			tooltip: "How far the light reaches. 100 lights up to 60 studs away",
-			types: {
-				number: {
-					clamp: {
-						showAsSlider: true,
-						min: 0,
-						max: 100,
+			brightness: {
+				displayName: "Brightness",
+				tooltip: "How bright the light is",
+				types: {
+					number: {
+						clamp: {
+							showAsSlider: true,
+							min: 0,
+							max: 100,
+						},
+						config: 20,
 					},
-					config: 20,
 				},
 			},
-		},
-		colorMixing: {
-			displayName: "Color Priority",
-			tooltip: "Method of determining the resulting color of this lamp",
-			types: {
-				enum: inferEnumLogicType({
-					config: "paint",
-					elementOrder: ["config", "paint", "mixed", "mul"],
-					elements: {
-						config: { displayName: "Config", tooltip: "Prioritize configured color over paint color" },
-						paint: { displayName: "Paint", tooltip: "Prioritize paint color over configured color" },
-						mixed: { displayName: "Mixed", tooltip: "Mix configured and paint colors evenly" },
-						mul: { displayName: "Multiplication", tooltip: "Multiply configured and paint colors" },
+			color: {
+				displayName: "Color",
+				tooltip: "The color of the light and the block",
+				types: {
+					color: {
+						config: Colors.white,
 					},
-				}),
+				},
 			},
-			connectorHidden: true,
+			lightRange: {
+				displayName: "Range",
+				tooltip: `How far the light reaches. 100 lights up to ${maxRange} studs away`,
+				types: {
+					number: {
+						clamp: {
+							showAsSlider: true,
+							min: 0,
+							max: 100,
+						},
+						config: 20,
+					},
+				},
+			},
+			colorMixing: {
+				displayName: "Color Priority",
+				tooltip: "Method of determining the resulting color of this lamp",
+				types: {
+					enum: inferEnumLogicType({
+						config: "paint",
+						elementOrder: ["config", "paint", "mixed", "mul"],
+						elements: {
+							config: { displayName: "Config", tooltip: "Prioritize configured color over paint color" },
+							paint: { displayName: "Paint", tooltip: "Prioritize paint color over configured color" },
+							mixed: { displayName: "Mixed", tooltip: "Mix configured and paint colors evenly" },
+							mul: { displayName: "Multiplication", tooltip: "Multiply configured and paint colors" },
+						},
+					}),
+				},
+				connectorHidden: true,
+			},
 		},
-	},
-	output: {},
-} satisfies BlockLogicFullBothDefinitions;
+		output: {},
+	}) satisfies BlockLogicFullBothDefinitions;
+type LampDefinition = ReturnType<typeof lampDefinitionFor>;
+const definition = lampDefinitionFor(lampMaxRange);
+const spotlightDefinition = lampDefinitionFor(spotlightMaxRange);
 export { definition as lampDefinition };
 
 type LampBlock = BlockModel & {
@@ -121,7 +129,7 @@ const updateEventType = t.interface({
 	color: t.color,
 	material: t.material,
 	brightness: t.numberWithBounds(0, 100),
-	range: t.numberWithBounds(0, 100),
+	range: t.numberWithBounds(0, spotlightMaxRange),
 	brightnessAffectsColor: t.boolean,
 });
 type UpdateData = t.Infer<typeof updateEventType>;
@@ -132,7 +140,7 @@ const events = {
 
 export type { Logic as LampBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, LampBlock> {
-	constructor(args: InstanceBlockLogicArgs) {
+	constructor(definition: LampDefinition, maxRange: number, args: InstanceBlockLogicArgs) {
 		super(definition, args);
 
 		const blockColor = BlockManager.manager.color.get(args.instance).color;
@@ -164,7 +172,7 @@ class Logic extends InstanceBlockLogic<typeof definition, LampBlock> {
 					color: enabled ? finalColor : initialColor,
 					material: enabled ? Enum.Material.Neon : initialMaterial,
 					brightness: brightness * 0.2, // a.k.a. / 100 * 40 and 30% off
-					range: lightRange * 0.6, // a.k.a. / 100 * 60
+					range: (lightRange / 100) * maxRange,
 					brightnessAffectsColor,
 				},
 				this,
@@ -173,35 +181,46 @@ class Logic extends InstanceBlockLogic<typeof definition, LampBlock> {
 	}
 }
 
-const page = BlockCreation.page(
-	(article) => {
-		article.addPage("Light");
-		{
-			article.addHeader("Turning it on");
-			article.addBody(
-				"<b>Enabled</b> turns the lamp on. When it is on, the lamp glows and lights up what is around it. When it is off, it looks as it did when built.",
-			);
-			article.addBody(
-				`<b>Brightness</b> sets how bright the light is. <b>Range</b> sets how far it reaches: 100 lights up to 60 studs away.`,
-			);
-		}
-		article.addPage("Color");
-		{
-			article.addHeader("Color Priority");
-			article.addBody(
-				"<b>Color Priority</b> picks the lamp's color when it is on. <b>Config</b> uses <b>Color</b>. <b>Paint</b> uses the color the lamp is painted. <b>Mixed</b> blends the two evenly. <b>Multiplication</b> multiplies them channel by channel, so white keeps the other color.",
-			);
-			article.addBody(
-				"With <b>Brightness affects color</b> on, a lower <b>Brightness</b> also makes the color darker. It goes from full color at 80 down to a fifth of it at 0.",
-			);
-		}
-	},
-	{ family: "Lamps" },
-);
+const lampPage = (maxRange: number) =>
+	BlockCreation.page(
+		(article) => {
+			article.addPage("Light");
+			{
+				article.addHeader("Turning it on");
+				article.addBody(
+					"<b>Enabled</b> turns the lamp on. When it is on, the lamp glows and lights up what is around it. When it is off, it looks as it did when built.",
+				);
+				article.addBody(
+					`<b>Brightness</b> sets how bright the light is. <b>Range</b> sets how far it reaches: 100 lights up to ${maxRange} studs away.`,
+				);
+			}
+			article.addPage("Color");
+			{
+				article.addHeader("Color Priority");
+				article.addBody(
+					"<b>Color Priority</b> picks the lamp's color when it is on. <b>Config</b> uses <b>Color</b>. <b>Paint</b> uses the color the lamp is painted. <b>Mixed</b> blends the two evenly. <b>Multiplication</b> multiplies them channel by channel, so white keeps the other color.",
+				);
+				article.addBody(
+					"With <b>Brightness affects color</b> on, a lower <b>Brightness</b> also makes the color darker. It goes from full color at 80 down to a fifth of it at 0.",
+				);
+			}
+		},
+		{ family: "Lamps" },
+	);
 
 //
 const search = { aliases: ["moth"], partialAliases: ["light", "glow"] };
-const logic: BlockLogicInfo = { definition, ctor: Logic, events };
+const lampLogic = (definition: LampDefinition, maxRange: number): BlockLogicInfo => ({
+	definition,
+	ctor: class extends Logic {
+		constructor(args: InstanceBlockLogicArgs) {
+			super(definition, maxRange, args);
+		}
+	},
+	events,
+});
+const page = lampPage(lampMaxRange);
+const logic = lampLogic(definition, lampMaxRange);
 const list: BlockBuildersWithoutIdAndDefaults = {
 	lamp: {
 		displayName: "Lamp",
@@ -257,8 +276,8 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Spotlight",
 		description: "Directional lamp.",
 		limitFamily: "lamp",
-		page,
-		logic,
+		page: lampPage(spotlightMaxRange),
+		logic: lampLogic(spotlightDefinition, spotlightMaxRange),
 		search,
 	},
 };
