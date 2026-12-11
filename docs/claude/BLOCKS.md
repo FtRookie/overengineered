@@ -40,10 +40,16 @@ export const MyBlock = {
 The worked example is the Corner Gearbox (`gearboxcorner`, `grouped/Gearboxes.ts`). The MCP commands are in
 [STUDIO_MCP.md](STUDIO_MCP.md).
 
+**Every block, new or changed:**
+
+- Its weld regions must be defined, as instances (a `WeldRegions` folder, **Weld regions** below) or in code
+  (`weldRegionsSource`). A block with neither does not work. Give a new block a folder rather than leaving it to the
+  automatic ones.
+- A physical or world-interacting block is checked visually: screenshot it (`screen_capture`) and look at it before
+  reporting the work as done. Only pure logic blocks skip the visual check.
+
 **Every new block:**
 
-- Give it a `WeldRegions` folder (**Weld regions**, below) rather than leaving it to the automatic ones.
-- Screenshot its appearance (`screen_capture`) and look at it before reporting the block as done.
 - A special sensor or a "hero block" (one a player builds a machine around) needs its own custom model. When the user
   has not provided one, give it a placeholder model made of a plain Block, and say that it is a placeholder.
 
