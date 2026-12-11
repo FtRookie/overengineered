@@ -1,5 +1,5 @@
 import { GamepadService, GuiService, ReplicatedStorage, RunService } from "@rbxts/services";
-import { getCursorPoint, isOutsideOpenGroup } from "client/CursorService";
+import { getCursorPoint, isOutsideOpenGroup, openBlockGroup } from "client/CursorService";
 import { MarkerWireVisualizer } from "client/gui/MarkerWireVisualizer";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { ToolBase } from "client/tools/ToolBase";
@@ -441,16 +441,20 @@ export class WeldTool extends ToolBase {
 	}
 
 	private static plotWelds(plot: SharedPlot): WeldConstraint[] {
-		return plot
-			.getBlocks()
-			.filter((block) => !isOutsideOpenGroup(block))
-			.flatmap((c) =>
-				c
-					.GetDescendants()
-					.filter((c) => c.IsA("WeldConstraint"))
-					.filter((c) => c.Name === "AutoWeld")
-					.filter((c) => c.Part0?.Parent !== undefined && c.Part1?.Parent !== undefined),
-			);
+		const inOpenGroup = (part: BasePart | undefined) => {
+			const block = BlockManager.tryGetBlockModelByPart(part);
+			return block !== undefined && !isOutsideOpenGroup(block);
+		};
+		const touchesOpenGroup = (weld: WeldConstraint) => inOpenGroup(weld.Part0) || inOpenGroup(weld.Part1);
+
+		return plot.getBlocks().flatmap((c) =>
+			c
+				.GetDescendants()
+				.filter((c) => c.IsA("WeldConstraint"))
+				.filter((c) => c.Name === "AutoWeld")
+				.filter((c) => c.Part0?.Parent !== undefined && c.Part1?.Parent !== undefined)
+				.filter(touchesOpenGroup),
+		);
 	}
 
 	/** Sets every weld on the target plot at once, as one undoable action */
@@ -466,12 +470,14 @@ export class WeldTool extends ToolBase {
 	}
 
 	confirmSetAllWelds(enabled: boolean) {
+		const group = openBlockGroup.get();
+		const where = group === undefined ? "on the plot" : `in the group ${group}`;
 		this.popupController.showPopup(
 			new ConfirmPopup(
-				enabled ? "Weld every block on the plot?" : "Unweld every block on the plot?",
+				enabled ? `Weld every block ${where}?` : `Unweld every block ${where}?`,
 				enabled
-					? "Every pair of touching blocks gets welded together. You can undo this."
-					: "Every block disconnects from the blocks it touches. You can undo this.",
+					? `Every pair of touching blocks ${where} gets welded together. You can undo this.`
+					: `Every block ${where} disconnects from the blocks it touches. You can undo this.`,
 				() => this.setAllWelds(enabled),
 			),
 		);
