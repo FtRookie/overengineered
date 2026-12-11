@@ -92,6 +92,7 @@ const logs: PreProcess[] = [
 			- Fixed getting out of a seat in build mode dragging the seat with you
 			- Fixed removed keybinds coming back the next time you joined
 			- Fixed an error when deleting a row from a color or number list in block settings while editing another row
+			- Fixed machines not starting when a Particle Creator, Tracer or RCS Engine setting list had more than one row
 		`,
 	},
 	{

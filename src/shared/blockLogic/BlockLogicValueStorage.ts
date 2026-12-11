@@ -7,6 +7,7 @@ import type {
 	BlockLogicTickContext,
 } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
+import type { ConfigSequences } from "shared/blockLogic/ConfigSequences";
 
 export type BlockLogicValueResults = (typeof BlockLogicValueResults)[keyof typeof BlockLogicValueResults];
 export const BlockLogicValueResults = {
@@ -46,6 +47,15 @@ const Filters: { readonly [k in PrimitiveKeys]?: Filter<k> } = {
 		filter: (value, definition) => {
 			if (definition.clamp) {
 				const clamp = definition.clamp;
+				const raw = value as ConfigSequences.NumberValue;
+				if (typeIs(raw, "NumberSequence")) {
+					return new NumberSequence(
+						raw.Keypoints.map(
+							(k) => new NumberSequenceKeypoint(k.Time, math.clamp(k.Value, clamp.min, clamp.max)),
+						),
+					) as unknown as number;
+				}
+
 				value = math.clamp(value, clamp.min, clamp.max);
 			}
 
