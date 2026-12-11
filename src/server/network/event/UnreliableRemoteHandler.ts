@@ -380,10 +380,7 @@ export class UnreliableRemoteController extends HostedService {
 			const expected = part.Position.add(velocity.mul(lag));
 			const drift = POSITION_BASE_TOLERANCE + speed * lag * LAG_SLACK;
 
-			// printed before the gate so a refusal is visible. implied is the lag the offset actually demands,
-			// what REPLICATION_PIPELINE was fitted against
 			const off = epicenter.sub(expected).Magnitude;
-			const raw = epicenter.sub(part.Position).Magnitude;
 
 			// a piece the sender has just released flies before this copy moves: until replication catches up it reads
 			// still at the release point, so the release says where it can be instead — anywhere along its path so far,
@@ -407,17 +404,6 @@ export class UnreliableRemoteController extends HostedService {
 				releaseOff = residual.add(new Vector3(0, drop, 0)).Magnitude;
 				releaseAllowed = POSITION_BASE_TOLERANCE + 2 * release.swing;
 			}
-
-			print(
-				`[blast] ${player?.Name ?? "server"} off=${string.format("%.2f", off)} allowed=${string.format("%.2f", drift)}` +
-					` raw=${string.format("%.2f", raw)} implied=${string.format("%.0f", speed > 0 ? (raw / speed) * 1000 : 0)}ms` +
-					` age=${string.format("%.0f", age * 1000)}ms ping=${string.format("%.0f", ping * 1000)}ms` +
-					` receiveAge=${string.format("%.0f", part.ReceiveAge * 1000)}ms speed=${string.format("%.1f", speed)}` +
-					(release
-						? ` release: off=${string.format("%.2f", releaseOff)} allowed=${string.format("%.2f", releaseAllowed)}` +
-							` speed=${string.format("%.1f", release.velocity.Magnitude)} swing=${string.format("%.1f", release.swing)}`
-						: ""),
-			);
 
 			// an implausible epicenter does not refuse the blast: the sender owns its own blocks regardless, so it
 			// keeps those — what it loses is everything cross-client: damage to other players' blocks and
@@ -455,12 +441,6 @@ export class UnreliableRemoteController extends HostedService {
 
 				claimed.push({ block, distance });
 			}
-			print(
-				`[blast] claimed ${claimed.size()} of ${affected.size()} sent (${refused} refused),` +
-					` radius=${clampedRadius} pressure=${pressure} flammable=${isFlammable}` +
-					` allowance=${string.format("%.1f", allowance)}`,
-			);
-
 			// TNT's own part as the effect host: already replicated and network-ownable, so the visual
 			// broadcasts reliably (no replication race)
 			blastAt(

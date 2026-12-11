@@ -994,17 +994,13 @@ export class ServerBlockDamageController extends HostedService {
 			// The claim owns the block list — it is measured against live positions the server lacks — but it
 			// is blocks-only by construction, so characters would be immune to claimed blasts. Registered limbs
 			// are swept here instead: the server's view of a character is as good as anyone's.
-			let wouldFind = 0;
 			const counted = new Set<Instance>();
 			for (const part of Workspace.GetPartBoundsInRadius(epicenter, radius)) {
 				const target = this.getTargetForPart(part);
 				if (!target || counted.has(target)) continue;
 				counted.add(target);
 
-				if (BlockManager.isBlockModel(target)) {
-					wouldFind++;
-					continue;
-				}
+				if (BlockManager.isBlockModel(target)) continue;
 
 				const pos = this.getDamageableOf(target).primaryPart()?.Position;
 				if (!pos) continue;
@@ -1016,7 +1012,6 @@ export class ServerBlockDamageController extends HostedService {
 				checked.add(target);
 				targets.push({ block: target, distance });
 			}
-			print(`[blast] server query would have found ${wouldFind}, using the sender's ${claimed.size()}`);
 		}
 
 		for (const { block, distance } of claimed ?? []) {
