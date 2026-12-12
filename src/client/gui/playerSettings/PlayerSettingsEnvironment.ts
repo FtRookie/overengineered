@@ -104,11 +104,11 @@ const environmentPresets: readonly (readonly [PresetId, { name: string; descript
 			look: {
 				...defaultLook,
 				snowOnly: true,
-				snowfall: 3,
+				snowfall: 10,
 				snowFlakeSize: 3.5,
-				snowFallSpeed: 1.5,
-				snowWind: 25,
-				snowFog: 3,
+				snowFallSpeed: 4,
+				snowWind: 30,
+				snowFog: 1,
 				cloud: { auto: false, density: 0.9, cover: 1 },
 			},
 		},
@@ -274,7 +274,7 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 				.submittedMulti((snow) => {
 					if (snow) setTerrain({ rain: "Off" });
 				});
-			const terrainSnowfall = this.addSlider("Snowfall", { min: 0, max: 3, inputStep: 0.1 }) //
+			const terrainSnowfall = this.addSlider("Snowfall", { min: 0, max: 10, inputStep: 0.1 }) //
 				.setDescription("How much snow falls. 1 is the default, 0 stops it.")
 				.initToObjectPart(value, ["environment", "terrain", "snowfall"]);
 			const snowSliders = [

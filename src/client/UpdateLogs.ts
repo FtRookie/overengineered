@@ -39,10 +39,12 @@ const logs: PreProcess[] = [
 		Content: `
 			- Added Rain in Settings, Environment: Mist, Light, Heavy or Typhoon. Rain and Snow turn each other off
 			- Added Snow fog indoors in Settings, Environment
-			- The Blizzard weather preset has bigger snowflakes, so you can see them
+			- Rain no longer splashes on the ground
+			- Snowfall goes up to 10, and the Blizzard preset fills the screen with fast snow
 			- Added the Solid Rocket Motor: burns once until its fuel runs out. Wider pushes harder, longer burns longer
 			- Added the Igniter: sets itself on fire when Ignite turns true (F by default)
 			- Added the Break Detector: true for a moment when a block breaks within 20 studs
+			- The Break Detector's radius can be set
 			- Added the Phone Gyro Sensor: how your phone is tilted since the ride started
 			- Added the Gauge: a needle that points at its value on a dial marked from Min to Max
 			- Added Sensitivity follows Field of View in Settings, Camera

@@ -64,8 +64,8 @@ const rainLevels: { readonly [k in RainLevel]: RainLook } = {
 		size: 6,
 		transparency: 0.55,
 		wind: 3,
-		splashes: 6,
-		nearSplashes: 2,
+		splashes: 0,
+		nearSplashes: 0,
 		fogEnd: 4000,
 		cloudCover: 0.95,
 		storm: 0.25,
@@ -77,8 +77,8 @@ const rainLevels: { readonly [k in RainLevel]: RainLook } = {
 		size: 9,
 		transparency: 0.35,
 		wind: 8,
-		splashes: 20,
-		nearSplashes: 6,
+		splashes: 0,
+		nearSplashes: 0,
 		fogEnd: 1200,
 		cloudCover: 1,
 		storm: 0.5,
@@ -90,8 +90,8 @@ const rainLevels: { readonly [k in RainLevel]: RainLook } = {
 		size: 11,
 		transparency: 0.3,
 		wind: 55,
-		splashes: 30,
-		nearSplashes: 8,
+		splashes: 0,
+		nearSplashes: 0,
 		fogEnd: 450,
 		cloudCover: 1,
 		storm: 0.75,
@@ -128,6 +128,17 @@ const flakeLifetime = new NumberRange(8, 12);
 const windDirection = new Vector3(1, 0, 0.3).Unit;
 /** Studs above the camera the snow emitter box is centred */
 const boxRaise = boxHeight / 2 - 5;
+/**
+ * A second, smaller box just over and ahead of the camera, for Snowfall above 1: one emitter stops adding flakes at
+ * about 2000 a second, and the big box spreads them too thinly to fill the view
+ */
+const nearBoxWidth = 30;
+const nearBoxHeight = 12;
+const nearBoxRaise = nearBoxHeight / 2;
+/** Near flakes per second for each step of Snowfall above 1 */
+const nearSnowfallRate = 300;
+/** Studs a near flake falls before it fades */
+const nearDrop = 20;
 /** Seconds for the fog to come in or clear */
 const weatherFogFade = 2;
 /** Least cloud cover while snow falls: snow falls from an unbroken layer of cloud */
@@ -156,16 +167,16 @@ const rainStreakTexture = "rbxassetid://1822883048";
 const rainDotTexture = "rbxassetid://1822856633";
 
 /** Flakes falling through a box over and ahead of the camera, lit by the scene instead of glowing */
-const createSnowfall = () => {
+const createFlakeBox = (name: string, width: number, height: number) => {
 	const box = new Instance("Part");
-	box.Name = "Snowfall";
+	box.Name = name;
 	box.Anchored = true;
 	box.CanCollide = false;
 	box.CanQuery = false;
 	box.CanTouch = false;
 	box.CastShadow = false;
 	box.Transparency = 1;
-	box.Size = new Vector3(boxWidth, boxHeight, boxWidth);
+	box.Size = new Vector3(width, height, width);
 
 	const flakes = new Instance("ParticleEmitter");
 	flakes.Texture = "rbxassetid://8163218169";
@@ -187,6 +198,10 @@ const createSnowfall = () => {
 
 	return { box, flakes };
 };
+const createSnowfall = () => ({
+	...createFlakeBox("Snowfall", boxWidth, boxHeight),
+	near: createFlakeBox("NearSnowfall", nearBoxWidth, nearBoxHeight),
+});
 
 /** Rain drops released from a flat box over the camera, seen as streaks from the side and as drops from above */
 const createRainfall = () => {
@@ -330,6 +345,7 @@ export class WeatherController extends Component {
 		/** The box's turn, so particles leave its bottom face with the wind, and its offset upwind of the camera */
 		let tilt = new CFrame();
 		let upwind = Vector3.zero;
+		let nearUpwind = Vector3.zero;
 		/** The way the drops fall, for the cross-fade to the top-down drops */
 		let fallDirection = Vector3.yAxis.mul(-1);
 		let lastWeather: Weather | undefined;
@@ -338,7 +354,10 @@ export class WeatherController extends Component {
 		const stop = (upcoming: Weather["kind"] | undefined) => {
 			following?.Disconnect();
 			following = undefined;
-			if (upcoming !== "snow" && snowfall) snowfall.box.Parent = undefined;
+			if (upcoming !== "snow" && snowfall) {
+				snowfall.box.Parent = undefined;
+				snowfall.near.box.Parent = undefined;
+			}
 			if (upcoming !== "rain") {
 				if (rainfall) {
 					rainfall.box.Parent = undefined;
@@ -357,9 +376,11 @@ export class WeatherController extends Component {
 		const setSnow = (look: SnowLook) => {
 			const { amount, size, speed, wind, fog } = look;
 			snowfall ??= createSnowfall();
-			const { box, flakes } = snowfall;
+			const { box, flakes, near } = snowfall;
 			flakes.Rate = snowfallRate * amount;
 			flakes.Size = new NumberSequence(flakeSize * size);
+			near.flakes.Rate = nearSnowfallRate * math.max(0, amount - 1);
+			near.flakes.Size = flakes.Size;
 
 			// the flakes leave the box along its turned bottom face at the speed that keeps their fall rate
 			const fall = ((fallSpeed.Min + fallSpeed.Max) / 2) * speed;
@@ -369,10 +390,17 @@ export class WeatherController extends Component {
 			tilt = turn;
 			flakes.Speed = new NumberRange(fallSpeed.Min * speed * across, fallSpeed.Max * speed * across);
 			flakes.Lifetime = new NumberRange(flakeLifetime.Min / speed, flakeLifetime.Max / speed);
+			near.flakes.Speed = flakes.Speed;
+			near.flakes.Lifetime = new NumberRange(
+				nearDrop / (fallSpeed.Max * speed),
+				nearDrop / (fallSpeed.Min * speed),
+			);
 			// a flake from the box's middle reaches the camera's height this far downwind
 			upwind = drift.mul(-boxRaise / fall);
+			nearUpwind = drift.mul(-nearBoxRaise / fall);
 
 			box.Parent = Workspace;
+			near.box.Parent = near.flakes.Rate > 0 ? Workspace : undefined;
 			atmosphere.weatherFogEnd = fog > 0 ? snowFogDistance / amount / fog : math.huge;
 			atmosphere.weatherFogColor = snowFogColor;
 			atmosphere.weatherNightFogColor = nightSnowFogColor;
@@ -496,18 +524,29 @@ export class WeatherController extends Component {
 				}
 
 				if (weather.kind === "snow") {
-					const flakes = snowfall!.flakes;
-					if (flakes.Enabled !== falling) flakes.Enabled = falling;
+					const { flakes, near } = snowfall!;
+					if (flakes.Enabled !== falling) {
+						flakes.Enabled = falling;
+						near.flakes.Enabled = falling;
+					}
 					if (!falling) return;
 
 					const look = camera.CFrame.LookVector;
-					const ahead = new Vector3(look.X, 0, look.Z).mul(boxWidth / 3);
+					const flat = new Vector3(look.X, 0, look.Z);
 					snowfall!.box.CFrame = new CFrame(
 						position
-							.add(ahead)
+							.add(flat.mul(boxWidth / 3))
 							.add(upwind)
 							.add(new Vector3(0, boxRaise, 0)),
 					).mul(tilt);
+					if (near.box.Parent) {
+						near.box.CFrame = new CFrame(
+							position
+								.add(flat.mul(nearBoxWidth / 3))
+								.add(nearUpwind)
+								.add(new Vector3(0, nearBoxRaise, 0)),
+						).mul(tilt);
+					}
 					return;
 				}
 
@@ -537,7 +576,7 @@ export class WeatherController extends Component {
 				}
 
 				// splashes land outside even while under a roof
-				if (!belowCeiling) return;
+				if (!belowCeiling || (splashes === 0 && nearSplashes === 0)) return;
 				const character = LocalPlayer.character.get();
 				splashCast.ExcludeInstances = character ? [character] : [];
 				splashAround(rain, position, splashRange, splashes, false);
@@ -551,6 +590,7 @@ export class WeatherController extends Component {
 		});
 		this.onDestroy(() => {
 			snowfall?.box.Destroy();
+			snowfall?.near.box.Destroy();
 			rainfall?.box.Destroy();
 			rainfall?.splashAt.Destroy();
 			rainSound?.Destroy();
