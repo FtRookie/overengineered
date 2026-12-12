@@ -1,4 +1,4 @@
-import { HttpService, Workspace } from "@rbxts/services";
+import { HttpService, Players, Workspace } from "@rbxts/services";
 import { Freecam } from "client/Freecam";
 import { Keybinds } from "engine/client/Keybinds";
 import { HostedService } from "engine/shared/di/HostedService";
@@ -22,6 +22,25 @@ export class CameraController extends HostedService {
 		super();
 
 		const camera = () => playerData.config.get().graphics.camera;
+
+		// the PlayerModule's cameras read CameraInput.getRotation on every turn, so wrapping it scales every input
+		const cameraInput = require(
+			Players.LocalPlayer.FindFirstChildOfClass("PlayerScripts")!
+				.WaitForChild("PlayerModule")
+				.WaitForChild("CameraModule")
+				.WaitForChild("CameraInput") as ModuleScript,
+		) as { getRotation: (disableKeyboardRotation?: boolean) => Vector2 };
+		const getRotation = cameraInput.getRotation;
+		cameraInput.getRotation = (disableKeyboardRotation) => {
+			const rotation = getRotation(disableKeyboardRotation);
+			const settings = camera();
+			if (!settings.fovSensitivity || !Workspace.CurrentCamera) return rotation;
+
+			// the ratio of the views' widths, so a pan moves the picture as far at any Field of View
+			const current = math.tan(math.rad(Workspace.CurrentCamera.FieldOfView) / 2);
+			return rotation.mul(current / math.tan(math.rad(settings.fov) / 2));
+		};
+		this.onDestroy(() => (cameraInput.getRotation = getRotation));
 		const on = (definition: KeybindDefinition, func: () => void) =>
 			this.event.subscribeRegistration(() =>
 				keybinds.fromDefinition(definition).onDown(() => {

@@ -22,6 +22,8 @@ const MUTED_TEXT = Color3.fromRGB(205, 217, 221);
 const STRIP_GAP = 5;
 const HINT_TEXT_SIZE = 14;
 const HINT_SIDE_PADDING = 0.15;
+// how much of a square button its icon fills, leaving a margin around it as the bottom bar's buttons do
+const SQUARE_ICON_SCALE = 0.6;
 
 /** Width is fixed by the template; only the height is grabbable, and only from the bottom edge. */
 const MIN_SIZE = new Vector2(0, 120);
@@ -101,29 +103,54 @@ export function styleTreeRow(
 	box.BackgroundTransparency = 1;
 	box.TextXAlignment = Enum.TextXAlignment.Left;
 	box.FontFace = new Font(box.FontFace.Family, Enum.FontWeight.Bold);
+	// the interface's UIScale already shrinks the text per device; TextScaled also wraps, which turned a long name into
+	// unreadable lines a few pixels high
 	box.TextScaled = false;
+	box.TextWrapped = false;
 	box.TextSize = style.textSize;
+	box.TextTruncate = Enum.TextTruncate.AtEnd;
 
 	if (row.Delete.IsA("TextButton")) row.Delete.Text = "";
-	const icon = new Instance("ImageLabel");
-	icon.Name = "Icon";
-	icon.Size = UDim2.fromScale(1, 1);
-	icon.BackgroundTransparency = 1;
-	icon.ScaleType = Enum.ScaleType.Fit;
-	icon.Image = DELETE_ICON;
-	icon.Parent = row.Delete;
+	setSquareIcon(row.Delete, DELETE_ICON);
+}
+
+/**
+ * Shows `image` centred in a square button with a margin around it. An ImageButton's own image fills the whole button
+ * whatever its UIPadding, so the icon is a child instead
+ */
+export function setSquareIcon(button: GuiButton, image: string): void {
+	if (button.IsA("ImageButton")) button.Image = "";
+
+	let icon = button.FindFirstChild("Icon") as ImageLabel | undefined;
+	if (!icon) {
+		icon = new Instance("ImageLabel");
+		icon.Name = "Icon";
+		icon.AnchorPoint = new Vector2(0.5, 0.5);
+		icon.Position = UDim2.fromScale(0.5, 0.5);
+		icon.Size = UDim2.fromScale(SQUARE_ICON_SCALE, SQUARE_ICON_SCALE);
+		icon.BackgroundTransparency = 1;
+		icon.ScaleType = Enum.ScaleType.Fit;
+		icon.Parent = button;
+	}
+	icon.Image = image;
 }
 
 /** An icon button on the row's own background, placed by `order` among the row's parts; the name is at 1 */
-export function addRowIcon(row: TreeRowDefinition, name: string, order: number, image: string): ImageButton {
-	const icon = row.Visibility.Clone();
-	icon.Name = name;
-	icon.LayoutOrder = order;
-	icon.Image = image;
-	icon.BackgroundTransparency = 1;
-	icon.Parent = row;
+export function addRowIcon(
+	row: TreeRowDefinition,
+	name: string,
+	order: number,
+	image: string,
+): { readonly button: ImageButton; readonly icon: ImageLabel } {
+	const button = row.Visibility.Clone();
+	button.Name = name;
+	button.LayoutOrder = order;
+	button.BackgroundTransparency = 1;
+	button.FindFirstChild("Icon")?.Destroy();
+	setSquareIcon(button, image);
+	button.Parent = row;
 
-	return icon;
+	return { button, icon: button.FindFirstChild("Icon") as ImageLabel };
 }
 
 /** A line telling how to add the first entry, drawn like the Blocks panel's "NO RESULTS"; show it while the list is empty */
@@ -183,7 +210,7 @@ class GraphManagerRow extends Control<TreeRowDefinition> {
 
 		this.event.subscribeObservable(
 			group.visible,
-			(visible) => (gui.Visibility.Image = visible ? VISIBLE_ICON : HIDDEN_ICON),
+			(visible) => setSquareIcon(gui.Visibility, visible ? VISIBLE_ICON : HIDDEN_ICON),
 			true,
 			true,
 		);

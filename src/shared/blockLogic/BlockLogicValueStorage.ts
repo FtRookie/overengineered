@@ -59,7 +59,8 @@ const Filters: { readonly [k in PrimitiveKeys]?: Filter<k> } = {
 				value = math.clamp(value, clamp.min, clamp.max);
 			}
 
-			return value;
+			// -0 (0 times a negative, a negated 0) equals 0 but is written "-0"
+			return value === 0 ? 0 : value;
 		},
 	},
 };

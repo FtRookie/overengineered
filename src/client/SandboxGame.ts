@@ -25,7 +25,6 @@ import { PublicEffectsController } from "client/controller/PublicEffectsControll
 import { RagdollController } from "client/controller/RagdollController";
 import { RankLabelController } from "client/controller/RankLabelController";
 import { SaveImportController } from "client/controller/SaveImportController";
-import { SnowController } from "client/controller/SnowController";
 import { MusicController } from "client/controller/sound/MusicController";
 import { SoundMixer } from "client/controller/sound/SoundMixer";
 import { SpacialAudio } from "client/controller/sound/SpacialAudio";
@@ -34,6 +33,7 @@ import { SurveyController } from "client/controller/SurveyController";
 import { TipsController } from "client/controller/TipsController";
 import { TouchButtonController } from "client/controller/TouchButtonController";
 import { UpdatePopupController } from "client/controller/UpdatePopupController";
+import { WeatherController } from "client/controller/WeatherController";
 import { CursorService } from "client/CursorService";
 import { ShowAdminGui } from "client/gui/AdminGui";
 import { FpsCounterController } from "client/gui/FpsCounterController";
@@ -165,7 +165,7 @@ export namespace SandboxGame {
 
 		builder.services.registerService(FreecamController);
 		builder.services.registerService(GameEnvironmentController);
-		builder.services.registerService(SnowController);
+		builder.services.registerService(WeatherController);
 		builder.services.registerService(EnvBlacklistsController);
 		builder.services.registerService(SaveImportController);
 		SoundController.initializeAll(builder);

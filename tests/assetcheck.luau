@@ -290,7 +290,8 @@ else
 		for _, target in related do
 			local linked = collected.byId[target]
 			if linked == nil then
-				fail(`{id}: help page links to {target}, which is not a block`)
+				-- a block whose module fails to load headlessly and whose definition the generator skips is still a block
+				if not registeredIds[target] then fail(`{id}: help page links to {target}, which is not a block`) end
 			elseif linked.source == "live" and linked.page == nil then
 				fail(`{id}: help page links to {target}, which has no help page`)
 			end

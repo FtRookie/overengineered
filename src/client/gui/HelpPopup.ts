@@ -1,3 +1,4 @@
+import { ClientTelemetry } from "client/ClientTelemetry";
 import { BlockPhotos } from "client/gui/help/BlockPhotos";
 import { HelpArticle } from "client/gui/help/HelpArticle";
 import {
@@ -15,6 +16,7 @@ import {
 	HelpWeldingTool,
 	HelpWiring,
 } from "client/gui/help/HelpGuides";
+import { Ponder } from "client/ponders/Ponder";
 import { CarTutorial } from "client/tutorial2/tutorials/CarTutorial";
 import { PlaneTutorial } from "client/tutorial2/tutorials/PlaneTutorial";
 import { AnimationWrapperComponent } from "engine/client/gui/AnimationWrapperComponent";
@@ -29,6 +31,7 @@ import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { Transforms } from "engine/shared/component/Transforms";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import type { HelpArticleDefinition } from "client/gui/help/HelpArticle";
+import type { PopupController } from "client/gui/PopupController";
 import type { Theme } from "client/Theme";
 import type { TutorialService } from "client/tutorial2/TutorialService";
 import type { BlockHelpPage } from "shared/blocks/Block";
@@ -267,180 +270,200 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 		const gui = template.Clone();
 		super(gui);
 
-		this.$onInjectAuto((theme: Theme, blockList: BlockList, keybinds: Keybinds, di: DIContainer) => {
-			const pages = this.parent(new HelpPages(gui.Content.Page, gui.Footer));
-			const index = this.parent(new HelpIndex(gui.Content.Sidebar.Sections));
+		this.$onInjectAuto(
+			(
+				theme: Theme,
+				blockList: BlockList,
+				keybinds: Keybinds,
+				di: DIContainer,
+				popupController: PopupController,
+			) => {
+				const pages = this.parent(new HelpPages(gui.Content.Page, gui.Footer));
+				const index = this.parent(new HelpIndex(gui.Content.Sidebar.Sections));
 
-			const sectionButtons: GuiObject[] = [];
-			const listed: { readonly name: string; readonly item: GuiObject }[] = [];
-			const addSection = (name: string, clazz: HelpArticleCtor) => {
-				const at = pages.addSection(clazz);
-				const button = index.addSection(name, () => pages.open(at, 0));
-				listed.push({ name: name.lower(), item: HelpIndex.itemOf(button) });
-				sectionButtons.push(button.instance);
-			};
+				const sectionButtons: GuiObject[] = [];
+				const listed: { readonly name: string; readonly item: GuiObject }[] = [];
+				const addSection = (name: string, clazz: HelpArticleCtor) => {
+					const at = pages.addSection(clazz);
+					const button = index.addSection(name, () => pages.open(at, 0));
+					listed.push({ name: name.lower(), item: HelpIndex.itemOf(button) });
+					sectionButtons.push(button.instance);
+				};
 
-			index.addChapter("Basics");
-			{
-				addSection("Getting started", HelpGettingStarted);
-				addSection("Building", HelpBuilding);
-				addSection("Tips", HelpTips);
-				addSection("About the game", HelpAboutGame);
-			}
-			index.addChapter("Tools");
-			{
-				addSection("Building tool", HelpBuildingTool);
-				addSection("Editing tool", HelpEditingTool);
-				addSection("Deleting tool", HelpDeletingTool);
-				addSection("Configuring tool", HelpConfiguringTool);
-				addSection("Wiring tool", HelpWiring);
-				addSection("Welding tool", HelpWeldingTool);
-				addSection("Painting tool", HelpPaintingTool);
-				addSection("Polygon tool", HelpPolygonTool);
-				addSection("Group tool", HelpGroupTool);
-			}
+				index.addChapter("Basics");
+				{
+					addSection("Getting started", HelpGettingStarted);
+					addSection("Building", HelpBuilding);
+					addSection("Tips", HelpTips);
+					addSection("About the game", HelpAboutGame);
+				}
+				index.addChapter("Tools");
+				{
+					addSection("Building tool", HelpBuildingTool);
+					addSection("Editing tool", HelpEditingTool);
+					addSection("Deleting tool", HelpDeletingTool);
+					addSection("Configuring tool", HelpConfiguringTool);
+					addSection("Wiring tool", HelpWiring);
+					addSection("Welding tool", HelpWeldingTool);
+					addSection("Painting tool", HelpPaintingTool);
+					addSection("Polygon tool", HelpPolygonTool);
+					addSection("Group tool", HelpGroupTool);
+				}
 
-			const tutorials = di.tryResolve<TutorialService>();
-			if (tutorials && !tutorials.allTutorials.isEmpty()) {
-				index.addChapter("Tutorials");
-				for (const tutorial of tutorials.allTutorials) {
-					if (tutorial === CarTutorial || tutorial === PlaneTutorial) continue; // fixme: not ready yet
+				const tutorials = di.tryResolve<TutorialService>();
+				if (tutorials && !tutorials.allTutorials.isEmpty()) {
+					index.addChapter("Tutorials");
+					for (const tutorial of tutorials.allTutorials) {
+						if (tutorial === CarTutorial || tutorial === PlaneTutorial) continue; // fixme: not ready yet
 
-					const start = () => {
-						this.destroy();
-						task.spawn(() => tutorials.run(tutorial));
-					};
-					addSection(
-						tutorial.description,
-						class extends HelpArticle {
-							constructor(gui: HelpArticleDefinition) {
-								super(gui);
-								this.addPage(tutorial.description);
-								if (tutorial.photo) {
-									this.addImage(tutorial.photo.image, undefined, {
-										aspect: tutorial.photo.aspect,
+						const start = () => {
+							this.destroy();
+							task.spawn(() => tutorials.run(tutorial));
+						};
+						addSection(
+							tutorial.description,
+							class extends HelpArticle {
+								constructor(gui: HelpArticleDefinition) {
+									super(gui);
+									this.addPage(tutorial.description);
+									if (tutorial.photo) {
+										this.addImage(tutorial.photo.image, undefined, {
+											aspect: tutorial.photo.aspect,
+											capped: true,
+										});
+									}
+									if (tutorial.about !== undefined) this.addBody(tutorial.about);
+									this.addBody("Starting a tutorial clears your plot. Save your build first.");
+									this.addButton("Start", start);
+								}
+							},
+						);
+					}
+				}
+
+				const withPages = blockList.sorted
+					.filter((b) => b.page !== undefined && !b.hidden)
+					.sort((left, right) => left.displayName.lower() < right.displayName.lower());
+
+				// blocks sharing a page are listed once, under the page's family name
+				const sections: { name: string; page: BlockHelpPage; members: (typeof withPages)[number][] }[] = [];
+				const byPage = new Map<BlockHelpPage, (typeof sections)[number]>();
+				for (const block of withPages) {
+					const page = block.page!;
+					const section = byPage.get(page);
+					if (section) {
+						section.members.push(block);
+						continue;
+					}
+
+					const created = { name: page.family ?? block.displayName, page, members: [block] };
+					byPage.set(page, created);
+					sections.push(created);
+				}
+				sections.sort((left, right) => left.name.lower() < right.name.lower());
+
+				if (!sections.isEmpty()) {
+					index.addChapter("Blocks");
+					const first = pages.sectionCount();
+					const last = first + sections.size() - 1;
+					const sectionOf = new Map<string, { readonly name: string; readonly at: number }>();
+					for (let i = 0; i < sections.size(); i++) {
+						const { name, members } = sections[i];
+						for (const member of members) sectionOf.set(member.id, { name, at: first + i });
+					}
+					index.addSection("Discover", () => {
+						let at = math.random(first, last);
+						// skips the page already open, so each press moves somewhere new
+						if (at === pages.section.get() && last > first) at = at === last ? first : at + 1;
+						pages.open(at, 0);
+					});
+					for (const { name, page: blockPage, members } of sections) {
+						addSection(
+							name,
+							class extends HelpArticle {
+								constructor(gui: HelpArticleDefinition) {
+									super(gui);
+									blockPage.write(this);
+
+									const links = (blockPage.related ?? []).mapFiltered((id) => sectionOf.get(id));
+									if (!links.isEmpty()) {
+										this.addHeader("See also");
+										for (const link of links)
+											this.addButton(link.name, () => pages.open(link.at, 0));
+									}
+
+									// a block that also has a ponder links to it from the end of its page
+									for (const member of members) {
+										if (!member.ponder) continue;
+
+										this.addButton(`View Ponder: ${member.displayName}`, () => {
+											ClientTelemetry.featureUsed("ponder");
+											Ponder.open(member, blockList, popupController);
+										});
+									}
+								}
+
+								override addPage(title: string) {
+									const page = this.pageCount() + 1;
+									super.addPage(page === 1 ? `About ${name}` : title);
+
+									let photo: ReturnType<typeof BlockPhotos.get>;
+									for (const member of members) {
+										photo = BlockPhotos.get(member.id, page);
+										if (photo) break;
+									}
+									if (!photo) return;
+
+									this.addImage(photo.image, undefined, {
+										aspect: BlockPhotos.aspect,
 										capped: true,
+										rect: { offset: photo.offset, size: photo.size },
 									});
 								}
-								if (tutorial.about !== undefined) this.addBody(tutorial.about);
-								this.addBody("Starting a tutorial clears your plot. Save your build first.");
-								this.addButton("Start", start);
-							}
-						},
-					);
-				}
-			}
-
-			const withPages = blockList.sorted
-				.filter((b) => b.page !== undefined && !b.hidden)
-				.sort((left, right) => left.displayName.lower() < right.displayName.lower());
-
-			// blocks sharing a page are listed once, under the page's family name
-			const sections: { name: string; page: BlockHelpPage; members: (typeof withPages)[number][] }[] = [];
-			const byPage = new Map<BlockHelpPage, (typeof sections)[number]>();
-			for (const block of withPages) {
-				const page = block.page!;
-				const section = byPage.get(page);
-				if (section) {
-					section.members.push(block);
-					continue;
+							},
+						);
+					}
 				}
 
-				const created = { name: page.family ?? block.displayName, page, members: [block] };
-				byPage.set(page, created);
-				sections.push(created);
-			}
-			sections.sort((left, right) => left.name.lower() < right.name.lower());
-
-			if (!sections.isEmpty()) {
-				index.addChapter("Blocks");
-				const first = pages.sectionCount();
-				const last = first + sections.size() - 1;
-				const sectionOf = new Map<string, { readonly name: string; readonly at: number }>();
-				for (let i = 0; i < sections.size(); i++) {
-					const { name, members } = sections[i];
-					for (const member of members) sectionOf.set(member.id, { name, at: first + i });
-				}
-				index.addSection("Discover", () => {
-					let at = math.random(first, last);
-					// skips the page already open, so each press moves somewhere new
-					if (at === pages.section.get() && last > first) at = at === last ? first : at + 1;
-					pages.open(at, 0);
+				const activeColor = theme.get("buttonActive");
+				const idleColor = theme.get("backgroundSecondary");
+				this.event.subscribeObservable(pages.section, (sectionIndex) => {
+					for (let i = 0; i < sectionButtons.size(); i++) {
+						sectionButtons[i].BackgroundColor3 = i === sectionIndex ? activeColor.get() : idleColor.get();
+					}
 				});
-				for (const { name, page: blockPage, members } of sections) {
-					addSection(
-						name,
-						class extends HelpArticle {
-							constructor(gui: HelpArticleDefinition) {
-								super(gui);
-								blockPage.write(this);
 
-								const links = (blockPage.related ?? []).mapFiltered((id) => sectionOf.get(id));
-								if (links.isEmpty()) return;
-
-								this.addHeader("See also");
-								for (const link of links) this.addButton(link.name, () => pages.open(link.at, 0));
-							}
-
-							override addPage(title: string) {
-								const page = this.pageCount() + 1;
-								super.addPage(page === 1 ? `About ${name}` : title);
-
-								let photo: ReturnType<typeof BlockPhotos.get>;
-								for (const member of members) {
-									photo = BlockPhotos.get(member.id, page);
-									if (photo) break;
-								}
-								if (!photo) return;
-
-								this.addImage(photo.image, undefined, {
-									aspect: BlockPhotos.aspect,
-									capped: true,
-									rect: { offset: photo.offset, size: photo.size },
-								});
-							}
-						},
+				const search = gui.Heading.SearchTextBox;
+				// the block menu's search shortcut; -1 runs before its own subscription, which focuses the block search
+				const searchKeybind = Keybinds.definitions.get("build_block_search");
+				if (searchKeybind) {
+					this.event.subscribeRegistration(() =>
+						keybinds.fromDefinition(searchKeybind).onDown(() => {
+							search.CaptureFocus();
+							return "Sink";
+						}, -1),
 					);
 				}
-			}
+				this.event.subscribe(search.GetPropertyChangedSignal("Text"), () => {
+					const query = search.Text.trim().fullLower();
+					if (query === "") {
+						index.filter(undefined);
+						return;
+					}
 
-			const activeColor = theme.get("buttonActive");
-			const idleColor = theme.get("backgroundSecondary");
-			this.event.subscribeObservable(pages.section, (sectionIndex) => {
-				for (let i = 0; i < sectionButtons.size(); i++) {
-					sectionButtons[i].BackgroundColor3 = i === sectionIndex ? activeColor.get() : idleColor.get();
-				}
-			});
+					const texts = pages.searchTexts();
+					const byTitle = listed.filter(({ name }) => name.find(query, 1, true)[0] !== undefined);
+					const byText = listed.filter(
+						({ name }, i) =>
+							name.find(query, 1, true)[0] === undefined &&
+							texts[i].find(query, 1, true)[0] !== undefined,
+					);
+					index.filter([...byTitle, ...byText].map(({ item }) => item));
+				});
 
-			const search = gui.Heading.SearchTextBox;
-			// the block menu's search shortcut; -1 runs before its own subscription, which focuses the block search
-			const searchKeybind = Keybinds.definitions.get("build_block_search");
-			if (searchKeybind) {
-				this.event.subscribeRegistration(() =>
-					keybinds.fromDefinition(searchKeybind).onDown(() => {
-						search.CaptureFocus();
-						return "Sink";
-					}, -1),
-				);
-			}
-			this.event.subscribe(search.GetPropertyChangedSignal("Text"), () => {
-				const query = search.Text.trim().fullLower();
-				if (query === "") {
-					index.filter(undefined);
-					return;
-				}
-
-				const texts = pages.searchTexts();
-				const byTitle = listed.filter(({ name }) => name.find(query, 1, true)[0] !== undefined);
-				const byText = listed.filter(
-					({ name }, i) =>
-						name.find(query, 1, true)[0] === undefined && texts[i].find(query, 1, true)[0] !== undefined,
-				);
-				index.filter([...byTitle, ...byText].map(({ item }) => item));
-			});
-
-			this.parent(new ButtonControl(gui.Heading.CloseButton, () => this.destroy()));
-			pages.open(0, 0);
-		});
+				this.parent(new ButtonControl(gui.Heading.CloseButton, () => this.destroy()));
+				pages.open(0, 0);
+			},
+		);
 	}
 }

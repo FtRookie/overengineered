@@ -3,6 +3,7 @@ import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { Lazy } from "engine/shared/Lazy";
+import { t } from "engine/shared/t";
 import { ZstdSave } from "server/database/ZstdSave";
 import { Kafka } from "server/kafka/Kafka";
 import { studioConfig } from "server/StudioConfig";
@@ -25,6 +26,22 @@ type ExternalWritten = { status: string; hash?: string };
 type SlotKeys = [ownerID: number, slotID: number];
 
 type BuiltBodies = { readonly ok: true; readonly bodies: string[] } | { readonly ok: false; readonly oversize: number };
+
+/**
+ * A ban the bot keeps in the backend's row, in the shape the old backend answered `playerBanned` with: `until` is a
+ * Unix time in milliseconds, absent for a permanent ban, and `soft` keeps the player out of public servers only
+ */
+export const PlayerBan = t.interface({ reason: t.string, until: t.number.orUndefined(), soft: t.boolean });
+export type PlayerBan = t.Infer<typeof PlayerBan>;
+
+/** What the backend answers, with a 403, in place of a banned player's row */
+export const PlayerBanned = t.interface({
+	errorCode: t.const("playerBanned"),
+	reason: t.string,
+	until: t.number.orUndefined(),
+	soft: t.boolean.orUndefined(),
+});
+export type PlayerBanned = t.Infer<typeof PlayerBanned>;
 
 /** Keeps "answered, no slot" (datastore fallback safe) apart from "unreachable" (fallback lethal). */
 export type ExternalRead<T> =
@@ -475,14 +492,23 @@ export namespace ExternalDatabase {
 	export const isHealthy = () => status.healthy;
 	export const isAvailable = () => status.healthy && (RunService.IsStudio() || writeToken.get() !== undefined);
 
-	export const GetPlayer = (UID: number): ExternalRead<PlayerDatabaseData> => {
+	export const GetPlayer = (UID: number): ExternalRead<PlayerDatabaseData> & { readonly banned?: PlayerBanned } => {
 		if (isDown()) return { ok: false, error: downError() };
 
 		try {
 			const response = request({
 				Method: "GET",
-				Url: `${baseUrl.get()}/player/${UID}`,
+				// a soft ban keeps the player off public servers only, and a reserved server has an id too
+				Url: `${baseUrl.get()}/player/${UID}${game.PrivateServerId !== "" ? "?private=true" : ""}`,
 			});
+
+			if (response.StatusCode === 403) {
+				const [parsed, banned] = pcall(() => JSON.deserialize(response.Body));
+				if (parsed && t.typeCheck(banned, PlayerBanned)) {
+					markUp();
+					return { ok: false, error: "The player is banned", banned };
+				}
+			}
 
 			if (response.StatusCode !== 200 && response.StatusCode !== 404) {
 				return { ok: false, error: reportStatus(response.StatusCode, "The player row", response.Body) };

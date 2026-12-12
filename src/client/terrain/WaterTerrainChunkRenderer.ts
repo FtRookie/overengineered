@@ -1,4 +1,5 @@
 import { Workspace } from "@rbxts/services";
+import { isChunkOutsideTerrain } from "client/terrain/TerrainChunkRenderer";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import type { ChunkRenderer } from "client/terrain/ChunkLoader";
 
@@ -37,6 +38,7 @@ export const WaterTerrainChunkRenderer = (): ChunkRenderer<true> => {
 		chunkSize: chunkSize * 4,
 
 		renderChunk(chunkX: number, chunkZ: number): true {
+			if (isChunkOutsideTerrain(chunkX, chunkZ, chunkSize)) return true;
 			if (math.random() > 0.9) task.wait();
 			const startX = chunkX * chunkSize;
 			const startZ = chunkZ * chunkSize;
@@ -47,6 +49,7 @@ export const WaterTerrainChunkRenderer = (): ChunkRenderer<true> => {
 			return true;
 		},
 		destroyChunk(chunkX: number, chunkZ: number): void {
+			if (isChunkOutsideTerrain(chunkX, chunkZ, chunkSize)) return;
 			if (math.random() > 0.9) task.wait();
 			const startX = chunkX * chunkSize;
 			const startZ = chunkZ * chunkSize;

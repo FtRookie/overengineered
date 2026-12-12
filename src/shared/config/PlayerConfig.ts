@@ -27,6 +27,8 @@ declare global {
 		readonly playerCentered: boolean;
 		readonly fov: number;
 		readonly zoomFov: number;
+		/** Camera turning keeps its speed on screen at any Field of View: unchanged at {@link fov}, slower when zoomed in */
+		readonly fovSensitivity: boolean;
 	};
 	type GraphicsConfiguration = {
 		readonly localShadows: boolean;
@@ -139,6 +141,10 @@ declare global {
 		readonly snowWind: number;
 		/** How thick the fog gets while snow falls, as a multiple of the default; 0 for none */
 		readonly snowFog: number;
+		/** Keeps the snow fog under a roof, where the flakes stop */
+		readonly snowFogIndoors: boolean;
+		/** How hard it rains; snow falls in its place while {@link snowOnly} is on */
+		readonly rain: "Off" | "Mist" | "Light" | "Heavy" | "Typhoon";
 		readonly override?: {
 			readonly enabled: boolean;
 			readonly material: Enum.Material["Name"];
@@ -485,6 +491,7 @@ export const PlayerConfigDefinition = {
 				playerCentered: true as boolean,
 				fov: 70 as number,
 				zoomFov: 20 as number,
+				fovSensitivity: false as boolean,
 			},
 		},
 	},
@@ -524,6 +531,8 @@ export const PlayerConfigDefinition = {
 				snowFallSpeed: 1 as number,
 				snowWind: 0 as number,
 				snowFog: 1 as number,
+				snowFogIndoors: false as boolean,
+				rain: "Off" as TerrainConfiguration["rain"],
 				triangleAddSandBelowSeaLevel: false as boolean,
 				override: {
 					enabled: false as boolean,

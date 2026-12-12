@@ -1,6 +1,5 @@
 import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
-import { ArgsSignal } from "engine/shared/event/Signal";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockLogicValueResults } from "shared/blockLogic/BlockLogicValueStorage";
 import {
@@ -298,6 +297,83 @@ export type BlockLogicArgs = {
 	readonly instance?: BlockModel;
 };
 
+type TickSubscription = { readonly callback: (ctx: BlockLogicTickContext) => void; dead?: boolean };
+/**
+ * `ArgsSignal` for the per-tick signals, which fire with one argument: its rest parameter compiles to a new table on
+ * every fire, subscribed or not. Its self-call guard is left out, as both signals fire after their once-per-tick check.
+ */
+class TickSignal {
+	private readonly subscribed: TickSubscription[] = [];
+	private readonly errorHandler = (err: unknown) => {
+		warn(
+			`Exception in signal ${tostring(this).sub("table: ".size() + 1)} handling ${tostring(this.firingSub).sub("function: ".size() + 1)}:\n${err}`,
+			`\nat`,
+			debug.traceback(undefined, 2),
+		);
+
+		return err;
+	};
+	private firingSub?: defined;
+	private firing = 0;
+	private hasDead = false;
+
+	Connect(callback: (ctx: BlockLogicTickContext) => void): SignalConnection {
+		const entry: TickSubscription = { callback };
+		this.subscribed.push(entry);
+
+		const signal = this;
+		return {
+			Disconnect() {
+				if (entry.dead) return;
+				entry.dead = true;
+
+				if (signal.firing > 0) {
+					signal.hasDead = true;
+					return;
+				}
+
+				const index = signal.subscribed.indexOf(entry);
+				if (index !== -1) signal.subscribed.remove(index);
+			},
+		};
+	}
+	private finishFiring() {
+		this.firing--;
+		if (this.firing > 0 || !this.hasDead) return;
+
+		this.hasDead = false;
+		const subs = this.subscribed;
+		let kept = 0;
+		for (let i = 0; i < subs.size(); i++) {
+			const sub = subs[i];
+			if (sub.dead) continue;
+			subs[kept++] = sub;
+		}
+		while (subs.size() > kept) subs.pop();
+	}
+	Fire(ctx: BlockLogicTickContext): void {
+		const subs = this.subscribed;
+		const count = subs.size();
+		if (count === 0) return;
+
+		this.firing++;
+		for (let i = 0; i < count; i++) {
+			const sub = subs[i];
+			if (sub.dead) continue;
+
+			this.firingSub = sub.callback;
+			const [success, result] = xpcall(sub.callback, this.errorHandler, ctx);
+			if (!success) {
+				this.finishFiring();
+				error(result, 2);
+			}
+		}
+
+		this.firingSub = undefined;
+		this.finishFiring();
+	}
+}
+
 export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends Component {
 	private readonly _input: Writable<ReadonlyBlockLogicValues<TDef["input"]>>;
 	readonly input: ReadonlyBlockLogicValues<TDef["input"]>;
@@ -305,8 +381,8 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 	private readonly _output: OutputBlockLogicValues<TDef["output"]>;
 	protected readonly output: OutputBlockLogicValues<TDef["output"]>;
 
-	private readonly ticked = new ArgsSignal<[ctx: BlockLogicTickContext]>();
-	private readonly recalculated = new ArgsSignal<[ctx: BlockLogicTickContext]>();
+	private readonly ticked = new TickSignal();
+	private readonly recalculated = new TickSignal();
 
 	readonly instance?: BlockModel;
 
@@ -515,6 +591,7 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 
 	private calculatingRightNow = false;
 	private isGarbage = false;
+	private refreshedTick?: number;
 	getOutputValue(
 		ctx: BlockLogicTickContext,
 		key: keyof typeof this.output,
@@ -529,8 +606,10 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 		}
 
 		this.calculatingRightNow = true;
-		if (this.isEnabled()) {
+		// a second refresh in one tick returns at once, in both refreshOutputs
+		if (this.refreshedTick !== ctx.tick && this.isEnabled()) {
 			this.refreshOutputs(ctx);
+			this.refreshedTick = ctx.tick;
 		}
 
 		if (this.isGarbage) {

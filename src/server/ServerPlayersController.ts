@@ -8,8 +8,8 @@ import { PlayerWatcher } from "engine/shared/PlayerWatcher";
 import { t } from "engine/shared/t";
 import { AdminCommands } from "server/BanAdminExploiter";
 import { ServerSlotRequestController } from "server/building/ServerSlotRequestController";
-import { ExternalDatabase } from "server/database/ExternalDatabase";
-import { PlayerBanned, ServerError } from "server/database/PlayerDatabase";
+import { ExternalDatabase, PlayerBan, PlayerBanned } from "server/database/ExternalDatabase";
+import { ServerError } from "server/database/PlayerDatabase";
 import { Kafka } from "server/kafka/Kafka";
 import { asPlayerId } from "server/PlayerId";
 import { ServerPlayerController } from "server/ServerPlayerController";
@@ -64,6 +64,41 @@ const fling = (player: Player, root: BasePart, speed: number) => {
 	Debris.AddItem(boing, 5);
 };
 
+const secondsToText = (msuntil: number): string => {
+	const intervals = [
+		{ label: "year", seconds: 31536000 },
+		{ label: "month", seconds: 2592000 },
+		{ label: "day", seconds: 86400 },
+		{ label: "hour", seconds: 3600 },
+		{ label: "minute", seconds: 60 },
+		{ label: "second", seconds: 1 },
+	];
+
+	const seconds = (msuntil - DateTime.now().UnixTimestampMillis) / 1000;
+	for (const interval of intervals) {
+		const count = math.floor(seconds / interval.seconds);
+		if (count >= 1) {
+			return `${count} ${interval.label}${count !== 1 ? "s" : ""} left`;
+		}
+	}
+
+	return "ඞ";
+};
+
+const banKickMessage = (ban: Omit<PlayerBan, "soft"> & { readonly soft?: boolean }): string => {
+	const left = ban.until !== undefined ? `\n${secondsToText(ban.until)}` : "";
+	const permanently = ban.until !== undefined ? "" : "permanently ";
+	if (!ban.soft) return `You are ${permanently}banned!\n${ban.reason}${left}`;
+	return `You are ${permanently}banned from public servers. You can still play on private servers.\n${ban.reason}${left}`;
+};
+
+/** For a ban handed over with pending changes: the backend's read of the row decides this on join */
+const banApplies = (ban: PlayerBan): boolean => {
+	if (ban.until !== undefined && ban.until <= DateTime.now().UnixTimestampMillis) return false;
+	// a private server has an id, and so does a reserved one; only a public server has none
+	return !ban.soft || game.PrivateServerId === "";
+};
+
 const toDataResponse = (row: PlayerDatabaseData): PlayerDataResponse => ({
 	settings: row.settings,
 	slots: row.slots,
@@ -110,6 +145,42 @@ export class ServerPlayersController extends HostedService {
 						player as unknown as { PlayerGui: PlayerGui }
 					).PlayerGui;
 				};
+
+				const refuse = (err: unknown): Response<PlayerInitResponse> => {
+					if (t.typeCheck(err, PlayerBanned)) {
+						const data = err;
+						if (!data.reason.contains("bye bye")) {
+							Kafka.reportSystemKick(player.UserId, `banned in their player row: ${data.reason}`);
+							player.Kick(banKickMessage(data));
+							return { success: false, message: "ban haha" };
+						}
+
+						shadowBan();
+						return { success: false, message: "no" };
+					}
+
+					let msg: string;
+					if (t.typeCheck(err, ServerError)) {
+						msg =
+							err.message ??
+							`The server is currently unavailable, try again later. Error code ${err.errorCode}`;
+					} else {
+						msg = "The server is currently unavailable, try again later.";
+					}
+
+					Kafka.reportSystemKick(player.UserId, `could not load their data: ${msg}`);
+					player.Kick(msg);
+					return { success: false, message: msg };
+				};
+
+				// a banned player's row is a ban instead, so this goes before the plot and the player's controller
+				try {
+					players.get(player.UserId);
+				} catch (err) {
+					return refuse(err);
+				}
+				// the load yields
+				if (player.Parent !== Players) return { success: false, message: "left" };
 
 				const cresult = initPlayerLock.execute((): Response<{ controller: ServerPlayerController }> => {
 					if (controllers.getAll().has(player.UserId)) {
@@ -196,53 +267,7 @@ export class ServerPlayersController extends HostedService {
 						data: toDataResponse(data),
 					};
 				} catch (err) {
-					if (t.typeCheck(err, PlayerBanned)) {
-						const secondsToText = (msuntil: number): string => {
-							const intervals = [
-								{ label: "year", seconds: 31536000 },
-								{ label: "month", seconds: 2592000 },
-								{ label: "day", seconds: 86400 },
-								{ label: "hour", seconds: 3600 },
-								{ label: "minute", seconds: 60 },
-								{ label: "second", seconds: 1 },
-							];
-
-							const seconds = (msuntil - DateTime.now().UnixTimestampMillis) / 1000;
-							for (const interval of intervals) {
-								const count = math.floor(seconds / interval.seconds);
-								if (count >= 1) {
-									return `${count} ${interval.label}${count !== 1 ? "s" : ""} left`;
-								}
-							}
-
-							return "ඞ";
-						};
-
-						const data = err;
-						if (!data.reason.contains("bye bye")) {
-							Kafka.reportSystemKick(player.UserId, `banned in their player row: ${data.reason}`);
-							player.Kick(
-								`You are ${data.until ? "" : "permanently "}banned!\n${data.reason}${data.until && `\n${secondsToText(data.until)}`}`,
-							);
-							return { success: false, message: "ban haha" };
-						}
-
-						shadowBan();
-						return { success: false, message: "no" };
-					}
-
-					let msg: string;
-					if (t.typeCheck(err, ServerError)) {
-						msg =
-							err.message ??
-							`The server is currently unavailable, try again later. Error code ${err.errorCode}`;
-					} else {
-						msg = "The server is currently unavailable, try again later.";
-					}
-
-					Kafka.reportSystemKick(player.UserId, `could not load their data: ${msg}`);
-					player.Kick(msg);
-					return { success: false, message: msg };
+					return refuse(err);
 				}
 			}),
 		);
@@ -462,6 +487,10 @@ export class ServerPlayersController extends HostedService {
 
 		const applied = this.players.applyPendingChanges(userId);
 		if (applied?.blocks !== undefined) CustomRemotes.updateBlockLimits.send(player, applied.blocks);
+		if (t.typeCheck(applied?.ban, PlayerBan) && banApplies(applied.ban)) {
+			Kafka.reportSystemKick(userId, `banned in their player row: ${applied.ban.reason}`);
+			player.Kick(banKickMessage(applied.ban));
+		}
 
 		return true;
 	}

@@ -1,4 +1,5 @@
 import { ReplicatedStorage, Workspace } from "@rbxts/services";
+import { hiddenBlockGroups, isGroupHidden, isInOpenGroup, openBlockGroup } from "client/CursorService";
 import { Action } from "engine/client/Action";
 import { Interface } from "engine/client/gui/Interface";
 import { Keybinds } from "engine/client/Keybinds";
@@ -86,6 +87,9 @@ export class WeldVisualizer extends Component {
 				if (!block1 || !block2 || block1 === block2) {
 					return;
 				}
+				// a weld to a hidden block is hidden with it; with a group open, only the welds touching it are drawn
+				if (isGroupHidden(block1) || isGroupHidden(block2)) return;
+				if (!isInOpenGroup(block1) && !isInOpenGroup(block2)) return;
 
 				const pos1 = block1.GetPivot().Position;
 				const pos2 = block2.GetPivot().Position;
@@ -117,6 +121,8 @@ export class WeldVisualizer extends Component {
 		this.event.subscribe(playerRemotes.slots.load.sent, clear);
 		this.event.subscribe(playerRemotes.slots.load.completed, (v) => (v.success ? update() : undefined));
 		this.event.subscribe(SharedPlot.anyChanged, update);
+		this.event.subscribeObservable(openBlockGroup, update);
+		this.event.subscribe(hiddenBlockGroups.changed, update);
 
 		this.onEnabledStateChange((enabled) => {
 			if (enabled) update();

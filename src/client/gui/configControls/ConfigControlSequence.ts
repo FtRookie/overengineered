@@ -102,7 +102,7 @@ class ConfigControlSequence<TRow extends RowDefinition, T, V extends defined> ex
 				control.instance.DeleteButton.Visible = rows.size() > 1;
 				control.parent(
 					new ButtonControl(control.instance.DeleteButton, () => {
-						if (!current()) return;
+						if (!current() || rows.size() <= 1) return;
 						rows.remove(i);
 						submit();
 					}),

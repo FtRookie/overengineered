@@ -1,5 +1,11 @@
 import { castCursor, hiddenBlockGroups, lockedBlockGroups, openBlockGroup } from "client/CursorService";
-import { addRowIcon, createEmptyHint, styleNameStrip, styleTreeRow } from "client/gui/graph/GraphManagerWindow";
+import {
+	addRowIcon,
+	createEmptyHint,
+	setSquareIcon,
+	styleNameStrip,
+	styleTreeRow,
+} from "client/gui/graph/GraphManagerWindow";
 import { LogControl } from "client/gui/static/LogControl";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { ButtonControl } from "engine/client/gui/Button";
@@ -33,13 +39,15 @@ const HEADER_HEIGHT = 30;
 const NAME_HEIGHT = 34;
 const BAR_HEIGHT = 50;
 const ROW_HEIGHT = 60;
-const ICON_SIZE = 44;
-const ARROW_SIZE = 22;
+const ICON_SIZE = 36;
+const ARROW_SIZE = 28;
 const INDENT = 26;
 const BUTTON_TEXT_SIZE = 20;
 const BUTTON_ICON_SIZE = 24;
 const NAME_TEXT_SIZE = 24;
 const HINT_TEXT_SIZE = 24;
+const OPEN_LABEL_HEIGHT = 30;
+const OPEN_LABEL_GAP = 6;
 // the Blocks panel's corner
 const PANEL_CORNER = 8;
 // how see-through a row's eye or lock is when it is off, and when a group around it already hides or locks it
@@ -174,7 +182,32 @@ export class BlockGroupsController extends Component {
 
 		const hint = createEmptyHint(list, header, "Select blocks, type a name, press\u{A0}+", HINT_TEXT_SIZE);
 		ServiceIntegrityChecker.whitelistInstance(gui);
-		gui.Parent = Interface.getInterface<{ Main: { Left: GuiObject } }>().Main.Left;
+		const left = Interface.getInterface<{ Main: { Left: GuiObject } }>().Main.Left;
+		gui.Parent = left;
+
+		// names the open group just above the left column whichever tool is out, since every tool then works inside it.
+		// A sibling of the column rather than a child, which its list layout would stack with the panels
+		const openLabel = new Instance("TextLabel");
+		openLabel.Name = "OpenGroup";
+		openLabel.AnchorPoint = new Vector2(0, 1);
+		openLabel.Position = new UDim2(
+			left.Position.X,
+			new UDim(
+				left.Position.Y.Scale - left.Size.Y.Scale * left.AnchorPoint.Y,
+				left.Position.Y.Offset - left.Size.Y.Offset * left.AnchorPoint.Y - OPEN_LABEL_GAP,
+			),
+		);
+		openLabel.Size = new UDim2(left.Size.X, new UDim(0, OPEN_LABEL_HEIGHT));
+		openLabel.BackgroundTransparency = 1;
+		openLabel.FontFace = new Font(gui.TextLabel.FontFace.Family, Enum.FontWeight.Bold);
+		openLabel.TextColor3 = Colors.white;
+		openLabel.TextStrokeTransparency = 0.6;
+		openLabel.TextScaled = true;
+		openLabel.TextXAlignment = Enum.TextXAlignment.Left;
+		openLabel.Visible = false;
+		ServiceIntegrityChecker.whitelistInstance(openLabel);
+		openLabel.Parent = left.Parent;
+		this.onDestroy(() => openLabel.Destroy());
 
 		const panel = this.parent(mainScreen.registerLeft<ManagerDefinition>(gui.Name));
 		this.event.subscribeObservable(groupTool.enabledState, (v) => panel.setVisibleAndEnabled(v), true);
@@ -247,10 +280,37 @@ export class BlockGroupsController extends Component {
 			};
 		};
 
+		/**
+		 * Puts the selected blocks into `path`. A selected block keeps the group it is in below the open one, which then
+		 * sits inside `path`; one already in `path` stays where it is. False when nothing was regrouped
+		 */
+		const groupSelected = (path: string, description: string): boolean => {
+			const selected = [...groupTool.selected.get()];
+			if (selected.isEmpty()) {
+				report("Select blocks first");
+				return false;
+			}
+
+			const open = openBlockGroup.get();
+			const nest = (group: string | undefined) =>
+				group !== undefined && BlockGroups.isIn(group, path)
+					? group
+					: group === undefined || group === open
+						? path
+						: open === undefined
+							? BlockGroups.join(path, group)
+							: BlockGroups.moved(group, open, path);
+			if (!fitsDepth(selected.map((block) => nest(groupOf(block))))) {
+				invalidName();
+				return false;
+			}
+
+			clientBuilding.regroupOperation.execute({ plot: plot(), blocks: selected, group: nest, description });
+			return true;
+		};
 		this.parent(
 			new ButtonControl(header.AddGroup, () => {
-				const selected = [...groupTool.selected.get()];
-				if (selected.isEmpty()) {
+				if (groupTool.selected.get().size() === 0) {
 					report("Select blocks first");
 					return;
 				}
@@ -268,22 +328,7 @@ export class BlockGroupsController extends Component {
 				if (name === undefined) return invalidName();
 
 				const path = BlockGroups.join(open, name);
-				// a selected block keeps the group it is in below the open one, which then sits inside the new group
-				const nest = (group: string | undefined) =>
-					group === undefined || group === open
-						? path
-						: open === undefined
-							? BlockGroups.join(path, group)
-							: BlockGroups.moved(group, open, path);
-				if (!fitsDepth(selected.map((block) => nest(groupOf(block))))) return invalidName();
-
-				nameBox.Text = "";
-				clientBuilding.regroupOperation.execute({
-					plot: plot(),
-					blocks: selected,
-					group: nest,
-					description: `Group blocks as ${path}`,
-				});
+				if (groupSelected(path, `Group blocks as ${path}`)) nameBox.Text = "";
 			}),
 		).themeButton(theme, "buttonActive");
 
@@ -336,6 +381,11 @@ export class BlockGroupsController extends Component {
 				if (instance.IsA("BasePart") || instance.IsA("Decal")) {
 					instance.LocalTransparencyModifier = fadeAmount;
 					faded.add(instance);
+					// on this client only, which simulates its own character, so the player walks through what they hid
+					if (hidden && instance.IsA("BasePart") && instance.CanCollide) {
+						instance.CanCollide = false;
+						restores.push(() => (instance.CanCollide = true));
+					}
 				} else if (instance.IsA("GuiObject") || instance.IsA("UIStroke")) {
 					fadeGui(instance, fadeAmount);
 				} else if (
@@ -471,6 +521,8 @@ export class BlockGroupsController extends Component {
 				set.removeRange(gone(set.getArr()));
 			}
 
+			openLabel.Visible = opened !== undefined;
+			openLabel.Text = `GROUP: ${opened ?? ""}`;
 			isolateLabel.label.Text = isolated.get() ? "UNISOLATE" : "ISOLATE";
 			isolateLabel.icon.Image = isolated.get() ? HIDDEN_ICON : VISIBLE_ICON;
 			for (const { icon, label } of [isolateLabel, closeLabel]) {
@@ -504,22 +556,24 @@ export class BlockGroupsController extends Component {
 					});
 
 					const expand = iconButton(row, "Expand", -3, ARROW_ICON);
-					expand.Size = UDim2.fromOffset(ARROW_SIZE, ARROW_SIZE);
-					expand.Rotation = collapsed.has(path) ? -90 : 0;
-					expand.ImageTransparency = inside.isEmpty() ? 1 : 0;
-					if (!inside.isEmpty()) button(row, expand, () => toggle(collapsed, path));
+					expand.button.Size = UDim2.fromOffset(ARROW_SIZE, ARROW_SIZE);
+					expand.button.Rotation = collapsed.has(path) ? -90 : 0;
+					expand.icon.ImageTransparency = inside.isEmpty() ? 1 : 0;
+					if (!inside.isEmpty()) button(row, expand.button, () => toggle(collapsed, path));
 
 					const eye = iconButton(row, "Hide", -2, hiddenBlockGroups.has(path) ? HIDDEN_ICON : VISIBLE_ICON);
-					eye.ImageTransparency = above.any((a) => hiddenBlockGroups.has(a)) ? INHERITED_TRANSPARENCY : 0;
-					button(row, eye, () => toggle(hiddenBlockGroups, path));
+					eye.icon.ImageTransparency = above.any((a) => hiddenBlockGroups.has(a))
+						? INHERITED_TRANSPARENCY
+						: 0;
+					button(row, eye.button, () => toggle(hiddenBlockGroups, path));
 
 					const lock = iconButton(row, "Lock", -1, LOCK_ICON);
-					lock.ImageTransparency = lockedBlockGroups.has(path)
+					lock.icon.ImageTransparency = lockedBlockGroups.has(path)
 						? 0
 						: above.any((a) => lockedBlockGroups.has(a))
 							? INHERITED_TRANSPARENCY
 							: OFF_TRANSPARENCY;
-					button(row, lock, () => toggle(lockedBlockGroups, path));
+					button(row, lock.button, () => toggle(lockedBlockGroups, path));
 
 					const box = row.instance.GraphName;
 					const name = BlockGroups.nameOf(path);
@@ -558,8 +612,24 @@ export class BlockGroupsController extends Component {
 						followed();
 					});
 
+					// adds the selected blocks to this group; after the name, before the open and delete buttons
+					const append = row.instance.Delete.Clone() as TextButton;
+					append.Name = "Append";
+					append.FindFirstChild("Icon")?.Destroy();
+					append.Text = "+";
+					append.TextScaled = true;
+					append.FontFace = new Font(append.FontFace.Family, Enum.FontWeight.Regular);
+					append.LayoutOrder = 2;
+					append.Parent = row.instance;
+					button(row, append, () => groupSelected(path, `Add blocks to ${path}`)).themeButton(
+						theme,
+						"buttonActive",
+					);
+					row.instance.Visibility.LayoutOrder = 3;
+					row.instance.Delete.LayoutOrder = 4;
+
 					const openButton = row.instance.Visibility;
-					openButton.Image = OPEN_ICON;
+					setSquareIcon(openButton, OPEN_ICON);
 					button(row, openButton, () => open(openBlockGroup.get() === path ? undefined : path)).themeButton(
 						theme,
 						path === opened ? "buttonActive" : "buttonNormal",

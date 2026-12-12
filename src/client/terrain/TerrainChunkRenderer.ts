@@ -6,6 +6,16 @@ type config = {
 	readonly snowOnly: boolean;
 	readonly generator?: string;
 };
+/**
+ * Whether a chunk of `cells` voxels a side lies wholly outside Terrain.MaxExtents, where terrain holds nothing. Far
+ * enough out, its region rounds to nothing in float32 and FillBlock throws "Extents cannot be empty"
+ */
+export const isChunkOutsideTerrain = (chunkX: number, chunkZ: number, cells: number): boolean => {
+	const { Min: min, Max: max } = Workspace.Terrain.MaxExtents;
+	const [x, z] = [chunkX * cells, chunkZ * cells];
+	return x + cells - 1 < min.X || x > max.X || z + cells - 1 < min.Z || z > max.Z;
+};
+
 export const TerrainChunkRenderer = (
 	// Each Actor VM requires its own copy of the generator, so the instance itself cannot be handed over —
 	// only its NAME travels, on the load message. This param is kept for factory-signature parity.
@@ -141,6 +151,7 @@ export const TerrainChunkRenderer = (
 		chunkSize: chunkSize * 4,
 
 		renderChunk(chunkX: number, chunkZ: number): true {
+			if (isChunkOutsideTerrain(chunkX, chunkZ, chunkSize)) return true;
 			actorSemaphore.wait();
 
 			// `wait` yields, and `abandon` wakes it precisely BECAUSE the actors are going away — so by
@@ -161,6 +172,7 @@ export const TerrainChunkRenderer = (
 			return true;
 		},
 		destroyChunk(chunkX: number, chunkZ: number): void {
+			if (isChunkOutsideTerrain(chunkX, chunkZ, chunkSize)) return;
 			findAvailableActor()?.SendMessage("unload", chunkX, chunkZ);
 		},
 		unloadAll() {

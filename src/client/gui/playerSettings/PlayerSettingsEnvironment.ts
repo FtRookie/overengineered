@@ -28,6 +28,7 @@ type TerrainLook = Pick<
 	| "snowFallSpeed"
 	| "snowWind"
 	| "snowFog"
+	| "rain"
 	| "triangleAddSandBelowSeaLevel"
 	| "override"
 	| "cloud"
@@ -44,6 +45,7 @@ const defaultLook = ((t): TerrainLook => ({
 	snowFallSpeed: t.snowFallSpeed,
 	snowWind: t.snowWind,
 	snowFog: t.snowFog,
+	rain: t.rain,
 	triangleAddSandBelowSeaLevel: t.triangleAddSandBelowSeaLevel,
 	override: t.override,
 	cloud: t.cloud,
@@ -259,8 +261,19 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 			const classicFoliage = this.addToggle("Foliage") //
 				.initToObjectPart(value, ["environment", "terrain", "foliage"]);
 
+			// snow and rain never fall together: turning one on turns the other off
+			const setTerrain = (part: Partial<PlayerConfig["environment"]["terrain"]>) => {
+				const config = value.get();
+				value.set({
+					...config,
+					environment: { ...config.environment, terrain: { ...config.environment.terrain, ...part } },
+				});
+			};
 			const terrainSnowOnly = this.addToggle("Snow") //
-				.initToObjectPart(value, ["environment", "terrain", "snowOnly"]);
+				.initToObjectPart(value, ["environment", "terrain", "snowOnly"])
+				.submittedMulti((snow) => {
+					if (snow) setTerrain({ rain: "Off" });
+				});
 			const terrainSnowfall = this.addSlider("Snowfall", { min: 0, max: 3, inputStep: 0.1 }) //
 				.setDescription("How much snow falls. 1 is the default, 0 stops it.")
 				.initToObjectPart(value, ["environment", "terrain", "snowfall"]);
@@ -277,7 +290,21 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 				this.addSlider("Snow fog", { min: 0, max: 3, inputStep: 0.1 }) //
 					.setDescription("How thick the fog gets while it snows. 1 is the default, 0 is none.")
 					.initToObjectPart(value, ["environment", "terrain", "snowFog"]),
+				this.addToggle("Snow fog indoors") //
+					.setDescription("Keep the snow fog under a roof, where the snow stops falling.")
+					.initToObjectPart(value, ["environment", "terrain", "snowFogIndoors"]),
 			];
+			this.addSwitch("Rain", [
+				["Off", { description: "No rain" }],
+				["Mist", { description: "Fine drizzle in a thick, low fog" }],
+				["Light", { description: "A light shower" }],
+				["Heavy", { description: "A downpour under a dark sky" }],
+				["Typhoon", { description: "Rain driven sideways by a storm wind" }],
+			]) //
+				.initToObjectPart(value, ["environment", "terrain", "rain"])
+				.submittedMulti((rain) => {
+					if (rain !== undefined && rain !== "Off") setTerrain({ snowOnly: false });
+				});
 
 			const dfterrain = PlayerConfigDefinition.environment.config.terrain;
 			const terrain = this.event.addObservable(value.fReadonlyCreateBased((c) => c.environment.terrain));

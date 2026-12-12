@@ -77,8 +77,8 @@ export class PlayerSettingsGeneral extends ConfigControlList {
 				this.addSwitch("Displays", [
 					["None", { description: "Other players' displays stay blank" }],
 					["Simple", { description: "Custom Displays show one average color" }],
-					["Medium", { description: "Custom Displays up to 64 by 64 pixels, about twice a second" }],
-					["Full", { description: "Custom Displays in full, about ten times a second" }],
+					["Medium", { description: "Custom Displays at up to 64 by 64 pixels, once a second" }],
+					["Full", { description: "Custom Displays in full, once a second" }],
 				])
 					.initToObservable(displays)
 					.setDescription(

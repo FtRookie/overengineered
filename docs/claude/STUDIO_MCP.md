@@ -19,15 +19,23 @@ node scripts/studio-mcp.js studios                     # every window and what i
 node scripts/studio-mcp.js luau server  < probe.luau   # Luau from stdin or a file; every return value printed, one per line
 node scripts/studio-mcp.js luau client:Player1 file.luau
 node scripts/studio-mcp.js console server               # console output of that window
-node scripts/studio-mcp.js play | stop                  # solo playtest in the edit window, as an agent session
+node scripts/studio-mcp.js play | stop [target]         # solo playtest in the edit window, as an agent session
+node scripts/studio-mcp.js pull <target> Workspace.Model local/map/Model.rbxm  # an instance of a window, to a model file
 node scripts/studio-mcp.js agent <command> ['<json>']   # the game's server half (below)
 node scripts/studio-mcp.js client <command> ['<json>'] [client target]  # its client half
 node scripts/studio-mcp.js plan <plan.json> [--out results.json]
 node scripts/studio-mcp.js tool <name> '<json>' [target]
 ```
 
-- Targets are roles, not ids: `edit`, `server`, `client`, `client:<PlayerName>`. Window ids change with every
-  playtest and every Studio restart, so never reuse one from an earlier run.
+- Targets are roles, not ids: `edit`, `edit:<window name>`, `server`, `client`, `client:<PlayerName>`. Window ids
+  change with every playtest and every Studio restart, so never reuse one from an earlier run. With two edit windows
+  open, `edit` is ambiguous: name the window (`play edit:newmap.rbxl`). A named window is that window while it plays
+  too, so the same target works for `stop`, `agent` and `client`.
+- **A map in progress stays local.** `lune run newmap <window id>` pulls the window the map is built in into
+  `newmap.rbxl` and serializes it into `local/map/` (ignored), as `place.rbxl` is into `game/`; open it and
+  `play edit:newmap.rbxl`. A map's place alone does not load
+  the game: it waits on `Plots`, `Obstacles.Spawn.VehiclePlot`, `Map.Permanent.Base`, `Map.Unloadables`, `Triggers`,
+  `Atmosphere` and `Assets` in Workspace and the models in ReplicatedStorage, which only `place.rbxl` holds.
 - A solo playtest is one window that answers as edit, server and client at once.
 - `luau` packs every return value into JSON (a raw `execute_luau` returns only the first); Instances and datatypes come
   back through `tostring`, arrays as lists. A Luau error prints `ERROR: <message>` and exits 1.

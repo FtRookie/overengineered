@@ -5,8 +5,10 @@
 //   node scripts/studio-mcp.js studios                          every connected window and what it is
 //   node scripts/studio-mcp.js luau <target> [file.luau]       run Luau (stdin without a file), print every return value
 //   node scripts/studio-mcp.js console [target]                 the window's console output
-//   node scripts/studio-mcp.js play | stop                      solo playtest in the edit window, as the agent's session
+//   node scripts/studio-mcp.js play | stop [target]             solo playtest in the edit window, as the agent's session
 //                                 play waits for the game to load: it fails on block errors or after 90 s, with the console's errors
+//   node scripts/studio-mcp.js pull <target> <Service.Child...> <out.rbxm>  one instance of a window, with its descendants,
+//                                 written as a binary model file; reads the window and changes nothing in it
 //   node scripts/studio-mcp.js agent <command> ['<json arg>']   the game's server half, AgentCommands ('help' lists)
 //   node scripts/studio-mcp.js client <command> ['<json arg>'] [client target]  its client half, AgentClientCommands
 //   node scripts/studio-mcp.js assembly [name [dx,dy,dz] [--run]]  place a test build from scripts/assemblies.json, wired;
@@ -26,7 +28,8 @@
 //   node scripts/studio-mcp.js key '<action | path>' [seconds | down | up] [target]  runs a keybind's handlers with no
 //                                 keyboard, so the input type is left as it is; down and up split a hold across calls
 //
-// A target is `edit`, `server`, `client` (the only client) or `client:<PlayerName>`, or a raw studio id.
+// A target is `edit`, `edit:<window name>` (as `studios` lists it, e.g. edit:newmap.rbxl), `server`, `client` (the
+// only client) or `client:<PlayerName>`, or a raw studio id.
 // A plan is a JSON list of steps: ["agent" | "client", command, arg?], ["play"], ["stop"], ["sleep", ms] or
 // [mcpTool, args, target?]; a failed step skips the rest, except a final ["stop"], which always runs.
 
@@ -115,16 +118,25 @@ async function resolve(client, target = "edit") {
 
 	const [kind, player] = target.split(":");
 	const datamodel = { edit: "Edit", server: "Server", client: "Client" }[kind];
-	if (datamodel === undefined) throw new Error(`unknown target '${target}': edit, server, client[:Player] or an id`);
+	if (datamodel === undefined)
+		throw new Error(`unknown target '${target}': edit[:window], server, client[:Player] or an id`);
 
 	const matches = [];
 	for (const window of await describe(client)) {
+		// a named window is found by its name alone: while it plays, it answers as server and client rather than edit
+		if (kind === "edit" && player !== undefined) {
+			if (window.name === player) matches.push(window.id);
+			continue;
+		}
+
 		const role = window.roles.find((r) => r.datamodel === datamodel);
 		if (role && (player === undefined || role.text === `client ${player}`)) matches.push(window.id);
 	}
 	if (matches.length === 0) throw new Error(`no window is '${target}'; run 'studios'`);
 	if (matches.length > 1)
-		throw new Error(`'${target}' matches ${matches.length} windows; name the player or pass an id`);
+		throw new Error(
+			`'${target}' matches ${matches.length} windows; name the window (edit:<name>) or player, or pass an id`,
+		);
 	return { studio_id: matches[0], datamodel_type: datamodel };
 }
 
@@ -151,8 +163,8 @@ const errorsIn = (text) => {
 
 // a solo playtest's window reports as server + client while it runs, and as edit once stopped; returns once the game's
 // client half has loaded, and fails with the console's errors when block errors appear or it has not loaded in time
-async function play(client) {
-	const where = await resolve(client, "edit");
+async function play(client, target = "edit") {
+	const where = await resolve(client, target);
 	const stamped = await luau(client, where, stamp);
 	if (!stamped.ok) return stamped;
 	const before = await consoleOf(client, where.studio_id);
@@ -184,12 +196,13 @@ async function play(client) {
 		error: `the game did not load within ${loadTimeoutMs / 1000} s; console errors:\n${errors.slice(-30).join("\n") || "(none)"}`,
 	};
 }
-async function stop(client) {
-	const where = await resolve(client, "server");
+async function stop(client, target = "server") {
+	const where = await resolve(client, target);
 	const res = await client.call("start_stop_play", { studio_id: where.studio_id, is_start: false });
 	if (failed(res)) return { ok: false, error: reasonOf(res) };
 	await sleep(1000);
-	await luau(client, await resolve(client, "edit"), unstamp);
+	// a solo playtest's window is the edit window again once stopped
+	await luau(client, { studio_id: where.studio_id, datamodel_type: "Edit" }, unstamp);
 	return { ok: true, values: [textOf(res)] };
 }
 
@@ -593,7 +606,10 @@ async function ui(client, [action, arg, target, extra]) {
 
 async function bridge(client, side, name, arg, target) {
 	const half = halves[side];
-	return luau(client, await resolve(client, target ?? half.datamodel), bridgeCode(half, name, arg));
+	const where = await resolve(client, target ?? half.datamodel);
+	// a window named by id or name holds several datamodels while it plays; the half lives in its own
+	const datamodel = { server: "Server", client: "Client" }[half.datamodel];
+	return luau(client, { ...where, datamodel_type: datamodel }, bridgeCode(half, name, arg));
 }
 
 function report(reply) {
@@ -626,6 +642,45 @@ function print(res) {
 			console.log(`(${content.type} content not shown)`);
 		}
 	}
+}
+
+// A reply over ~100KB arrives cut short, so the model comes over in base64 pages; each page serializes the instance
+// again and the length check catches an instance that changed between pages
+const pullPage = 48_000;
+async function pull(client, [target, instancePath, out]) {
+	if (!target || !instancePath || !out) throw new Error("pull <target> <Service.Child...> <out.rbxm>");
+	const where = await resolve(client, target);
+	const [service, ...names] = instancePath.split(".");
+	const find = `local instance = game:GetService(${JSON.stringify(service)})
+for _, name in HttpService:JSONDecode([==[${JSON.stringify(names)}]==]) do
+	instance = instance:FindFirstChild(name)
+	if not instance then error("no ${instancePath}") end
+end
+local model = game:GetService("SerializationService"):SerializeInstancesAsync({ instance })`;
+
+	const chunks = [];
+	let total;
+	for (let offset = 0; total === undefined || offset < total; offset += pullPage) {
+		const reply = await luau(
+			client,
+			where,
+			`${find}
+local size = math.clamp(buffer.len(model) - ${offset}, 0, ${pullPage})
+local page = buffer.create(size)
+buffer.copy(page, 0, model, ${offset}, size)
+return buffer.len(model), buffer.tostring(game:GetService("EncodingService"):Base64Encode(page))`,
+		);
+		if (!reply.ok) return report(reply);
+		const [length, page] = reply.values;
+		if (total !== undefined && length !== total)
+			throw new Error(`${instancePath} changed while it was read; pull again`);
+		total = length;
+		chunks.push(Buffer.from(page, "base64"));
+	}
+
+	fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+	fs.writeFileSync(out, Buffer.concat(chunks));
+	console.log(`${instancePath}: ${total} bytes to ${out}`);
 }
 
 // A named build placed on the agent's plot in build mode, its wires connected; prints each role's uuid and the build's
@@ -719,6 +774,7 @@ const commands = [
 	"console",
 	"play",
 	"stop",
+	"pull",
 	"agent",
 	"client",
 	"assembly",
@@ -754,9 +810,11 @@ async function main() {
 			const where = await resolve(client, rest[0]);
 			print(await client.call("get_console_output", { studio_id: where.studio_id }));
 		} else if (command === "play") {
-			report(await play(client));
+			report(await play(client, rest[0]));
 		} else if (command === "stop") {
-			report(await stop(client));
+			report(await stop(client, rest[0]));
+		} else if (command === "pull") {
+			await pull(client, rest);
 		} else if (command === "agent" || command === "client") {
 			report(await bridge(client, command, rest[0], rest[1] ? JSON.parse(rest[1]) : undefined, rest[2]));
 		} else if (command === "assembly") {

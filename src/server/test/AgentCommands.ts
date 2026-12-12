@@ -131,6 +131,8 @@ export class AgentCommands extends HostedService {
 				return BlockConfigStore.get(block) ?? "none";
 			},
 			slots: (name?: string) => players.get(playerNamed(name).UserId).slots ?? [],
+			// read only: the slot list of any player, online or not, for `loadOtherSlot`
+			otherSlots: (userId: number) => players.get(userId).slots ?? [],
 			// every block in ride mode: its material, health and chance to catch fire. Health is computed on a block's first
 			// hit, so an untouched block gets it here, through the same private method
 			blockStats: () => {
@@ -203,24 +205,23 @@ export class AgentCommands extends HostedService {
 
 				return plots.getPlotComponentByOwnerID(player.UserId).getBlocks().size();
 			},
-			// another player's slot onto this player's plot, through the same private load the Load button ends in; the
-			// configs come back for the client half (`seedConfigs`), as the load reply seeds them
+			// another player's slot onto this player's plot, read straight from the external database as `slotInfo`
+			// reads it. Not through the Load button's `forceLoadSlot`: its `PlayerDatabase.get` and `resolveBlocks`
+			// write back the rows they read, which for another player means writing their data. The configs come back
+			// for the client half (`seedConfigs`), as the load reply seeds them
 			loadOtherSlot: (arg: { readonly userId: number; readonly index: number; readonly player?: string }) => {
-				const player = playerNamed(arg.player);
-				const controller = controllers.controllers.get(player.UserId);
-				if (!controller) throw `no controller for ${player.UserId}`;
+				const userId = playerNamed(arg.player).UserId;
+				const plot = controllers.controllers.get(userId)?.plotController.blocks;
+				if (!plot) throw `no plot controller for ${userId}`;
 
-				// private on the controller: nothing in the game loads another player's slot onto a plot
-				const loader = controller.slotRequests as unknown as {
-					forceLoadSlot(userId: number, index: number): LoadSlotResponse;
-				};
-				const response = loader.forceLoadSlot(arg.userId, arg.index);
-				if (!response.success) throw response.message;
+				const save = ExternalDatabase.GetSave([arg.userId, arg.index]);
+				if (!save.ok) throw save.error;
+				if (!save.value) throw "no such slot";
+				if (save.value.blocks.version > BlocksSerializer.latestVersion) throw "saved by a newer version";
 
-				return {
-					blocks: plots.getPlotComponentByOwnerID(player.UserId).getBlocks().size(),
-					configs: response.configs,
-				};
+				plot.deleteOperation.execute("all");
+				const count = BlocksSerializer.deserializeFromObject(save.value.blocks, plot, blockList);
+				return { blocks: count, configs: BlockConfigStore.snapshot(plot.instance) };
 			},
 			// the plot's build saved, labelled as save version `version`, and loaded back the way a slot load does, so
 			// every upgrader after that version runs on it; the configs go as JSON into ReplicatedStorage's
@@ -235,11 +236,20 @@ export class AgentCommands extends HostedService {
 				plot.deleteOperation.execute("all");
 				const count = BlocksSerializer.deserializeFromObject(saved, plot, blockList);
 
-				const seed =
-					(ReplicatedStorage.FindFirstChild("AgentSeedConfigs") as StringValue | undefined) ??
-					new Instance("StringValue");
+				// in parts, since a StringValue holds under 200000 characters
+				ReplicatedStorage.FindFirstChild("AgentSeedConfigs")?.Destroy();
+				const seed = new Instance("Folder");
 				seed.Name = "AgentSeedConfigs";
-				seed.Value = JSON.serialize(BlockConfigStore.snapshot(plot.instance));
+				const json = JSON.serialize(BlockConfigStore.snapshot(plot.instance));
+				const partLength = 150_000;
+				const parts = math.ceil(json.size() / partLength);
+				for (let i = 0; i < parts; i++) {
+					const part = new Instance("StringValue");
+					part.Name = tostring(i);
+					part.Value = json.sub(i * partLength + 1, (i + 1) * partLength);
+					part.Parent = seed;
+				}
+				seed.SetAttribute("Parts", parts);
 				seed.Parent = ReplicatedStorage;
 				return count;
 			},

@@ -10,6 +10,7 @@ import { PlayerConfigUpdater } from "server/PlayerConfigVersioning";
 import { Config } from "shared/config/Config";
 import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
 import type { DatabaseBackend } from "engine/server/backend/DatabaseBackend";
+import type { PlayerBan } from "server/database/ExternalDatabase";
 import type { AchievementData } from "shared/AchievementData";
 
 export type PlayerBlockLimits = { readonly [id in string]: number };
@@ -20,14 +21,9 @@ export type PlayerDatabaseData = {
 	readonly blocks?: PlayerBlockLimits;
 	readonly storage?: number;
 	readonly achievements?: { readonly [k in string]: AchievementData };
+	/** Written only by the bot, through the backend; `false` once lifted */
+	readonly ban?: PlayerBan | false;
 };
-
-export const PlayerBanned = t.interface({
-	errorCode: t.const("playerBanned"),
-	reason: t.string,
-	until: t.number.orUndefined(),
-});
-export type PlayerBanned = t.Type<typeof PlayerBanned>;
 
 export const ServerError = t.interface({
 	errorCode: t.string,
@@ -181,6 +177,12 @@ export class PlayerDatabase {
 		// Re-read the cache (a hit, no yield): whoever filled the key wins.
 		const raced = this.db.get([userId]);
 		if (this.notEmpty(raced)) return raced;
+
+		if (external.banned) {
+			// writes refused as for an unread row, while the caller kicks them
+			this.unresolved.add(userId);
+			throw external.banned;
+		}
 
 		if (!external.ok) {
 			// a concurrent get() learned meanwhile that the row is new

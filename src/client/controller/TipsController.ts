@@ -34,7 +34,7 @@ export const tipGroups = [
 		name: "Getting started",
 		tips: [
 			"New here? In build mode, open Settings, Tutorial to learn to build a plane or car.",
-			"Stuck? The Help button at the top explains the tools and many blocks.",
+			"Stuck? The Help button (?) at the top explains the tools and many blocks.",
 		],
 	},
 	{
@@ -45,10 +45,10 @@ export const tipGroups = [
 			"A Multiplexer switches between two values.",
 			"A Fallback gives a value you choose until its input has one.",
 			"Radios send values without wires, even to other players' builds.",
-			"A Disconnector can drop stages or cargo.",
+			"A Disconnector or Propellants can drop stages or a payload.",
 			"Wings stall past 20° with Realistic aerodynamics, or 45° with Simplified.",
-			"Some blocks can put out fires.",
-			"One Lua Circuit can replace many logic blocks. Join the community server to unlock it.",
+			"An Extinguisher Bomb can put out fires.",
+			"One Lua Circuit can replace many logic blocks. Join the community server and verify to unlock it.",
 		],
 	},
 	{

@@ -88,6 +88,7 @@ import { OwnerLocatorBlock } from "shared/blocks/blocks/OwnerLocatorBlock";
 import { ParachuteBlock } from "shared/blocks/blocks/ParachuteBlock";
 import { ParagliderBlock } from "shared/blocks/blocks/ParagliderBlock";
 import { ParticleBlocks } from "shared/blocks/blocks/particle/ParticleBlocks";
+import { PhoneGyroSensorBlock } from "shared/blocks/blocks/PhoneGyroSensorBlock";
 import { PhotocellBlock } from "shared/blocks/blocks/PhotocellBlock";
 import { PIDControllerBlock } from "shared/blocks/blocks/PIDControllerBlock";
 import { PingSensor } from "shared/blocks/blocks/PingSensor";
@@ -295,6 +296,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		GravitySensorBlock,
 		MassSensorBlock,
 		MouseSensorBlock,
+		PhoneGyroSensorBlock,
 		ChatSensorBlock,
 		PlayerDetectorBlock,
 		ClockTimeSensorBlock,

@@ -166,6 +166,46 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 		this.onDisable(() => ticker.disable());
 		this.onDescendantDestroyed(() => ticker.destroy());
 
+		// the character is hidden, as in first person, while the view comes from inside it, or a camera placed where the
+		// head is shows the inside of the head and its accessories
+		const characterParts: (BasePart | Decal)[] = [];
+		const characterBoxes: BasePart[] = [];
+		let characterHidden = false;
+		const hideCharacter = (hide: boolean) => {
+			if (hide === characterHidden) return;
+
+			characterHidden = hide;
+			for (const part of characterParts) part.LocalTransparencyModifier = hide ? 1 : 0;
+		};
+		const hider = new Component();
+		hider.onEnable(() => {
+			characterParts.clear();
+			characterBoxes.clear();
+			for (const instance of PlayerInfo.character.get()?.GetDescendants() ?? []) {
+				if (instance.IsA("BasePart")) characterBoxes.push(instance);
+				if (instance.IsA("BasePart") || instance.IsA("Decal")) characterParts.push(instance);
+			}
+		});
+		hider.onDisable(() => hideCharacter(false));
+		hider.event.subscribe(RunService.PreRender, () => {
+			const point = Workspace.CurrentCamera?.CFrame.Position;
+			if (!point) return;
+
+			let inside = false;
+			for (const part of characterBoxes) {
+				const offset = part.CFrame.PointToObjectSpace(point);
+				const half = part.Size.div(2);
+				if (math.abs(offset.X) <= half.X && math.abs(offset.Y) <= half.Y && math.abs(offset.Z) <= half.Z) {
+					inside = true;
+					break;
+				}
+			}
+			hideCharacter(inside);
+		});
+		this.event.subscribeObservable(this.viewing, (viewing) => hider.setEnabled(viewing), true);
+		this.onDisable(() => hider.disable());
+		this.onDescendantDestroyed(() => hider.destroy());
+
 		const fovCache = cameraLogic.initializeInputCache("fov");
 		const controllableCache = cameraLogic.initializeConfigCache("controllable");
 		// a controllable camera steers the default camera, so it is seen only while no other camera block has the view
@@ -321,7 +361,7 @@ const page = BlockCreation.page(
 			article.addBody("These change only your own view.");
 		}
 	},
-	{ related: ["vehicleseat"] },
+	{ related: ["thermalcamera", "vehicleseat"] },
 );
 
 export const CameraBlock = {

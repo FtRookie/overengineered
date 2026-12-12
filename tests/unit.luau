@@ -215,6 +215,28 @@ test("Objects.deepCombine replaces a list whole, so it can shrink or empty", fun
 	assertEq(kept.b.c, 2, "an empty table over an object changes nothing")
 end)
 
+test("a logic number stores -0 as 0", function()
+	local Container = rbxRequire("out/shared/blockLogic/BlockLogicValueStorage").LogicValueStorageContainer
+	for _, definitions in { { "number" }, { number = {} } } do
+		local storage = Container.new(definitions)
+		storage:set("number", 0 * -5)
+		assertEq(tostring(storage:tryJustGet().value), "0", "stored 0 * -5")
+		storage:set("number", -2.5)
+		assertEq(storage:tryJustGet().value, -2.5, "a negative number is kept")
+	end
+end)
+
+-- a saved setting can hold a table where the compared look holds a plain value (Settings, Environment threw)
+test("Objects.objectDeepEqualsExisting compares a table with a plain value as unequal", function()
+	local Objects = rbxRequire("out/engine/shared/fixes/Objects").Objects
+	local ok, result = pcall(Objects.objectDeepEqualsExisting, { a = { b = 1 } }, { a = true })
+	assertTrue(ok, `threw: {tostring(result)}`)
+	assertEq(result, false, "table against boolean")
+	assertEq(Objects.objectDeepEqualsExisting({ a = 1, b = { c = 2, d = 3 } }, { b = { c = 2 } }), true, "nested subset")
+	assertEq(Objects.objectDeepEqualsExisting({ a = 1, b = { c = 2 } }, { b = { c = 3 } }), false, "nested difference")
+	assertEq(Objects.objectDeepEqualsExisting({ a = true }, { a = { b = 1 } }), false, "boolean against table")
+end)
+
 test("t validates and rejects", function()
 	local t = rbxRequire("out/engine/shared/t").t
 	-- a compiled namespace method is a Luau method, so it takes the colon

@@ -46,7 +46,7 @@ import type { ToolController } from "client/tools/ToolController";
 import type { TutorialService } from "client/tutorial2/TutorialService";
 import type { Keybinds } from "engine/client/Keybinds";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
-import type { GenericBlockLogic } from "shared/blockLogic/BlockLogic";
+import type { BlockLogicTickContext, GenericBlockLogic } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { ReadonlyLogicValueStorage } from "shared/blockLogic/BlockLogicValueStorage";
 import type { PlayerDataStorageRemotes, PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRemotes";
@@ -403,6 +403,180 @@ export class AgentClientCommands extends HostedService {
 					evaluationsPerTick: evaluations / ticks,
 					ranPerTick: ran / ticks,
 					byType,
+				};
+			},
+			// Per logic tick over `seconds`: the sinks (non-Calculatable blocks with inputs) none of whose sources changed
+			// since the tick before. A source is what a sink's inputs reach through Calculatable blocks: a non-Calculatable
+			// output, a start-of-tick read, or a config input a key control can write
+			sinkProbe: (seconds: number) => {
+				const machine = rideMode.getCurrentMachine();
+				if (!machine) throw "not in ride mode";
+
+				type Value = { readonly value: unknown; readonly type: string };
+				type Wire = {
+					readonly outputBlock: GenericBlockLogic;
+					readonly key: string;
+					readonly readsStartOfTick: boolean;
+				};
+				type Parts = {
+					readonly input: { readonly [k in string]: unknown };
+					readonly _output: { readonly [k in string]?: { tryJustGet(): Value | undefined } };
+					readonly variableInputs: ReadonlySet<string>;
+				};
+				type Source = {
+					readonly label: string;
+					readonly read: (ctx: BlockLogicTickContext) => unknown;
+					last?: unknown;
+					lastType?: unknown;
+					changed: boolean;
+					changes: number;
+				};
+				type Sink = {
+					readonly logic: GenericBlockLogic;
+					readonly label: string;
+					readonly sources: Source[];
+					readonly under: Set<GenericBlockLogic>;
+				};
+				const parts = (logic: GenericBlockLogic) => logic as unknown as Parts;
+				const idOf = (logic: GenericBlockLogic) =>
+					logic.instance ? (BlockManager.manager.id.get(logic.instance) ?? "?") : "?";
+
+				const all = machine.blocks.getAll();
+				const fused = new Set<GenericBlockLogic>(all.filter((l) => l instanceof CalculatableBlockLogic));
+				const sources = new Map<string, Source>();
+				const source = (identity: string, label: string, read: Source["read"]) => {
+					let found = sources.get(identity);
+					if (!found) {
+						found = { label, read, changed: false, changes: 0 };
+						sources.set(identity, found);
+					}
+					return found;
+				};
+
+				const collect = (logic: GenericBlockLogic, sink: Sink) => {
+					for (const [key, storage] of pairs(parts(logic).input)) {
+						if (storage instanceof BlockBackedInputLogicValueStorage) {
+							const wire = storage as unknown as Wire;
+							const from = wire.outputBlock;
+							if (!wire.readsStartOfTick && fused.has(from)) {
+								if (sink.under.has(from)) continue;
+								sink.under.add(from);
+								collect(from, sink);
+								continue;
+							}
+
+							const label = `${idOf(from)}.${wire.key}${wire.readsStartOfTick ? " (start of tick)" : ""}`;
+							const identity = `${tostring(from)}.${wire.key}.${wire.readsStartOfTick}`;
+							const outputs = parts(from)._output;
+							sink.sources.push(
+								source(
+									identity,
+									label,
+									wire.readsStartOfTick
+										? () => from.getOutputSnapshot(wire.key)
+										: () => outputs[wire.key]?.tryJustGet(),
+								),
+							);
+							continue;
+						}
+
+						if (!parts(logic).variableInputs.has(key)) continue;
+						const held = storage as ReadonlyLogicValueStorage<PrimitiveKeys>;
+						sink.sources.push(
+							source(tostring(storage), `${idOf(logic)}.${key} (config)`, (ctx) => held.get(ctx)),
+						);
+					}
+				};
+
+				const sinks: Sink[] = [];
+				for (const logic of all) {
+					if (fused.has(logic) || asMap(parts(logic).input).isEmpty()) continue;
+
+					const sink: Sink = { logic, label: idOf(logic), sources: [], under: new Set() };
+					collect(logic, sink);
+					sinks.push(sink);
+				}
+
+				const same = (a: unknown, b: unknown) => a === b || (a !== a && b !== b);
+				let ticks = 0;
+				let sourcesChanged = 0;
+				let skippable = 0;
+				let fusedSaved = 0;
+				const skipsByType = new Map<string, number>();
+				const connection = machine.runner.onAfterTick((ctx) => {
+					ticks++;
+					for (const [, s] of sources) {
+						const read = s.read(ctx);
+						const value = typeIs(read, "table") ? (read as Value).value : read;
+						const valueType = typeIs(read, "table") ? (read as Value).type : undefined;
+						s.changed = !same(value, s.last) || valueType !== s.lastType;
+						s.last = value;
+						s.lastType = valueType;
+						if (ticks === 1) continue;
+						if (!s.changed) continue;
+
+						s.changes++;
+						sourcesChanged++;
+					}
+					if (ticks === 1) return;
+
+					const needed = new Set<GenericBlockLogic>();
+					const saved = new Set<GenericBlockLogic>();
+					for (const sink of sinks) {
+						if (sink.sources.any((s) => s.changed)) {
+							for (const logic of sink.under) needed.add(logic);
+							continue;
+						}
+
+						skippable++;
+						skipsByType.set(sink.label, (skipsByType.get(sink.label) ?? 0) + 1);
+						for (const logic of sink.under) saved.add(logic);
+					}
+					for (const logic of saved) if (!needed.has(logic)) fusedSaved++;
+				});
+				task.wait(seconds);
+				connection.Disconnect();
+
+				const measured = math.max(1, ticks - 1);
+				const sinkCounts = new Map<string, number>();
+				for (const sink of sinks) sinkCounts.set(sink.label, (sinkCounts.get(sink.label) ?? 0) + 1);
+				const byType: string[] = [];
+				for (const [label, count] of sinkCounts) {
+					const skipped = (skipsByType.get(label) ?? 0) / measured / count;
+					byType.push(`${label} x${count} skippable ${math.round(skipped * 100)}%`);
+				}
+
+				const sourceSets = new Set<string>();
+				let underTotal = 0;
+				const underAll = new Set<GenericBlockLogic>();
+				for (const sink of sinks) {
+					const ids = sink.sources.map((s) => s.label);
+					ids.sort();
+					sourceSets.add(ids.join("|"));
+					underTotal += sink.under.size();
+					for (const logic of sink.under) underAll.add(logic);
+				}
+				const changing = [...sources]
+					.map(([, s]) => s)
+					.sort((a, b) => a.changes > b.changes)
+					.filter((_, i) => i < 12)
+					.map((s) => `${s.label} changed ${math.round((s.changes / measured) * 100)}% of ticks`);
+
+				return {
+					ticks: measured,
+					sinks: sinks.size(),
+					distinctSourceSets: sourceSets.size(),
+					sources: sources.size(),
+					fused: fused.size(),
+					fusedUnderSinks: underAll.size(),
+					averageFusedPerSink: underTotal / math.max(1, sinks.size()),
+					perTick: {
+						sourcesChanged: sourcesChanged / measured,
+						skippableSinks: skippable / measured,
+						fusedBlocksSaved: fusedSaved / measured,
+					},
+					byType,
+					mostChanging: changing,
 				};
 			},
 			// What fusing the ride's Calculatable blocks into closures would cost, against what they cost now. Now: their
@@ -893,10 +1067,14 @@ export class AgentClientCommands extends HostedService {
 			// the configs a server-side load left in ReplicatedStorage (`reloadAsVersion`) into this client's store for
 			// its plot
 			seedConfigs: () => {
-				const seed = ReplicatedStorage.WaitForChild("AgentSeedConfigs", 10) as StringValue | undefined;
+				const seed = ReplicatedStorage.WaitForChild("AgentSeedConfigs", 10);
 				if (!seed) throw "no AgentSeedConfigs: run the server's reloadAsVersion first";
 
-				const configs = JSON.deserialize<Record<BlockUuid, PlacedBlockConfig>>(seed.Value);
+				const parts: string[] = [];
+				for (let i = 0; i < ((seed.GetAttribute("Parts") as number | undefined) ?? 0); i++) {
+					parts.push((seed.WaitForChild(tostring(i), 10) as StringValue).Value);
+				}
+				const configs = JSON.deserialize<Record<BlockUuid, PlacedBlockConfig>>(parts.join(""));
 				BlockConfigStore.load(plot().instance.WaitForChild("Blocks"), configs);
 				return Objects.size(configs);
 			},

@@ -34,6 +34,32 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Rainier Fog",
+		Date: "2026-12-12",
+		Content: `
+			- Added Snow fog indoors in Settings, Environment: keeps the snow fog when you are under a roof
+			- Added Rain in Settings, Environment: Mist, Light, Heavy or Typhoon, with splashes around you, the sound of rain and a darker sky. Rain and Snow take turns: turning one on turns the other off
+			- Stretched shafts no longer weld to blocks a gap away from their ends; shafts in saved builds keep their welds
+			- Other players now see what your Custom Displays show, once a second, as detailed as their Displays setting allows
+			- The mouse pointer turns into a hand over anything you can click
+			- Added Sensitivity follows Field of View in Settings, Camera: turning the camera slows down as you zoom in
+			- Logic numbers are never -0: 0 times a negative number is 0, and To String writes 0
+			- Math and converter blocks, AND, OR, NAND, NOR, XOR, XNOR, NOT, IMPLY and NIMPLY gates, multiplexers, demultiplexers and Normalized to Absolute run faster, so large logic builds lag less
+			- Fixed Settings failing to open the Environment page, and some switches failing, for players with older settings
+			- Added the Igniter: it sets itself on fire once when Ignite turns true (F by default), and the fire spreads to what it is welded to
+			- Added the Break Detector: it is true for a moment when a block breaks within 20 studs of it
+			- The Grid window chooses what the Edit tool rotates around: RECT turns around the selection's box as before, SPHERE around the average of its blocks, and CUSTOM around a block or point you click
+			- Added the Solid Rocket Motor: once lit (F by default) it burns until its fuel runs out. A wider motor pushes harder, a longer one burns longer, Surface Area trades burn time for thrust, and Grain makes the thrust fall off or build up over the burn. It shortens as it burns, and only its top welds to other blocks
+			- Buttons stay pressed while you hold the click or tap. Single Impulse in the button's settings brings back one short pulse per press, and buttons in builds saved before this keep it on
+			- Added the Phone Gyro Sensor: it gives how your phone or tablet is tilted since the ride started, and Recenter makes the way you hold it now the new zero
+			- Mirroring a Control Surface turns the copy upside down, so its arrow still points forward
+			- Fixed fire going out at once on a block that had not been damaged yet
+			- Fixed engines losing their exhaust flames once a fire on them was put out
+			- Blocks that show text, like GUI labels and memory screens, show the first 20000 characters of a longer text, as the Screen does, instead of stopping updating
+			- Fixed machines being flung or torn apart a few seconds after a part broke off them, such as a launched missile
+		`,
+	},
+	{
 		Header: "Calm Night",
 		Date: "2026-12-11",
 		Content: `
@@ -45,18 +71,6 @@ const logs: PreProcess[] = [
 			- Laser Warning Sensor has a new model: it lies flat, 2 long, instead of standing tall
 			- Lua Circuit is unlocked by the achievement "Verified, Bona fide": link your account with /verify in our community server to place one
 			- The Groups panel and the Graphing tool now look like the Blocks panel, and say how to add your first group or graph
-			- Stretched shafts no longer weld to blocks a gap away from their ends; shafts in saved builds keep their welds
-			- Math and converter blocks, AND, OR, NAND, NOR, XOR, XNOR, NOT, IMPLY and NIMPLY gates, multiplexers, demultiplexers and Normalized to Absolute run faster, so large logic builds lag less
-			- Added the Igniter: it sets itself on fire once when Ignite turns true (F by default), and the fire spreads to what it is welded to
-			- Added the Break Detector: it is true for a moment when a block breaks within 20 studs of it
-			- The Grid window chooses what the Edit tool rotates around: RECT turns around the selection's box as before, SPHERE around the average of its blocks, and CUSTOM around a block or point you click
-			- Added the Solid Rocket Motor: once lit (F by default) it burns until its fuel runs out. A wider motor pushes harder, a longer one burns longer, Surface Area trades burn time for thrust, and Grain makes the thrust fall off or build up over the burn. It shortens as it burns, and only its top welds to other blocks
-			- Buttons stay pressed while you hold the click or tap. Single Impulse in the button's settings brings back one short pulse per press, and buttons in builds saved before this keep it on
-			- Mirroring a Control Surface turns the copy upside down, so its arrow still points forward
-			- Fixed fire going out at once on a block that had not been damaged yet
-			- Fixed engines losing their exhaust flames once a fire on them was put out
-			- Blocks that show text, like GUI labels and memory screens, show the first 20000 characters of a longer text, as the Screen does, instead of stopping updating
-			- Fixed machines being flung or torn apart a few seconds after a part broke off them, such as a launched missile
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
 			- Fixed some old builds failing to load
 			- Fixed the copied /verify command not working when pasted into Discord

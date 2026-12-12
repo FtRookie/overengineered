@@ -99,6 +99,7 @@ interface ReplicatedStorage {
 			Effects: Folder & {
 				Underwater: EqualizerSoundEffect;
 				Supersonic: EqualizerSoundEffect;
+				Rain: Sound;
 			};
 			Supersonic: SoundGroup & {
 				SonicBoom: Sound;

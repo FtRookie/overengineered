@@ -14,8 +14,12 @@ export namespace BuildingManager {
 	export const MaxScale = 512;
 
 	export function getAssemblyBlocks(block: BlockModel): BlockModel[] {
-		return block
-			.PrimaryPart!.GetConnectedParts(true)
+		// a block being destroyed has lost its parts
+		const part = block.PrimaryPart;
+		if (!part) return [];
+
+		return part
+			.GetConnectedParts(true)
 			.map((b) => BlockManager.tryGetBlockModelByPart(b)!)
 			.distinct();
 	}

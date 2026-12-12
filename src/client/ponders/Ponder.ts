@@ -22,7 +22,7 @@ import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { DayCycleController } from "client/controller/DayCycleController";
 import type { GameEnvironmentController } from "client/controller/GameEnvironmentController";
-import type { SnowController } from "client/controller/SnowController";
+import type { WeatherController } from "client/controller/WeatherController";
 import type { HideInterfaceController } from "client/gui/HideInterfaceController";
 import type { PopupController } from "client/gui/PopupController";
 import type { ToolController } from "client/tools/ToolController";
@@ -979,9 +979,9 @@ export class Ponder extends Control<PonderDefinition> {
 			Workspace.GlobalWind = Vector3.zero;
 			this.onDestroy(() => environment.enable());
 
-			const snow = di.resolve<SnowController>();
-			snow.disable();
-			this.onDestroy(() => snow.enable());
+			const weather = di.resolve<WeatherController>();
+			weather.disable();
+			this.onDestroy(() => weather.enable());
 
 			const tools = di.resolve<ToolController>();
 			const tool = tools.selectedTool.get();
@@ -1209,7 +1209,9 @@ export class Ponder extends Control<PonderDefinition> {
 			]),
 		);
 		for (const child of list.GetDescendants()) Ponder.lockControl(child);
-		control.event.subscribe(list.DescendantAdded, Ponder.lockControl);
+		// shown, never edited: a slider drags on its frames' InputBegan, which fires whatever Interactable says, so the
+		// control's own subscriptions go, and every input with them
+		control.disable();
 
 		this.configPanel.Header.Text = block.displayName.upper();
 		this.shownConfig = uid;

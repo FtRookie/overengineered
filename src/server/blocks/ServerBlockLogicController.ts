@@ -4,6 +4,7 @@ import { Objects } from "engine/shared/fixes/Objects";
 import { BackMountBlockServerLogic } from "server/blocks/logic/BackMountBlockServerLogic";
 import { ButtonServerLogic } from "server/blocks/logic/ButtonServerLogic";
 import { CameraBlockServerLogic } from "server/blocks/logic/CameraBlockServerLogic";
+import { CustomDisplayServerLogic } from "server/blocks/logic/CustomDisplayServerLogic";
 import { DisconnectBlockServerLogic } from "server/blocks/logic/DisconnectBlockServerLogic";
 import { FlexTubeServerLogic } from "server/blocks/logic/FlexTubeBlockServerLogic";
 import { HandleBlockServerLogic } from "server/blocks/logic/HandleBlockServerLogic";
@@ -82,6 +83,7 @@ export class ServerBlockLogicController extends HostedService {
 			camera: CameraBlockServerLogic,
 			disconnectblock: DisconnectBlockServerLogic,
 			screen: ScreenServerLogic,
+			customdisplay: CustomDisplayServerLogic,
 			// leddisplay16 shares this synchronizer, so one instance filters both
 			leddisplay: LedDisplayServerLogic,
 			...Objects.fromEntries(ButtonBlocks.map((b) => [b.id, ButtonServerLogic] as const)),

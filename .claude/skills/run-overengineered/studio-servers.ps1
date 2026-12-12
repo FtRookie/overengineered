@@ -8,9 +8,10 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/run-overengineered/studio-servers.ps1 [-Players 2] [-Data '{"replication":{"pvp":false}}']
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/run-overengineered/studio-servers.ps1 -Back
+#   ... -Place newmap   the window of newmap.rbxl, when more than one .rbxl is open
 #
 # Exit codes: 0 done; 2 no Studio window; 3 could not take the focus; 4 -Data is not a JSON object.
-param([int]$Players = 2, [string]$Data = "{}", [switch]$Back)
+param([int]$Players = 2, [string]$Data = "{}", [switch]$Back, [string]$Place = "*")
 
 $ErrorActionPreference = "Stop"
 
@@ -52,7 +53,7 @@ $playButton = @(141, 63)
 
 # the edit window, by its title: a Server & Clients session adds windows titled "Server" and "Place1"
 $studio = Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue |
-	Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*.rbxl - Roblox Studio" } |
+	Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*\$Place.rbxl - Roblox Studio" } |
 	Select-Object -First 1
 if ($null -eq $studio) { Write-Output "no Studio window"; exit 2 }
 $window = $studio.MainWindowHandle

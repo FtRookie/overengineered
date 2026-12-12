@@ -143,7 +143,7 @@ export namespace Objects {
 				return false;
 			}
 
-			if (!typeIs(object[k], "table")) {
+			if (!typeIs(object[k], "table") || !typeIs(properties[k], "table")) {
 				if (!deepEquals(object[k], properties[k])) {
 					return false;
 				}
