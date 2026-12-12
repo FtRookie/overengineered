@@ -49,6 +49,7 @@ const logs: PreProcess[] = [
 			- Added the Igniter: it sets itself on fire once when Ignite turns true (F by default), and the fire spreads to what it is welded to
 			- Added the Break Detector: it is true for a moment when a block breaks within 20 studs of it
 			- The Grid window chooses what the Edit tool rotates around: RECT turns around the selection's box as before, SPHERE around the average of its blocks, and CUSTOM around a block or point you click
+			- Added the Solid Rocket Motor: once lit (F by default) it burns at full thrust until its fuel runs out. A wider motor pushes harder, a longer one burns longer, and Surface Area trades burn time for thrust
 			- Mirroring a Control Surface turns the copy upside down, so its arrow still points forward
 			- Fixed fire going out at once on a block that had not been damaged yet
 			- Fixed machines being flung or torn apart a few seconds after a part broke off them, such as a launched missile

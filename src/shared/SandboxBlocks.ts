@@ -111,6 +111,7 @@ import { SelfVectorToTarget } from "shared/blocks/blocks/SelfVectorToTargetBlock
 import { SevenSegmentDisplayBlock } from "shared/blocks/blocks/SevenSegmentDisplayBlock";
 import { SingleImpulseBlock } from "shared/blocks/blocks/SingleImpulseBlock";
 import { SizeBlock } from "shared/blocks/blocks/SizeBlock";
+import { SolidRocketMotorBlock } from "shared/blocks/blocks/SolidRocketMotorBlock";
 import { SortedQueueBlock } from "shared/blocks/blocks/SortedQueueBlock";
 import { SoundEffectBlockCreator } from "shared/blocks/blocks/sound/SoundEffectBlockCreator";
 import { SoundFromIdBlock } from "shared/blocks/blocks/sound/SoundFromIdBlock";
@@ -194,6 +195,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		...WingBlocks,
 		...LampBlocks,
 		...RocketBlocks,
+		SolidRocketMotorBlock,
 		...ServoMotorBlocks,
 		...TNTBlocks,
 		...RopeBlocks,
