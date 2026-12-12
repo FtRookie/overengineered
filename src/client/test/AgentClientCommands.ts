@@ -32,6 +32,7 @@ import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
+import { TestFramework } from "shared/test/TestFramework";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { SaveImportController } from "client/controller/SaveImportController";
 import type { CursorFilter } from "client/CursorService";
@@ -70,6 +71,7 @@ export class AgentClientCommands extends HostedService {
 		@inject rideMode: RideMode,
 		@inject toolController: ToolController,
 		@inject keybinds: Keybinds,
+		@inject di: DIContainer,
 	) {
 		super();
 
@@ -1291,6 +1293,24 @@ export class AgentClientCommands extends HostedService {
 				}
 
 				return `${registration.action} (${registration.displayPath.join(" > ")})`;
+			},
+			// the Studio tests (*.test modules) whose label contains the filter, with each one's error; the admin
+			// panel's TestFramework.run only logs a failure
+			tests: (filter?: string) => {
+				const results: { label: string; ok: boolean; error?: string }[] = [];
+				for (const mscript of TestFramework.findAllTestScripts()) {
+					for (const [group, funcs] of pairs(TestFramework.loadTestsFromScript(mscript))) {
+						for (const [name, func] of pairs(funcs)) {
+							const label = `${group}.${name}`;
+							if (filter !== undefined && label.find(filter, 1, true)[0] === undefined) continue;
+
+							const [ok, err] = pcall(() => func(di));
+							results.push({ label, ok, error: ok ? undefined : tostring(err) });
+						}
+					}
+				}
+
+				return results;
 			},
 			log: (filter?: string) => log(filter),
 		});

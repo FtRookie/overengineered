@@ -263,6 +263,10 @@ export class Keybinds {
 	/** Every registered keybind, including ones nothing has instantiated yet. */
 	static readonly definitions = this._definitions.asReadonly();
 
+	private static readonly _definitionSites = new Map<string, Set<string>>();
+	/** Where each action id was registered from; more than one place means the later ones were silently ignored */
+	static readonly definitionSites: ReadonlyMap<string, ReadonlySet<string>> = this._definitionSites;
+
 	static registerDefinition(
 		action: string,
 		displayPath: readonly string[],
@@ -270,6 +274,9 @@ export class Keybinds {
 		priority?: number,
 		touchButton?: TouchButtonInfo,
 	): KeybindDefinition {
+		const [source, line] = debug.info(2, "sl");
+		this._definitionSites.getOrSet(action, () => new Set()).add(`${source}:${line}`);
+
 		let definition = this._definitions.get(action);
 		if (!definition) {
 			this._definitions.set(action, (definition = { action, displayPath, keys, priority, touchButton }));
