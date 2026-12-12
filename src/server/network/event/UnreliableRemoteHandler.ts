@@ -21,6 +21,7 @@ import { LaserProjectileSpawner } from "shared/weaponProjectiles/LaserProjectile
 import { PlasmaProjectileSpawner } from "shared/weaponProjectiles/PlasmaProjectileLogic";
 import { ShellProjectileSpawner } from "shared/weaponProjectiles/ShellProjectileLogic";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
+import type { KafkaController } from "server/kafka/KafkaController";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
@@ -118,6 +119,7 @@ export class UnreliableRemoteController extends HostedService {
 		@inject private readonly playersController: ServerPlayersController,
 		@inject private readonly blockList: BlockList,
 		@inject private readonly playerData: PlayerDatabase,
+		@inject kafka: KafkaController,
 	) {
 		super();
 
@@ -419,6 +421,7 @@ export class UnreliableRemoteController extends HostedService {
 					Kafka.reportSuspicion(player.UserId, "blast_epicenter", `${measured} studs, ping ${pingMs}ms`);
 			}
 			model.SetAttribute(DETONATED, true);
+			if (player) kafka.reportDetonation(player);
 
 			// sender decides what was hit (applyRadialDamage skips its own query then). its own blocks are taken
 			// at its word — the claimed distance is clamped to the radius on the damage side, so a forged

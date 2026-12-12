@@ -62,6 +62,16 @@ const CONTENT_PER_PLAYER = 100;
 const MAX_CONTENT_LENGTH = 1000;
 export type BlockContentKind = "image" | "sound" | "speech" | "loud";
 
+/** TNT one player detonates within {@link TNT_WINDOW} seconds that warns moderators */
+const TNT_WARN_COUNT = 30;
+const TNT_WINDOW = 10;
+/** Particles estimated alive from one player's Particle Emitters that warns moderators */
+const PARTICLES_WARN_COUNT = 20_000;
+/** Seconds before one player warns again of the same kind, while still over */
+const HEAVY_EFFECT_COOLDOWN = 60;
+const MAX_HEAVY_EFFECT_COUNT = 1e9;
+export type HeavyEffectKind = "tnt" | "particles";
+
 /** Seconds below which a client's next performance sample is refused; clients send one a minute */
 const MIN_SAMPLE_SPACING = 30;
 /** Seconds after which a client's sample is too old to describe it */
@@ -132,6 +142,10 @@ export class KafkaController extends HostedService {
 	private slowThisSecond = 0;
 	/** The block and value pairs of each kind each user has shown, so each is reported once; kept past a rejoin */
 	private readonly contentShown = new Map<number, Map<BlockContentKind, Set<string>>>();
+	/** os.clock() of each user's detonations within the last {@link TNT_WINDOW} seconds, oldest first */
+	private readonly detonations = new Map<number, number[]>();
+	/** os.clock() each user last warned of each kind; kept past a rejoin, so leaving does not reset the cooldown */
+	private readonly heavyEffectWarnedAt = new Map<string, number>();
 	private readonly knownAssets = new Set<number>();
 	private readonly linkCodes = new Map<number, { readonly code: string; readonly expiresAt: number }>();
 	private readonly linkCodesSending = new Set<number>();
@@ -164,6 +178,7 @@ export class KafkaController extends HostedService {
 		);
 		this.event.subscribe(Players.PlayerRemoving, (player) => {
 			this.linkCodes.delete(player.UserId);
+			this.detonations.delete(player.UserId);
 		});
 
 		// os.clock() of each user's recent reports of each kind, for the rate limit; kept past a rejoin
@@ -445,6 +460,38 @@ export class KafkaController extends HostedService {
 				return;
 			}
 			Kafka.publishFromClient(`game.block_content.${kind}`, data);
+		});
+	}
+
+	/** A TNT block the server let detonate; warns once a player's detonations within {@link TNT_WINDOW} reach the limit */
+	reportDetonation(player: Player) {
+		const now = os.clock();
+		const times = this.detonations.getOrSet(player.UserId, () => []);
+		times.push(now);
+		while (times.size() > 0 && now - times[0] > TNT_WINDOW) times.shift();
+
+		if (times.size() >= TNT_WARN_COUNT) this.warnHeavyEffect(player, "tnt", times.size(), TNT_WINDOW);
+	}
+
+	/** How many particles a player's Particle Emitters keep alive, by the server's estimate; warns past the limit */
+	reportParticles(player: Player, alive: number, emitters: number) {
+		if (alive >= PARTICLES_WARN_COUNT) this.warnHeavyEffect(player, "particles", alive, undefined, emitters);
+	}
+
+	private warnHeavyEffect(player: Player, kind: HeavyEffectKind, count: number, seconds?: number, emitters?: number) {
+		const key = `${player.UserId}|${kind}`;
+		const now = os.clock();
+		const last = this.heavyEffectWarnedAt.get(key);
+		if (last !== undefined && now - last < HEAVY_EFFECT_COOLDOWN) return;
+
+		this.heavyEffectWarnedAt.set(key, now);
+		Kafka.publishFromClient("game.heavy_effects", {
+			userId: player.UserId,
+			kind,
+			// a forged emit count can be any size
+			count: math.round(math.min(count, MAX_HEAVY_EFFECT_COUNT)),
+			seconds,
+			emitters,
 		});
 	}
 
