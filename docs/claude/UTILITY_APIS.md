@@ -81,6 +81,8 @@ What is under the cursor (the camera ray, the world point, and the plot or world
 - `const openBlockGroup: ObservableValue<string | undefined>`
 - `const hiddenBlockGroups: ObservableCollectionSet<string>`
 - `const lockedBlockGroups: ObservableCollectionSet<string>`
+- `isGroupHidden(block: BlockModel): boolean`
+- `isInOpenGroup(block: BlockModel): boolean`
 - `isOutOfReach(block: BlockModel): boolean`
 - `isCursorUsable(): boolean`
 - `castCursor(filter?: CursorFilter): CursorHit | undefined`
