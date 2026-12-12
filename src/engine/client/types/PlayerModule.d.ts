@@ -1,5 +1,7 @@
 declare namespace ControlModule {
 	interface ControlModule {
+		/** False while something has called Disable */
+		readonly controlsEnabled: boolean;
 		GetMoveVector(): Vector3;
 		GetActiveController(): ControlModule;
 		UpdateActiveControlModuleEnabled(): void;

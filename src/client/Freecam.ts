@@ -705,6 +705,12 @@ export namespace Freecam {
 
 		PlayerState.Push();
 		PlayerState.ApplyMode(cinematic);
+		// the character controls hold a key until they see its release, which the movement keybinds now sink
+		const controls = LocalPlayer.getPlayerModule().GetControls();
+		if (controls.controlsEnabled) {
+			controls.Disable();
+			controls.Enable();
+		}
 		RunService.BindToRenderStep("Freecam", Enum.RenderPriority.Camera.Value, StepFreecam);
 		Input.StartCapture();
 	}
