@@ -11,7 +11,7 @@ type GaugeModel = BlockModel & {
 };
 
 const definition = {
-	inputOrder: ["value", "min", "max", "sweep"],
+	inputOrder: ["value", "min", "max", "start", "sweep"],
 	input: {
 		value: {
 			displayName: "Value",
@@ -19,14 +19,26 @@ const definition = {
 		},
 		min: {
 			displayName: "Min",
-			tooltip: "The value at the needle's leftmost position",
+			tooltip: "The value where the needle starts",
 			types: { number: { config: 0 } },
 			connectorHidden: true,
 		},
 		max: {
 			displayName: "Max",
-			tooltip: "The value at the needle's rightmost position",
+			tooltip: "The value where the needle ends",
 			types: { number: { config: 100 } },
+			connectorHidden: true,
+		},
+		start: {
+			displayName: "Start",
+			tooltip: "Where the needle points at Min, clockwise from straight ahead",
+			unit: "Degrees",
+			types: {
+				number: {
+					config: -135,
+					clamp: { showAsSlider: true, min: -180, max: 180, step: 1 },
+				},
+			},
 			connectorHidden: true,
 		},
 		sweep: {
@@ -46,9 +58,9 @@ const definition = {
 } satisfies BlockLogicFullBothDefinitions;
 
 /** How far clockwise from straight ahead the needle points at `value`, in degrees */
-const needleAngle = (value: number, min: number, max: number, sweep: number) => {
+const needleAngle = (value: number, min: number, max: number, start: number, sweep: number) => {
 	const fraction = max === min ? 0.5 : math.clamp((value - min) / (max - min), 0, 1);
-	return (fraction - 0.5) * sweep;
+	return start + fraction * sweep;
 };
 
 // the face is 1.5 studs across and the dish floor stays flat out to 0.7 studs from the centre
@@ -74,20 +86,21 @@ const dialType = t.interface({
 	block: t.instance("Model").nominal("blockModel"),
 	min: t.number,
 	max: t.number,
+	start: t.numberWithBounds(-180, 180),
 	sweep: t.numberWithBounds(30, 360),
 });
 type DialData = t.Infer<typeof dialType>;
 
 const finite = (value: number) => value === value && math.abs(value) < math.huge;
 
-const drawDial = ({ block, min, max, sweep }: DialData) => {
+const drawDial = ({ block, min, max, start, sweep }: DialData) => {
 	const gui = block.FindFirstChild("Face")?.FindFirstChild("SurfaceGui") as SurfaceGui | undefined;
 	if (!gui) return;
 	gui.ClearAllChildren();
-	if (!finite(min) || !finite(max) || !finite(sweep)) return;
+	if (!finite(min) || !finite(max) || !finite(start) || !finite(sweep)) return;
 
 	const tick = (value: number, length: number, width: number) => {
-		const angle = needleAngle(value, min, max, sweep);
+		const angle = needleAngle(value, min, max, start, sweep);
 		const radians = math.rad(angle);
 		const radius = tickOuter - length / 2;
 
@@ -119,7 +132,7 @@ const drawDial = ({ block, min, max, sweep }: DialData) => {
 		tick(value, major ? majorLength : minorLength, major ? 4 : 2);
 		if (!major) continue;
 
-		const radians = math.rad(needleAngle(value, min, max, sweep));
+		const radians = math.rad(needleAngle(value, min, max, start, sweep));
 		const label = new Instance("TextLabel");
 		label.AnchorPoint = new Vector2(0.5, 0.5);
 		label.Size = UDim2.fromOffset(60, 24);
@@ -145,6 +158,7 @@ const immediate = BlockCreation.immediate(definition, (block, config) => {
 		block,
 		min: BlockCreation.defaultIfWiredUnset(config?.min, definition.input.min.types.number.config),
 		max: BlockCreation.defaultIfWiredUnset(config?.max, definition.input.max.types.number.config),
+		start: BlockCreation.defaultIfWiredUnset(config?.start, definition.input.start.types.number.config),
 		sweep: BlockCreation.defaultIfWiredUnset(config?.sweep, definition.input.sweep.types.number.config),
 	});
 });
@@ -157,13 +171,13 @@ class Logic extends InstanceBlockLogic<typeof definition, GaugeModel> {
 		super(definition, block);
 
 		const hinge = this.instance.Dial.NeedleHinge;
-		this.onk(["min", "max", "sweep"], ({ min, max, sweep }) =>
-			events.dial.sendOrBurn({ block: this.instance, min, max, sweep }, this),
+		this.onk(["min", "max", "start", "sweep"], ({ min, max, start, sweep }) =>
+			events.dial.sendOrBurn({ block: this.instance, min, max, start, sweep }, this),
 		);
 		// the hinge turns counterclockwise seen from the face, so clockwise on the dial is a negative target
-		this.on(({ value, min, max, sweep }) => {
+		this.on(({ value, min, max, start, sweep }) => {
 			if (!finite(value)) return;
-			hinge.TargetAngle = -needleAngle(value, min, max, sweep);
+			hinge.TargetAngle = -(((needleAngle(value, min, max, start, sweep) + 180) % 360) - 180);
 		});
 	}
 }
@@ -172,7 +186,7 @@ const page = BlockCreation.page((article) => {
 	article.addPage("Gauge");
 	article.addHeader("A needle that points at Value");
 	article.addBody(
-		"The needle points at <b>Value</b> on the dial. It turns clockwise from <b>Min</b> to <b>Max</b>, across <b>Sweep</b> degrees centred on straight ahead.",
+		"The needle points at <b>Value</b> on the dial. It turns clockwise from <b>Min</b> to <b>Max</b>, across <b>Sweep</b> degrees. <b>Start</b> is where Min sits, in degrees clockwise from straight ahead.",
 	);
 	article.addBody("A value below Min or above Max stops the needle at that end of the dial.");
 	article.addBody("The dial marks round numbers between Min and Max. Every player sees the needle and the dial.");
