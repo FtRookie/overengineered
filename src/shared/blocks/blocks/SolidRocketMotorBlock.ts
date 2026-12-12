@@ -14,7 +14,7 @@ const baseForce = 30_000;
 const baseBurnTime = 5;
 
 const definition = {
-	inputOrder: ["ignite", "surfaceArea", "flameColor"],
+	inputOrder: ["ignite", "surfaceArea", "grain", "flameColor"],
 	outputOrder: ["burning", "fuel"],
 	input: {
 		ignite: {
@@ -46,6 +46,23 @@ const definition = {
 						showAsSlider: true,
 						min: 0.25,
 						max: 4,
+						step: 0.05,
+					},
+				},
+			},
+		},
+		grain: {
+			displayName: "Grain",
+			tooltip:
+				"How the thrust changes over the burn: below 0 it starts strong and falls off, above 0 it starts weak and builds up. The burn time and fuel stay the same",
+			connectorHidden: true,
+			types: {
+				number: {
+					config: 0,
+					clamp: {
+						showAsSlider: true,
+						min: -1,
+						max: 1,
 						step: 0.05,
 					},
 				},
@@ -108,8 +125,10 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 		let lifetime = assetLifetime;
 
 		let surfaceArea = 1;
+		let grain = 0;
 		let state: "unlit" | "burning" | "spent" = "unlit";
-		let fuel = 1;
+		/** Fraction of the burn time elapsed */
+		let elapsed = 0;
 		let force = 0;
 		let burnTime = 0;
 		let sentAcceleration: Vector3 | undefined;
@@ -152,7 +171,13 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 			send(false);
 		};
 
-		this.onkFirstInputs(["surfaceArea"], ({ surfaceArea: area }) => (surfaceArea = area));
+		this.onkFirstInputs(["surfaceArea", "grain"], (inputs) => {
+			surfaceArea = inputs.surfaceArea;
+			grain = inputs.grain;
+		});
+
+		// thrust runs linearly from 1 - grain/2 to 1 + grain/2 times the average, so the average and the total stay put
+		const thrustFactor = () => 1 + 0.5 * grain * (2 * elapsed - 1);
 
 		this.onk(["flameColor"], ({ flameColor }) => {
 			emitter.Color = new ColorSequence([
@@ -175,7 +200,7 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 			burnTime = (baseBurnTime * (size.Y / 2)) / surfaceArea;
 			state = "burning";
 
-			engine.VectorForce.Force = new Vector3(0, force, 0);
+			engine.VectorForce.Force = new Vector3(0, force * thrustFactor(), 0);
 			this.output.burning.set("bool", true);
 			send(true);
 		});
@@ -183,10 +208,15 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 		this.onTicc(({ dt }) => {
 			if (state !== "burning") return;
 
-			fuel = math.max(0, fuel - dt / burnTime);
-			this.output.fuel.set("number", fuel * 100);
+			elapsed = math.min(1, elapsed + dt / burnTime);
+			const burnt = elapsed + 0.5 * grain * (elapsed * elapsed - elapsed);
+			this.output.fuel.set("number", math.max(0, 1 - burnt) * 100);
 
-			if (fuel <= 0) {
+			if (grain !== 0) {
+				engine.VectorForce.Force = new Vector3(0, force * thrustFactor(), 0);
+			}
+
+			if (elapsed >= 1) {
 				state = "spent";
 				this.output.burning.set("bool", false);
 				extinguish();
@@ -236,7 +266,7 @@ const ponder = BlockCreation.ponder((p) => {
 		)
 		.step(6, (s) =>
 			s.text(
-				"Ignite, F by default, lights it once. It then burns at full thrust until the fuel runs out, and nothing can stop it",
+				"Ignite, F by default, lights it once. It then burns until the fuel runs out, and nothing can stop it",
 			),
 		)
 		.step(6, (s) =>
@@ -248,6 +278,11 @@ const ponder = BlockCreation.ponder((p) => {
 			s.text(
 				"Surface Area is how much of the fuel burns at once: 2 pushes twice as hard for half as long, with the same fuel",
 			),
+		)
+		.step(6, (s) =>
+			s.text(
+				"Grain shapes the thrust over the burn: at -1 it starts at 150% and falls to 50%, at 1 it builds from 50% to 150%",
+			),
 		);
 });
 
@@ -256,7 +291,7 @@ export const SolidRocketMotorBlock = {
 	id: "solidrocketmotor",
 	displayName: "Solid Rocket Motor",
 	description:
-		"Burns once at full thrust until its fuel runs out. Wider pushes harder, longer burns longer; Surface Area trades burn time for thrust.",
+		"Burns once until its fuel runs out. Wider pushes harder, longer burns longer; Surface Area trades burn time for thrust, and Grain shapes the thrust over the burn.",
 	search: { partialAliases: ["srb", "booster", "solid"] },
 	limitFamily: "engine",
 	limit: 50,
