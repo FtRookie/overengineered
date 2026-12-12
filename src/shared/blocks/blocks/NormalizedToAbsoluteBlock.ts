@@ -1,6 +1,11 @@
-import { BlockLogic } from "shared/blockLogic/BlockLogic";
+import { CalculatableBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
-import type { BlockLogicArgs, BlockLogicFullBothDefinitions } from "shared/blockLogic/BlockLogic";
+import type {
+	AllInputKeysToObject,
+	AllOutputKeysToObject,
+	BlockLogicArgs,
+	BlockLogicFullBothDefinitions,
+} from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder, BlockCategoryPath, BlockModelSource } from "shared/blocks/Block";
 
 const autoModel = (prefab: BlockCreation.Model.PrefabName, text: string, category: BlockCategoryPath) => {
@@ -60,17 +65,25 @@ const definition = {
 } satisfies BlockLogicFullBothDefinitions;
 
 export type { Logic as NormalizedToAbsoluteBlockLogic };
-class Logic extends BlockLogic<typeof definition> {
+class Logic extends CalculatableBlockLogic<typeof definition> {
+	protected override readonly missingInputs = "hold";
+
 	constructor(block: BlockLogicArgs) {
 		super(definition, block);
+	}
 
-		this.onRecalcInputs(({ size, offset, normalized }) => {
-			const res = normalized.add(offset).mul(size);
-			this.output.result.set("vector3", res);
-			this.output.x.set("number", res.X);
-			this.output.y.set("number", res.Y);
-			this.output.z.set("number", res.Z);
-		});
+	protected override calculate({
+		size,
+		offset,
+		normalized,
+	}: AllInputKeysToObject<(typeof definition)["input"]>): AllOutputKeysToObject<(typeof definition)["output"]> {
+		const res = normalized.add(offset).mul(size);
+		return {
+			result: { type: "vector3", value: res },
+			x: { type: "number", value: res.X },
+			y: { type: "number", value: res.Y },
+			z: { type: "number", value: res.Z },
+		};
 	}
 }
 const page = BlockCreation.page((article) => {

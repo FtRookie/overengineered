@@ -265,7 +265,7 @@ These are returned by input storage when no value is set, and propagated through
 
 ## CalculatableBlockLogic
 
-For pure computation blocks (no side effects, output is a pure function of inputs), extend `CalculatableBlockLogic` instead. It automatically calls `disableAndBurn()` and propagates GARBAGE downstream when any input goes to GARBAGE. Override `calculate()` instead of wiring up handlers.
+For pure computation blocks (no side effects, output is a pure function of inputs), extend `CalculatableBlockLogic` instead. It automatically calls `disableAndBurn()` and propagates GARBAGE downstream when any input goes to GARBAGE. Override `calculate()` instead of wiring up handlers. It skips the tick/recalc signals: a read of its output reads its inputs once per tick and calls `calculate()` only when an input differs from the ones its stored outputs came from, so `calculate()` must not depend on anything but its inputs (it may still burn the block on bad input, and a mux sends its lamp update when the index changes). A read does not run its tick handlers first (only the runner's pass does), so it must not use `onTicc`/`on`/`initializeInputCache`. `missingInputs` picks what an input without a value does: `propagate` (default, as above), `partial` (`calculate` gets undefined; the AND-family gates and the muxes) or `hold` (outputs keep their values; Normalized to Absolute). A block that sets outputs itself returns an empty object. `calcInvariant` in `AgentClientCommands` checks that every evaluated block holds `calculate(its inputs)`.
 
 ## elseFunc convention
 

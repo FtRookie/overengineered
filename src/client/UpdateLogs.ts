@@ -45,6 +45,7 @@ const logs: PreProcess[] = [
 			- Laser Warning Sensor has a new model: it lies flat, 2 long, instead of standing tall
 			- Lua Circuit is unlocked by the achievement "Verified, Bona fide": link your account with /verify in our community server to place one
 			- The Groups panel and the Graphing tool now look like the Blocks panel, and say how to add your first group or graph
+			- Math and converter blocks, AND, OR, NAND, NOR, XOR, XNOR, NOT, IMPLY and NIMPLY gates, multiplexers, demultiplexers and Normalized to Absolute run faster, so large logic builds lag less
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
 			- Fixed some old builds failing to load
 			- Fixed the copied /verify command not working when pasted into Discord

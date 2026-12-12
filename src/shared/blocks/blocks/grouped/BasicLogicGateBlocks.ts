@@ -8,6 +8,7 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type {
 	AllInputKeysToObject,
+	AllInputKeysToObjectAny,
 	AllOutputKeysToObject,
 	BlockLogicArgs,
 	BlockLogicFullBothDefinitions,
@@ -63,37 +64,39 @@ const defs = {
 	},
 } as const satisfies { readonly [k in string]: BlockLogicFullBothDefinitions };
 
+const written = {} as never; // calculate wrote its outputs itself
+
+// result can be known with one input missing: false AND anything is false
+abstract class PartialGate extends CalculatableBlockLogic<typeof defs.bool2_bool> {
+	protected override readonly missingInputs = "partial";
+
+	constructor(block: BlockLogicArgs) {
+		super(defs.bool2_bool, block);
+	}
+
+	protected abstract gate(value1: boolean | undefined, value2: boolean | undefined): boolean | undefined;
+
+	protected override calculate({
+		value1,
+		value2,
+	}: AllInputKeysToObjectAny<(typeof defs.bool2_bool)["input"]>):
+		AllOutputKeysToObject<(typeof defs.bool2_bool)["output"]> | BlockLogicValueResults {
+		const result = this.gate(value1, value2);
+		if (result === undefined) return BlockLogicValueResults.availableLater;
+
+		return { result: { type: "bool", value: result } };
+	}
+}
+
 namespace And {
 	const definition = defs.bool2_bool;
 
-	class Logic extends BlockLogic<typeof definition> {
-		constructor(block: BlockLogicArgs) {
-			super(definition, block);
+	class Logic extends PartialGate {
+		protected override gate(value1: boolean | undefined, value2: boolean | undefined): boolean | undefined {
+			if (value1 === false || value2 === false) return false;
+			if (value1 === undefined || value2 === undefined) return undefined;
 
-			const value1cache = this.initializeRecalcInputCache("value1");
-			const value2cache = this.initializeRecalcInputCache("value2");
-
-			this.onkRecalcInputs(
-				[],
-				() => {
-					const value1 = value1cache.tryGet();
-					const value2 = value2cache.tryGet();
-
-					if (value1 === false || value2 === false) {
-						return this.output.result.set("bool", false);
-					}
-
-					if (value1 === undefined || value2 === undefined) {
-						return this.output.result.unset();
-					}
-
-					this.output.result.set("bool", value1 && value2);
-				},
-				(result) => {
-					if (result !== BlockLogicValueResults.availableLater) return;
-					this.output.result.unset();
-				},
-			);
+			return value1 && value2;
 		}
 	}
 
@@ -112,34 +115,12 @@ namespace And {
 namespace Or {
 	const definition = defs.bool2_bool;
 
-	class Logic extends BlockLogic<typeof definition> {
-		constructor(block: BlockLogicArgs) {
-			super(definition, block);
+	class Logic extends PartialGate {
+		protected override gate(value1: boolean | undefined, value2: boolean | undefined): boolean | undefined {
+			if (value1 === true || value2 === true) return true;
+			if (value1 === undefined || value2 === undefined) return undefined;
 
-			const value1cache = this.initializeRecalcInputCache("value1");
-			const value2cache = this.initializeRecalcInputCache("value2");
-
-			this.onkRecalcInputs(
-				[],
-				() => {
-					const value1 = value1cache.tryGet();
-					const value2 = value2cache.tryGet();
-
-					if (value1 === true || value2 === true) {
-						return this.output.result.set("bool", true);
-					}
-
-					if (value1 === undefined || value2 === undefined) {
-						return this.output.result.unset();
-					}
-
-					this.output.result.set("bool", value1 || value2);
-				},
-				(result) => {
-					if (result !== BlockLogicValueResults.availableLater) return;
-					this.output.result.unset();
-				},
-			);
+			return value1 || value2;
 		}
 	}
 
@@ -158,34 +139,12 @@ namespace Or {
 namespace Nand {
 	const definition = defs.bool2_bool;
 
-	class Logic extends BlockLogic<typeof definition> {
-		constructor(block: BlockLogicArgs) {
-			super(definition, block);
+	class Logic extends PartialGate {
+		protected override gate(value1: boolean | undefined, value2: boolean | undefined): boolean | undefined {
+			if (value1 === false || value2 === false) return true;
+			if (value1 === undefined || value2 === undefined) return undefined;
 
-			const value1cache = this.initializeRecalcInputCache("value1");
-			const value2cache = this.initializeRecalcInputCache("value2");
-
-			this.onkRecalcInputs(
-				[],
-				() => {
-					const value1 = value1cache.tryGet();
-					const value2 = value2cache.tryGet();
-
-					if (value1 === false || value2 === false) {
-						return this.output.result.set("bool", true);
-					}
-
-					if (value1 === undefined || value2 === undefined) {
-						return this.output.result.unset();
-					}
-
-					this.output.result.set("bool", !(value1 && value2));
-				},
-				(result) => {
-					if (result !== BlockLogicValueResults.availableLater) return;
-					this.output.result.unset();
-				},
-			);
+			return !(value1 && value2);
 		}
 	}
 
@@ -203,34 +162,12 @@ namespace Nand {
 namespace Nor {
 	const definition = defs.bool2_bool;
 
-	class Logic extends BlockLogic<typeof definition> {
-		constructor(block: BlockLogicArgs) {
-			super(definition, block);
+	class Logic extends PartialGate {
+		protected override gate(value1: boolean | undefined, value2: boolean | undefined): boolean | undefined {
+			if (value1 === true || value2 === true) return false;
+			if (value1 === undefined || value2 === undefined) return undefined;
 
-			const value1cache = this.initializeRecalcInputCache("value1");
-			const value2cache = this.initializeRecalcInputCache("value2");
-
-			this.onkRecalcInputs(
-				[],
-				() => {
-					const value1 = value1cache.tryGet();
-					const value2 = value2cache.tryGet();
-
-					if (value1 === true || value2 === true) {
-						return this.output.result.set("bool", false);
-					}
-
-					if (value1 === undefined || value2 === undefined) {
-						return this.output.result.unset();
-					}
-
-					this.output.result.set("bool", !(value1 || value2));
-				},
-				(result) => {
-					if (result !== BlockLogicValueResults.availableLater) return;
-					this.output.result.unset();
-				},
-			);
+			return !(value1 || value2);
 		}
 	}
 
@@ -248,34 +185,12 @@ namespace Nor {
 namespace Imply {
 	const definition = defs.bool2_bool;
 
-	class Logic extends BlockLogic<typeof definition> {
-		constructor(block: BlockLogicArgs) {
-			super(definition, block);
+	class Logic extends PartialGate {
+		protected override gate(value1: boolean | undefined, value2: boolean | undefined): boolean | undefined {
+			if (value1 === false || value2 === true) return true;
+			if (value1 === undefined || value2 === undefined) return undefined;
 
-			const value1cache = this.initializeRecalcInputCache("value1");
-			const value2cache = this.initializeRecalcInputCache("value2");
-
-			this.onkRecalcInputs(
-				[],
-				() => {
-					const value1 = value1cache.tryGet();
-					const value2 = value2cache.tryGet();
-
-					if (value1 === false || value2 === true) {
-						return this.output.result.set("bool", true);
-					}
-
-					if (value1 === undefined || value2 === undefined) {
-						return this.output.result.unset();
-					}
-
-					this.output.result.set("bool", false);
-				},
-				(result) => {
-					if (result !== BlockLogicValueResults.availableLater) return;
-					this.output.result.unset();
-				},
-			);
+			return false;
 		}
 	}
 
@@ -294,34 +209,12 @@ namespace Imply {
 namespace Nimply {
 	const definition = defs.bool2_bool;
 
-	class Logic extends BlockLogic<typeof definition> {
-		constructor(block: BlockLogicArgs) {
-			super(definition, block);
+	class Logic extends PartialGate {
+		protected override gate(value1: boolean | undefined, value2: boolean | undefined): boolean | undefined {
+			if (value1 === false || value2 === true) return false;
+			if (value1 === undefined || value2 === undefined) return undefined;
 
-			const value1cache = this.initializeRecalcInputCache("value1");
-			const value2cache = this.initializeRecalcInputCache("value2");
-
-			this.onkRecalcInputs(
-				[],
-				() => {
-					const value1 = value1cache.tryGet();
-					const value2 = value2cache.tryGet();
-
-					if (value1 === false || value2 === true) {
-						return this.output.result.set("bool", false);
-					}
-
-					if (value1 === undefined || value2 === undefined) {
-						return this.output.result.unset();
-					}
-
-					this.output.result.set("bool", true);
-				},
-				(result) => {
-					if (result !== BlockLogicValueResults.availableLater) return;
-					this.output.result.unset();
-				},
-			);
+			return true;
 		}
 	}
 
@@ -593,8 +486,16 @@ namespace Mux {
 	};
 
 	type MuxDefinitionTypes = typeof definitionMuxBig;
-	class LogicMux extends BlockLogic<MuxDefinitionTypes> {
-		constructor(def: typeof definitionMuxBig, block: BlockLogicArgs, playerSettings?: PlayerDataStorage) {
+	class LogicMux extends CalculatableBlockLogic<MuxDefinitionTypes> {
+		protected override readonly missingInputs = "partial";
+		private readonly muxLamps: BasePart[] = [];
+		private readonly inp: [string, `${string}Type`][] = [];
+
+		constructor(
+			def: typeof definitionMuxBig,
+			block: BlockLogicArgs,
+			private readonly playerSettings?: PlayerDataStorage,
+		) {
 			super(def, block);
 
 			const allMuxLampInstances = this.instance?.FindFirstChild("Leds") as
@@ -604,46 +505,47 @@ namespace Mux {
 				return;
 			}
 
-			const muxLamps: BasePart[] = [];
 			allMuxLampInstances.GetChildren().forEach((v) => {
 				const i = tonumber(v.Name)!;
-				muxLamps[i] = (v as MuxLamp).lamp;
+				this.muxLamps[i] = (v as MuxLamp).lamp;
 			});
-			const inp: [string, `${string}Type`][] = [];
 			for (const k of this.definition.inputOrder) {
 				if (k === "value") continue;
-				inp.push([k, `${k}Type`]);
+				this.inp.push([k, `${k}Type`]);
+			}
+		}
+
+		protected override calculate(
+			inputs: AllInputKeysToObjectAny<MuxDefinitionTypes["input"]>,
+		): AllOutputKeysToObject<MuxDefinitionTypes["output"]> | BlockLogicValueResults {
+			if (inputs.value === undefined) return written;
+			let value = inputs.value;
+			if (inputs.valueType === "bool") value = value ? 1 : 0;
+			else value = math.floor(value as number);
+
+			//set color
+			// LocalPlayer is nil on the server, and `sender` is validated as a Player — an unguarded send
+			// there fails its own type check and burns the block
+			if (inputs.valueChanged && !this.muxLamps.isEmpty() && RunService.IsClient()) {
+				events.update.sendOrBurn(
+					{
+						sender: Players.LocalPlayer,
+						block: this.instance!,
+						lamps: this.muxLamps,
+						index: value as number,
+						color: activeColor,
+						locallyEnabled: this.playerSettings?.config.get().graphics.logicEffects ?? true,
+					},
+					this,
+				);
 			}
 
-			this.onkRecalcInputsAny(this.definition.inputOrder, (inputs) => {
-				if (inputs.value === undefined) return;
-				let value = inputs.value;
-				if (inputs.valueType === "bool") value = value ? 1 : 0;
-				else value = math.floor(value as number);
-
-				//set color
-				// LocalPlayer is nil on the server, and `sender` is validated as a Player — an unguarded send
-				// there fails its own type check and burns the block
-				if (RunService.IsClient() && !muxLamps.isEmpty() && inputs.valueChanged) {
-					events.update.sendOrBurn(
-						{
-							sender: Players.LocalPlayer,
-							block: this.instance!,
-							lamps: muxLamps,
-							index: value as number,
-							color: activeColor,
-							locallyEnabled: playerSettings?.config.get().graphics.logicEffects ?? true,
-						},
-						this,
-					);
-				}
-
-				muxValue(
-					this.output.result,
-					value,
-					inp.map((v) => [inputs[v[0] as never], inputs[v[1] as never]]),
-				);
-			});
+			muxValue(
+				this.output.result,
+				value,
+				this.inp.map((v) => [inputs[v[0] as never], inputs[v[1] as never]]),
+			);
+			return written;
 		}
 	}
 
@@ -854,9 +756,21 @@ namespace Demux {
 		lamp: BasePart;
 	};
 
-	abstract class LogicDemux extends BlockLogic<typeof definitionDemuxBig> {
-		constructor(def: typeof definitionDemuxBig, block: BlockLogicArgs, playerSettings?: PlayerDataStorage) {
+	type DemuxDefinitionTypes = typeof definitionDemuxBig;
+	type AnyType = BlockLogicTypes.IdListOfType<typeof BlockConfigDefinitions.any>;
+	abstract class LogicDemux extends CalculatableBlockLogic<DemuxDefinitionTypes> {
+		protected override readonly missingInputs = "partial";
+		private readonly muxLamps: BasePart[] = [];
+		private readonly outputs: LogicValueStorageContainer<keyof BlockLogicTypes.Primitives>[];
+
+		constructor(
+			def: DemuxDefinitionTypes,
+			block: BlockLogicArgs,
+			private readonly playerSettings?: PlayerDataStorage,
+		) {
 			super(def, block);
+			this.outputs = this.definition.outputOrder.map((v) => this.output[v as keyof typeof this.output]);
+
 			const allMuxLampInstances = this.instance?.FindFirstChild("Leds") as
 				(Folder & Record<`${number}`, MuxLamp>) | undefined;
 			if (!allMuxLampInstances) {
@@ -864,65 +778,70 @@ namespace Demux {
 				return;
 			}
 
-			const muxLamps: BasePart[] = [];
 			allMuxLampInstances.GetChildren().forEach((v) => {
 				const i = tonumber(v.Name)!;
-				muxLamps[i] = (v as MuxLamp).lamp;
+				this.muxLamps[i] = (v as MuxLamp).lamp;
 			});
+		}
 
-			const outputs = this.definition.outputOrder.map((v) => this.output[v as keyof typeof this.output]);
+		private demuxValue(
+			index: number,
+			value: unknown,
+			outputType: AnyType | undefined,
+			defval: unknown,
+			defvalType: AnyType | undefined,
+		) {
+			const outputs = this.outputs;
+			const len = outputs.size();
+			if (len === 0) return;
+			index = math.clamp(index, 0, len - 1);
 
-			const demuxValue = (
-				index: number,
-				value: unknown,
-				outputType: BlockLogicTypes.IdListOfType<typeof BlockConfigDefinitions.any> | undefined,
-				defval: unknown,
-				defvalType: BlockLogicTypes.IdListOfType<typeof BlockConfigDefinitions.any> | undefined,
-			) => {
-				const len = outputs.size();
-				if (len === 0) return;
-				index = math.clamp(index, 0, len - 1);
-
-				//set value
-				for (let i = 0; i !== len; i++) {
-					const out = outputs[i];
-					if (i !== index || value === undefined || outputType === undefined) {
-						if (defval !== undefined && defvalType !== undefined) {
-							out.set(defvalType, defval as typeof defvalType);
-						} else {
-							out.unset();
-						}
-						continue;
+			//set value
+			for (let i = 0; i !== len; i++) {
+				const out = outputs[i];
+				if (i !== index || value === undefined || outputType === undefined) {
+					if (defval !== undefined && defvalType !== undefined) {
+						out.set(defvalType, defval as typeof defvalType);
+					} else {
+						out.unset();
 					}
-					out.set(outputType, value as typeof outputType);
+					continue;
 				}
-			};
+				out.set(outputType, value as typeof outputType);
+			}
+		}
 
-			this.onkRecalcInputsAny(
-				["value", "input", "defval"],
-				({ value, valueType, valueChanged, input, inputType, defval, defvalType }) => {
-					if (value === undefined) return;
-					if (valueType === "bool") value = value ? 1 : 0;
-					else value = math.floor(value as number);
+		protected override calculate({
+			value,
+			valueType,
+			valueChanged,
+			input,
+			inputType,
+			defval,
+			defvalType,
+		}: AllInputKeysToObjectAny<DemuxDefinitionTypes["input"]>):
+			AllOutputKeysToObject<DemuxDefinitionTypes["output"]> | BlockLogicValueResults {
+			if (value === undefined) return written;
+			if (valueType === "bool") value = value ? 1 : 0;
+			else value = math.floor(value as number);
 
-					// see the mux: LocalPlayer is nil on the server and would burn the block
-					if (RunService.IsClient() && !muxLamps.isEmpty() && valueChanged) {
-						events.update.sendOrBurn(
-							{
-								sender: Players.LocalPlayer,
-								block: this.instance!,
-								lamps: muxLamps,
-								index: value as number,
-								color: activeColor,
-								locallyEnabled: playerSettings?.config.get().graphics.logicEffects ?? true,
-							},
-							this,
-						);
-					}
+			// see the mux: LocalPlayer is nil on the server and would burn the block
+			if (valueChanged && !this.muxLamps.isEmpty() && RunService.IsClient()) {
+				events.update.sendOrBurn(
+					{
+						sender: Players.LocalPlayer,
+						block: this.instance!,
+						lamps: this.muxLamps,
+						index: value as number,
+						color: activeColor,
+						locallyEnabled: this.playerSettings?.config.get().graphics.logicEffects ?? true,
+					},
+					this,
+				);
+			}
 
-					demuxValue(value, input, inputType, defval, defvalType);
-				},
-			);
+			this.demuxValue(value as number, input, inputType, defval, defvalType);
+			return written;
 		}
 	}
 

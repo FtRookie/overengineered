@@ -530,7 +530,7 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 
 		this.calculatingRightNow = true;
 		if (this.isEnabled()) {
-			this.recalculate(ctx);
+			this.recalculateForRead(ctx);
 		}
 
 		if (this.isGarbage) {
@@ -542,6 +542,10 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 
 		this.calculatingRightNow = false;
 		return value;
+	}
+
+	protected recalculateForRead(ctx: BlockLogicTickContext): void {
+		this.recalculate(ctx);
 	}
 
 	/** @deprecated Internal use only */
@@ -893,44 +897,97 @@ export abstract class InstanceBlockLogic<
 /** Block logic that calculates its output only based on its logical inputs (ADD, MUX, converters, etc.) */
 export abstract class CalculatableBlockLogic<TDef extends BlockLogicBothDefinitions> extends BlockLogic<TDef> {
 	private currentCustomResult?: BlockLogicValueResults;
+	// an input without a value: propagate = outputs take AVAILABLELATER/GARBAGE, GARBAGE burns;
+	// partial = calculate gets undefined, a GARBAGE input keeps its last value; hold = outputs kept
+	protected readonly missingInputs: "propagate" | "partial" | "hold" = "propagate";
 
-	constructor(definition: TDef, args: BlockLogicArgs) {
-		super(definition, args);
+	private unset(results: BlockLogicValueResults) {
+		this.currentCustomResult = results;
 
-		const unset = (results: BlockLogicValueResults) => {
-			this.currentCustomResult = results;
+		if (results === BlockLogicValueResults.garbage) {
+			this.disableAndBurn();
+		}
 
-			if (results === BlockLogicValueResults.garbage) {
-				this.disableAndBurn();
-			}
-
-			for (const [, v] of pairs(this.output)) {
-				v.unset();
-			}
-		};
-
-		this.onRecalcInputs((inputs, ctx) => {
-			const results = this.calculate(inputs, ctx);
-			if (isCustomBlockLogicValueResult(results)) {
-				unset(results);
-				return;
-			}
-
-			this.currentCustomResult = undefined;
-			for (const [k, v] of pairs(results)) {
-				this.output[k].set(v.type, v.value);
-			}
-		}, unset);
+		for (const [, v] of pairs(this.output)) {
+			v.unset();
+		}
 	}
 
 	override getOutputValue(
 		ctx: BlockLogicTickContext,
 		key: keyof TDef["output"],
 	): TypedLogicValue<TDef["output"][keyof TDef["output"]]["types"][number]> | BlockLogicValueResults {
-		// super() call should happen before checking this.currentCustomResult for nil since it ticks
+		// super() call should happen before checking this.currentCustomResult for nil since it calculates
 		const result = super.getOutputValue(ctx, key);
 
 		return this.currentCustomResult ?? result;
+	}
+
+	private evaluatedTick?: number;
+	private inputKeys?: PrecomputedInputKeys;
+	private readonly computedValues: unknown[] = []; // inputs the stored outputs came from, while computed
+	private readonly computedTypes: unknown[] = [];
+	private computed = false;
+	protected override recalculateForRead(ctx: BlockLogicTickContext) {
+		if (this.evaluatedTick === ctx.tick) return;
+		this.evaluatedTick = ctx.tick;
+
+		const pkeys = (this.inputKeys ??= precomputeInputKeys(Objects.keys(this.input)));
+		const keys = pkeys.keys;
+		const values = this.computedValues;
+		const types = this.computedTypes;
+		const changed = pkeys.scratchChanged;
+		let anyChanged = keys.size() === 0 || !this.computed;
+
+		for (let i = 0; i < keys.size(); i++) {
+			const value = (this.input as { readonly [k in string]: ReadonlyLogicValueStorage<PrimitiveKeys> })[
+				keys[i]
+			].get(ctx);
+			let incoming: unknown;
+			let incomingType: unknown;
+			if (isCustomBlockLogicValueResult(value)) {
+				if (this.missingInputs !== "partial") {
+					this.computed = false;
+					if (this.missingInputs === "propagate") this.unset(value);
+					return;
+				}
+				if (value === BlockLogicValueResults.garbage) {
+					changed[i] = false;
+					continue;
+				}
+			} else {
+				incoming = value.value;
+				incomingType = value.type;
+			}
+
+			const prev = values[i];
+			const differs = (isnan(incoming) ? !isnan(prev) : prev !== incoming) || types[i] !== incomingType;
+			changed[i] = differs;
+			anyChanged ||= differs;
+			values[i] = incoming;
+			types[i] = incomingType;
+		}
+
+		if (!anyChanged) return;
+		this.computed = true;
+
+		const inputs: { [k in string]: unknown } = {};
+		for (let i = 0; i < keys.size(); i++) {
+			inputs[keys[i]] = values[i];
+			inputs[pkeys.types[i]] = types[i];
+			inputs[pkeys.changed[i]] = changed[i];
+		}
+
+		const results = this.calculate(inputs as never, ctx);
+		if (isCustomBlockLogicValueResult(results)) {
+			this.unset(results);
+			return;
+		}
+
+		this.currentCustomResult = undefined;
+		for (const [k, v] of pairs(results)) {
+			this.output[k].set(v.type, v.value);
+		}
 	}
 
 	protected abstract calculate(

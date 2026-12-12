@@ -21,7 +21,12 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
-import { LogicValueStorageContainer } from "shared/blockLogic/BlockLogicValueStorage";
+import { BlockLogic, CalculatableBlockLogic } from "shared/blockLogic/BlockLogic";
+import {
+	BlockBackedInputLogicValueStorage,
+	BlockLogicValueResults,
+	LogicValueStorageContainer,
+} from "shared/blockLogic/BlockLogicValueStorage";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
@@ -175,6 +180,492 @@ export class AgentClientCommands extends HostedService {
 				});
 
 				return logics.size();
+			},
+			// the running ride's logic tick times over `seconds`, in ms; tick is shadowed on the runner while measuring
+			// After every logic tick over `seconds`: each Calculatable block evaluated in that tick, its stored outputs
+			// against `calculate` run again on its inputs as they read now
+			calcInvariant: (seconds: number) => {
+				const machine = rideMode.getCurrentMachine();
+				if (!machine) throw "not in ride mode";
+
+				type Value = { readonly value: unknown; readonly type: string };
+				type Parts = {
+					readonly evaluatedTick?: number;
+					readonly currentCustomResult?: string;
+					readonly missingInputs: string;
+					readonly input: { readonly [k in string]: ReadonlyLogicValueStorage<never> };
+					readonly _output: { readonly [k in string]: { tryJustGet(): Value | undefined } };
+					calculate(inputs: unknown, ctx: unknown): unknown;
+				};
+				const calcs = machine.blocks
+					.getAll()
+					.filter((l) => l instanceof CalculatableBlockLogic)
+					.map((l) => l as unknown as Parts);
+
+				let checked = 0;
+				let ticks = 0;
+				const mismatches = new Map<string, number>();
+				const samples: string[] = [];
+				const miss = (kind: string, sample: string) => {
+					mismatches.set(kind, (mismatches.get(kind) ?? 0) + 1);
+					if (samples.size() < 12) samples.push(sample);
+				};
+				const same = (a: unknown, b: unknown) =>
+					a === b || (a !== a && b !== b) || (typeIs(a, "table") && typeIs(b, "table"));
+
+				const connection = machine.runner.onAfterTick((ctx) => {
+					ticks++;
+					for (const logic of calcs) {
+						if (logic.evaluatedTick !== ctx.tick) continue;
+						if (!(logic as unknown as GenericBlockLogic).isEnabled()) continue;
+
+						const partial = logic.missingInputs === "partial";
+						const inputs: { [k in string]: unknown } = {};
+						let complete = true;
+						for (const [key, storage] of pairs(logic.input)) {
+							const value = storage.get(ctx);
+							if (!typeIs(value, "table")) {
+								if (partial && value === BlockLogicValueResults.availableLater) continue;
+								complete = false;
+								break;
+							}
+							inputs[key] = value.value;
+							inputs[`${key}Type`] = value.type;
+							inputs[`${key}Changed`] = false;
+						}
+						if (!complete) continue;
+
+						const before = new Map<string, Value | undefined>();
+						for (const [key, output] of pairs(logic._output)) before.set(key, output.tryJustGet());
+						const held = logic.currentCustomResult;
+						const result = logic.calculate(inputs, ctx);
+
+						checked++;
+						const id = (logic as unknown as GenericBlockLogic).instance
+							? BlockManager.manager.id.get((logic as unknown as GenericBlockLogic).instance!)
+							: "?";
+						if (typeIs(result, "string")) {
+							if (held !== result) miss("result differs", `${id}: held ${held} expected ${result}`);
+							for (const [key, value] of before) {
+								if (value)
+									miss("stored, expected unset", `${id}.${key}: stored ${tostring(value.value)}`);
+							}
+							continue;
+						}
+						if (held !== undefined) miss("result differs", `${id}: held ${held} expected values`);
+
+						const returned = result as { readonly [k in string]?: Value };
+						for (const [key, stored] of before) {
+							// a block that writes its outputs itself returns nothing for them; the write is the expectation
+							const expected = returned[key] ?? logic._output[key].tryJustGet();
+							if (stored === undefined && expected === undefined) continue;
+							if (stored === undefined || expected === undefined) {
+								miss(
+									"set differs",
+									`${id}.${key}: stored ${tostring(stored?.value)} expected ${tostring(expected?.value)}`,
+								);
+							} else if (!same(stored.value, expected.value) || stored.type !== expected.type) {
+								miss(
+									"stale",
+									`${id}.${key}: stored ${tostring(stored.value)} expected ${tostring(expected.value)}`,
+								);
+							}
+						}
+					}
+				});
+				task.wait(seconds);
+				connection.Disconnect();
+
+				const kinds: { [k in string]: number } = {};
+				for (const [kind, count] of mismatches) kinds[kind] = count;
+				return { ticks, checked, mismatches: kinds, samples };
+			},
+			abTickTime: (seconds: number) => {
+				const machine = rideMode.getCurrentMachine();
+				if (!machine) throw "not in ride mode";
+
+				type Timed = { tick?: (this: Timed, dt?: number) => void };
+				const runner = machine.runner as unknown as Timed;
+				const times: number[] = [];
+				const timed = function (this: Timed, dt?: number) {
+					runner.tick = undefined;
+					const started = os.clock();
+					machine.runner.tick(dt);
+					times.push((os.clock() - started) * 1000);
+					runner.tick = timed;
+				};
+				runner.tick = timed;
+				task.wait(seconds);
+				runner.tick = undefined;
+
+				const sorted = [...times].sort();
+				let sum = 0;
+				for (const time of times) sum += time;
+				const at = (p: number) => sorted[math.min(sorted.size() - 1, math.floor(sorted.size() * p))];
+
+				return { ticks: times.size(), mean: sum / times.size(), p50: at(0.5), p95: at(0.95), max: at(1) };
+			},
+			// per logic tick over `seconds`: output reads, input evaluations, and the evaluations whose inputs changed so
+			// the block ran; the methods are wrapped on the BlockLogic class table while counting
+			abCount: (seconds: number) => {
+				const machine = rideMode.getCurrentMachine();
+				if (!machine) throw "not in ride mode";
+
+				type Methods = {
+					getOutputValue: (self: unknown, ...args: unknown[]) => unknown;
+					executeFuncWithValues: (
+						self: unknown,
+						ctx: unknown,
+						pkeys: unknown,
+						func: Callback,
+						...rest: unknown[]
+					) => void;
+				};
+				const methods = BlockLogic as unknown as Methods;
+				const getOutputValue = methods.getOutputValue;
+				const executeFuncWithValues = methods.executeFuncWithValues;
+				type Row = {
+					blocks: number;
+					tickSubs: number;
+					recalcSubs: number;
+					evaluations: number;
+					always: number;
+					ran: number;
+				};
+				type Signals = { ticked: { subscribed?: unknown[] }; recalculated: { subscribed?: unknown[] } };
+				const rows = new Map<string, Row>();
+				const rowOf = (logic: unknown) => {
+					const instance = (logic as GenericBlockLogic).instance;
+					const id = instance ? BlockManager.manager.id.get(instance) : "(none)";
+					let row = rows.get(id);
+					if (!row)
+						rows.set(
+							id,
+							(row = { blocks: 0, tickSubs: 0, recalcSubs: 0, evaluations: 0, always: 0, ran: 0 }),
+						);
+					return row;
+				};
+				for (const logic of machine.blocks.getAll()) {
+					const row = rowOf(logic);
+					const signals = logic as unknown as Signals;
+					row.blocks++;
+					row.tickSubs += signals.ticked.subscribed?.size() ?? 0;
+					row.recalcSubs += signals.recalculated.subscribed?.size() ?? 0;
+				}
+
+				let reads = 0;
+				let evaluations = 0;
+				let ran = 0;
+				methods.getOutputValue = (logic, ...args) => {
+					reads++;
+					return getOutputValue(logic, ...args);
+				};
+				methods.executeFuncWithValues = (logic, ctx, pkeys, func, ...rest) => {
+					const row = rowOf(logic);
+					evaluations++;
+					row.evaluations++;
+					if (rest[0] !== true || (pkeys as { keys: unknown[] }).keys.size() === 0) row.always++;
+					executeFuncWithValues(
+						logic,
+						ctx,
+						pkeys,
+						(...args: unknown[]) => {
+							ran++;
+							row.ran++;
+							return func(...args);
+						},
+						...rest,
+					);
+				};
+
+				let ticks = 0;
+				const counting = machine.runner.onAfterTick(() => ticks++);
+				task.wait(seconds);
+				counting.Disconnect();
+				methods.getOutputValue = getOutputValue;
+				methods.executeFuncWithValues = executeFuncWithValues;
+
+				const list: (Row & { id: string })[] = [];
+				for (const [id, row] of rows) list.push({ id, ...row });
+				const byType = list
+					.sort((x, y) => x.evaluations > y.evaluations)
+					.map(
+						(r) =>
+							`${r.id} x${r.blocks} subs ${r.tickSubs}/${r.recalcSubs} eval ${string.format("%.1f", r.evaluations / ticks)} always ${string.format("%.1f", r.always / ticks)} ran ${string.format("%.1f", r.ran / ticks)}`,
+					);
+
+				return {
+					ticks,
+					blocks: machine.blocks.getAll().size(),
+					readsPerTick: reads / ticks,
+					evaluationsPerTick: evaluations / ticks,
+					ranPerTick: ran / ticks,
+					byType,
+				};
+			},
+			// What fusing the ride's Calculatable blocks into closures would cost, against what they cost now. Now: their
+			// own time inside output reads over `seconds`, nested reads excluded, the timer's overhead measured and
+			// subtracted. Fused: one pass over the same blocks in wire order, timed, and compared with the outputs they hold
+			fusionProbe: (seconds: number) => {
+				const machine = rideMode.getCurrentMachine();
+				if (!machine) throw "not in ride mode";
+
+				type Value = { readonly value: unknown; readonly type: string };
+				type Outputs = { readonly [k in string]?: { tryJustGet(): Value | undefined } };
+				type Calc = GenericBlockLogic;
+				// the members a Calculatable block keeps to itself, reached past their protected and private modifiers
+				type Parts = { calculate(inputs: unknown, ctx: unknown): unknown; readonly _output: Outputs };
+				const parts = (logic: GenericBlockLogic) => logic as unknown as Parts;
+				type Wire = {
+					readonly outputBlock: GenericBlockLogic;
+					readonly key: string;
+					readonly readsStartOfTick: boolean;
+				};
+				type Read = (target: unknown, ctx: unknown, key: unknown) => unknown;
+				type Shadow = { getOutputValue?: Read };
+
+				const all = machine.blocks.getAll();
+				const calcs = all.filter(
+					(l) =>
+						l instanceof CalculatableBlockLogic &&
+						!asMap(
+							(
+								l as unknown as {
+									readonly definition: { readonly input: { readonly [k in string]: unknown } };
+								}
+							).definition.input,
+						).isEmpty(),
+				) as Calc[];
+				const isCalc = new Set<GenericBlockLogic>(calcs);
+
+				// the cost of the timing wrapper itself, around a function that does nothing
+				const nothing: Read = () => undefined;
+				const stack: number[] = [];
+				let calcTime = 0;
+				let calcReads = 0;
+				let otherReads = 0;
+				const timed = (read: Read, calc: boolean): Read => {
+					return (target, ctx, key) => {
+						const started = os.clock();
+						stack.push(0);
+						const result = read(target, ctx, key);
+						const elapsed = os.clock() - started;
+						const nested = stack.pop()!;
+						if (!stack.isEmpty()) stack[stack.size() - 1] += elapsed;
+						if (calc) {
+							calcTime += elapsed - nested;
+							calcReads++;
+						} else otherReads++;
+						return result;
+					};
+				};
+				const calibrate = timed(nothing, true);
+				let started = os.clock();
+				for (let i = 0; i < 100000; i++) calibrate(undefined, undefined, undefined);
+				const wrapped = os.clock() - started;
+				started = os.clock();
+				for (let i = 0; i < 100000; i++) nothing(undefined, undefined, undefined);
+				const overhead = (wrapped - (os.clock() - started)) / 100000;
+				calcTime = 0;
+				calcReads = 0;
+
+				for (const logic of all) {
+					const read = (logic as unknown as { getOutputValue: Read }).getOutputValue;
+					(logic as unknown as Shadow).getOutputValue = timed(read, isCalc.has(logic));
+				}
+				let ticks = 0;
+				const counting = machine.runner.onAfterTick(() => ticks++);
+				task.wait(seconds);
+				counting.Disconnect();
+				for (const logic of all) (logic as unknown as Shadow).getOutputValue = undefined;
+
+				// fused: each block reads a fused source's result directly, and anything else from its stored value
+				type Node = {
+					readonly logic: Calc;
+					readonly keys: string[];
+					readonly sources: { readonly node?: Node; readonly key: string; readonly read?: () => unknown }[];
+					readonly inputs: { [k in string]: unknown };
+					out?: { readonly [k in string]?: Value };
+				};
+				const ctx = machine.runner.getContext(false);
+				const nodes = new Map<GenericBlockLogic, Node>();
+				for (const logic of calcs) {
+					nodes.set(logic, { logic, keys: [], sources: [], inputs: {} });
+				}
+				for (const [logic, node] of nodes) {
+					for (const [key, storage] of pairs(logic.input as { readonly [k in string]: unknown })) {
+						node.keys.push(key);
+						if (storage instanceof BlockBackedInputLogicValueStorage) {
+							const wire = storage as unknown as Wire;
+							const source = wire.readsStartOfTick ? undefined : nodes.get(wire.outputBlock);
+							if (source) {
+								node.sources.push({ node: source, key: wire.key });
+								continue;
+							}
+
+							const outputs = parts(wire.outputBlock)._output;
+							node.sources.push({
+								key: wire.key,
+								read: wire.readsStartOfTick
+									? () => wire.outputBlock.getOutputSnapshot(wire.key)
+									: () => outputs[wire.key]?.tryJustGet(),
+							});
+							continue;
+						}
+
+						const held = storage as ReadonlyLogicValueStorage<PrimitiveKeys>;
+						node.sources.push({ key, read: () => held.get(ctx) });
+					}
+				}
+
+				const order: Node[] = [];
+				const state = new Map<Node, "visiting" | "done">();
+				let cyclic = 0;
+				const visit = (node: Node) => {
+					const at = state.get(node);
+					if (at === "done") return;
+					if (at === "visiting") {
+						cyclic++;
+						return;
+					}
+
+					state.set(node, "visiting");
+					for (const source of node.sources) if (source.node) visit(source.node);
+					state.set(node, "done");
+					order.push(node);
+				};
+				for (const [, node] of nodes) visit(node);
+
+				// chains: groups of Calculatable blocks joined by direct wires; depth is the longest wire path in one
+				const neighbours = new Map<Node, Node[]>();
+				for (const [, node] of nodes) neighbours.set(node, []);
+				for (const [, node] of nodes) {
+					for (const source of node.sources) {
+						if (!source.node) continue;
+						neighbours.get(node)!.push(source.node);
+						neighbours.get(source.node)!.push(node);
+					}
+				}
+				const depth = new Map<Node, number>();
+				for (const node of order) {
+					let deepest = 0;
+					for (const source of node.sources) {
+						if (source.node) deepest = math.max(deepest, depth.get(source.node) ?? 0);
+					}
+					depth.set(node, deepest + 1);
+				}
+				const chainSizes: number[] = [];
+				const chainDepths: number[] = [];
+				const grouped = new Set<Node>();
+				for (const [, start] of nodes) {
+					if (grouped.has(start)) continue;
+
+					grouped.add(start);
+					const queue = [start];
+					let size = 0;
+					let chainDepth = 0;
+					while (queue.size() > 0) {
+						const node = queue.pop()!;
+						size++;
+						chainDepth = math.max(chainDepth, depth.get(node) ?? 0);
+						for (const linked of neighbours.get(node)!) {
+							if (grouped.has(linked)) continue;
+							grouped.add(linked);
+							queue.push(linked);
+						}
+					}
+					chainSizes.push(size);
+					chainDepths.push(chainDepth);
+				}
+				const sizesSorted = [...chainSizes].sort((a, b) => a > b);
+				let depthSum = 0;
+				for (const d of chainDepths) depthSum += d;
+				const chains = {
+					count: chainSizes.size(),
+					averageLength: calcs.size() / chainSizes.size(),
+					averageDepth: depthSum / chainDepths.size(),
+					single: chainSizes.filter((s) => s === 1).size(),
+					largest: sizesSorted.filter((_, i) => i < 5),
+					deepest: [...chainDepths].sort((a, b) => a > b)[0],
+				};
+
+				const evaluate = (node: Node) => {
+					const inputs = node.inputs;
+					for (let i = 0; i < node.keys.size(); i++) {
+						const source = node.sources[i];
+						const value = (source.node ? source.node.out?.[source.key] : source.read!()) as
+							Value | string | undefined;
+						if (value === undefined || typeIs(value, "string")) {
+							node.out = undefined;
+							return;
+						}
+
+						const key = node.keys[i];
+						inputs[key] = value.value;
+						inputs[`${key}Type`] = value.type;
+						inputs[`${key}Changed`] = true;
+					}
+
+					const result = parts(node.logic).calculate(inputs, ctx);
+					node.out = typeIs(result, "string") ? undefined : (result as Node["out"]);
+				};
+
+				const passes = 200;
+				started = os.clock();
+				for (let pass = 0; pass < passes; pass++) {
+					for (const node of order) evaluate(node);
+				}
+				const fusedPass = (os.clock() - started) / passes;
+
+				let compared = 0;
+				const mismatches = new Map<string, number>();
+				const samples: string[] = [];
+				for (const node of order) {
+					for (const [key, output] of pairs(
+						parts(node.logic)._output as { readonly [k in string]: { tryJustGet(): Value | undefined } },
+					)) {
+						compared++;
+						const real = output.tryJustGet();
+						const fused = node.out?.[key];
+						const same =
+							real === undefined
+								? fused === undefined
+								: fused !== undefined &&
+									fused.type === real.type &&
+									(fused.value === real.value ||
+										(fused.value !== fused.value && real.value !== real.value));
+						if (same) continue;
+
+						const kind =
+							real === undefined
+								? "only fused has a value"
+								: fused === undefined
+									? "only real has a value"
+									: "values differ";
+						mismatches.set(kind, (mismatches.get(kind) ?? 0) + 1);
+						if (samples.size() < 6) {
+							const id = node.logic.instance ? BlockManager.manager.id.get(node.logic.instance) : "?";
+							samples.push(`${id}.${key}: real ${tostring(real?.value)} fused ${tostring(fused?.value)}`);
+						}
+					}
+				}
+
+				return {
+					ticks,
+					calculatable: calcs.size(),
+					chains,
+					cyclic,
+					readsPerTick: { calculatable: calcReads / ticks, other: otherReads / ticks },
+					overheadMicroseconds: overhead * 1e6,
+					nowMsPerTick: {
+						raw: (calcTime / ticks) * 1000,
+						withoutTimer: ((calcTime - calcReads * overhead) / ticks) * 1000,
+					},
+					fusedPassMs: fusedPass * 1000,
+					compared,
+					mismatches,
+					samples,
+				};
 			},
 			// at most `count` of the oldest lines, since a reply over ~100KB arrives cut short
 			readLogic: (count?: number) => {
