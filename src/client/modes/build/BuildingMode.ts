@@ -253,6 +253,8 @@ export class BuildingModeScene extends Scene {
 }
 
 export type EditMode = "global" | "local";
+/** What the edit tool rotates a selection around: its bounding box's centre, the average of its blocks' positions, or a picked point */
+export type RotatePivot = "rect" | "sphere" | "custom";
 
 @injectable
 export class BuildingMode extends PlayMode {
@@ -279,6 +281,8 @@ export class BuildingMode extends PlayMode {
 	readonly rotateGrid = new NumberObservableValue<number>(90, 0, 360);
 	readonly shapeThickness = new NumberObservableValue<number>(0.5, 1e-3, 256);
 	readonly editMode = new ObservableValue<EditMode>("global");
+	readonly rotatePivot = new ObservableValue<RotatePivot>("rect");
+	readonly customPivot = new ObservableValue<Vector3 | undefined>(undefined);
 	readonly tools;
 	readonly grid;
 
@@ -318,6 +322,8 @@ export class BuildingMode extends PlayMode {
 				this.rotateGrid,
 				this.shapeThickness,
 				this.editMode,
+				this.rotatePivot,
+				this.customPivot,
 			]);
 
 			di.registerSingletonClass(BuildTool);

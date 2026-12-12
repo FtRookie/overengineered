@@ -27,6 +27,7 @@ import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import { Colors } from "shared/Colors";
 import type { MainScreenBottomLayer, MainScreenLayout } from "client/gui/MainScreenLayout";
+import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuildingTypes } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme } from "client/Theme";
@@ -481,12 +482,63 @@ class RotateComponent extends Component implements EditComponent {
 		grid: ReadonlyObservableValue<RotateGrid>,
 		@inject theme: Theme,
 		@inject mainScreen: MainScreenLayout,
+		@inject mode: BuildingMode,
 	) {
 		super();
 
 		const forEachHandle = (func: (handle: ArcHandles) => void) => {
 			func(handles.Rotate.ArcHandles);
 		};
+
+		// the blocks' average position, in the selection's own space as it was before editing
+		let average = Vector3.zero;
+		for (const { origLocation } of editing.blocks) {
+			average = average.add(originalBB.center.PointToObjectSpace(origLocation.Position));
+		}
+		average = average.div(math.max(editing.blocks.size(), 1));
+
+		const pivotPoint = (): Vector3 => {
+			const pivot = mode.rotatePivot.get();
+			if (pivot === "custom") return mode.customPivot.get() ?? handles.Position;
+			if (pivot === "sphere") {
+				// scaled as reposition scales every block's offset
+				return handles.CFrame.PointToWorldSpace(average.mul(handles.Size.div(originalBB.originalSize)));
+			}
+
+			return handles.Position;
+		};
+		/** The selection's frame turned by `rotation` about `pivot`, in the selection's own axes */
+		const turned = (frame: CFrame, pivot: Vector3, rotation: CFrame) => {
+			const around = new CFrame(pivot).mul(frame.Rotation);
+			return around.mul(rotation).mul(around.ToObjectSpace(frame));
+		};
+
+		const marker = Element.create(
+			"Part",
+			{
+				Anchored: true,
+				CanCollide: false,
+				CanQuery: false,
+				Size: Vector3.one.mul(0.2),
+				Color: Colors.white,
+				Shape: Enum.PartType.Ball,
+				Parent: Workspace,
+			},
+			{
+				highlight: Element.create("Highlight", {
+					FillColor: Colors.red,
+					DepthMode: Enum.HighlightDepthMode.AlwaysOnTop,
+				}),
+			},
+		);
+		ComponentInstance.init(this, marker);
+		const updateMarker = () => {
+			marker.Transparency = mode.rotatePivot.get() === "rect" ? 1 : 0;
+			marker.highlight.Enabled = mode.rotatePivot.get() !== "rect";
+			marker.Position = pivotPoint();
+		};
+		this.event.subscribeObservable(mode.rotatePivot, updateMarker, true);
+		this.event.subscribeObservable(mode.customPivot, updateMarker);
 
 		this.onEnabledStateChange((enabled) => forEachHandle((handle) => (handle.Visible = enabled)));
 		this.onEnable(() => (handles.Rotate.Center.Size = handles.Size));
@@ -507,19 +559,23 @@ class RotateComponent extends Component implements EditComponent {
 		};
 		updateFloatingText();
 
-		const update = (axis: Enum.Axis, relativeAngle: number) => {
+		const update = (axis: Enum.Axis, relativeAngle: number, pivot: Vector3) => {
 			const roundedRelativeAngle = grid.get().constrain(relativeAngle);
-			handles.PivotTo(bb.center.mul(CFrame.fromAxisAngle(Vector3.FromAxis(axis), roundedRelativeAngle)));
-			handles.Rotate.Center.PivotTo(bb.center.mul(CFrame.fromAxisAngle(Vector3.FromAxis(axis), relativeAngle)));
+			handles.PivotTo(
+				turned(bb.center, pivot, CFrame.fromAxisAngle(Vector3.FromAxis(axis), roundedRelativeAngle)),
+			);
+			handles.Rotate.Center.PivotTo(
+				turned(bb.center, pivot, CFrame.fromAxisAngle(Vector3.FromAxis(axis), relativeAngle)),
+			);
 
 			reposition(editing, originalBB, BB.fromPart(handles));
 			updateFloatingText();
 		};
 
-		let currentRotation: { readonly axis: Enum.Axis; relativeAngle: number } | undefined;
+		let currentRotation: { readonly axis: Enum.Axis; relativeAngle: number; readonly pivot: Vector3 } | undefined;
 		const updateFromCurrentRotation = (): void => {
 			if (!currentRotation) return;
-			update(currentRotation.axis, currentRotation.relativeAngle);
+			update(currentRotation.axis, currentRotation.relativeAngle, currentRotation.pivot);
 		};
 
 		this.event.subscribeObservable(grid, updateFromCurrentRotation);
@@ -531,24 +587,22 @@ class RotateComponent extends Component implements EditComponent {
 				bb = BB.fromPart(handles);
 
 				const [x, y, z] = handles.CFrame.Rotation.ToObjectSpace(startbb.center.Rotation).ToOrientation();
-				handles.PivotTo(
-					new CFrame(bb.center.Position).mul(
-						CFrame.fromOrientation(
-							grid.get().constrain(x),
-							grid.get().constrain(y),
-							grid.get().constrain(z),
-						),
-					),
+				const snapped = CFrame.fromOrientation(
+					grid.get().constrain(x),
+					grid.get().constrain(y),
+					grid.get().constrain(z),
 				);
+				handles.PivotTo(turned(bb.center, pivotPoint(), bb.center.Rotation.Inverse().mul(snapped)));
 				handles.Rotate.Center.PivotTo(handles.GetPivot());
 
 				reposition(editing, originalBB, (bb = BB.fromPart(handles)));
 				updateFloatingText();
+				updateMarker();
 			});
 
 		const sub = (handle: ArcHandles) => {
 			this.event.subscribe(handle.MouseDrag, (axis, relativeAngle, deltaRadius) => {
-				currentRotation ??= { axis, relativeAngle };
+				currentRotation ??= { axis, relativeAngle, pivot: pivotPoint() };
 				currentRotation.relativeAngle = relativeAngle;
 
 				updateFromCurrentRotation();
@@ -560,6 +614,7 @@ class RotateComponent extends Component implements EditComponent {
 
 				bb = BB.fromPart(handles);
 				reposition(editing, originalBB, bb);
+				updateMarker();
 			});
 		};
 		forEachHandle(sub);

@@ -7,7 +7,7 @@ import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
 import type { GridEditorControlDefinition } from "client/gui/GridEditor";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { WindowPositionController } from "client/gui/WindowPositions";
-import type { EditMode } from "client/modes/build/BuildingMode";
+import type { EditMode, RotatePivot } from "client/modes/build/BuildingMode";
 import type { ObservableValue } from "engine/shared/event/ObservableValue";
 
 @injectable
@@ -20,6 +20,8 @@ export class GridController extends Component {
 		rotateGrid: ObservableValue<number>,
 		shapeThickness: ObservableValue<number>,
 		editMode: ObservableValue<EditMode>,
+		rotatePivot: ObservableValue<RotatePivot>,
+		customPivot: ObservableValue<Vector3 | undefined>,
 		@inject mainScreen: MainScreenLayout,
 		@inject windowPositions: WindowPositionController,
 	) {
@@ -41,7 +43,12 @@ export class GridController extends Component {
 		floatingGui.Parent = fg.Parent;
 
 		const floatingScreen = this.parent(FloatingWindow.create(floatingGui));
-		floatingScreen.add(new GridEditorControl(floatingGui.Content, moveGrid, rotateGrid, shapeThickness, editMode));
+		floatingScreen.add(
+			new GridEditorControl(floatingGui.Content, moveGrid, rotateGrid, shapeThickness, editMode, {
+				pivot: rotatePivot,
+				custom: customPivot,
+			}),
+		);
 		this.button = gridButton.instance;
 		this.rotateStepControl = floatingGui.Content.Rotate.Control;
 		// Width only until the template drops AutomaticSize.Y, which refuses a vertical grab.
