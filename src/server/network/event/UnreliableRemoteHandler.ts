@@ -30,6 +30,7 @@ import type { ExplosionEffect } from "shared/effects/ExplosionEffect";
 import type { FireEffect } from "shared/effects/FireEffect";
 import type { HeatGlowEffect } from "shared/effects/HeatGlowEffect";
 import type { ImpactSoundEffect } from "shared/effects/ImpactSoundEffect";
+import type { MotorFuelEffect } from "shared/effects/MotorFuelEffect";
 import type { ParticleEffect } from "shared/effects/ParticleEffect";
 import type { SoundEffect } from "shared/effects/SoundEffect";
 import type { SparksEffect } from "shared/effects/SparksEffect";
@@ -95,6 +96,7 @@ const particleEffectType = t.strictInterface({
 	colorSequence: t.type("ColorSequence").orUndefined(),
 });
 const vaporConeEffectType = t.strictInterface({ part: t.instance("BasePart"), intensity: t.number, spread: t.number });
+const motorFuelEffectType = t.strictInterface({ body: t.instance("BasePart"), fuel: t.number });
 
 const MAX_EXTINGUISH_RADIUS = ExtinguisherBombBlock.logic.definition.input.radius.types.number.clamp.max;
 
@@ -113,6 +115,7 @@ export class UnreliableRemoteController extends HostedService {
 		@inject soundEffect: SoundEffect,
 		@inject particleEffect: ParticleEffect,
 		@inject vaporConeEffect: VaporConeEffect,
+		@inject motorFuelEffect: MotorFuelEffect,
 		@inject playModeController: PlayModeController,
 		@inject blockDamageController: ServerBlockDamageController,
 		@inject private readonly playersController: ServerPlayersController,
@@ -587,6 +590,11 @@ export class UnreliableRemoteController extends HostedService {
 				isOwnPart(arg.part, player)
 			);
 		});
+
+		motorFuelEffect.addRelayCheck(
+			(player, arg) =>
+				t.typeCheck(arg, motorFuelEffectType) && arg.fuel >= 0 && arg.fuel <= 1 && isOwnPart(arg.body, player),
+		);
 
 		const extinguish = (player: Player | undefined, { part, radius }: ExtinguishArgs) => {
 			if (!ServerBlockLogic.staticIsValidBlock(part, player, playModeController)) return;

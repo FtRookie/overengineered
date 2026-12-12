@@ -2,6 +2,7 @@ import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockManager } from "shared/building/BlockManager";
 import { Colors } from "shared/Colors";
+import { MotorFuelEffect } from "shared/effects/MotorFuelEffect";
 import { Sound } from "shared/Sound";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -92,6 +93,7 @@ const definition = {
 
 type MotorModel = BlockModel & {
 	readonly ColBox: Part;
+	readonly Body: UnionOperation;
 	readonly EffectEmitter: Part & {
 		readonly Fire: ParticleEmitter;
 	};
@@ -113,6 +115,7 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 		block: InstanceBlockLogicArgs,
 		@inject private readonly soundEffect: SoundEffect,
 		@inject private readonly particleEffect: ParticleEffect,
+		@inject private readonly motorFuelEffect: MotorFuelEffect,
 	) {
 		super(definition, block);
 
@@ -134,6 +137,9 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 		let sentAcceleration: Vector3 | undefined;
 		let sentVolume = 0;
 		let sentAt = 0;
+		let shapedFuel = 1;
+		let sentFuel = 1;
+		let sentFuelAt = 0;
 
 		this.output.burning.set("bool", false);
 		this.output.fuel.set("number", 100);
@@ -164,6 +170,16 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 				isPlaying: burning,
 				volume: vol,
 			});
+		};
+
+		const shape = (fuel: number) => {
+			shapedFuel = fuel;
+			MotorFuelEffect.shape(this.instance, fuel);
+		};
+		const sendFuel = () => {
+			sentFuel = shapedFuel;
+			sentFuelAt = os.clock();
+			this.motorFuelEffect.send(this.instance.PrimaryPart!, { body: this.instance.Body, fuel: shapedFuel });
 		};
 
 		const extinguish = () => {
@@ -210,7 +226,8 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 
 			elapsed = math.min(1, elapsed + dt / burnTime);
 			const burnt = elapsed + 0.5 * grain * (elapsed * elapsed - elapsed);
-			this.output.fuel.set("number", math.max(0, 1 - burnt) * 100);
+			const fuel = math.max(0, 1 - burnt);
+			this.output.fuel.set("number", fuel * 100);
 
 			if (grain !== 0) {
 				engine.VectorForce.Force = new Vector3(0, force * thrustFactor(), 0);
@@ -220,8 +237,14 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 				state = "spent";
 				this.output.burning.set("bool", false);
 				extinguish();
+				shape(0);
+				sendFuel();
 				return;
 			}
+
+			// in steps of a hundredth: each one resizes a welded union
+			if (shapedFuel - fuel >= 0.01) shape(fuel);
+			if (sentFuel !== shapedFuel && os.clock() - sentFuelAt >= this.relayInterval) sendFuel();
 
 			if (os.clock() - sentAt < this.relayInterval) return;
 			if (
@@ -262,11 +285,14 @@ const ponder = BlockCreation.ponder((p) => {
 		.step(5, (s) =>
 			s
 				.placeBlock("motor", "solidrocketmotor", CFrame.identity)
-				.highlightBlock("motor", "It pushes toward its top, and the flame comes out of its bottom"),
+				.highlightBlock(
+					"motor",
+					"It pushes toward its top, and the flame comes out of its bottom. Only its top welds to other blocks",
+				),
 		)
 		.step(6, (s) =>
 			s.text(
-				"Ignite, F by default, lights it once. It then burns until the fuel runs out, and nothing can stop it",
+				"Ignite, F by default, lights it once. It then burns until the fuel runs out, and nothing can stop it. It shortens from the bottom as it burns: what is left is the fuel",
 			),
 		)
 		.step(6, (s) =>
@@ -291,7 +317,7 @@ export const SolidRocketMotorBlock = {
 	id: "solidrocketmotor",
 	displayName: "Solid Rocket Motor",
 	description:
-		"Burns once until its fuel runs out. Wider pushes harder, longer burns longer; Surface Area trades burn time for thrust, and Grain shapes the thrust over the burn.",
+		"Burns once until its fuel runs out, shortening as it burns. Only its top welds. Wider pushes harder, longer burns longer; Surface Area trades burn time for thrust, and Grain shapes the thrust over the burn.",
 	search: { partialAliases: ["srb", "booster", "solid"] },
 	limitFamily: "engine",
 	limit: 50,

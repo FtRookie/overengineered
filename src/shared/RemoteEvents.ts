@@ -4,6 +4,7 @@ import { ExplosionEffect } from "shared/effects/ExplosionEffect";
 import { FireEffect } from "shared/effects/FireEffect";
 import { HeatGlowEffect } from "shared/effects/HeatGlowEffect";
 import { ImpactSoundEffect } from "shared/effects/ImpactSoundEffect";
+import { MotorFuelEffect } from "shared/effects/MotorFuelEffect";
 import { ParticleEffect } from "shared/effects/ParticleEffect";
 import { SoundEffect } from "shared/effects/SoundEffect";
 import { SparksEffect } from "shared/effects/SparksEffect";
@@ -69,6 +70,7 @@ export namespace RemoteEvents {
 		host.services.registerSingletonClass(SoundEffect).autoInit();
 		host.services.registerSingletonClass(ParticleEffect).autoInit();
 		host.services.registerSingletonClass(VaporConeEffect).autoInit();
+		host.services.registerSingletonClass(MotorFuelEffect).autoInit();
 	}
 
 	export const Burn = new A2SRemoteEvent<BasePart[]>("burn");
