@@ -43,6 +43,8 @@ const logs: PreProcess[] = [
 			- Paraglider flies twice as fast, and Steer, Brake and Dive act more strongly
 			- AESA Radar has an updated model
 			- Laser Warning Sensor has a new model: it lies flat, 2 long, instead of standing tall
+			- Lua Circuit is unlocked by the achievement "Verified, Bona fide": link your account with /verify in our community server to place one
+			- The Groups panel and the Graphing tool now look like the Blocks panel, and say how to add your first group or graph
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
 			- Fixed some old builds failing to load
 			- Fixed the copied /verify command not working when pasted into Discord

@@ -18,7 +18,7 @@ import type { RideMode } from "client/modes/ride/RideMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
-const BUTTON_ICON = 86496861118770;
+const BUTTON_ICON = 81422973331991;
 const toggleKeybind = Keybinds.registerDefinition("graphs_toggle", ["Graphs", "Show or hide"], []);
 
 /**

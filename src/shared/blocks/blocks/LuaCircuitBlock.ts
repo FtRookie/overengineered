@@ -2,6 +2,7 @@ import { Colors } from "engine/shared/Colors";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import { LuaSandbox } from "shared/LuaSandbox";
 import { Modules } from "shared/Modules";
 import type { LogControl } from "client/gui/static/LogControl";
@@ -712,7 +713,8 @@ export const LuaCircuitBlock = {
 	displayName: "Lua Circuit",
 	description: "Allows you to run Lua code to program your buildings. If the code is too large, use a minifier.",
 	page,
-	limit: 0,
+	limit: 1,
+	requirements: BlockLimits.achievements(["VERIFIED"], "Join the community and verify your account"),
 	featured: true,
 
 	logic: { definition, ctor: Logic },

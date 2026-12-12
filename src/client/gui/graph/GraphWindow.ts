@@ -275,7 +275,7 @@ export class GraphWindow extends Component {
 					? "Auto-fit"
 					: "Expanding";
 		const bindMode = (button: TextButton, axis: GraphAxisConfig, prefix: string, min: TextBox, max: TextBox) => {
-			const refresh = () => (button.Text = `${prefix} ${modeLabel(axis)}`);
+			const refresh = () => (button.Text = `${prefix} ${modeLabel(axis)}`.upper());
 			refresh();
 
 			this.parent(
@@ -321,11 +321,11 @@ export class GraphWindow extends Component {
 		});
 
 		const bindToggle = (button: TextButton, prefix: string, get: () => boolean, set: (v: boolean) => void) => {
-			button.Text = `${prefix}: ${get() ? "On" : "Off"}`;
+			button.Text = `${prefix}: ${get() ? "On" : "Off"}`.upper();
 			this.parent(
 				new ButtonControl(button, () => {
 					set(!get());
-					button.Text = `${prefix}: ${get() ? "On" : "Off"}`;
+					button.Text = `${prefix}: ${get() ? "On" : "Off"}`.upper();
 				}),
 			);
 		};
@@ -353,7 +353,7 @@ export class GraphWindow extends Component {
 			// only the button that owned it should have its caption put back.
 			let armed = false;
 			const refresh = () => {
-				if (!armed) button.Text = caption();
+				if (!armed) button.Text = caption().upper();
 			};
 			refresh();
 
@@ -365,7 +365,7 @@ export class GraphWindow extends Component {
 					}
 
 					armed = true;
-					button.Text = "Click a block…";
+					button.Text = "CLICK A BLOCK…";
 					picker.arm(
 						(output) => {
 							bind(output);

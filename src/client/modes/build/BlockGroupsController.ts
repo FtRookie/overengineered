@@ -1,4 +1,5 @@
 import { castCursor, hiddenBlockGroups, lockedBlockGroups, openBlockGroup } from "client/CursorService";
+import { addRowIcon, createEmptyHint, styleNameStrip, styleTreeRow } from "client/gui/graph/GraphManagerWindow";
 import { LogControl } from "client/gui/static/LogControl";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { ButtonControl } from "engine/client/gui/Button";
@@ -12,6 +13,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BlockGroups } from "shared/building/BlockGroups";
 import { BlockManager } from "shared/building/BlockManager";
 import { Colors } from "shared/Colors";
+import type { TreeRowDefinition } from "client/gui/graph/GraphManagerWindow";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
@@ -26,14 +28,20 @@ const HIDDEN_ICON = "rbxassetid://125716871945612";
 const LOCK_ICON = "rbxassetid://138299995195175";
 const OPEN_ICON = "rbxassetid://71984938082856";
 const ARROW_ICON = "rbxassetid://121443116751749";
+const CLOSE_ICON = "rbxassetid://17319896424";
 const HEADER_HEIGHT = 30;
+const NAME_HEIGHT = 34;
 const BAR_HEIGHT = 50;
 const ROW_HEIGHT = 60;
 const ICON_SIZE = 44;
 const ARROW_SIZE = 22;
 const INDENT = 26;
-const BUTTON_TEXT_SIZE = 26;
+const BUTTON_TEXT_SIZE = 20;
+const BUTTON_ICON_SIZE = 24;
 const NAME_TEXT_SIZE = 24;
+const HINT_TEXT_SIZE = 24;
+// the Blocks panel's corner
+const PANEL_CORNER = 8;
 // how see-through a row's eye or lock is when it is off, and when a group around it already hides or locks it
 const OFF_TRANSPARENCY = 0.75;
 const INHERITED_TRANSPARENCY = 0.45;
@@ -46,11 +54,6 @@ const groupKeybinds = {
 	hide: Keybinds.registerDefinition("group_hide", ["Group tool", "Hide hovered group"], []),
 } as const;
 
-type RowDefinition = GuiObject & {
-	readonly GraphName: TextBox;
-	readonly Visibility: ImageButton;
-	readonly Delete: GuiButton;
-};
 type ButtonRow = GuiObject & {
 	readonly GroupName: TextBox;
 	readonly AddGroup: TextButton;
@@ -61,7 +64,7 @@ type ManagerDefinition = GuiObject & {
 	readonly Content: GuiObject & {
 		readonly Frame: ButtonRow;
 		readonly List: ScrollingFrame & {
-			readonly Template: RowDefinition;
+			readonly Template: TreeRowDefinition;
 		};
 	};
 };
@@ -105,19 +108,14 @@ export class BlockGroupsController extends Component {
 		const color = (key: ThemeColorKey) => theme.get(key).get();
 		gui.BackgroundColor3 = color("buttonNormal");
 		gui.BackgroundTransparency = 0.05;
+		const panelCorner = gui.FindFirstChildOfClass("UICorner");
+		if (panelCorner) panelCorner.CornerRadius = new UDim(0, PANEL_CORNER);
 		gui.TextLabel.BackgroundColor3 = color("backgroundSecondary");
 		gui.TextLabel.Size = new UDim2(1, 0, 0, HEADER_HEIGHT);
 		gui.Content.Size = new UDim2(1, 0, 1, -HEADER_HEIGHT);
 
 		const header = gui.Content.Frame;
 		header.Size = new UDim2(1, 0, 0, BAR_HEIGHT);
-		header.GroupName.BackgroundColor3 = color("backgroundSecondary");
-		for (const text of [header.GroupName, header.AddGroup]) {
-			text.TextScaled = false;
-			text.TextSize = BUTTON_TEXT_SIZE;
-		}
-		header.GroupName.PlaceholderText = "New group name";
-		header.AddGroup.Text = "New";
 		header.LayoutOrder = 0;
 		const actions = header.Clone();
 		actions.Name = "Actions";
@@ -127,16 +125,54 @@ export class BlockGroupsController extends Component {
 		isolateButton.Name = "Isolate";
 		const closeButton = isolateButton.Clone();
 		closeButton.Name = "Close";
-		closeButton.Text = "Close";
 		closeButton.LayoutOrder = isolateButton.LayoutOrder + 1;
 		closeButton.Parent = actions;
-		for (const button of [isolateButton, closeButton]) {
+		// laid out like the bottom bar's buttons: an icon, then the label
+		const labelButton = (button: TextButton, image: string) => {
+			button.Text = "";
 			button.Size = new UDim2(0.5, -3, 1, 0);
-		}
+			const frame = new Instance("Frame");
+			frame.Size = UDim2.fromScale(1, 1);
+			frame.BackgroundTransparency = 1;
+			const layout = new Instance("UIListLayout");
+			layout.FillDirection = Enum.FillDirection.Horizontal;
+			layout.HorizontalAlignment = Enum.HorizontalAlignment.Center;
+			layout.VerticalAlignment = Enum.VerticalAlignment.Center;
+			layout.SortOrder = Enum.SortOrder.LayoutOrder;
+			layout.Padding = new UDim(0, 6);
+			layout.Parent = frame;
+			const icon = new Instance("ImageLabel");
+			icon.Size = UDim2.fromOffset(BUTTON_ICON_SIZE, BUTTON_ICON_SIZE);
+			icon.BackgroundTransparency = 1;
+			icon.Image = image;
+			icon.LayoutOrder = 1;
+			icon.Parent = frame;
+			const label = new Instance("TextLabel");
+			label.AutomaticSize = Enum.AutomaticSize.X;
+			label.Size = new UDim2(0, 0, 1, 0);
+			label.BackgroundTransparency = 1;
+			label.FontFace = new Font(button.FontFace.Family, Enum.FontWeight.SemiBold);
+			label.TextColor3 = button.TextColor3;
+			label.TextSize = BUTTON_TEXT_SIZE;
+			label.LayoutOrder = 2;
+			label.Parent = frame;
+			frame.Parent = button;
+			return { icon, label };
+		};
+		const isolateLabel = labelButton(isolateButton, VISIBLE_ICON);
+		const closeLabel = labelButton(closeButton, CLOSE_ICON);
+		closeLabel.label.Text = "CLOSE";
 		actions.Parent = gui.Content;
+
+		const nameBox = header.GroupName;
+		nameBox.BackgroundColor3 = color("backgroundSecondary");
+		styleNameStrip(header, NAME_HEIGHT, "New group name..");
+
 		const list = gui.Content.List;
 		list.LayoutOrder = 2;
-		list.Size = new UDim2(1, 0, 1, -2 * (BAR_HEIGHT + 5));
+		list.Size = new UDim2(1, 0, 1, -(NAME_HEIGHT + BAR_HEIGHT + 2 * 5));
+
+		const hint = createEmptyHint(list, header, "Select blocks, type a name, press\u{A0}+", HINT_TEXT_SIZE);
 		ServiceIntegrityChecker.whitelistInstance(gui);
 		gui.Parent = Interface.getInterface<{ Main: { Left: GuiObject } }>().Main.Left;
 
@@ -211,7 +247,6 @@ export class BlockGroupsController extends Component {
 			};
 		};
 
-		const nameBox = header.GroupName;
 		this.parent(
 			new ButtonControl(header.AddGroup, () => {
 				const selected = [...groupTool.selected.get()];
@@ -420,7 +455,7 @@ export class BlockGroupsController extends Component {
 			square.Size = UDim2.fromOffset(ICON_SIZE, ICON_SIZE);
 		}
 		const rowTemplate = this.asTemplate(list.Template);
-		const rows = this.parent(new ComponentChildren<Control<RowDefinition>>().withParentInstance(list));
+		const rows = this.parent(new ComponentChildren<Control<TreeRowDefinition>>().withParentInstance(list));
 		const refresh = () => {
 			const tree = groupTree();
 			const exists = (path: string) => (tree.get(BlockGroups.parentOf(path) ?? "") ?? []).includes(path);
@@ -436,27 +471,23 @@ export class BlockGroupsController extends Component {
 				set.removeRange(gone(set.getArr()));
 			}
 
-			isolateButton.Text = isolated.get() ? "Unisolate" : "Isolate";
-			for (const button of [isolateButton, closeButton]) {
-				button.TextTransparency = opened === undefined ? 0.5 : 0;
+			isolateLabel.label.Text = isolated.get() ? "UNISOLATE" : "ISOLATE";
+			isolateLabel.icon.Image = isolated.get() ? HIDDEN_ICON : VISIBLE_ICON;
+			for (const { icon, label } of [isolateLabel, closeLabel]) {
+				label.TextTransparency = opened === undefined ? 0.5 : 0;
+				icon.ImageTransparency = opened === undefined ? 0.5 : 0;
 			}
+			hint.Visible = (tree.get("") ?? []).isEmpty();
 
 			fade();
 			rows.clear();
 
 			// deferred: each of these rebuilds the rows, and destroying a button inside its own click handler unwinds
 			// the signal still firing it
-			const button = (row: Control<RowDefinition>, instance: GuiButton, action: () => void) =>
+			const button = (row: Control<TreeRowDefinition>, instance: GuiButton, action: () => void) =>
 				row.parent(new ButtonControl(instance, () => task.defer(action)));
-			const iconButton = (row: Control<RowDefinition>, name: string, order: number, image: string) => {
-				const icon = row.instance.Visibility.Clone();
-				icon.Name = name;
-				icon.LayoutOrder = order;
-				icon.Image = image;
-				icon.BackgroundTransparency = 1;
-				icon.Parent = row.instance;
-				return icon;
-			};
+			const iconButton = (row: Control<TreeRowDefinition>, name: string, order: number, image: string) =>
+				addRowIcon(row.instance, name, order, image);
 
 			const addRows = (parent: string) => {
 				for (const path of tree.get(parent) ?? []) {
@@ -465,15 +496,12 @@ export class BlockGroupsController extends Component {
 					const parentPath = BlockGroups.parentOf(path);
 					const above = BlockGroups.ancestry(path).filter((ancestor) => ancestor !== path);
 
-					const padding = new Instance("UIPadding");
-					padding.PaddingLeft = new UDim(0, 4 + BlockGroups.depthOf(path) * INDENT);
-					padding.PaddingRight = new UDim(0, 3);
-					padding.Parent = row.instance;
-					row.instance.Size = new UDim2(1, 0, 0, ROW_HEIGHT);
-					row.instance.BackgroundColor3 = color(
-						path === opened ? "backgroundSecondaryLight" : "backgroundSecondary",
-					);
-					row.instance.BackgroundTransparency = 0;
+					styleTreeRow(row.instance, {
+						height: ROW_HEIGHT,
+						textSize: NAME_TEXT_SIZE,
+						background: color(path === opened ? "backgroundSecondaryLight" : "backgroundSecondary"),
+						indent: BlockGroups.depthOf(path) * INDENT,
+					});
 
 					const expand = iconButton(row, "Expand", -3, ARROW_ICON);
 					expand.Size = UDim2.fromOffset(ARROW_SIZE, ARROW_SIZE);
@@ -496,11 +524,6 @@ export class BlockGroupsController extends Component {
 					const box = row.instance.GraphName;
 					const name = BlockGroups.nameOf(path);
 					box.Text = name;
-					box.BackgroundTransparency = 1;
-					box.TextXAlignment = Enum.TextXAlignment.Left;
-					box.FontFace = new Font(box.FontFace.Family, Enum.FontWeight.Bold);
-					box.TextScaled = false;
-					box.TextSize = NAME_TEXT_SIZE;
 					box.TextTransparency = isHidden(path) ? HIDDEN_TEXT_TRANSPARENCY : 0;
 					row.event.subscribe(box.FocusLost, () => {
 						const typed = box.Text.trim();
