@@ -89,7 +89,7 @@ export namespace BlockAssertions {
 	function* assertNoBallCylinderParts(block: Model) {
 		function* check(instance: Instance) {
 			for (const child of instance.GetChildren()) {
-				if (child.Parent?.Name === "WeldRegions") continue;
+				if (child.Parent?.Name === "WeldRegions" || child.Parent?.Name === "WeldRegionsV46") continue;
 
 				if (child.IsA("Part")) {
 					if (child.HasTag(TagUtils.allTags.BLOCK_UNSCALABLE)) continue;
@@ -117,7 +117,7 @@ export namespace BlockAssertions {
 		const allowedExceptions = ["colbox", "radarview"];
 
 		for (const child of block.GetDescendants()) {
-			if (child.Parent?.Name === "WeldRegions") continue;
+			if (child.Parent?.Name === "WeldRegions" || child.Parent?.Name === "WeldRegionsV46") continue;
 			if (!child.IsA("BasePart")) continue;
 			if (!child.CanCollide) continue;
 

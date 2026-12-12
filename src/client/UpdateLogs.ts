@@ -40,6 +40,7 @@ const logs: PreProcess[] = [
 			- Fixed blocks that kept burning without damage, set players on fire with no flames showing, and could not be lit again after part of a build broke off
 			- Burning blocks knocked off a build keep burning and taking damage
 			- Fixed Fire Sensors staying true after the fire went out
+			- Military, Semi Truck, Aircraft, Small New Train wheels and the Steelie weld to a block placed flush against their hub. Wheels already in your builds keep their welds
 		`,
 	},
 	{

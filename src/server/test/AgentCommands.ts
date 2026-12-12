@@ -165,6 +165,7 @@ export class AgentCommands extends HostedService {
 				readonly rotation?: readonly [number, number, number];
 				readonly scale?: readonly [number, number, number];
 				readonly config?: PlacedBlockConfig;
+				readonly customData?: { readonly [k in string]: unknown };
 				readonly player?: string;
 			}) => {
 				const userId = playerNamed(arg.player).UserId;
@@ -186,6 +187,7 @@ export class AgentCommands extends HostedService {
 						color: { color: Color3.fromRGB(255, 255, 255), alpha: 1 },
 						material: GameMaterials.plastic,
 						config: arg.config,
+						customData: arg.customData,
 						uuid: undefined,
 						scale: arg.scale && new Vector3(...arg.scale),
 					})),

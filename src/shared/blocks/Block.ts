@@ -133,6 +133,8 @@ declare global {
 		readonly category: BlockCategoryPath;
 		readonly markerPositions: BlockMarkerPositions;
 		readonly weldRegions: BlockWeldRegions;
+		/** The regions saves from before v47 were built with, from the asset's `WeldRegionsV46` folder (PlotWelder) */
+		readonly weldRegionsV46?: BlockWeldRegions;
 	};
 
 	type GenericBlockList = {

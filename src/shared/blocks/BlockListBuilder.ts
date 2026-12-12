@@ -4,6 +4,7 @@ import { t } from "engine/shared/t";
 import { BlockAssertions } from "shared/blocks/BlockAssertions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockModelValidators } from "shared/blocks/BlockModelValidators.generated";
+import { BlockWeldInitializer } from "shared/blocks/BlockWeldInitializer";
 import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { BlockBuilder, BlockCategoryPath } from "shared/blocks/Block";
@@ -80,6 +81,7 @@ export namespace BlockListBuilder {
 					const category = b.modelSource.category(b, model);
 					const markerPositions = b.markerPositionsSource(b, model);
 					const weldRegions = b.weldRegionsSource(b, model);
+					const weldRegionsV46 = BlockWeldInitializer.initializeV46(b, model);
 
 					const markers = model.FindFirstChild("moduleMarkers")?.GetChildren();
 					if (markers) {
@@ -124,6 +126,7 @@ export namespace BlockListBuilder {
 						category,
 						markerPositions,
 						weldRegions,
+						weldRegionsV46,
 					});
 				}),
 			);

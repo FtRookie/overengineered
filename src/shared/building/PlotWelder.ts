@@ -3,7 +3,12 @@ import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockManager } from "shared/building/BlockManager";
-import { BlocksSerializer, convertedFromKey, legacyWeldRegionsKey } from "shared/building/BlocksSerializer";
+import {
+	BlocksSerializer,
+	convertedFromKey,
+	legacyWeldRegionsKey,
+	weldRegionsV46Key,
+} from "shared/building/BlocksSerializer";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import type { BuildingPlot } from "shared/building/BuildingPlot";
 
@@ -132,6 +137,17 @@ export class PlotWelder extends Component {
 		return { info: old, ratio };
 	}
 
+	/** The regions the block was built with: its deprecated variant's (v36), its asset's from before v47, or the current ones */
+	private originalRegions(block: BlockModel, info: Block): Model {
+		const converted = this.convertedFrom(block);
+		if (converted) return converted.info.weldRegions;
+
+		const v46 = info.weldRegionsV46;
+		if (v46 && BlockManager.manager.customData.get(block)?.[weldRegionsV46Key] === true) return v46;
+
+		return info.weldRegions;
+	}
+
 	/**
 	 * `colliders` is the block's copy of its regions; `placed` the block itself, whose saved data can ask for the
 	 * proportional regions it was built with (BlocksSerializer v40)
@@ -222,7 +238,7 @@ export class PlotWelder extends Component {
 
 		const info = this.blockList.blocks[id];
 		if (!info) return;
-		const originalCollider = (this.convertedFrom(block)?.info ?? info).weldRegions;
+		const originalCollider = this.originalRegions(block, info);
 		if (!originalCollider) return;
 
 		const collider = originalCollider.Clone();
@@ -305,7 +321,7 @@ export class PlotWelder extends Component {
 		this.unweldFromOtherBlocks(block);
 		child.PivotTo(newpivot);
 		const info = this.blockList.blocks[BlockManager.manager.id.get(block)]!;
-		this.scaleWeldColliders(child, (this.convertedFrom(block)?.info ?? info).weldRegions, block, info);
+		this.scaleWeldColliders(child, this.originalRegions(block, info), block, info);
 
 		this.weld(child, block);
 	}

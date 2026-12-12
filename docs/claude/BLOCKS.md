@@ -112,6 +112,11 @@ Saves from before v40 keep their welds: the upgrader marks every block whose sca
 119 real slots (45,551 blocks, 114,257 welds): without the marker the new regions add 755 welds and drop 675; with it,
 none. v45 marks scaled shafts the same way, for `weldBorderAxis`.
 
+A region change that would alter welds in existing saves keeps the old regions too. v47 lengthened the hub regions
+of six wheels to their axle faces; each asset keeps its previous regions in a `WeldRegionsV46` folder
+(`Block.weldRegionsV46`), the upgrader marks those wheels in older saves with `customData.weldRegionsV46`, and
+`PlotWelder` welds a marked block with the old regions.
+
 **Tags** (`TagUtils.allTags`), set per part with `CollectionService`, never on the model:
 
 | Tag | Effect |

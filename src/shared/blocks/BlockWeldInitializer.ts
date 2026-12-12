@@ -6,6 +6,7 @@ import type { BlockWeldRegions } from "shared/blocks/Block";
 import type { AutoWeldColliderBlockShape } from "shared/blocks/BlockCreation";
 
 const folderName = "BlocksWeldModels";
+const v46FolderName = "WeldRegionsV46";
 if (RunService.IsServer()) {
 	Element.create("Folder", { Name: folderName, Parent: ReplicatedAssets.assets });
 }
@@ -100,9 +101,7 @@ export namespace BlockWeldInitializer {
 
 		$log(`Adding automatic weld region to ${model.Name}`);
 	}
-	function tryCreateWeldsFromFolder(block: BlockModel, parent: Model): boolean {
-		const weldFolderName = "WeldRegions";
-
+	function tryCreateWeldsFromFolder(block: BlockModel, parent: Model, weldFolderName = "WeldRegions"): boolean {
 		const folder = block.FindFirstChild(weldFolderName);
 		if (!folder) return false;
 
@@ -151,5 +150,21 @@ export namespace BlockWeldInitializer {
 		}
 
 		return createBlockWeldColliders(block.id, model, autoWeldShape);
+	}
+
+	/** @server The asset's `WeldRegionsV46` folder, the regions it had before they were changed in save version 47 */
+	export function initializeV46(block: { readonly id: string }, model: BlockModel): BlockWeldRegions | undefined {
+		if (!model.FindFirstChild(v46FolderName)) return;
+
+		const weldParent = new Instance("Model");
+		weldParent.WorldPivot = model.GetPivot();
+		weldParent.Name = `${block.id}_v46`;
+		weldParent.Parent = folder;
+		if (!tryCreateWeldsFromFolder(model, weldParent, v46FolderName)) {
+			weldParent.Destroy();
+			return;
+		}
+
+		return weldParent;
 	}
 }

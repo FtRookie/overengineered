@@ -107,7 +107,7 @@ function module.firstModel(roots: { any }): any?
 end
 
 -- Unparented at runtime by weld init and BlockCreation.MarkerPositions, so the assertions never see them.
-local STRIPPED_FOLDERS = { WeldRegions = true, MarkerPoints = true }
+local STRIPPED_FOLDERS = { WeldRegions = true, WeldRegionsV46 = true, MarkerPoints = true }
 
 --- Bring a raw asset model to the shape the runtime asserts against.
 function module.prepModel(model: any)
