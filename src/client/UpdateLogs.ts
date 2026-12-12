@@ -34,6 +34,13 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Rainier Fog II",
+		Date: "2026-12-12",
+		Content: `
+			- Fixed blocks that kept burning without damage, set players on fire with no flames showing, and could not be lit again after part of a build broke off
+		`,
+	},
+	{
 		Header: "Rainier Fog",
 		Date: "2026-12-12",
 		Content: `

@@ -747,7 +747,9 @@ export class ServerBlockDamageController extends HostedService {
 			if (descendant.IsA("Attachment")) return;
 
 			forgetting.Disconnect();
+			const burning = this.burning.state.has(block);
 			this.forget(block);
+			if (burning) this.blockBurnedOut.Fire(block);
 		});
 
 		// Smallest axis (floored at 0.7) so giant sheets aren't absurdly tough nor tiny parts fragile.
