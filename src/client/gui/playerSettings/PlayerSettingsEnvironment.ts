@@ -105,7 +105,7 @@ const environmentPresets: readonly (readonly [PresetId, { name: string; descript
 				...defaultLook,
 				snowOnly: true,
 				snowfall: 3,
-				snowFlakeSize: 1.2,
+				snowFlakeSize: 3.5,
 				snowFallSpeed: 1.5,
 				snowWind: 25,
 				snowFog: 3,

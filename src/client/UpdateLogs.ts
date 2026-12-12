@@ -39,6 +39,7 @@ const logs: PreProcess[] = [
 		Content: `
 			- Added Rain in Settings, Environment: Mist, Light, Heavy or Typhoon. Rain and Snow turn each other off
 			- Added Snow fog indoors in Settings, Environment
+			- The Blizzard weather preset has bigger snowflakes, so you can see them
 			- Added the Solid Rocket Motor: burns once until its fuel runs out. Wider pushes harder, longer burns longer
 			- Added the Igniter: sets itself on fire when Ignite turns true (F by default)
 			- Added the Break Detector: true for a moment when a block breaks within 20 studs
