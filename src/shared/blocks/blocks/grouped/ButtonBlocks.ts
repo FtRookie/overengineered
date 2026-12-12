@@ -189,7 +189,11 @@ const init = ({ block, owner }: InitButton) => {
 		pressables.delete(base);
 		refreshPressableFilter();
 	};
-	handler.subscribe(block.DescendantRemoving, remove);
+	// the mechanism ropes' attachments (ServerPartUtils.tieMechanisms) are replaced whenever a joint breaks
+	handler.subscribe(block.DescendantRemoving, (descendant) => {
+		if (descendant.IsA("Attachment")) return;
+		remove();
+	});
 	handler.subscribe(block.Destroying, remove);
 };
 

@@ -40,6 +40,7 @@ const logs: PreProcess[] = [
 			- Added Rain in Settings, Environment: Mist, Light, Heavy or Typhoon. Rain and Snow turn each other off
 			- Added Snow fog indoors in Settings, Environment
 			- Rain no longer splashes on the ground
+			- Fixed buttons stopping working, and blocks healing or losing their fire, when part of a build broke off
 			- Snowfall goes up to 10, and the Blizzard preset fills the screen with fast snow
 			- Added the Solid Rocket Motor: burns once until its fuel runs out. Wider pushes harder, longer burns longer
 			- Added the Igniter: sets itself on fire when Ignite turns true (F by default)

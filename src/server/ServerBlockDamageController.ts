@@ -742,7 +742,13 @@ export class ServerBlockDamageController extends HostedService {
 		const properties = GameMaterials.physicalProperties(material);
 		const stats: BlockStats = { materialProperties: properties };
 		this.stats.set(block, stats);
-		block.DescendantRemoving.Once(() => this.forget(block));
+		// the mechanism ropes' attachments (ServerPartUtils.tieMechanisms) are replaced whenever a joint breaks
+		const forgetting = block.DescendantRemoving.Connect((descendant) => {
+			if (descendant.IsA("Attachment")) return;
+
+			forgetting.Disconnect();
+			this.forget(block);
+		});
 
 		// Smallest axis (floored at 0.7) so giant sheets aren't absurdly tough nor tiny parts fragile.
 		const sizeModifier = math.max(pp.Size.findMin(), 0.7);
