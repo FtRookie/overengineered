@@ -1,8 +1,9 @@
+import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
+import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockManager } from "shared/building/BlockManager";
 import { Colors } from "shared/Colors";
-import { MotorFuelEffect } from "shared/effects/MotorFuelEffect";
 import { Sound } from "shared/Sound";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -103,6 +104,47 @@ type MotorModel = BlockModel & {
 	};
 };
 
+/** Fraction of the length left once the fuel is gone: the casing's top */
+const spentLength = 0.05;
+/** The emitter's distance above the bottom face, as a fraction of the full length */
+const emitterInset = 0.025;
+
+/** Shortens the Body from its bottom so its length is the fuel left, its top staying on the ColBox's */
+const shape = (model: MotorModel, fuel: number) => {
+	const colbox = model.ColBox;
+	const full = colbox.Size.Y;
+	const length = full * math.max(fuel, spentLength);
+	const up = colbox.CFrame.UpVector;
+	const top = colbox.Position.add(up.mul(full / 2));
+
+	// the cylinder's axis is the union's X; Position, unlike CFrame, moves only this part within its welds
+	const body = model.Body;
+	body.Size = new Vector3(length, body.Size.Y, body.Size.Z);
+	body.Position = top.sub(up.mul(length / 2));
+	model.EffectEmitter.Position = top.sub(up.mul(length - full * emitterInset));
+};
+
+type FuelData = {
+	readonly block: BlockModel;
+	/** Fraction of the fuel left */
+	readonly fuel: number;
+};
+const fuelDataType = t.interface({
+	block: t.instance("Model").nominal("blockModel"),
+	// not numberWithBounds, which lets NaN through
+	fuel: t.custom((value): value is number => typeIs(value, "number") && value >= 0 && value <= 1),
+});
+const receiveFuel = ({ block, fuel }: FuelData) => {
+	if (BlockManager.manager.id.get(block) !== SolidRocketMotorBlock.id) return;
+
+	const model = block as MotorModel;
+	if (!model.FindFirstChild("ColBox") || !model.FindFirstChild("Body") || !model.FindFirstChild("EffectEmitter")) {
+		return;
+	}
+
+	shape(model, fuel);
+};
+
 export type { Logic as SolidRocketMotorBlockLogic };
 @injectable
 class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
@@ -111,11 +153,14 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 	/** Seconds between relayed updates that only turn the plume or change its volume; each one goes to every other player */
 	private readonly relayInterval = 0.1;
 
+	static readonly events = {
+		fuel: new BlockSynchronizer<FuelData>("srm_fuel", fuelDataType, receiveFuel),
+	} as const;
+
 	constructor(
 		block: InstanceBlockLogicArgs,
 		@inject private readonly soundEffect: SoundEffect,
 		@inject private readonly particleEffect: ParticleEffect,
-		@inject private readonly motorFuelEffect: MotorFuelEffect,
 	) {
 		super(definition, block);
 
@@ -172,14 +217,14 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 			});
 		};
 
-		const shape = (fuel: number) => {
+		const shapeTo = (fuel: number) => {
 			shapedFuel = fuel;
-			MotorFuelEffect.shape(this.instance, fuel);
+			shape(this.instance, fuel);
 		};
 		const sendFuel = () => {
 			sentFuel = shapedFuel;
 			sentFuelAt = os.clock();
-			this.motorFuelEffect.send(this.instance.PrimaryPart!, { body: this.instance.Body, fuel: shapedFuel });
+			Logic.events.fuel.sendOrBurn({ block: this.instance, fuel: shapedFuel }, this);
 		};
 
 		const extinguish = () => {
@@ -237,13 +282,13 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 				state = "spent";
 				this.output.burning.set("bool", false);
 				extinguish();
-				shape(0);
+				shapeTo(0);
 				sendFuel();
 				return;
 			}
 
 			// in steps of a hundredth: each one resizes a welded union
-			if (shapedFuel - fuel >= 0.01) shape(fuel);
+			if (shapedFuel - fuel >= 0.01) shapeTo(fuel);
 			if (sentFuel !== shapedFuel && os.clock() - sentFuelAt >= this.relayInterval) sendFuel();
 
 			if (os.clock() - sentAt < this.relayInterval) return;
@@ -323,6 +368,6 @@ export const SolidRocketMotorBlock = {
 	limit: 50,
 	heat: { kind: "rocket", generation: 1, max: 1 },
 
-	logic: { definition, ctor: Logic },
+	logic: { definition, ctor: Logic, events: Logic.events },
 	ponder,
 } as const satisfies BlockBuilder;
