@@ -1,0 +1,190 @@
+import { t } from "engine/shared/t";
+import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
+import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
+import { BlockCreation } from "shared/blocks/BlockCreation";
+import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
+import type { BlockBuilder } from "shared/blocks/Block";
+
+type GaugeModel = BlockModel & {
+	readonly Dial: MeshPart & { readonly NeedleHinge: HingeConstraint };
+	readonly Face: BasePart & { readonly SurfaceGui: SurfaceGui };
+};
+
+const definition = {
+	inputOrder: ["value", "min", "max", "sweep"],
+	input: {
+		value: {
+			displayName: "Value",
+			types: { number: { config: 0 } },
+		},
+		min: {
+			displayName: "Min",
+			tooltip: "The value at the needle's leftmost position",
+			types: { number: { config: 0 } },
+			connectorHidden: true,
+		},
+		max: {
+			displayName: "Max",
+			tooltip: "The value at the needle's rightmost position",
+			types: { number: { config: 100 } },
+			connectorHidden: true,
+		},
+		sweep: {
+			displayName: "Sweep",
+			tooltip: "How far the needle turns from Min to Max",
+			unit: "Degrees",
+			types: {
+				number: {
+					config: 270,
+					clamp: { showAsSlider: true, min: 30, max: 360, step: 1 },
+				},
+			},
+			connectorHidden: true,
+		},
+	},
+	output: {},
+} satisfies BlockLogicFullBothDefinitions;
+
+/** How far clockwise from straight ahead the needle points at `value`, in degrees */
+const needleAngle = (value: number, min: number, max: number, sweep: number) => {
+	const fraction = max === min ? 0.5 : math.clamp((value - min) / (max - min), 0, 1);
+	return (fraction - 0.5) * sweep;
+};
+
+// the face is 1.5 studs across and the dish floor stays flat out to 0.7 studs from the centre
+const canvas = 300;
+const centre = canvas / 2;
+const tickOuter = 132;
+const majorLength = 22;
+const minorLength = 11;
+const labelRadius = 92;
+const tickColor = Color3.fromRGB(30, 30, 30);
+
+/** A round step between labelled ticks, about every 45° of the sweep */
+const majorStep = (span: number, sweep: number) => {
+	const raw = span / math.max(2, math.round(sweep / 45));
+	const magnitude = 10 ** math.floor(math.log10(raw));
+	for (const multiple of [1, 2, 5]) {
+		if (raw <= multiple * magnitude) return multiple * magnitude;
+	}
+	return 10 * magnitude;
+};
+
+const dialType = t.interface({
+	block: t.instance("Model").nominal("blockModel"),
+	min: t.number,
+	max: t.number,
+	sweep: t.numberWithBounds(30, 360),
+});
+type DialData = t.Infer<typeof dialType>;
+
+const finite = (value: number) => value === value && math.abs(value) < math.huge;
+
+const drawDial = ({ block, min, max, sweep }: DialData) => {
+	const gui = block.FindFirstChild("Face")?.FindFirstChild("SurfaceGui") as SurfaceGui | undefined;
+	if (!gui) return;
+	gui.ClearAllChildren();
+	if (!finite(min) || !finite(max) || !finite(sweep)) return;
+
+	const tick = (value: number, length: number, width: number) => {
+		const angle = needleAngle(value, min, max, sweep);
+		const radians = math.rad(angle);
+		const radius = tickOuter - length / 2;
+
+		const frame = new Instance("Frame");
+		frame.AnchorPoint = new Vector2(0.5, 0.5);
+		frame.Size = UDim2.fromOffset(width, length);
+		frame.Position = UDim2.fromOffset(centre + radius * math.sin(radians), centre - radius * math.cos(radians));
+		frame.Rotation = angle;
+		frame.BackgroundColor3 = tickColor;
+		frame.BorderSizePixel = 0;
+		frame.Parent = gui;
+	};
+
+	const low = math.min(min, max);
+	const span = math.abs(max - min);
+	if (span === 0) {
+		tick(min, majorLength, 4);
+		return;
+	}
+
+	const step = majorStep(span, sweep);
+	const mantissa = math.round(step / 10 ** math.floor(math.log10(step)));
+	const minor = step / (mantissa === 2 ? 4 : 5);
+	const first = math.ceil(low / minor - 1e-9);
+	const last = math.floor((low + span) / minor + 1e-9);
+	for (let i = first; i <= last; i++) {
+		const value = i * minor;
+		const major = math.abs(value / step - math.round(value / step)) < 1e-6;
+		tick(value, major ? majorLength : minorLength, major ? 4 : 2);
+		if (!major) continue;
+
+		const radians = math.rad(needleAngle(value, min, max, sweep));
+		const label = new Instance("TextLabel");
+		label.AnchorPoint = new Vector2(0.5, 0.5);
+		label.Size = UDim2.fromOffset(60, 24);
+		label.Position = UDim2.fromOffset(
+			centre + labelRadius * math.sin(radians),
+			centre - labelRadius * math.cos(radians),
+		);
+		label.BackgroundTransparency = 1;
+		label.Font = Enum.Font.GothamBold;
+		label.TextSize = 20;
+		label.TextColor3 = tickColor;
+		label.Text = string.format("%g", math.abs(value) < step * 1e-6 ? 0 : value);
+		label.Parent = gui;
+	}
+};
+
+const events = {
+	dial: new BlockSynchronizer("gauge_dial", dialType, drawDial),
+} as const;
+
+const immediate = BlockCreation.immediate(definition, (block, config) => {
+	events.dial.send({
+		block,
+		min: BlockCreation.defaultIfWiredUnset(config?.min, definition.input.min.types.number.config),
+		max: BlockCreation.defaultIfWiredUnset(config?.max, definition.input.max.types.number.config),
+		sweep: BlockCreation.defaultIfWiredUnset(config?.sweep, definition.input.sweep.types.number.config),
+	});
+});
+
+export type { Logic as GaugeBlockLogic };
+class Logic extends InstanceBlockLogic<typeof definition, GaugeModel> {
+	static readonly events = events;
+
+	constructor(block: InstanceBlockLogicArgs) {
+		super(definition, block);
+
+		const hinge = this.instance.Dial.NeedleHinge;
+		this.onk(["min", "max", "sweep"], ({ min, max, sweep }) =>
+			events.dial.sendOrBurn({ block: this.instance, min, max, sweep }, this),
+		);
+		// the hinge turns counterclockwise seen from the face, so clockwise on the dial is a negative target
+		this.on(({ value, min, max, sweep }) => {
+			if (!finite(value)) return;
+			hinge.TargetAngle = -needleAngle(value, min, max, sweep);
+		});
+	}
+}
+
+const page = BlockCreation.page((article) => {
+	article.addPage("Gauge");
+	article.addHeader("A needle that points at Value");
+	article.addBody(
+		"The needle points at <b>Value</b> on the dial. It turns clockwise from <b>Min</b> to <b>Max</b>, across <b>Sweep</b> degrees centred on straight ahead.",
+	);
+	article.addBody("A value below Min or above Max stops the needle at that end of the dial.");
+	article.addBody("The dial marks round numbers between Min and Max. Every player sees the needle and the dial.");
+});
+
+export const GaugeBlock = {
+	...BlockCreation.defaults,
+	id: "gauge",
+	lagWeight: 1,
+	displayName: "Gauge",
+	description: "A dial with a needle that points at its value",
+	page,
+
+	logic: { definition, ctor: Logic, events, immediate },
+} as const satisfies BlockBuilder;

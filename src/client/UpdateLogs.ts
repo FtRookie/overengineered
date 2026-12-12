@@ -43,6 +43,7 @@ const logs: PreProcess[] = [
 			- Added the Igniter: sets itself on fire when Ignite turns true (F by default)
 			- Added the Break Detector: true for a moment when a block breaks within 20 studs
 			- Added the Phone Gyro Sensor: how your phone is tilted since the ride started
+			- Added the Gauge: a needle that points at its value on a dial marked from Min to Max
 			- Added Sensitivity follows Field of View in Settings, Camera
 			- Other players see your Custom Displays, updated once a second
 			- Buttons stay pressed while held; Single Impulse brings back the short pulse

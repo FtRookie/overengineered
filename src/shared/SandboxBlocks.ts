@@ -31,6 +31,7 @@ import { FireSensorBlock } from "shared/blocks/blocks/FireSensorBlock";
 import { FlexTubeBlock } from "shared/blocks/blocks/FlexTubeBlock";
 import { FlightControllerBlock } from "shared/blocks/blocks/FlightControllerBlocks";
 import { FunctionBlock } from "shared/blocks/blocks/FunctionBlock";
+import { GaugeBlock } from "shared/blocks/blocks/GaugeBlock";
 import { GPSSensorBlock } from "shared/blocks/blocks/GPSSensorBlock";
 import { GraviEngineBlocks } from "shared/blocks/blocks/GraviEngineBlocks";
 import { GravitySensorBlock } from "shared/blocks/blocks/GravitySensorBlock";
@@ -232,6 +233,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		CustomDisplayBlock,
 		TintBlock,
 		SevenSegmentDisplayBlock,
+		GaugeBlock,
 		CameraBlock,
 		ThermalCameraBlock,
 		BeaconBlock,
