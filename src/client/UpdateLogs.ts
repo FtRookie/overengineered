@@ -51,6 +51,7 @@ const logs: PreProcess[] = [
 			- Added the Break Detector: it is true for a moment when a block breaks within 20 studs of it
 			- The Grid window chooses what the Edit tool rotates around: RECT turns around the selection's box as before, SPHERE around the average of its blocks, and CUSTOM around a block or point you click
 			- Added the Solid Rocket Motor: once lit (F by default) it burns until its fuel runs out. A wider motor pushes harder, a longer one burns longer, Surface Area trades burn time for thrust, and Grain makes the thrust fall off or build up over the burn. It shortens as it burns, and only its top welds to other blocks
+			- Buttons stay pressed while you hold the click or tap. Single Impulse in the button's settings brings back one short pulse per press, and buttons in builds saved before this keep it on
 			- Mirroring a Control Surface turns the copy upside down, so its arrow still points forward
 			- Fixed fire going out at once on a block that had not been damaged yet
 			- Fixed machines being flung or torn apart a few seconds after a part broke off them, such as a launched missile

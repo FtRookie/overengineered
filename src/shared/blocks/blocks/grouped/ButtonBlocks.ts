@@ -12,7 +12,7 @@ import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shar
 import type { BlockBuildersWithoutIdAndDefaults } from "shared/blocks/Block";
 
 const definition = {
-	inputOrder: ["text", "switchMode", "sharedMode", "lampColor", "buttonColor"],
+	inputOrder: ["text", "switchMode", "singleImpulse", "sharedMode", "lampColor", "buttonColor"],
 	input: {
 		text: {
 			displayName: "Text",
@@ -37,6 +37,17 @@ const definition = {
 		switchMode: {
 			displayName: "Switch Mode",
 			tooltip: "Button will act as a switch if enabled.",
+			types: {
+				bool: {
+					config: false,
+				},
+			},
+			connectorHidden: true,
+		},
+		singleImpulse: {
+			displayName: "Single Impulse",
+			tooltip:
+				"A press makes Pressed true for one logic tick, however long it is held. Off, it stays true while held.",
 			types: {
 				bool: {
 					config: false,
@@ -94,6 +105,11 @@ const updateStateDataType = t.interface({
 	LEDcolor: t.color,
 	buttonState: t.boolean,
 });
+type ClickData = {
+	readonly block: ButtonBlockModel;
+	/** True when the click or touch starts, false when it ends */
+	readonly down: boolean;
+};
 const initButtonBlockModel = t.interface({
 	block: t.instance("Model").as<ButtonBlockModel>(),
 	owner: t.instance("Player"),
@@ -120,7 +136,7 @@ const updateButtonState = ({ block, LEDcolor, buttonState }: UpdateStateData) =>
 	block.Base.AlignPosition.Attachment1 = buttonState ? block.Base.PressedPosition : block.Base.DepressedPosition;
 };
 
-const pressables = new Map<BasePart, () => void>();
+const pressables = new Map<BasePart, { readonly press: () => void; readonly release: () => void }>();
 const pressableParams = new RaycastParams();
 const refreshPressableFilter = () => {
 	const bases: BasePart[] = [];
@@ -131,6 +147,8 @@ const refreshPressableFilter = () => {
 // the longest direction a raycast accepts
 const pressReach = 15000;
 
+let releaseHeld: (() => void) | undefined;
+
 export namespace ButtonPresses {
 	/** Presses the first button the ray reaches, through anything that is not a button */
 	export function press(ray: Ray): void {
@@ -139,7 +157,18 @@ export namespace ButtonPresses {
 		const hit = Workspace.Raycast(ray.Origin, ray.Direction.Unit.mul(pressReach), pressableParams);
 		if (!hit) return;
 
-		pressables.get(hit.Instance)?.();
+		const button = pressables.get(hit.Instance);
+		if (!button) return;
+
+		button.press();
+		releaseHeld = button.release;
+	}
+
+	/** Releases the button the last press went down on, wherever the cursor is now */
+	export function release(): void {
+		const held = releaseHeld;
+		releaseHeld = undefined;
+		held?.();
 	}
 }
 
@@ -147,7 +176,10 @@ const init = ({ block, owner }: InitButton) => {
 	const handler = new EventHandler();
 	const base = block.Base;
 
-	pressables.set(base, () => clickEvent.send(owner, block));
+	pressables.set(base, {
+		press: () => clickEvent.send(owner, { block, down: true }),
+		release: () => clickEvent.send(owner, { block, down: false }),
+	});
 	refreshPressableFilter();
 
 	const remove = () => {
@@ -166,10 +198,17 @@ const events = {
 } as const;
 events.updateText.sendBackToOwner = true;
 
-const clickEvent = new A2OCRemoteEvent<ButtonBlockModel>("b_button_click", "RemoteEvent").addRelayCheck(
-	(_, target, block) =>
-		typeIs(block, "Instance") && block.IsA("Model") && PublicEffects.ownerOf(block as BlockModel) === target.UserId,
-);
+const clickEvent = new A2OCRemoteEvent<ClickData>("b_button_click", "RemoteEvent").addRelayCheck((_, target, arg) => {
+	if (!typeIs(arg, "table")) return false;
+
+	const { block, down } = arg as Partial<ClickData>;
+	return (
+		typeIs(down, "boolean") &&
+		typeIs(block, "Instance") &&
+		block.IsA("Model") &&
+		PublicEffects.ownerOf(block as BlockModel) === target.UserId
+	);
+});
 
 export { Logic as ButtonBlockLogic };
 @injectable
@@ -187,9 +226,12 @@ class Logic extends InstanceBlockLogic<typeof definition, ButtonBlockModel> {
 		const cachedLEDColor = this.initializeInputCache("lampColor");
 		const cachedSwitchMode = this.initializeConfigCache("switchMode");
 		const cachedSharedMode = this.initializeConfigCache("sharedMode");
+		const cachedSingleImpulse = this.initializeConfigCache("singleImpulse");
 
 		let UpdateOnNextTick = false;
 		let isPressed = false;
+		/** Players holding the button down */
+		const holders = new Set<Player>();
 
 		const upd = () => {
 			events.updateState.sendOrBurn(
@@ -202,20 +244,30 @@ class Logic extends InstanceBlockLogic<typeof definition, ButtonBlockModel> {
 			);
 		};
 
-		const pressButton = (playerWhoClicked: Player) => {
+		const pressButton = (playerWhoClicked: Player, down: boolean) => {
 			if (!cachedSharedMode.get() && Players.LocalPlayer !== playerWhoClicked) return;
 
 			const isSwitch = cachedSwitchMode.get();
 
 			if (isSwitch) {
+				if (!down) return;
+
 				this.output.result.set("bool", (isPressed = !isPressed));
 				upd();
 				return;
 			}
 
+			// a release is applied by the next tick, so a click shorter than a tick still reads true for one
+			if (!down) {
+				holders.delete(playerWhoClicked);
+				return;
+			}
+
+			holders.add(playerWhoClicked);
 			this.output.result.set("bool", (isPressed = true));
-			const triggerLamp = playerDataStorage?.config.get().graphics.logicEffects === true;
-			if (triggerLamp) {
+			if (!cachedSingleImpulse.get()) {
+				upd();
+			} else if (playerDataStorage?.config.get().graphics.logicEffects === true) {
 				led.Color = cachedLEDColor.tryGet() ?? definition.input.lampColor.types.color.config;
 				upd();
 			}
@@ -224,11 +276,12 @@ class Logic extends InstanceBlockLogic<typeof definition, ButtonBlockModel> {
 
 		// we should probably add server support but noone cares
 		if (RunService.IsClient()) {
-			this.event.subscribe(clickEvent.invoked, (block, whoPressed) => {
+			this.event.subscribe(clickEvent.invoked, ({ block, down }, whoPressed) => {
 				if (this.instance !== block) return;
 				if (!whoPressed) return;
-				pressButton(whoPressed);
+				pressButton(whoPressed, down);
 			});
+			this.event.subscribe(Players.PlayerRemoving, (player) => holders.delete(player));
 		}
 
 		this.onEnable(() => this.output.result.set("bool", false));
@@ -254,7 +307,7 @@ class Logic extends InstanceBlockLogic<typeof definition, ButtonBlockModel> {
 
 		this.onAlwaysInputs(({ switchMode }) => {
 			if (UpdateOnNextTick) return (UpdateOnNextTick = false);
-			if (!switchMode && isPressed) {
+			if (!switchMode && isPressed && (cachedSingleImpulse.get() || holders.isEmpty())) {
 				this.output.result.set("bool", (isPressed = false));
 				upd();
 			}
@@ -282,7 +335,10 @@ const buttonPage = BlockCreation.page(
 		{
 			article.addHeader("Click or tap it in ride mode");
 			article.addBody(
-				"Each click or tap makes <b>Pressed</b> true for one logic tick, then false again. Holding it down does not keep it true. You can press it from any distance.",
+				"<b>Pressed</b> is true while you hold the click or tap, and for at least one logic tick however short the press. You can press it from any distance.",
+			);
+			article.addBody(
+				"With <b>Single Impulse</b> on, each press makes Pressed true for one logic tick only, however long it is held.",
 			);
 			article.addBody(
 				"With <b>Switch Mode</b> on, each press turns Pressed on or off instead, and it stays that way until the next press.",
@@ -296,7 +352,7 @@ const buttonPage = BlockCreation.page(
 			article.addHeader("Text, colors and the lamp");
 			article.addBody("<b>Text</b> is written on the button, and <b>Button Color</b> paints it.");
 			article.addBody(
-				"The lamp lights in <b>Lamp Color</b> while the button is on in switch mode. For a single press it flashes only with the Logic Effects graphics setting on.",
+				"The lamp lights in <b>Lamp Color</b> while the button is held, or on in switch mode. With Single Impulse it flashes only with the Logic Effects graphics setting on.",
 			);
 		}
 	},
@@ -307,7 +363,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	button: {
 		displayName: "Button",
 		description:
-			"Returns true when the button is clicked or tapped. Can be activated by other players if configured.",
+			"Returns true while the button is held down, or for one tick per press with Single Impulse. Can be activated by other players if configured.",
 		page: buttonPage,
 
 		limitFamily: "button",

@@ -239,6 +239,7 @@ export class CursorService extends HostedService {
 			if (!holding) return;
 
 			holding = false;
+			ButtonPresses.release();
 			this.released.Fire();
 		});
 
