@@ -229,4 +229,7 @@ export const ControlSurfaceBlock = {
 	description: "A wing panel hinged along one edge, turned to an angle like a servo",
 
 	logic: { definition, ctor: Logic, events },
+	mirror: {
+		behaviour: "flipY",
+	},
 } as const satisfies BlockBuilder;

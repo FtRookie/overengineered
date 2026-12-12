@@ -140,6 +140,8 @@ export namespace BuildingManager {
 						return normalRotation(cframe.mul(CFrame.fromEulerAnglesYXZ(0, math.pi * 1.5, 0)));
 					case "normal":
 						return normalRotation(cframe);
+					case "flipY":
+						return normalRotation(cframe.mul(CFrame.fromEulerAnglesYXZ(0, 0, math.pi)));
 					case "wedgeWing": {
 						const [x, y, z, x0, x1, x2, y0, y1, y2, z0, z1, z2] = cframe.GetComponents();
 						if (mode === "x") {

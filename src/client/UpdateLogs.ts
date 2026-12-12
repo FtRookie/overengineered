@@ -48,6 +48,7 @@ const logs: PreProcess[] = [
 			- Math and converter blocks, AND, OR, NAND, NOR, XOR, XNOR, NOT, IMPLY and NIMPLY gates, multiplexers, demultiplexers and Normalized to Absolute run faster, so large logic builds lag less
 			- Added the Igniter: it sets itself on fire once when Ignite turns true (F by default), and the fire spreads to what it is welded to
 			- Added the Break Detector: it is true for a moment when a block breaks within 20 studs of it
+			- Mirroring a Control Surface turns the copy upside down, so its arrow still points forward
 			- Fixed fire going out at once on a block that had not been damaged yet
 			- Fixed machines being flung or torn apart a few seconds after a part broke off them, such as a launched missile
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off

@@ -27,6 +27,7 @@ export type BlockMirrorBehaviour =
 	| "offset180"
 	| "offset270"
 	| "normal"
+	| "flipY"
 	| "wedgeWing"
 	| "tetra"
 	| "innertetra"
