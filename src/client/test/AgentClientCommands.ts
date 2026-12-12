@@ -1,5 +1,5 @@
 import { Base64 } from "@rbxts/crypto";
-import { Players, ReplicatedStorage, Workspace } from "@rbxts/services";
+import { HttpService, Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { ExportCodeParts } from "client/controller/SaveImportController";
 import { castCursor, openBlockGroup } from "client/CursorService";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
@@ -1034,7 +1034,8 @@ export class AgentClientCommands extends HostedService {
 							),
 						color: { color: Color3.fromRGB(...(b.color ?? [255, 255, 255])), alpha: 1 },
 						material: GameMaterials.plastic,
-						config: b.config,
+						// through JSON's own decoder, so a datatype written as JSON.serialize writes it arrives as that datatype
+						config: b.config && JSON.deserialize<PlacedBlockConfig>(HttpService.JSONEncode(b.config)),
 						uuid: undefined,
 						scale: b.scale ? new Vector3(...b.scale) : undefined,
 					};

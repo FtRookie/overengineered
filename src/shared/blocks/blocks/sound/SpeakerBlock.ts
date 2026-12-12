@@ -1,8 +1,9 @@
-import { RunService, SoundService } from "@rbxts/services";
+import { RunService, SoundService, Workspace } from "@rbxts/services";
 import { Objects } from "engine/shared/fixes/Objects";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
+import { ConfigSequences } from "shared/blockLogic/ConfigSequences";
 import { SoundLogic } from "shared/blockLogic/SoundLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { PublicEffects } from "shared/blocks/PublicEffects";
@@ -13,7 +14,7 @@ import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { BlockBuilder } from "shared/blocks/Block";
 
 const definition = {
-	inputOrder: ["sound", "play", "volume", "loop", "screenspace"],
+	inputOrder: ["sound", "play", "volume", "maxRange", "falloff", "loop", "screenspace"],
 	outputOrder: ["isPlaying", "progress", "loudness"],
 	input: {
 		sound: {
@@ -42,6 +43,38 @@ const definition = {
 					},
 				},
 			},
+		},
+		maxRange: {
+			displayName: "Max Range",
+			tooltip: "Beyond this distance the sound is not heard",
+			unit: "Studs",
+			types: {
+				number: {
+					config: 10_000,
+					clamp: {
+						showAsSlider: false,
+						min: 1,
+						max: 100_000,
+					},
+				},
+			},
+		},
+		falloff: {
+			displayName: "Falloff",
+			tooltip:
+				"Volume over distance, from the speaker on the left to Max Range on the right. A single value keeps the natural fade at that volume",
+			types: {
+				number: {
+					config: 1,
+					clamp: {
+						showAsSlider: true,
+						min: 0,
+						max: 1,
+					},
+					sequence: "curve",
+				},
+			},
+			connectorHidden: true,
 		},
 		loop: {
 			displayName: "Loop",
@@ -190,10 +223,72 @@ const updateType = t.intersection(
 		sound: tSound,
 		progress: t.number,
 		volume: t.numberWithBounds(0, 10),
+		maxRange: t.numberWithBounds(1, 100_000),
+		falloff: ConfigSequences.tNumber(0, 1),
 		loop: t.boolean,
 	}),
 );
 type UpdateType = t.Infer<typeof updateType>;
+
+/** How loud a speaker is and how it fades with distance */
+type Shape = {
+	readonly volume: number;
+	readonly falloff: ConfigSequences.NumberValue;
+	readonly maxRange: number;
+};
+const shapes = new Map<Sound, Shape>();
+/** Where the natural fade starts, the engine's own RollOffMinDistance */
+const naturalMinRange = 10;
+
+/** Speakers with a drawn falloff curve, whose volume this client sets by its distance to them */
+const curved = new Set<Sound>();
+let following: RBXScriptConnection | undefined;
+const followCurves = () => {
+	if (curved.isEmpty()) {
+		following?.Disconnect();
+		following = undefined;
+		return;
+	}
+
+	following ??= RunService.PreRender.Connect(() => {
+		const camera = Workspace.CurrentCamera;
+		if (!camera) return;
+
+		const listener = camera.CFrame.Position;
+		for (const sound of curved) {
+			// a screenspace sound has no position to fade from
+			const parent = sound.Parent;
+			if (!sound.IsPlaying || !parent?.IsA("BasePart")) continue;
+
+			const { volume, falloff, maxRange } = shapes.get(sound)!;
+			const distance = parent.Position.sub(listener).Magnitude;
+			const target = distance > maxRange ? 0 : volume * ConfigSequences.numberAt(falloff, distance / maxRange);
+			if (sound.Volume !== target) sound.Volume = target;
+		}
+	});
+};
+
+const applyShape = (sound: Sound, shape: Shape) => {
+	shapes.set(sound, shape);
+	const { volume, falloff, maxRange } = shape;
+
+	if (typeIs(falloff, "number")) {
+		curved.delete(sound);
+		// the lesser of Inverse and LinearSquare, and LinearSquare falls to silence at RollOffMaxDistance
+		sound.RollOffMode = Enum.RollOffMode.InverseTapered;
+		sound.RollOffMinDistance = math.min(naturalMinRange, maxRange / 2);
+		sound.RollOffMaxDistance = maxRange;
+		sound.Volume = volume * falloff;
+	} else {
+		curved.add(sound);
+		// Inverse fades nothing up to RollOffMinDistance, so inside Max Range the curve alone sets the volume
+		sound.RollOffMode = Enum.RollOffMode.Inverse;
+		sound.RollOffMinDistance = maxRange;
+		sound.RollOffMaxDistance = maxRange;
+		sound.Volume = volume;
+	}
+	followCurves();
+};
 
 /**
  * A screenspace sound is moved off the block, so it can no longer be found by walking down to the part —
@@ -207,7 +302,12 @@ const getSound = (block: BlockModel): Sound => {
 	const created = new Instance("Sound");
 	created.Parent = block.PrimaryPart;
 	sounds.set(block, created);
-	created.Destroying.Connect(() => sounds.delete(block));
+	created.Destroying.Connect(() => {
+		sounds.delete(block);
+		shapes.delete(created);
+		curved.delete(created);
+		followCurves();
+	});
 
 	return created;
 };
@@ -223,16 +323,21 @@ PublicEffects.register("publicSpeakers", (shouldStop) => {
 
 /** Set while the owner sends a blocked sound's stop, which is for the other players: the owner keeps hearing it */
 let sendingStopToOthers = false;
-const update = ({ block, play, sound, loop, progress, volume }: UpdateType) => {
+const update = ({ block, play, sound, loop, progress, volume, maxRange, falloff }: UpdateType) => {
 	if (!block) return;
 	if (sendingStopToOthers) return;
 	if (!PublicEffects.isShown("publicSpeakers", block)) return;
 	const instance = getSound(block);
 
 	instance.Looped = (play ?? false) && (loop ?? false);
-	if (volume !== undefined) {
-		instance.Volume = volume;
-		instance.RollOffMaxDistance = 10_000 * volume;
+	// numberWithBounds lets NaN through
+	if (volume === volume && maxRange === maxRange && (volume ?? maxRange ?? falloff) !== undefined) {
+		const shape = shapes.get(instance);
+		applyShape(instance, {
+			volume: volume ?? shape?.volume ?? 1,
+			maxRange: maxRange ?? shape?.maxRange ?? definition.input.maxRange.types.number.config,
+			falloff: falloff ?? shape?.falloff ?? definition.input.falloff.types.number.config,
+		});
 	}
 
 	let restart = false;
@@ -257,6 +362,7 @@ const events = {
 events.update.getExisting = (stored): UpdateType => {
 	const sound = sounds.get(stored.block);
 	if (!sound) return stored;
+	const shape = shapes.get(sound);
 
 	return {
 		block: stored.block,
@@ -264,7 +370,9 @@ events.update.getExisting = (stored): UpdateType => {
 
 		play: sound.Playing,
 		progress: sound.TimePosition,
-		volume: sound.Volume,
+		volume: shape?.volume ?? sound.Volume,
+		maxRange: shape?.maxRange,
+		falloff: shape?.falloff,
 		loop: sound.Looped,
 	};
 };
@@ -288,6 +396,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		const playCache = this.initializeInputCache("play");
 		const soundCache = this.initializeInputCache("sound");
 		const volumeCache = this.initializeInputCache("volume");
+		const maxRangeCache = this.initializeInputCache("maxRange");
+		const falloffCache = this.initializeConfigCache("falloff");
 		const loopCache = this.initializeInputCache("loop");
 
 		// BlockSynchronizer keeps only the last payload per block and replays it to joining players, so every
@@ -300,6 +410,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				sound: sound && { ...sound, id: AssetUtils.idOf(sound.id) },
 				loop: loopCache.tryGet() ?? false,
 				volume: volumeCache.tryGet() ?? 0,
+				maxRange: maxRangeCache.tryGet() ?? definition.input.maxRange.types.number.config,
+				falloff: falloffCache.tryGet() ?? definition.input.falloff.types.number.config,
 			};
 			if (!sound || !isBlocked(sound.id)) {
 				events.update.send(state);
@@ -367,7 +479,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			sendAll(true);
 		});
 
-		this.onk(["volume"], () => {
+		this.onk(["volume", "maxRange"], () => {
 			if (!soundInstance.Playing) return;
 			sendAll(true);
 		});
@@ -403,6 +515,39 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	}
 }
 
+const page = BlockCreation.page((article) => {
+	article.addPage("Playing a sound");
+	{
+		article.addHeader("Play and Loop");
+		article.addBody(
+			"The sound starts when <b>Play</b> turns true. With <b>Loop</b> on, it repeats while Play stays true. Turning Play false stops the repeat, and the sound plays to its end.",
+		);
+		article.addBody(
+			"<b>Is playing</b> is true while the sound plays, <b>Progress</b> is how far into it it is in seconds, and <b>Loudness</b> is how loud it is right now, from 0 to 1000.",
+		);
+		article.addBody(
+			"Other players hear your speakers only when both of you have <b>Public speakers</b> on in Settings, General. A sound that goes over 800 Loudness is stopped for everyone else, and for 5 minutes your speakers do not play that sound to them.",
+		);
+		article.addBody(
+			"<b>Screenspace</b> plays the sound for you at the same volume wherever you are, from no direction. Other players still hear it from the speaker.",
+		);
+	}
+	article.addPage("Volume over distance");
+	{
+		article.addHeader("Max Range");
+		article.addBody(
+			"Nobody farther than <b>Max Range</b> studs from the speaker hears it. Distance is measured from each player's camera, so everyone hears the speaker as loud as it is where they are.",
+		);
+		article.addHeader("Falloff");
+		article.addBody(
+			"With a single value, the sound fades naturally with distance, at <b>Volume</b> times that value, and reaches silence at Max Range.",
+		);
+		article.addBody(
+			"Draw a curve instead to set the volume yourself: the left end is at the speaker, the right end is at Max Range, and the height is the share of Volume heard at that distance. A curve that rises to the right makes the sound louder farther away.",
+		);
+	}
+});
+
 export const SpeakerBlock = {
 	...BlockCreation.defaults,
 	id: "speaker",
@@ -415,4 +560,5 @@ export const SpeakerBlock = {
 	},
 
 	logic: { definition, ctor: Logic, events },
+	page,
 } as const satisfies BlockBuilder;
