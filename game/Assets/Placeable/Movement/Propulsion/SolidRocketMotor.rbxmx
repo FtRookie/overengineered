@@ -330,7 +330,7 @@
           <bool name="AcousticSimulationEnabled">true</bool>
           <BinaryString name="AttributesSerialize"></BinaryString>
           <Content name="AudioContent">
-            <uri>rbxassetid://4454997815</uri>
+            <uri>rbxassetid://76270470644551</uri>
           </Content>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
           <NumberRange name="LoopRegion">0 60000 </NumberRange>
