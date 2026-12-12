@@ -10,7 +10,7 @@ type Logic = BlockLogic<BlockLogicFullBothDefinitions>;
 
 // module-level, so the tick allocates no closure per block
 const ticc = (block: Logic, ctx: BlockLogicTickContext) => block.ticc(ctx);
-const recalculate = (block: Logic, ctx: BlockLogicTickContext) => block.recalculate(ctx);
+const refreshOutputs = (block: Logic, ctx: BlockLogicTickContext) => block.refreshOutputs(ctx);
 
 export class BlockLogicRunner extends Component {
 	private readonly ticked = new ArgsSignal<[ctx: BlockLogicTickContext]>();
@@ -85,7 +85,7 @@ export class BlockLogicRunner extends Component {
 			for (const register of this.registers) {
 				if (!register.isEnabled()) continue;
 
-				const [success, err] = pcall(recalculate, register, ctx);
+				const [success, err] = pcall(refreshOutputs, register, ctx);
 				if (success) continue;
 
 				$warn(err);

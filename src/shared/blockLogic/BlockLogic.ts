@@ -530,7 +530,7 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 
 		this.calculatingRightNow = true;
 		if (this.isEnabled()) {
-			this.recalculateForRead(ctx);
+			this.refreshOutputs(ctx);
 		}
 
 		if (this.isGarbage) {
@@ -544,7 +544,8 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 		return value;
 	}
 
-	protected recalculateForRead(ctx: BlockLogicTickContext): void {
+	/** What a read of an output, and the runner for a register, run first */
+	refreshOutputs(ctx: BlockLogicTickContext): void {
 		this.recalculate(ctx);
 	}
 
@@ -928,7 +929,7 @@ export abstract class CalculatableBlockLogic<TDef extends BlockLogicBothDefiniti
 	private readonly computedValues: unknown[] = []; // inputs the stored outputs came from, while computed
 	private readonly computedTypes: unknown[] = [];
 	private computed = false;
-	protected override recalculateForRead(ctx: BlockLogicTickContext) {
+	override refreshOutputs(ctx: BlockLogicTickContext) {
 		if (this.evaluatedTick === ctx.tick) return;
 		this.evaluatedTick = ctx.tick;
 
