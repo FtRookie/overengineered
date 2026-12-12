@@ -232,7 +232,7 @@ const ponder = BlockCreation.ponder((p) => {
 		.step(5, (s) =>
 			s
 				.placeBlock("motor", "solidrocketmotor", CFrame.identity)
-				.highlightBlock("motor", "It pushes away from its nozzle, along its length"),
+				.highlightBlock("motor", "It pushes toward its top, and the flame comes out of its bottom"),
 		)
 		.step(6, (s) =>
 			s.text(
