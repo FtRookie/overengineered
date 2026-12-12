@@ -457,6 +457,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	// the id VVV
 	// TSliderDualPlate
 	tsliderdualplate: {
+		lagWeight: 1,
 		displayName: "Linear Rail Slider",
 		description: "It slides along, waiting to be destroyed like my sanity.", // gotta make sure it fits with the theme of depres.. warm happiness!
 		limitFamily: "slider",
@@ -467,6 +468,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	// TSliderFull
 	// above but with a guide
 	tsliderfull: {
+		lagWeight: 1,
 		displayName: "Linear Carriage Slider",
 		description: "A slider but it gives the carriage a hug.",
 		limitFamily: "slider",
@@ -478,6 +480,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	// TSliderCenter
 	// above but with a smaller carriage (and centered)
 	tslidercenter: {
+		lagWeight: 1,
 		displayName: "Linear Carriage Slider (Centered)",
 		description: "Slides linearly with a carriage in the center.",
 		limitFamily: "slider",
@@ -488,6 +491,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	// TSliderEdge
 	// above but the carriage is at the end
 	tslideredge: {
+		lagWeight: 1,
 		displayName: "Linear Carriage Slider (Edge)",
 		description: "Slides linearly with a carriage at the edge.",
 		limitFamily: "slider",
@@ -503,6 +507,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	// TSliderCenterWide
 	// TSliderCenter but with a wide carriage
 	tslidercenterwide: {
+		lagWeight: 1,
 		displayName: "Linear Wide Carriage Slider (Centered)",
 		description: "Slides linearly with a carriage in the center. But its a wide carriage.",
 		limitFamily: "slider",
@@ -517,6 +522,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	// TSliderEdgeWide
 	// TSliderEdge but with a wide carriage
 	tslideredgewide: {
+		lagWeight: 1,
 		displayName: "Linear Wide Carriage Slider (Edge)",
 		description: "Slides linearly with a carriage at the edge. But its a wide carriage.",
 		limitFamily: "slider",

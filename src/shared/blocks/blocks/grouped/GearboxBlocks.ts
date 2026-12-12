@@ -68,6 +68,7 @@ class Logic extends InstanceBlockLogic<typeof definition, GearboxModel> {
 const logic: BlockLogicInfo = { definition, ctor: Logic };
 const list: BlockBuildersWithoutIdAndDefaults = {
 	gearboxcorner: {
+		lagWeight: 1,
 		displayName: "Corner Gearbox",
 		description: "Transmits torque at a 90° angle",
 		search: {

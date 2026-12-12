@@ -293,6 +293,7 @@ const shapedChargePage = BlockCreation.page((article) => {
 const logic: BlockLogicInfo = { definition, ctor: Logic };
 const list: BlockBuildersWithoutIdAndDefaults = {
 	tnt: {
+		lagWeight: 5,
 		displayName: "TNT",
 		description: "A box of explosives. DO NOT HIT!",
 		page: tntPage,
@@ -300,6 +301,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		logic,
 	},
 	cylindricaltnt: {
+		lagWeight: 5,
 		displayName: "Cylindrical TNT",
 		description: "Not a boxed version",
 		page: tntPage,
@@ -307,6 +309,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		logic,
 	},
 	sphericaltnt: {
+		lagWeight: 5,
 		displayName: "Spherical TNT",
 		description: "Catch this, anarchid boy!",
 		page: tntPage,
@@ -314,6 +317,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		logic,
 	},
 	halfsphericaltnt: {
+		lagWeight: 5,
 		displayName: "Half Spherical TNT",
 		description: "Had to cut corners. Unfortunately, sphere doesn't have corners.. So we sliced it in half!",
 		page: tntPage,
@@ -321,6 +325,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		logic,
 	},
 	shapedcharge: {
+		lagWeight: 5,
 		displayName: "Shaped Charge",
 		description: "TNT but it only explodes whats in front of it (size changes cone)",
 		page: shapedChargePage,

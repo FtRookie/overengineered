@@ -419,6 +419,7 @@ const turnTableMotorPage = BlockCreation.page((article) => {
 const defAlias = ["lazy susan", "hole"];
 const list: BlockBuildersWithoutIdAndDefaults = {
 	turntablehinge: {
+		lagWeight: 1,
 		limitFamily: "hinge",
 		displayName: "Turn Table Hinge",
 		description: "A bearing but someone cut a hole in it.",
@@ -428,6 +429,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		search: { partialAliases: [...defAlias, "hinge"] },
 	},
 	turntableservo: {
+		lagWeight: 1,
 		limitFamily: "hinge",
 		heat: { kind: "rotor", part: "TopPart", generation: 0.03, max: 0.3 },
 		displayName: "Turn Table Servo",
@@ -438,6 +440,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		search: { partialAliases: [...defAlias, "servo"] },
 	},
 	turntablemotor: {
+		lagWeight: 1,
 		limitFamily: "hinge",
 		heat: { kind: "rotor", part: "TopPart", generation: 0.03, max: 0.3 },
 		displayName: "Turn Table Motor",

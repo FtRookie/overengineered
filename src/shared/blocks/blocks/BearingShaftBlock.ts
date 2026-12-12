@@ -65,6 +65,7 @@ class Logic extends InstanceBlockLogic<typeof definition, BlockDefinition> {
 export const BearingShaftBlock = {
 	...BlockCreation.defaults,
 	id: "bearingshaft",
+	lagWeight: 1,
 	displayName: "Bearing Shaft",
 	description: "A free spinning shaft with a bearing",
 	weldBorderAxis: "Z",

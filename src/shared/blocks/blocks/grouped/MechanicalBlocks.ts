@@ -16,6 +16,7 @@ const blocks: BlockBuildersWithoutIdAndDefaults = {
 	},
 
 	ballinsocket: {
+		lagWeight: 1,
 		displayName: "Ball in Socket",
 		description: "Ball socket for your mechanical ingenuities",
 		search: {
@@ -23,6 +24,7 @@ const blocks: BlockBuildersWithoutIdAndDefaults = {
 		},
 	},
 	ballinsocketangled: {
+		lagWeight: 1,
 		displayName: "Ball in Socket (Angled)",
 		description: "Angled ball socket for your mechanical ingenuities",
 		search: {
@@ -160,6 +162,7 @@ const blocks: BlockBuildersWithoutIdAndDefaults = {
 		physics,
 	},
 	chain: {
+		lagWeight: 1,
 		displayName: "Chain",
 		description: "When an unbreakable rope just isn't enough",
 		limit: 50,

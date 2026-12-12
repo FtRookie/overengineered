@@ -158,6 +158,7 @@ const page = BlockCreation.page((article) => {
 export const PistonBlock = {
 	...BlockCreation.defaults,
 	id: "piston",
+	lagWeight: 1,
 	displayName: "Piston",
 	description: "No Pi jokes here. It just moves stuff..",
 	page,

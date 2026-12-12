@@ -106,6 +106,8 @@ export type BlockBuilder = {
 	 * (PlotWelder), as a shaft's end caps keep their thickness along its length; across it they scale with the block
 	 */
 	readonly weldBorderAxis?: "X" | "Y" | "Z";
+	/** How much a build full of this block weighs toward being a lag machine (`LagScore`); unset weighs nothing */
+	readonly lagWeight?: number;
 	readonly featured?: boolean; // Generates a special button
 	readonly search?: BlockSearchInfo;
 

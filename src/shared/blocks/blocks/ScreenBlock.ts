@@ -155,6 +155,7 @@ const page = BlockCreation.page((article) => {
 export const ScreenBlock = {
 	...BlockCreation.defaults,
 	id: "screen",
+	lagWeight: 1,
 	displayName: "Screen",
 	description: "Display all your data for everyone to see!",
 	page,

@@ -171,6 +171,7 @@ const page = BlockCreation.page((article) => {
 export const SuspensionBlock = {
 	...BlockCreation.defaults,
 	id: "suspensionblock",
+	lagWeight: 1,
 	displayName: "Suspension",
 	description: "Sus pension spring",
 	page,

@@ -11,9 +11,11 @@ import {
 import { HostedService } from "engine/shared/di/HostedService";
 import { RemoteTraffic } from "engine/shared/event/PERemoteEvent";
 import { t } from "engine/shared/t";
-import { serverRegion } from "server/CommandController";
+import { LagScore } from "server/blocks/LagScore";
+import { serverRegion, serverType } from "server/CommandController";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { Kafka } from "server/kafka/Kafka";
+import { BlockManager } from "shared/building/BlockManager";
 import {
 	BUG_REPORT_LIMITS,
 	bugSeverities,
@@ -70,6 +72,8 @@ const PARTICLES_WARN_COUNT = 20_000;
 /** Seconds before one player warns again of the same kind, while still over */
 const HEAVY_EFFECT_COOLDOWN = 60;
 const MAX_HEAVY_EFFECT_COUNT = 1e9;
+/** Seconds before one player warns again of a lag machine, which they may start a ride with over and over */
+const LAG_MACHINE_COOLDOWN = 600;
 export type HeavyEffectKind = "tnt" | "particles";
 
 /** Seconds below which a client's next performance sample is refused; clients send one a minute */
@@ -146,6 +150,8 @@ export class KafkaController extends HostedService {
 	private readonly detonations = new Map<number, number[]>();
 	/** os.clock() each user last warned of each kind; kept past a rejoin, so leaving does not reset the cooldown */
 	private readonly heavyEffectWarnedAt = new Map<string, number>();
+	/** os.clock() each user last warned of a lag machine; kept past a rejoin, as above */
+	private readonly lagMachineWarnedAt = new Map<number, number>();
 	private readonly knownAssets = new Set<number>();
 	private readonly linkCodes = new Map<number, { readonly code: string; readonly expiresAt: number }>();
 	private readonly linkCodesSending = new Set<number>();
@@ -167,6 +173,7 @@ export class KafkaController extends HostedService {
 		@inject private readonly playModes: PlayModeController,
 		@inject private readonly plots: SharedPlots,
 		@inject private readonly players: PlayerDatabase,
+		@inject private readonly blockList: BlockList,
 	) {
 		super();
 
@@ -252,7 +259,10 @@ export class KafkaController extends HostedService {
 			}),
 		);
 		this.event.subscribe(ScriptContext.Error, (message, stack) => Kafka.reportError("script", message, stack));
-		this.event.subscribe(playModes.playerModeChanged, (player, mode) => Kafka.setSessionMode(player.UserId, mode));
+		this.event.subscribe(playModes.playerModeChanged, (player, mode) => {
+			Kafka.setSessionMode(player.UserId, mode);
+			if (mode === "ride") this.reportLagMachine(player);
+		});
 
 		// every prompt that closes, bought or not; `closedPurchased` is the prompt's word, the receipt (game.donation)
 		// is the purchase
@@ -476,6 +486,26 @@ export class KafkaController extends HostedService {
 	/** How many particles a player's Particle Emitters keep alive, by the server's estimate; warns past the limit */
 	reportParticles(player: Player, alive: number, emitters: number) {
 		if (alive >= PARTICLES_WARN_COUNT) this.warnHeavyEffect(player, "particles", alive, undefined, emitters);
+	}
+
+	/** Scores the build a player starts a ride with, as the bot scores a lagging server's builds; warns past the threshold */
+	private reportLagMachine(player: Player) {
+		// as the bot's lag machine alert, which skips private and reserved servers
+		if (serverType() !== "public") return;
+		const last = this.lagMachineWarnedAt.get(player.UserId);
+		if (last !== undefined && os.clock() - last < LAG_MACHINE_COOLDOWN) return;
+
+		const plot = this.plots.tryGetPlotByOwnerID(player.UserId);
+		if (!plot) return;
+
+		const lag = LagScore.of(
+			plot.getBlocks().map((block) => BlockManager.manager.id.get(block)),
+			this.blockList,
+		);
+		if (lag.score < LagScore.flagAt) return;
+
+		this.lagMachineWarnedAt.set(player.UserId, os.clock());
+		Kafka.publishFromClient("game.lag_machine", { userId: player.UserId, ...lag });
 	}
 
 	private warnHeavyEffect(player: Player, kind: HeavyEffectKind, count: number, seconds?: number, emitters?: number) {

@@ -286,6 +286,7 @@ const page = BlockCreation.page((article) => {
 export const MotorBlock = {
 	...BlockCreation.defaults,
 	id: "motorblock",
+	lagWeight: 1,
 	limitFamily: "hinge",
 	heat: { kind: "rotor", part: "Attach", generation: 0.03, max: 0.3 },
 	displayName: "Motor",

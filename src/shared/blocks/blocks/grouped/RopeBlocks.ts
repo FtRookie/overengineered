@@ -97,6 +97,7 @@ const page = BlockCreation.page(
 
 const list: BlockBuildersWithoutIdAndDefaults = {
 	rope: {
+		lagWeight: 1,
 		displayName: "Rope",
 		description: "A very VERY robust rope",
 		page,
@@ -104,6 +105,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		logic: { definition, ctor: Logic, immediate },
 	},
 	baselessrope: {
+		lagWeight: 1,
 		displayName: "Baseless Rope",
 		description: "A very VERY robust rope, except without a base",
 		page,

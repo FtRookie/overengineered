@@ -121,6 +121,7 @@ const page = BlockCreation.page(
 const logic: BlockLogicInfo = { definition, ctor: Logic };
 const list: BlockBuildersWithoutIdAndDefaults = {
 	hingeblock: {
+		lagWeight: 1,
 		limitFamily: "hinge",
 		displayName: "Hinge",
 		description: "A simple hinge. Allows things to rotate in one plane",
@@ -129,6 +130,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		logic,
 	},
 	smallhingeblock: {
+		lagWeight: 1,
 		limitFamily: "hinge",
 		displayName: "Small hinge",
 		description: "Smaller hinge. La rotación compacta",

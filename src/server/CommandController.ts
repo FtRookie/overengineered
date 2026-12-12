@@ -5,6 +5,7 @@ import { JSON } from "engine/shared/fixes/Json";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { t } from "engine/shared/t";
 import { AdminCommands } from "server/BanAdminExploiter";
+import { LagScore } from "server/blocks/LagScore";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { Kafka } from "server/kafka/Kafka";
 import { Smite } from "server/Smite";
@@ -137,6 +138,8 @@ type BuildsPlot = {
 	readonly slot?: string;
 	/** why a saved slot has no blocks to show */
 	readonly error?: string;
+	/** scored on every block, before the upload is cut to MAX_BUILD_BLOCKS */
+	readonly lag?: LagScore;
 };
 type BuildsUpload = { readonly plots: BuildsPlot[]; readonly truncated: number };
 
@@ -170,7 +173,7 @@ const drawnBlocks = (
  * Every block on `plots` as a save stores it, cut down to what the bot draws, so it rebuilds them from the same block
  * models a load uses
  */
-export const collectBuilds = (plots: readonly SharedPlot[]): BuildsUpload => {
+export const collectBuilds = (plots: readonly SharedPlot[], blockList: BlockList): BuildsUpload => {
 	const upload = { plots: [] as BuildsPlot[], truncated: 0 };
 	let count = 0;
 
@@ -179,7 +182,15 @@ export const collectBuilds = (plots: readonly SharedPlot[]): BuildsUpload => {
 		const blocks = drawnBlocks(upload, count, json);
 		count += blocks.size();
 
-		upload.plots.push({ ownerId: plot.ownerId.get() ?? 0, origin: [...plot.origin.GetComponents()], blocks });
+		upload.plots.push({
+			ownerId: plot.ownerId.get() ?? 0,
+			origin: [...plot.origin.GetComponents()],
+			blocks,
+			lag: LagScore.of(
+				json.map((b) => b.id),
+				blockList,
+			),
+		});
 	}
 
 	return upload;
@@ -209,9 +220,14 @@ export const collectSaved = (userId: number, slots: SlotDatabase, blockList: Blo
 		}
 
 		const upgraded = BlocksSerializer.upgradeSave(read.value, blockList) as LatestSerializedBlocks;
-		const blocks = drawnBlocks(upload, count, BlocksSerializer.objectToJson(upgraded).blocks);
+		const json = BlocksSerializer.objectToJson(upgraded).blocks;
+		const blocks = drawnBlocks(upload, count, json);
 		count += blocks.size();
-		upload.plots.push({ ownerId: userId, origin, blocks, slot });
+		const lag = LagScore.of(
+			json.map((b) => b.id),
+			blockList,
+		);
+		upload.plots.push({ ownerId: userId, origin, blocks, slot, lag });
 	}
 
 	return upload;
@@ -266,7 +282,7 @@ const withArgs =
 		return run(values, id);
 	};
 
-const serverType = (): ServerKind => {
+export const serverType = (): ServerKind => {
 	if (game.PrivateServerId === "") return "public";
 	return game.PrivateServerOwnerId !== 0 ? "private" : "reserved";
 };
@@ -431,7 +447,7 @@ export class CommandController extends HostedService {
 				const token = getBotToken();
 				if (token === undefined) return { outcome: "Refused", response: "no BOTTOKEN to upload with" };
 
-				const upload = collectBuilds(occupied);
+				const upload = collectBuilds(occupied, blockList);
 				task.spawn(() => this.uploadBuilds(id, upload, token));
 				const blocks = upload.plots.reduce((sum, plot) => sum + plot.blocks.size(), 0) + upload.truncated;
 				return { outcome: "Success", response: `${blocks} block(s) on ${occupied.size()} plot(s)` };

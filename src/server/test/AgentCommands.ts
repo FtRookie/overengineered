@@ -334,12 +334,16 @@ export class AgentCommands extends HostedService {
 			// what /builds uploads for this player's plot, through the game's own collectBuilds; paged by block, since a
 			// reply over ~100KB arrives cut short
 			buildScene: (arg: { readonly offset: number; readonly limit: number; readonly player?: string }) => {
-				const upload = collectBuilds([plots.getPlotComponentByOwnerID(playerNamed(arg.player).UserId)]);
+				const upload = collectBuilds(
+					[plots.getPlotComponentByOwnerID(playerNamed(arg.player).UserId)],
+					blockList,
+				);
 				const plot = upload.plots[0]!;
 				return {
 					ownerId: plot.ownerId,
 					origin: plot.origin,
 					truncated: upload.truncated,
+					lag: plot.lag,
 					total: plot.blocks.size(),
 					blocks: plot.blocks.filter((_, i) => i >= arg.offset && i < arg.offset + arg.limit),
 				};

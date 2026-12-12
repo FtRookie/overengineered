@@ -224,6 +224,7 @@ class Logic extends InstanceBlockLogic<typeof definition, ControlSurfaceModel> {
 export const ControlSurfaceBlock = {
 	...BlockCreation.defaults,
 	id: "controlsurface",
+	lagWeight: 1,
 	limitFamily: "hinge",
 	displayName: "Control Surface",
 	description: "A wing panel hinged along one edge, turned to an angle like a servo",

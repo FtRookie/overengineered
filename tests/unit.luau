@@ -704,5 +704,40 @@ test("RemoteCodec refuses malformed buffers", function()
 	refuses(buffer.fromstring("\17\1\0\1"), "nil map key")
 end)
 
+--- lag machine score ------------------------------------------------------------------------------
+
+local LagScore = rbxRequire("out/server/blocks/LagScore").LagScore
+local lagList = { blocks = { tnt = { lagWeight = 5 }, tsliderdualplate = { lagWeight = 1 } } }
+local function build(spec: { [string]: number }): { string }
+	local ids = {}
+	for id, n in spec do
+		for _ = 1, n do
+			table.insert(ids, id)
+		end
+	end
+	return ids
+end
+
+test("LagScore is the heaviest weighted kind over the kinds present", function()
+	local sliders = LagScore.of(build({ tsliderdualplate = 286, block = 2, anchorblock = 1 }), lagList)
+	assertEq(sliders.score, 286 / 3, "sliders score")
+	assertEq(sliders.kind, "tsliderdualplate", "sliders kind")
+	assertEq(sliders.kinds, 3, "sliders kinds")
+	local tnt = LagScore.of(build({ tnt = 99, block = 30, wedge = 10, x = 2 }), lagList)
+	assertEq(tnt.score, 99 * 5 / 4, "tnt score")
+end)
+
+test("LagScore counts unweighted kinds for nothing, however many", function()
+	assertEq(LagScore.of(build({ randomaccessmemory = 2000 }), lagList).score, 0, "one unweighted kind")
+	assertEq(LagScore.of(build({ smalllamp = 1664, block = 100 }), lagList).score, 0, "two unweighted kinds")
+	assertEq(LagScore.of({}, lagList).score, 0, "empty build")
+end)
+
+test("LagScore prefers a weighted kind over a more numerous unweighted one", function()
+	local score = LagScore.of(build({ block = 470, tnt = 200, speaker = 49 }), lagList)
+	assertEq(score.kind, "tnt", "kind")
+	assertEq(score.score, 200 * 5 / 3, "score")
+end)
+
 report.detail(`{passed} passed, {report.failures} failed`)
 report.finish(`{passed} headless unit tests pass`)
