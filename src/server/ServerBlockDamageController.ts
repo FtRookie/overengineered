@@ -742,15 +742,7 @@ export class ServerBlockDamageController extends HostedService {
 		const properties = GameMaterials.physicalProperties(material);
 		const stats: BlockStats = { materialProperties: properties };
 		this.stats.set(block, stats);
-		// the mechanism ropes' attachments (ServerPartUtils.tieMechanisms) are replaced whenever a joint breaks
-		const forgetting = block.DescendantRemoving.Connect((descendant) => {
-			if (descendant.IsA("Attachment")) return;
-
-			forgetting.Disconnect();
-			const burning = this.burning.state.has(block);
-			this.forget(block);
-			if (burning) this.blockBurnedOut.Fire(block);
-		});
+		block.Destroying.Once(() => this.forget(block));
 
 		// Smallest axis (floored at 0.7) so giant sheets aren't absurdly tough nor tiny parts fragile.
 		const sizeModifier = math.max(pp.Size.findMin(), 0.7);
@@ -827,7 +819,7 @@ export class ServerBlockDamageController extends HostedService {
 	}
 
 	private forceBreakBlock(block: Instance) {
-		this.brokenAt.set(block, os.clock());
+		if ((this.health.get(block) ?? 0) <= 0) this.brokenAt.set(block, os.clock());
 
 		if (!this.suppressBreakHeat) {
 			const pp = this.getDamageableOf(block).primaryPart();

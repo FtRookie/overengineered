@@ -1,9 +1,9 @@
 import { PerFrame } from "engine/shared/PerFrame";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { FireEffect } from "shared/effects/FireEffect";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
-import type { FireEffect } from "shared/effects/FireEffect";
 
 const definition = {
 	input: {
@@ -37,7 +37,7 @@ export type { Logic as FireSensorBlockLogic };
 @injectable
 class Logic extends InstanceBlockLogic<typeof definition> {
 	/** Burning parts move, so the distance cannot be settled when the effect arrives — only membership can. */
-	private readonly burning = new Set<BasePart>();
+	private readonly burning = new Map<BasePart, number>();
 
 	constructor(block: InstanceBlockLogicArgs, @inject fireffect: FireEffect) {
 		super(definition, block);
@@ -47,7 +47,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			if (!args.part) return;
 
 			if (args.extinguish) this.burning.delete(args.part);
-			else this.burning.add(args.part);
+			else this.burning.set(args.part, time());
 		});
 
 		this.onTicc(() => {
@@ -56,11 +56,12 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 			const origin = this.instance.GetPivot().Position;
 			const positions = burningPositions.get();
+			const now = time();
 			let detected = false;
 
-			for (const part of this.burning) {
-				// fire destroys what it burns, and a destroyed part never sends an extinguish
-				if (part.Parent === undefined) {
+			for (const [part, ignitedAt] of this.burning) {
+				// fire destroys what it burns, and a destroyed part never sends an extinguish; the extinguish itself is unreliable
+				if (part.Parent === undefined || now - ignitedAt >= FireEffect.fadeSeconds) {
 					this.burning.delete(part);
 					continue;
 				}

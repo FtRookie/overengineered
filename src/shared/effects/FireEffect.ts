@@ -30,6 +30,7 @@ function startFade(obj: Instance, goal: { [key: string]: unknown }): void {
 @injectable
 export class FireEffect extends EffectBase<Args> {
 	static instance?: FireEffect;
+	static readonly fadeSeconds = NATURAL_FADE_SEC;
 
 	constructor(@inject creator: EffectCreator) {
 		super(creator, "effect_fire");
