@@ -55,17 +55,21 @@ export namespace ServerPartUtils {
 	 * the server's copy of such a piece stops following the owner. An invisible rope too long to pull, from the
 	 * heaviest part of each mechanism to the heaviest part of its every other rigid piece, made both sides agree.
 	 * The ropes go in `folder` because a block's logic disables itself when a constraint inside the block is destroyed.
+	 * A mechanism is tied again once a weld in it breaks or a constraint joining it goes, so a piece that broke off,
+	 * such as a launched missile, is not left on a rope that yanks the rest when it runs out.
 	 */
 	export const mechanismRopesName = "MechanismRopes";
 	export function tieMechanisms(blocks: readonly BlockModel[], folder: Instance) {
 		const rigid = new Map<BasePart, BasePart>();
 		const pinned = new Set<BasePart>();
 		const joints: Instance[] = [];
+		const blockOf = new Map<BasePart, BlockModel>();
 		for (const block of blocks) {
 			const anchorBlock = BlockManager.manager.id.get(block) === "anchorblock";
 			for (const child of block.GetDescendants()) {
 				if (child.IsA("BasePart")) {
 					rigid.set(child, child);
+					blockOf.set(child, block);
 					if (anchorBlock || child.HasTag(TagUtils.allTags.ANCHORED)) pinned.add(child);
 				} else if (child.IsA("Constraint") || child.IsA("WeldConstraint") || child.IsA("JointInstance")) {
 					joints.push(child);
@@ -73,12 +77,14 @@ export namespace ServerPartUtils {
 			}
 		}
 
+		const welds: (WeldConstraint | JointInstance)[] = [];
 		for (const joint of joints) {
 			if (!joint.IsA("WeldConstraint") && !joint.IsA("JointInstance")) continue;
 			if (!joint.Enabled || !joint.Part0 || !joint.Part1) continue;
 			if (!rigid.has(joint.Part0) || !rigid.has(joint.Part1)) continue;
 
 			join(rigid, joint.Part0, joint.Part1);
+			welds.push(joint);
 		}
 
 		const heaviest = new Map<BasePart, BasePart>();
@@ -94,6 +100,7 @@ export namespace ServerPartUtils {
 
 		const mechanisms = new Map<BasePart, BasePart>();
 		for (const [piece] of heaviest) mechanisms.set(piece, piece);
+		const links: [Constraint, BasePart][] = [];
 		for (const joint of joints) {
 			if (!joint.IsA("Constraint") || !joint.Enabled) continue;
 
@@ -106,6 +113,7 @@ export namespace ServerPartUtils {
 			if (!mechanisms.has(pa) || !mechanisms.has(pb)) continue;
 
 			join(mechanisms, pa, pb);
+			links.push([joint, pa]);
 		}
 
 		const members = new Map<BasePart, BasePart[]>();
@@ -119,8 +127,12 @@ export namespace ServerPartUtils {
 			else members.set(mechanism, [piece]);
 		}
 
+		const tied = new Map<BasePart, Instance[]>();
 		for (const [mechanism, pieces] of members) {
 			if (pieces.size() < 2 || skipped.has(mechanism)) continue;
+
+			const made: Instance[] = [];
+			tied.set(mechanism, made);
 
 			let hub = heaviest.get(pieces[0])!;
 			for (const piece of pieces) {
@@ -130,6 +142,7 @@ export namespace ServerPartUtils {
 
 			const hubAttachment = new Instance("Attachment");
 			hubAttachment.Parent = hub;
+			made.push(hubAttachment);
 			for (const piece of pieces) {
 				const part = heaviest.get(piece)!;
 				if (part === hub) continue;
@@ -143,7 +156,69 @@ export namespace ServerPartUtils {
 				rope.Length = 10000;
 				rope.Visible = false;
 				rope.Parent = folder;
+				made.push(attachment, rope);
 			}
+		}
+		if (tied.isEmpty()) return;
+
+		const mechanismOf = (part: BasePart) => {
+			const piece = findRoot(rigid, part);
+			return mechanisms.has(piece) ? findRoot(mechanisms, piece) : undefined;
+		};
+
+		const watched = new Map<BasePart, Instance[]>();
+		const watch = (mechanism: BasePart | undefined, joint: Instance) => {
+			if (!mechanism || !tied.has(mechanism)) return;
+			watched.getOrSet(mechanism, () => []).push(joint);
+		};
+		for (const weld of welds) watch(mechanismOf(weld.Part0!), weld);
+		for (const [link, piece] of links) watch(findRoot(mechanisms, piece), link);
+
+		const tiedBlocks = new Map<BasePart, Set<BlockModel>>();
+		for (const [part, block] of blockOf) {
+			const mechanism = mechanismOf(part);
+			if (!mechanism || !tied.has(mechanism)) continue;
+			tiedBlocks.getOrSet(mechanism, () => new Set()).add(block);
+		}
+
+		for (const [mechanism, made] of tied) {
+			retieOnBreak(made, watched.get(mechanism) ?? [], [...tiedBlocks.get(mechanism)!], folder);
+		}
+	}
+
+	function retieOnBreak(
+		made: readonly Instance[],
+		joints: readonly Instance[],
+		blocks: BlockModel[],
+		folder: Instance,
+	) {
+		const connections: RBXScriptConnection[] = [];
+		let broken = false;
+		const retie = () => {
+			if (broken) return;
+			broken = true;
+
+			for (const connection of connections) connection.Disconnect();
+			for (const instance of made) instance.Destroy();
+
+			task.defer(() => {
+				if (!folder.Parent) return;
+				tieMechanisms(
+					blocks.filter((block) => block.Parent !== undefined),
+					folder,
+				);
+			});
+		};
+
+		for (const joint of joints) {
+			connections.push(joint.Destroying.Connect(retie));
+			if (!joint.IsA("WeldConstraint") && !joint.IsA("JointInstance")) continue;
+
+			connections.push(
+				joint.GetPropertyChangedSignal("Enabled").Connect(() => {
+					if (!joint.Enabled) retie();
+				}),
+			);
 		}
 	}
 
