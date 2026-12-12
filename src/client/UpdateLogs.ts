@@ -34,20 +34,6 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
-		Header: "Rainier Fog II",
-		Date: "2026-12-12",
-		Content: `
-			- Fixed blocks that kept burning without damage, set players on fire with no flames showing, and could not be lit again after part of a build broke off
-			- Burning blocks knocked off a build keep burning and taking damage
-			- Fixed Fire Sensors staying true after the fire went out
-			- Military, Semi Truck, Aircraft, Small New Train wheels and the Steelie weld to a block placed flush against their hub. Wheels already in your builds keep their welds
-			- Speakers have a Max Range, and a Falloff curve you can draw for how loud they are at each distance
-			- Added a help page for the Speaker
-			- Graph lines are drawn as one continuous line instead of separate pieces
-			- Curve settings, like the Speaker's Falloff, show the curve above their points
-		`,
-	},
-	{
 		Header: "Rainier Fog",
 		Date: "2026-12-12",
 		Content: `
@@ -77,6 +63,14 @@ const logs: PreProcess[] = [
 			- Fixed fire going out at once on undamaged blocks
 			- Fixed engines losing their flames after a fire was put out
 			- Fixed Settings failing to open Environment for players with older settings
+			- Fixed blocks that kept burning without damage, set players on fire with no flames showing, and could not be lit again after part of a build broke off
+			- Burning blocks knocked off a build keep burning and taking damage
+			- Fixed Fire Sensors staying true after the fire went out
+			- Military, Semi Truck, Aircraft, Small New Train wheels and the Steelie weld to a block placed flush against their hub. Wheels already in your builds keep their welds
+			- Speakers have a Max Range, and a Falloff curve you can draw for how loud they are at each distance
+			- Added a help page for the Speaker
+			- Graph lines are drawn as one continuous line instead of separate pieces
+			- Curve settings, like the Speaker's Falloff, show the curve above their points
 		`,
 	},
 	{
