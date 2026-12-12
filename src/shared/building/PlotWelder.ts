@@ -79,20 +79,25 @@ export class PlotWelder extends Component {
 	 * The faces of the block's ColBox around its pivot, when its regions keep their borders as it is scaled up: the
 	 * automatic face plates, and the hand-made regions of the basic shapes, which cover their faces the same way.
 	 * Other hand-made regions are left proportional: a patch there is often sized to one part of the block (a
-	 * wheel's hub), and grown to the face it would weld whatever touches the rest of it.
+	 * wheel's hub), and grown to the face it would weld whatever touches the rest of it. A block with a
+	 * `weldBorderAxis` keeps the borders along that axis only. `kept` is per block axis, X, Y, Z.
 	 */
-	static keptBorderFaces(block: Block): { readonly lo: Vector3; readonly hi: Vector3 } | undefined {
+	static keptBorderFaces(
+		block: Block,
+	): { readonly lo: Vector3; readonly hi: Vector3; readonly kept: readonly boolean[] } | undefined {
 		const automatic = block.weldRegions.GetAttribute("automatic") === true;
 		const [top, shape] = [block.category[0], block.category[1]];
 		const basicShape = top === "Blocks" && (shape === undefined || basicShapes.has(shape));
-		if (!automatic && !basicShape) return;
+		const axis = block.weldBorderAxis;
+		if (!automatic && !basicShape && !axis) return;
 
 		const colbox = block.model.PrimaryPart;
 		if (!colbox) return;
 
 		const center = block.model.GetPivot().ToObjectSpace(colbox.CFrame).Position;
 		const half = colbox.Size.div(2);
-		return { lo: center.sub(half), hi: center.add(half) };
+		const kept = automatic || basicShape ? [true, true, true] : [axis === "X", axis === "Y", axis === "Z"];
+		return { lo: center.sub(half), hi: center.add(half), kept };
 	}
 
 	/**
@@ -182,6 +187,11 @@ export class PlotWelder extends Component {
 									if (math.abs(direction[k]) > 1e-4) stretch = math.min(stretch, scales[k]);
 								}
 								sizes[j] = halves[j] * 2 * stretch;
+								continue;
+							}
+							if (!faces.kept[i]) {
+								sizes[j] = halves[j] * 2 * scales[i];
+								centers[i] = at[i] * scales[i];
 								continue;
 							}
 

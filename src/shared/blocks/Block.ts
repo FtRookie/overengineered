@@ -101,6 +101,11 @@ export type BlockBuilder = {
 	/** Who sees and may place the block; unset lets everyone. The `BlockLimits` helpers cover developers, grants and achievements */
 	readonly requirements?: BlockLimits.Requirements;
 	readonly logicPriority?: number;
+	/**
+	 * The model axis along which its hand-made weld regions keep their distance to the ColBox faces when scaled
+	 * (PlotWelder), as a shaft's end caps keep their thickness along its length; across it they scale with the block
+	 */
+	readonly weldBorderAxis?: "X" | "Y" | "Z";
 	readonly featured?: boolean; // Generates a special button
 	readonly search?: BlockSearchInfo;
 

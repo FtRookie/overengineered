@@ -2054,10 +2054,31 @@ const v44: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeo
 	},
 };
 
+// the shafts' weld regions now keep their thickness along the shaft's length (weldBorderAxis) instead of stretching
+// with it, so two stretched shafts with a gap between them no longer weld. Scaled shafts already saved keep the
+// regions, and so the welds, they were built with, as v40 does for the basic shapes
+const legacyWeldShafts: ReadonlySet<string> = new Set(["shaft", "driveshaft", "bearingshaft", "bracedshaft"]);
+const v45: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeof v44> = {
+	version: 45,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV9>): SerializedBlocks<SerializedBlockV9> {
+		const update = (block: SerializedBlockV9): SerializedBlockV9 => {
+			if (!legacyWeldShafts.has(block.id)) return block;
+
+			const scale = block.scale;
+			if (!scale || (scale.X === 1 && scale.Y === 1 && scale.Z === 1)) return block;
+
+			return { ...block, customData: { ...(block.customData ?? {}), [legacyWeldRegionsKey]: true } };
+		};
+
+		return { version: this.version, blocks: prev.blocks.map(update) };
+	},
+};
+
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
-	...([v38, v39, v40, v41, v42, v43, v44] as const),
+	...([v38, v39, v40, v41, v42, v43, v44, v45] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 

@@ -102,12 +102,15 @@ grows. It works per region axis that points along a block axis, so a plate tilte
 keeps its thickness; a slanted axis grows only by the smallest stretch among the block axes it crosses, because a
 rectangle cannot follow a face skewed by uneven scale and any more reaches outside the block. Below scale 1 everything
 shrinks with the block. Every other hand-made region scales proportionally: such a patch is often sized to one part
-(a wheel's hub) and, grown to the face, would weld whatever touches the rest of it.
+(a wheel's hub) and, grown to the face, would weld whatever touches the rest of it. A block can keep borders along one
+model axis only, with `weldBorderAxis` on its definition: the shafts set `"Z"`, so their end caps keep their thickness
+and 0.06-stud overhang along the length while still scaling across it (proportionally, a cap 20× long overhung 1.2
+studs and welded shafts 2 studs apart).
 
 Saves from before v40 keep their welds: the upgrader marks every block whose scale is not 1,1,1 with
 `customData.legacyWeldRegions`, and `PlotWelder` scales a marked block's regions proportionally, as before. Measured on
 119 real slots (45,551 blocks, 114,257 welds): without the marker the new regions add 755 welds and drop 675; with it,
-none.
+none. v45 marks scaled shafts the same way, for `weldBorderAxis`.
 
 **Tags** (`TagUtils.allTags`), set per part with `CollectionService`, never on the model:
 

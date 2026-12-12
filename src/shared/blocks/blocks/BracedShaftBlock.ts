@@ -74,6 +74,7 @@ export const BracedShaftBlock = {
 	id: "bracedshaft",
 	displayName: "Braced Shaft",
 	description: "A shaft with adjustable mounting points",
+	weldBorderAxis: "Z",
 
 	logic: { definition, ctor: Logic, events },
 } as const satisfies BlockBuilder;

@@ -33,10 +33,12 @@ const blocks: BlockBuildersWithoutIdAndDefaults = {
 	shaft: {
 		displayName: "Shaft",
 		description: "A long thin pipe",
+		weldBorderAxis: "Z",
 	},
 	driveshaft: {
 		displayName: "Driveshaft",
 		description: "Kinda like a ball socket but with transmitting rotational force",
+		weldBorderAxis: "Z",
 		search: {
 			partialAliases: ["universal", "joint"],
 		},

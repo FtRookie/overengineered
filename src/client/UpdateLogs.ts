@@ -45,6 +45,7 @@ const logs: PreProcess[] = [
 			- Laser Warning Sensor has a new model: it lies flat, 2 long, instead of standing tall
 			- Lua Circuit is unlocked by the achievement "Verified, Bona fide": link your account with /verify in our community server to place one
 			- The Groups panel and the Graphing tool now look like the Blocks panel, and say how to add your first group or graph
+			- Stretched shafts no longer weld to blocks a gap away from their ends; shafts in saved builds keep their welds
 			- Math and converter blocks, AND, OR, NAND, NOR, XOR, XNOR, NOT, IMPLY and NIMPLY gates, multiplexers, demultiplexers and Normalized to Absolute run faster, so large logic builds lag less
 			- Added the Igniter: it sets itself on fire once when Ignite turns true (F by default), and the fire spreads to what it is welded to
 			- Added the Break Detector: it is true for a moment when a block breaks within 20 studs of it

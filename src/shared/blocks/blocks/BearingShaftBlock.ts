@@ -67,6 +67,7 @@ export const BearingShaftBlock = {
 	id: "bearingshaft",
 	displayName: "Bearing Shaft",
 	description: "A free spinning shaft with a bearing",
+	weldBorderAxis: "Z",
 	search: {
 		partialAliases: ["angle"],
 	},
