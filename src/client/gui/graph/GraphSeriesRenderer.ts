@@ -20,6 +20,8 @@ const DEGENERATE_SPAN = 1;
 const SENTINEL_MIN_WIDTH = 3;
 /** Axis window opened when nothing has ever been drawn, so a fully burned series still has somewhere to land. */
 const FALLBACK_BOUND = 1;
+/** `Path2D:SetControlPoints` warns above this many (Creator Docs), so a longer trace continues in another stroke */
+const STROKE_POINTS = 50;
 
 /**
  * Axis text. Abbreviated past a thousand where the digits stop being readable, step precision below that —
@@ -60,14 +62,14 @@ type GridLine = Frame & { readonly Label: TextLabel };
 type CursorLine = Frame & { readonly Intercept: TextLabel };
 type Pooled = {
 	readonly points: Frame[];
-	readonly segments: Frame[];
+	readonly strokes: Path2D[];
 	readonly sentinels: Frame[];
 	readonly gridX: GridLine[];
 	readonly gridY: GridLine[];
 	readonly cursors: CursorLine[];
 };
 type PoolCounts = { -readonly [k in keyof Pooled]: number };
-const poolKinds = ["points", "segments", "sentinels", "gridX", "gridY", "cursors"] as const;
+const poolKinds = ["points", "strokes", "sentinels", "gridX", "gridY", "cursors"] as const;
 /** Grouped so the constructor keeps one parameter per concern. */
 export type GraphGrid = {
 	readonly x: GuiObject;
@@ -78,17 +80,27 @@ export type GraphGrid = {
 };
 
 /**
- * Draws a group's samples as pooled Frames: one dot per plotted sample, plus an optional rotated bar between
- * consecutive dots.
+ * Draws a group's samples as pooled Frames, one dot per plotted sample, and optionally a line through them as pooled
+ * Path2D strokes.
  *
  * Pools are allocated once and reused — nothing created or destroyed per redraw — and the sample count is capped
  * at the plot's pixel width, so a full buffer costs the same as a nearly empty one.
  */
 export class GraphSeriesRenderer extends Component {
-	private readonly pool: Pooled = { points: [], segments: [], sentinels: [], gridX: [], gridY: [], cursors: [] };
+	private readonly pool: Pooled = { points: [], strokes: [], sentinels: [], gridX: [], gridY: [], cursors: [] };
 	// Entries handed out this render and shown last render, per pool; used entries always form a prefix.
-	private readonly used: PoolCounts = { points: 0, segments: 0, sentinels: 0, gridX: 0, gridY: 0, cursors: 0 };
-	private readonly prev: PoolCounts = { points: 0, segments: 0, sentinels: 0, gridX: 0, gridY: 0, cursors: 0 };
+	private readonly used: PoolCounts = { points: 0, strokes: 0, sentinels: 0, gridX: 0, gridY: 0, cursors: 0 };
+	private readonly prev: PoolCounts = { points: 0, strokes: 0, sentinels: 0, gridX: 0, gridY: 0, cursors: 0 };
+	/** Per stroke, what was last written to it, so a redraw writes only what changed */
+	private readonly strokeColors: Color3[] = [];
+	private readonly strokeTransparencies: number[] = [];
+	private readonly strokeGradients: UIGradient[] = [];
+	/** The stroke being built, reused across redraws */
+	private readonly strokePoints: Path2DControlPoint[] = [];
+	private strokeColor = CHANNEL_COLORS[0];
+	private strokeTransparency = 0;
+	/** In screen pixels: unlike a Frame's size, a Path2D's thickness is not multiplied by an ancestor UIScale */
+	private strokeThickness = 0;
 	/**
 	 * Grid and cursor layers span the whole plot; the trace is inset by the axis gutters. A trace-space position
 	 * must be rebased before writing into them, or it sits off by the gutter width.
@@ -114,7 +126,6 @@ export class GraphSeriesRenderer extends Component {
 	constructor(
 		private readonly layer: GuiObject,
 		private readonly pointTemplate: () => Frame,
-		private readonly segmentTemplate: () => Frame,
 		private readonly sentinelTemplate: () => Frame,
 		private readonly grid: GraphGrid,
 	) {
@@ -122,7 +133,7 @@ export class GraphSeriesRenderer extends Component {
 
 		this.onDestroy(() => {
 			for (const p of this.pool.points) p.Destroy();
-			for (const s of this.pool.segments) s.Destroy();
+			for (const s of this.pool.strokes) s.Destroy();
 			for (const s of this.pool.sentinels) s.Destroy();
 			for (const g of this.pool.gridX) g.Destroy();
 			for (const g of this.pool.gridY) g.Destroy();
@@ -153,7 +164,7 @@ export class GraphSeriesRenderer extends Component {
 		}
 	}
 
-	/** No pool rewrite needed, unlike a point: a segment's Size carries its length and is written every redraw. */
+	/** Applied on the next redraw, which knows the UI scale the thickness is multiplied by */
 	setSegmentThickness(thickness: number) {
 		this.segmentThickness = thickness;
 	}
@@ -426,22 +437,57 @@ export class GraphSeriesRenderer extends Component {
 		return point;
 	}
 
-	private takeSegment(): Frame {
-		const existing = this.pool.segments[this.used.segments];
+	private takeStroke(): LuaTuple<[Path2D, number]> {
+		const index = this.used.strokes;
+		const existing = this.pool.strokes[index];
 		if (existing) {
-			this.used.segments++;
-			return existing;
+			this.used.strokes++;
+			return $tuple(existing, index);
 		}
 
-		const segment = this.segmentTemplate();
-		// Rotation pivots about the centre and AnchorPoint cannot change that, so a segment is centred on the
-		// midpoint of the pair it joins rather than pinned to the earlier point.
-		segment.AnchorPoint = new Vector2(0.5, 0.5);
-		segment.Visible = false;
-		segment.Parent = this.layer;
-		this.pool.segments.push(segment);
-		this.used.segments++;
-		return segment;
+		const stroke = new Instance("Path2D");
+		stroke.Thickness = this.strokeThickness;
+		stroke.Visible = false;
+		// a Path2D has no transparency of its own; a child UIGradient's applies to it
+		const gradient = new Instance("UIGradient");
+		gradient.Parent = stroke;
+		stroke.Parent = this.layer;
+
+		this.pool.strokes.push(stroke);
+		this.strokeGradients.push(gradient);
+		this.strokeColors.push(stroke.Color3);
+		this.strokeTransparencies.push(0);
+		this.used.strokes++;
+		return $tuple(stroke, index);
+	}
+
+	/** Draws the stroke built so far, if it has a line to draw, and starts a new one */
+	private flushStroke() {
+		const points = this.strokePoints;
+		if (points.size() >= 2) {
+			const [stroke, index] = this.takeStroke();
+			if (this.strokeColors[index] !== this.strokeColor) {
+				this.strokeColors[index] = this.strokeColor;
+				stroke.Color3 = this.strokeColor;
+			}
+			if (this.strokeTransparencies[index] !== this.strokeTransparency) {
+				this.strokeTransparencies[index] = this.strokeTransparency;
+				this.strokeGradients[index].Transparency = new NumberSequence(this.strokeTransparency);
+			}
+			stroke.SetControlPoints(points);
+		}
+
+		points.clear();
+	}
+
+	/** A point on the line, in plot units; a full stroke is drawn and continued from its last point */
+	private strokeTo(x: number, y: number, plotX: number, plotY: number) {
+		const point = new Path2DControlPoint(UDim2.fromScale(x / plotX, y / plotY));
+		this.strokePoints.push(point);
+		if (this.strokePoints.size() < STROKE_POINTS) return;
+
+		this.flushStroke();
+		this.strokePoints.push(point);
 	}
 
 	/** First sample inside the rolling window. Times are chronological in the ring, so this is a prefix skip. */
@@ -525,8 +571,8 @@ export class GraphSeriesRenderer extends Component {
 	 * Liang-Barsky: the portion of A->B lying inside the plot, as parametric bounds along the segment. Returns
 	 * `t0 > t1` when the segment misses entirely, which avoids an optional tuple on a per-segment hot path.
 	 *
-	 * Needed because a pinned bound legitimately puts data off-scale, and rotation defeats ClipsDescendants — so
-	 * a segment running off the plot has to be shortened to the edge rather than left to draw over the window.
+	 * A pinned bound legitimately puts data off-scale; clipping keeps every control point a stroke is given inside
+	 * the plot, so only what is on screen is drawn.
 	 * Edges are unrolled rather than looped over an array, which would allocate on every segment every redraw.
 	 */
 	private static clip(
@@ -650,6 +696,12 @@ export class GraphSeriesRenderer extends Component {
 		const plotY = size.Y * inverseScale;
 		const width = plotX - INSET * 2;
 		const height = plotY - INSET * 2;
+
+		const thickness = this.segmentThickness * uiScale;
+		if (thickness !== this.strokeThickness) {
+			this.strokeThickness = thickness;
+			for (const stroke of this.pool.strokes) stroke.Thickness = thickness;
+		}
 
 		const gridPos = this.grid.x.AbsolutePosition;
 		const gridSize = this.grid.x.AbsoluteSize;
@@ -813,6 +865,8 @@ export class GraphSeriesRenderer extends Component {
 				const color = paint?.color ?? CHANNEL_COLORS[channel];
 				const transparency = 1 - (paint?.alpha ?? 1);
 				const ys = GraphData.channel(output, channel as 0 | 1 | 2);
+				this.strokeColor = color;
+				this.strokeTransparency = transparency;
 
 				let prevX: number | undefined;
 				let prevY: number | undefined;
@@ -848,6 +902,7 @@ export class GraphSeriesRenderer extends Component {
 					if (at === undefined || value === undefined || at !== at || value !== value) {
 						// Break the line rather than bridging missing data. The pixel goes with it, so the sample
 						// that resumes the trace is drawn even where the one before the break already sat.
+						this.flushStroke();
 						prevX = undefined;
 						prevY = undefined;
 						lastColumn = undefined;
@@ -867,8 +922,7 @@ export class GraphSeriesRenderer extends Component {
 					lastColumn = column;
 					lastRow = row;
 
-					// A point outside the plot is simply not drawn; rotation defeats ClipsDescendants so nothing
-					// can be left for the Plot to contain. Only reachable with a pinned bound.
+					// A point outside the plot is simply not drawn. Only reachable with a pinned bound.
 					if (px >= 0 && px <= plotX && py >= 0 && py <= plotY) {
 						const point = this.takePoint();
 						// Scale rather than offset: an offset may quantize to whole units, which would shift a
@@ -885,19 +939,15 @@ export class GraphSeriesRenderer extends Component {
 						// leaving the plot instead of as missing data.
 						const [t0, t1] = GraphSeriesRenderer.clip(prevX, prevY, dx, dy, plotX, plotY);
 						if (t0 <= t1) {
-							const ax = prevX + dx * t0;
-							const ay = prevY + dy * t0;
-							const bx = prevX + dx * t1;
-							const by = prevY + dy * t1;
-							const cx = bx - ax;
-							const cy = by - ay;
-
-							const segment = this.takeSegment();
-							segment.Position = UDim2.fromScale((ax + bx) / 2 / plotX, (ay + by) / 2 / plotY);
-							segment.Size = UDim2.fromOffset(math.sqrt(cx * cx + cy * cy), this.segmentThickness);
-							segment.Rotation = math.deg(math.atan2(cy, cx));
-							segment.BackgroundColor3 = color;
-							segment.BackgroundTransparency = transparency;
+							// coming back in from outside the plot starts a new stroke at the edge
+							if (t0 > 0) this.flushStroke();
+							if (this.strokePoints.isEmpty()) {
+								this.strokeTo(prevX + dx * t0, prevY + dy * t0, plotX, plotY);
+							}
+							this.strokeTo(prevX + dx * t1, prevY + dy * t1, plotX, plotY);
+							if (t1 < 1) this.flushStroke();
+						} else {
+							this.flushStroke();
 						}
 					}
 
@@ -906,6 +956,8 @@ export class GraphSeriesRenderer extends Component {
 					prevX = px;
 					prevY = py;
 				}
+
+				this.flushStroke();
 			}
 		}
 

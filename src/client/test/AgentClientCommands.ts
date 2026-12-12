@@ -2,6 +2,7 @@ import { Base64 } from "@rbxts/crypto";
 import { HttpService, Players, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { ExportCodeParts } from "client/controller/SaveImportController";
 import { castCursor, openBlockGroup } from "client/CursorService";
+import { GraphData } from "client/gui/graph/GraphSessionStore";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
@@ -36,6 +37,7 @@ import { TestFramework } from "shared/test/TestFramework";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { SaveImportController } from "client/controller/SaveImportController";
 import type { CursorFilter } from "client/CursorService";
+import type { GraphController } from "client/gui/graph/GraphController";
 import type { HelpArticle } from "client/gui/help/HelpArticle";
 import type { PopupController } from "client/gui/PopupController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
@@ -1122,6 +1124,29 @@ export class AgentClientCommands extends HostedService {
 				}
 
 				return { open: openBlockGroup.get() ?? "none", grouped };
+			},
+			// a graph window drawing the given [time, value] samples; a [time] alone is a gap
+			graph: (arg: {
+				readonly samples: readonly (readonly number[])[];
+				readonly lines?: boolean;
+				readonly yMin?: number;
+				readonly yMax?: number;
+			}) => {
+				const graphs = di.resolve<GraphController>();
+				const group = graphs.store.addGroup("Agent");
+				group.lines = arg.lines ?? true;
+				group.yAxis.min = arg.yMin;
+				group.yAxis.max = arg.yMax;
+
+				const output = graphs.store.bindOutput(group, "agent" as BlockUuid, "result", "Agent", 1);
+				group.y.push(output.id);
+				for (const [time, value] of arg.samples) {
+					if (value === undefined) GraphData.pushGap(output, time, false);
+					else GraphData.push(output, time, value, value, value, 1);
+				}
+
+				graphs.visible.set(true);
+				return group.id;
 			},
 			// opens a group as its eye button does; no name closes it
 			openGroup: (name?: string) => {

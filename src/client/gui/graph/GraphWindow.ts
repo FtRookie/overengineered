@@ -59,7 +59,6 @@ type GraphWindowDefinition = FloatingWindowDefinition & {
 		readonly Plot: GuiObject & {
 			readonly DataPoints: GuiObject & {
 				readonly Point: Frame;
-				readonly Segment: Frame;
 				readonly Sentinel: Frame;
 			};
 			readonly XMinLabel: TextBox;
@@ -201,7 +200,6 @@ export class GraphWindow extends Component {
 			new GraphSeriesRenderer(
 				plot.DataPoints,
 				this.asTemplate(plot.DataPoints.Point),
-				this.asTemplate(plot.DataPoints.Segment),
 				this.asTemplate(plot.DataPoints.Sentinel),
 				{
 					x: plot.GridLinesX,

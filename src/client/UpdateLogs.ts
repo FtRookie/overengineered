@@ -43,6 +43,7 @@ const logs: PreProcess[] = [
 			- Military, Semi Truck, Aircraft, Small New Train wheels and the Steelie weld to a block placed flush against their hub. Wheels already in your builds keep their welds
 			- Speakers have a Max Range, and a Falloff curve you can draw for how loud they are at each distance
 			- Added a help page for the Speaker
+			- Graph lines are drawn as one continuous line instead of separate pieces
 		`,
 	},
 	{

@@ -175,8 +175,10 @@ failed on a clean tree.
 The window templates live under `Interface/Floating/Graph` and `Interface/Floating/GraphManager` in
 `game/StarterGui/Interface.rbxmx`. Per repo convention these are authored in Studio, never built in code.
 
-`Plot/DataPoints` holds three prefabs — `Point`, `Segment`, `Sentinel` — each cloned via `asTemplate`, which
-destroys the original, so the authored copies never reach the screen. `Sentinel` anchors at `(0, 0.5)` and is full
+`Plot/DataPoints` holds two prefabs — `Point`, `Sentinel` — each cloned via `asTemplate`, which destroys the
+original, so the authored copies never reach the screen. Lines are `Path2D` strokes made in code, up to 50 control
+points each; a `UIGradient` child carries the series transparency, which `Path2D` has no property for, and thickness
+is multiplied by the window's `UIScale` by hand because a `UIScale` does not scale a `Path2D`'s thickness. `Sentinel` anchors at `(0, 0.5)` and is full
 height, so only its horizontal placement is ever written.
 
 `Plot/Status` is a live `TextLabel`, not a template. The series row's colour swatch is a `TextButton`.
@@ -193,7 +195,6 @@ is pre-existing and consistent.
 - **No UI for "keep sampling while hidden"** — the `ObservableValue` exists and defaults on; nothing surfaces it.
 - **Group merging is not implemented** — one window per group.
 - **Auto-fit vs Expanding undecided** — both work; collapsing them into one control was under consideration.
-- **Zero-length segments** — a fully duplicated sample draws a `0×2` frame and consumes a pool slot.
 - **Reference grid** — needs a `GridLine` Frame template inside `Plot`.
 - **Cursor asset ids** — resize-cursor plumbing is in and inert pending uploads.
 - **Floating windows do not follow the GUI scale setting** — pre-existing, affects Grid and LogicDebug equally.
