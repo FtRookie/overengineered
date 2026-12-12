@@ -35,7 +35,9 @@ type ColorRowDefinition = RowDefinition & {
 		readonly EditControl: GuiButton;
 	};
 };
-export type ConfigControlNumberSequenceDefinition = SequenceDefinition<NumberRowDefinition>;
+export type ConfigControlNumberSequenceDefinition = SequenceDefinition<NumberRowDefinition> & {
+	readonly Curve: GuiObject & { readonly Plot: GuiObject & { readonly Line: Path2D } };
+};
 export type ConfigControlColorSequenceDefinition = SequenceDefinition<ColorRowDefinition>;
 
 declare module "client/gui/configControls/ConfigControlsList" {
@@ -179,6 +181,30 @@ export class ConfigControlNumberSequence extends ConfigControlSequence<
 				box.submitted.Connect(changed);
 			},
 		);
+
+		const curve = gui.Curve;
+		this.valueChanged((values) => {
+			const value = this.multiOf(values) ?? defaultValue;
+			curve.Visible = shape !== "range" && !typeIs(value, "number");
+			if (!curve.Visible) return;
+
+			const keypoints = ConfigSequences.toNumberSequence(value).Keypoints;
+			let lo = math.huge;
+			let hi = -math.huge;
+			for (const k of keypoints) {
+				lo = math.min(lo, k.Value);
+				hi = math.max(hi, k.Value);
+			}
+			if (min !== undefined && min > -math.huge) lo = min;
+			if (max !== undefined && max < math.huge) hi = max;
+
+			const span = hi - lo;
+			curve.Plot.Line.SetControlPoints(
+				keypoints.map(
+					(k) => new Path2DControlPoint(UDim2.fromScale(k.Time, span > 0 ? (hi - k.Value) / span : 0.5)),
+				),
+			);
+		});
 	}
 }
 

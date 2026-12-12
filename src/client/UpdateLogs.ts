@@ -44,6 +44,7 @@ const logs: PreProcess[] = [
 			- Speakers have a Max Range, and a Falloff curve you can draw for how loud they are at each distance
 			- Added a help page for the Speaker
 			- Graph lines are drawn as one continuous line instead of separate pieces
+			- Curve settings, like the Speaker's Falloff, show the curve above their points
 		`,
 	},
 	{

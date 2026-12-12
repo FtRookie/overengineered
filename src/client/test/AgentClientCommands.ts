@@ -928,7 +928,8 @@ export class AgentClientCommands extends HostedService {
 					BlockManager.manager.config.get(block) ?? {},
 					blockList.blocks[BlockManager.manager.id.get(block)]!.logic!.definition.input,
 				);
-				const cfg = Objects.deepCombine(current, arg.config);
+				const config = JSON.deserialize<PlacedBlockConfig>(HttpService.JSONEncode(arg.config));
+				const cfg = Objects.deepCombine(current, config);
 				const response = buildingMode.building.updateConfigOperation.execute({
 					plot: plot(),
 					configs: [{ block, cfg }],
