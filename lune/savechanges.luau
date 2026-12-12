@@ -7,6 +7,7 @@
 
 -- Required modules
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 local shared = require("./_shared")
@@ -22,7 +23,10 @@ local CONFIG = {
 	ManifestPath = "./lune/structure.json",
 
 	-- Path to the input .rbxl file from which models will be extracted
-	InputPath = "place.rbxl",
+	InputPath = process.args[1] or "place.rbxl",
+
+	-- Folder written in place of game/, with the same layout (lune/newmap.luau passes local/map)
+	OutputRoot = process.args[2],
 }
 
 --------------------------------------------------------------------------------
@@ -181,6 +185,9 @@ local function main()
 	if not manifestJson then
 		shared.logError("Failed to read manifest file '" .. CONFIG.ManifestPath .. "': " .. tostring(readErr))
 		return false
+	end
+	if CONFIG.OutputRoot then
+		manifestJson = manifestJson:gsub('"%./game/', function() return `"./{CONFIG.OutputRoot}/` end)
 	end
 
 	local success, manifest: Manifest = shared.protectedCall(serde.decode, "Failed to parse manifest JSON", "json", manifestJson)
