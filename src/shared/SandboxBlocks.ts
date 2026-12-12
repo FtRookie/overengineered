@@ -9,6 +9,7 @@ import { BallastBlock } from "shared/blocks/blocks/BallastBlock";
 import { BeaconBlock } from "shared/blocks/blocks/BeaconBlock";
 import { BearingShaftBlock } from "shared/blocks/blocks/BearingShaftBlock";
 import { BracedShaftBlock } from "shared/blocks/blocks/BracedShaftBlock";
+import { BreakDetectorBlock } from "shared/blocks/blocks/BreakDetectorBlock";
 import { CameraBlock } from "shared/blocks/blocks/CameraBlock";
 import { ChatSensorBlock } from "shared/blocks/blocks/ChatSensorBlock";
 import { ClockTimeSensorBlock } from "shared/blocks/blocks/ClockTimeSensorBlock";
@@ -60,6 +61,7 @@ import { GyroscopeBlock } from "shared/blocks/blocks/GyroscopeBlock";
 import { HandleBlock } from "shared/blocks/blocks/HandleBlock";
 import { HeliumBlock } from "shared/blocks/blocks/HeliumBlock";
 import { HitchBlock } from "shared/blocks/blocks/HitchBlock";
+import { IgniterBlock } from "shared/blocks/blocks/IgniterBlock";
 import { ImpulseExtenderBlock } from "shared/blocks/blocks/ImpulseExtenderBlock";
 import { ImpulseGeneratorBlock } from "shared/blocks/blocks/ImpulseGeneratorBlock";
 import { IRSpotlightBlock } from "shared/blocks/blocks/IRSpotlightBlock";
@@ -196,6 +198,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		...TNTBlocks,
 		...RopeBlocks,
 		ExtinguisherBombBlock,
+		IgniterBlock,
 		...PropellantBlocks,
 		...HingeBlocks,
 		...StringOperationBlocks,
@@ -284,6 +287,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		AngleSensorBlock,
 		GPSSensorBlock,
 		FireSensorBlock,
+		BreakDetectorBlock,
 		OwnerLocatorBlock,
 		OwnerCameraLocatorBlock,
 		GravitySensorBlock,

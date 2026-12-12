@@ -521,7 +521,7 @@ export class ServerBlockDamageController extends HostedService {
 		this.conductHeat(block, elapsed);
 		if (profiling) debug.profileend();
 
-		const hp = this.health.get(block);
+		const hp = this.health.get(block) ?? this.initHealth(block);
 		if (hp === undefined || hp <= 0) return true;
 
 		const newHp = hp - Fire.dps * elapsed;
