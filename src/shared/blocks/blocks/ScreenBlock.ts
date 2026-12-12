@@ -75,7 +75,8 @@ events.update.sendBackToOwner = true;
 
 export const dataToString = (data: t.Infer<typeof updateEventType.props.data>): string => {
 	if (typeIs(data, "string")) {
-		return data;
+		if (data.size() <= Logic.maxTextLength) return data;
+		return data.sub(1, Strings.utf8SafeEnd(data, Logic.maxTextLength));
 	}
 	if (typeIs(data, "Vector3")) {
 		return `${dataToString(data.X)}x\n${dataToString(data.Y)}y\n${dataToString(data.Z)}z`;

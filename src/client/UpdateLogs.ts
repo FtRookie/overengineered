@@ -54,6 +54,8 @@ const logs: PreProcess[] = [
 			- Buttons stay pressed while you hold the click or tap. Single Impulse in the button's settings brings back one short pulse per press, and buttons in builds saved before this keep it on
 			- Mirroring a Control Surface turns the copy upside down, so its arrow still points forward
 			- Fixed fire going out at once on a block that had not been damaged yet
+			- Fixed engines losing their exhaust flames once a fire on them was put out
+			- Blocks that show text, like GUI labels and memory screens, show the first 20000 characters of a longer text, as the Screen does, instead of stopping updating
 			- Fixed machines being flung or torn apart a few seconds after a part broke off them, such as a launched missile
 			- Fixed machines freezing after you die in ride mode with Despawn upon Death off
 			- Fixed some old builds failing to load

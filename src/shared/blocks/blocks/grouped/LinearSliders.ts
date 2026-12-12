@@ -235,7 +235,7 @@ const updateType = t.intersection(
 type UpdateType = t.Infer<typeof updateType>;
 
 const update = ({ block, frame }: UpdateType) => {
-	if (!block) return;
+	if (!block?.FindFirstChild("TrackBase")?.FindFirstChild("Weld")) return;
 
 	const weld = block.TrackBase.Weld;
 	// if it receives an event it means cframe is enabled

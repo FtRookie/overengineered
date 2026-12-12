@@ -117,6 +117,7 @@ const moveToMount = ({ block, connectToRootPart }: BackMountState) => {
 
 	// a seat weld would drag the seat's build along
 	if (humanoid.SeatPart) return;
+	if (!block.FindFirstChild("mainPart")?.FindFirstChild("BackMountAttachment")) return;
 
 	const back = getBackPart(humanoid, connectToRootPart);
 	if (!back || block.mainPart.AssemblyRootPart?.Anchored) return;

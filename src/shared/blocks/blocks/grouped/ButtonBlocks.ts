@@ -173,6 +173,8 @@ export namespace ButtonPresses {
 }
 
 const init = ({ block, owner }: InitButton) => {
+	if (!block.FindFirstChild("Base")) return;
+
 	const handler = new EventHandler();
 	const base = block.Base;
 
