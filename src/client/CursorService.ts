@@ -235,11 +235,11 @@ export class CursorService extends HostedService {
 
 		this.event.subscribe(UserInputService.InputEnded, (input) => {
 			if (!isLMB(input)) return;
+			ButtonPresses.release();
 			// ignore if nothing was pressed in the world
 			if (!holding) return;
 
 			holding = false;
-			ButtonPresses.release();
 			this.released.Fire();
 		});
 
