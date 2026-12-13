@@ -93,6 +93,9 @@ attribute (without one, the first non-ColBox part). Use patches, not whole faces
 - A fixed face gets a patch inset from the edges (1.5×1.5, 0.1 thick), so it cannot meet a region on the next face
   along their shared edge.
 - A block with no folder gets automatic regions from `weldRegionsSource`.
+- A block whose shape comes from its settings works its regions out from the placed block with `weldRegionsOf` on
+  its definition (the Shape Block's plates over a loft's two ends); `PlotWelder` builds them again when its settings
+  change, and returning nothing falls back to the asset's.
 
 **Scaling weld regions** (`PlotWelder.scaleWeldColliders`). For automatic regions (`BlockWeldInitializer` marks their
 model `automatic`) and the basic shapes (Block, Half Block, and `Blocks/` Balls, Beams, Cones, Cylinders, Trusses,
