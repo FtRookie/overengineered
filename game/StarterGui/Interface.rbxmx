@@ -167948,7 +167948,7 @@ Drag</string>
             <Ref name="RootLocalizationTable">null</Ref>
             <float name="Rotation">0</float>
             <bool name="DefinesCapabilities">false</bool>
-            <bool name="Selectable">false</bool>
+            <bool name="Selectable">true</bool>
             <bool name="Selected">false</bool>
             <token name="SelectionBehaviorDown">0</token>
             <token name="SelectionBehaviorLeft">0</token>
