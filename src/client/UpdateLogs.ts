@@ -48,6 +48,7 @@ const logs: PreProcess[] = [
 			- The Break Detector's radius can be set
 			- Added the Phone Gyro Sensor: how your phone is tilted since the ride started
 			- Added the Gauge: a needle that points at its value on a dial marked from Min to Max
+			- Added the Phosphor: glows when a Laser pointer hits it, brighter the longer it is hit, then slowly fades
 			- Added Sensitivity follows Field of View in Settings, Camera
 			- Other players see your Custom Displays, updated once a second
 			- Buttons stay pressed while held; Single Impulse brings back the short pulse

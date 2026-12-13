@@ -358,6 +358,53 @@ const recordState = (state: LaserState) => {
 	if (!known) state.block.Destroying.Once(() => laserStates.delete(state.block));
 };
 
+/** One trace per laser per frame, however many blocks look at it */
+const traces = new Map<BlockModel, { readonly trace: LaserTrace; at: number }>();
+const traceOf = (state: LaserState) => {
+	const block = state.block;
+	let entry = traces.get(block);
+	if (!entry) {
+		entry = { trace: new LaserTrace(block), at: -1 };
+		traces.set(block, entry);
+		block.Destroying.Once(() => traces.delete(block));
+	}
+
+	const now = time();
+	if (entry.at !== now) {
+		entry.at = now;
+		const pivot = block.GetPivot();
+		entry.trace.cast(pivot.Position, pivot.UpVector, state.maxDistance, state.reflections, false);
+	}
+	return entry.trace;
+};
+
+/**
+ * Calls `visit` for every laser this client knows of whose beam ends on `target`, drawn or not, a bounced beam where
+ * it finally lands. `position` and `reach` are the target's middle and how far its parts reach from it
+ */
+export const forEachLaserOn = (
+	target: BlockModel,
+	position: Vector3,
+	reach: number,
+	visit: (state: LaserState, trace: LaserTrace) => void,
+) => {
+	for (const [laser, state] of laserStates) {
+		if (!state.reflections) {
+			// a straight beam that cannot come near the target needs no raycast
+			const laserPivot = laser.GetPivot();
+			const toTarget = position.sub(laserPivot.Position);
+			const along = toTarget.Dot(laserPivot.UpVector);
+			if (along < -reach || along > state.maxDistance + reach) continue;
+			if (toTarget.sub(laserPivot.UpVector.mul(along)).Magnitude > reach) continue;
+		}
+
+		const trace = traceOf(state);
+		if (!trace.result?.Instance.IsDescendantOf(target) || trace.totalDist < 0) continue;
+
+		visit(state, trace);
+	}
+};
+
 /** Lasers this client owns. Their own logic draws every frame, so a replicated payload must not fight it. */
 const locallyDriven = new Set<LaserModel>();
 const spectated = new Map<LaserModel, LaserBeams>();

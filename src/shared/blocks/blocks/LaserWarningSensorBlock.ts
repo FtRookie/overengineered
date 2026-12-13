@@ -1,10 +1,10 @@
 import { RunService } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
-import { LaserTrace, laserStates } from "shared/blocks/blocks/LaserBlock";
+import { forEachLaserOn } from "shared/blocks/blocks/LaserBlock";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
-import type { LaserState } from "shared/blocks/blocks/LaserBlock";
+import type { LaserState, LaserTrace } from "shared/blocks/blocks/LaserBlock";
 
 /** How far each of red, green and blue may be from a channel's, 0 to 1, for a laser to count on it */
 const channelTolerance = 0.1;
@@ -55,26 +55,6 @@ const matches = (a: Color3, b: Color3) =>
 	math.abs(a.G - b.G) <= channelTolerance &&
 	math.abs(a.B - b.B) <= channelTolerance;
 
-/** One trace per laser per frame, however many sensors look at it */
-const traces = new Map<BlockModel, { readonly trace: LaserTrace; at: number }>();
-const traceOf = (state: LaserState) => {
-	const block = state.block;
-	let entry = traces.get(block);
-	if (!entry) {
-		entry = { trace: new LaserTrace(block), at: -1 };
-		traces.set(block, entry);
-		block.Destroying.Once(() => traces.delete(block));
-	}
-
-	const now = time();
-	if (entry.at !== now) {
-		entry.at = now;
-		const pivot = block.GetPivot();
-		entry.trace.cast(pivot.Position, pivot.UpVector, state.maxDistance, state.reflections, false);
-	}
-	return entry.trace;
-};
-
 type Hit = { color: Color3; distance: number; from: Vector3 };
 
 export type { Logic as LaserWarningSensorBlockLogic };
@@ -96,31 +76,21 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		const hits: Hit[] = [];
 		const used = new Set<Hit>();
 
+		const visit = (state: LaserState, trace: LaserTrace) => {
+			const last = trace.ends.size() - 1;
+			const from = trace.origins[last].sub(trace.ends[last]).Unit;
+			const noise = math.min(trace.totalDist * noisePerStud, maxNoise) * random.NextNumber();
+			const axis = from.Cross(random.NextUnitVector());
+			const noisy = axis.Magnitude > 1e-3 ? CFrame.fromAxisAngle(axis.Unit, noise).mul(from) : from;
+			hits.push({ color: state.color, distance: trace.totalDist, from: noisy });
+		};
+
 		this.onTicc(() => {
 			if (channels.size() === 0) return;
 
 			table.clear(hits);
 			const pivot = this.instance.GetPivot();
-			for (const [laser, state] of laserStates) {
-				if (!state.reflections) {
-					// a straight beam that cannot come near this block needs no raycast
-					const laserPivot = laser.GetPivot();
-					const toSensor = pivot.Position.sub(laserPivot.Position);
-					const along = toSensor.Dot(laserPivot.UpVector);
-					if (along < -reach || along > state.maxDistance + reach) continue;
-					if (toSensor.sub(laserPivot.UpVector.mul(along)).Magnitude > reach) continue;
-				}
-
-				const trace = traceOf(state);
-				if (!trace.result?.Instance.IsDescendantOf(this.instance) || trace.totalDist < 0) continue;
-
-				const last = trace.ends.size() - 1;
-				const from = trace.origins[last].sub(trace.ends[last]).Unit;
-				const noise = math.min(trace.totalDist * noisePerStud, maxNoise) * random.NextNumber();
-				const axis = from.Cross(random.NextUnitVector());
-				const noisy = axis.Magnitude > 1e-3 ? CFrame.fromAxisAngle(axis.Unit, noise).mul(from) : from;
-				hits.push({ color: state.color, distance: trace.totalDist, from: noisy });
-			}
+			forEachLaserOn(this.instance, pivot.Position, reach, visit);
 			hits.sort((a, b) => a.distance < b.distance);
 
 			used.clear();
