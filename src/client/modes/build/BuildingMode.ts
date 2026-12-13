@@ -553,10 +553,14 @@ export class BuildingMode extends PlayMode {
 		} else {
 			rootPart.CFrame = tplot.getSpawnCFrame();
 		}
-		// every part: a ragdolled character's limbs are assemblies of their own, and they pull the root back up
-		// to their speed
+		BuildingMode.stopCharacter(rootPart);
+	}
+
+	/** Every part: a ragdolled character's limbs are assemblies of their own, and they pull the root back up to their speed */
+	private static stopCharacter(rootPart: BasePart) {
 		const character = rootPart.Parent;
 		if (!character) return;
+
 		PartUtils.applyToAllDescendantsOfType("BasePart", character, (part) => {
 			part.AssemblyLinearVelocity = Vector3.zero;
 			part.AssemblyAngularVelocity = Vector3.zero;
@@ -590,13 +594,15 @@ export class BuildingMode extends PlayMode {
 		}
 
 		const tp = () => {
-			if (!this.playerData.config.get().plot.autoPlotTeleport) return;
-
 			const rootPart = LocalPlayer.rootPart.get();
 			if (!rootPart) return;
 
 			const pos = plot.getSpawnPosition();
-			if (rootPart.Position.sub(pos).Magnitude < plot.instance.BuildingArea.ExtentsSize.X) {
+			if (
+				!this.playerData.config.get().plot.autoPlotTeleport ||
+				rootPart.Position.sub(pos).Magnitude < plot.instance.BuildingArea.ExtentsSize.X
+			) {
+				BuildingMode.stopCharacter(rootPart);
 				return;
 			}
 
