@@ -817,16 +817,17 @@ export class AtmosphereService extends HostedService {
 		const x = (camPosY + altOff) * scaleFactor;
 		const altExp = 2 ** (-x / 500000);
 		const xOverSF = camPosY + altOff;
+		const visualAltitude = xOverSF / Config.AltitudeStretch;
 		this._inSpace.set(xOverSF >= GameEnvironment.ZeroAirHeight);
 		const altitudeFade =
-			xOverSF <= 0
+			visualAltitude <= 0
 				? 0
-				: xOverSF <= 2500
-					? xOverSF / 2500
-					: xOverSF <= 15000
+				: visualAltitude <= 2500
+					? visualAltitude / 2500
+					: visualAltitude <= 15000
 						? 1
-						: xOverSF <= 20000
-							? 1 - (xOverSF - 15000) / 5000
+						: visualAltitude <= 20000
+							? 1 - (visualAltitude - 15000) / 5000
 							: 0;
 
 		const H1 = 6 * altExp;
@@ -866,7 +867,7 @@ export class AtmosphereService extends HostedService {
 		const updateEarthAtmoColor = () => {
 			if (IS_DEFAULT_ATMO_COLOR) {
 				const groundAtmoFactor =
-					math.clamp(1 - xOverSF / 32808, 0, 1) * (math.clamp(horizElevSunsetDiff, 0, 10) / 10);
+					math.clamp(1 - visualAltitude / 32808, 0, 1) * (math.clamp(horizElevSunsetDiff, 0, 10) / 10);
 				this.write(
 					this.atmosphere,
 					"Color",
@@ -874,7 +875,7 @@ export class AtmosphereService extends HostedService {
 				);
 
 				const sunsetFade15 = math.clamp(horizElevSunsetDiff / H15, 0, 1);
-				const altitudeFade = 1 - math.clamp((xOverSF - 100000) / 20000, 0, 1);
+				const altitudeFade = 1 - math.clamp((visualAltitude - 100000) / 20000, 0, 1);
 				const fc = fogBandColor;
 				this.writeFogColor(
 					new Color3(
@@ -1118,7 +1119,7 @@ export class AtmosphereService extends HostedService {
 		};
 
 		const updateAtmosphericReflection = () => {
-			const altitudeDensityScalar = math.clamp(1 - xOverSF / 5000, 0, 1);
+			const altitudeDensityScalar = math.clamp(1 - visualAltitude / 5000, 0, 1);
 
 			const cloud = this.cloudConfig;
 			if (cloud.auto) {
@@ -1504,7 +1505,7 @@ export class AtmosphereService extends HostedService {
 			const planetRadius = this.earthMeshEquation * EARTH_MESH_RADIUS;
 			const limbDepth = earthDistance - planetRadius ** 2 / earthDistance;
 			const surfaceDepth =
-				limb <= 0 || xOverSF <= SURFACE_HOLD_ALTITUDE
+				limb <= 0 || visualAltitude <= SURFACE_HOLD_ALTITUDE
 					? SURFACE_DEPTH
 					: math.max(
 							SURFACE_DEPTH,
@@ -1911,7 +1912,7 @@ export class AtmosphereService extends HostedService {
 			updateEarthAtmoColor();
 			updateAtmosphericReflection();
 
-			const wantGroundSky = xOverSF < 10000;
+			const wantGroundSky = visualAltitude < 10000;
 			if (wantGroundSky !== this.skyIsGround) {
 				this.skyIsGround = wantGroundSky;
 				this.skyGround.Parent = wantGroundSky ? Lighting : undefined;

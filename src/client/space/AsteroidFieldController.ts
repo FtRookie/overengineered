@@ -11,7 +11,7 @@ const Patches = {
 	sector: 8192, // each sector of space holds at most one patch
 	chance: 0.08,
 	// local heights that patches can sit in
-	floor: 30000,
+	floor: 90000,
 	ceiling: 300000,
 	minRadius: 600,
 	maxRadius: 2000,

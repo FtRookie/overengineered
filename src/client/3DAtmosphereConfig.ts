@@ -4,9 +4,13 @@ import { GameDefinitions } from "shared/data/GameDefinitions";
 // Use Studio Settings for certain parameters
 const UseStudioSettings = false;
 
+/** How many times higher than the original 20000-stud air ceiling the atmosphere's altitudes are drawn */
+const ALTITUDE_STRETCH = 3;
+
 const Config = {
 	// World scale
-	Scale: 0.03,
+	Scale: 0.03 * ALTITUDE_STRETCH,
+	AltitudeStretch: ALTITUDE_STRETCH,
 	AltitudeOffset: -GameDefinitions.HEIGHT_OFFSET,
 	SkyboxSpace: "rbxassetid://2013298",
 
