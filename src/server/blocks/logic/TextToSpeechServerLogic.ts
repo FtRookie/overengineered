@@ -1,3 +1,4 @@
+import { filterBlockText } from "server/blocks/BlockTextFilter";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
 import { TTSBlock } from "shared/blocks/blocks/TextToSpeechBlock";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
@@ -28,6 +29,14 @@ export class TextToSpeechServerLogic extends ServerBlockLogic<typeof TTSBlockLog
 				return "dontsend";
 			}
 			if (database.get(invoker.UserId)?.settings?.replication?.publicTTS === false) {
+				return "dontsend";
+			}
+			if (arg.text === defaultText) return { success: true, value: arg };
+
+			try {
+				if (filterBlockText(arg.block, arg.text, invoker) !== arg.text) return "dontsend";
+			} catch (e) {
+				$warn("TTS text filter failed:", e);
 				return "dontsend";
 			}
 
