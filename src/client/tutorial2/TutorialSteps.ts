@@ -226,13 +226,15 @@ export namespace TutorialSteps {
 				) => {
 					const { place: flat, rotate } = BuildingDiffer.splitTilted(change);
 					// a stretched block starts in its corner touching the build so far, so it is placed against it
-					const { place, stretch } = BuildingDiffer.splitScaled(
+					const { place: unscaled, stretch } = BuildingDiffer.splitScaled(
 						flat,
 						blockList,
 						timeline.centre(),
 						timeline.states(),
 					);
+					const { place, lift } = BuildingDiffer.splitFloating(unscaled, blockList, timeline.states());
 					ask(place, [tools.buildTool], text, hints, undefined, point);
+					if (lift) liftStep(lift);
 					if (stretch) stretchStep(stretch);
 					if (rotate) rotateStep(rotate);
 				};
@@ -298,6 +300,22 @@ export namespace TutorialSteps {
 						done: matches,
 						skip: () => buildingMode.mirrorMode.set(mode),
 					});
+				};
+				const liftStep = (lift: BuildingDiffChange) => {
+					ask(
+						lift,
+						[tools.editTool],
+						"Now lift them up into their outlines.",
+						[
+							"Select the edit tool",
+							`Press "Single Selection" on the right`,
+							"Select one of the highlighted blocks",
+							`Press "Move" on the bottom`,
+							"Drag the up arrow until it fills the outline",
+							"Do the same for every highlighted block",
+						],
+						["Move"],
+					);
 				};
 				const stretchStep = (stretch: BuildingDiffChange) => {
 					ask(

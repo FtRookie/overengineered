@@ -42,6 +42,9 @@ export type BuildingDiffChange = {
 const arrKeys = ["added", "removed", "moved", "rotated", "scaled"] as const satisfies (keyof BuildingDiffChange)[];
 const objKeys = ["configChanged"] as const satisfies (keyof BuildingDiffChange)[];
 
+/** Plot-relative height of the ground: the top of the 1-stud-thick BuildingArea, whose pivot is the plot's origin */
+const groundHeight = 0.5;
+
 export namespace BuildingDiffer {
 	let before: LatestSerializedBlocks | undefined;
 
@@ -117,6 +120,44 @@ export namespace BuildingDiffer {
 		if (rotated.isEmpty()) return { place: change };
 
 		return { place: { ...change, added }, rotate: { version: change.version, rotated } };
+	}
+
+	// with nothing built yet, the ground is the only thing to place against: when no block a change adds rests on it,
+	// each one above it is placed on the ground, then lifted into place in a second change
+	export function splitFloating(
+		change: BuildingDiffChange,
+		blockList: BlockList,
+		existing: readonly unknown[],
+	): { readonly place: BuildingDiffChange; readonly lift?: BuildingDiffChange } {
+		if (!existing.isEmpty()) return { place: change };
+
+		const drops = (change.added ?? []).map((block) => {
+			const model = blockList.blocks[block.id]?.model;
+			if (!model) return 0;
+
+			const half = BlocksSerializer.visualSize(model)
+				.mul(block.scale ?? Vector3.one)
+				.div(2);
+			const at = block.location;
+			const below =
+				math.abs(at.RightVector.Y) * half.X +
+				math.abs(at.UpVector.Y) * half.Y +
+				math.abs(at.LookVector.Y) * half.Z;
+
+			return MathUtils.round(at.Y - below - groundHeight, 0.01);
+		});
+		if (drops.isEmpty() || drops.includes(0)) return { place: change };
+
+		const lifted: Moved[] = [];
+		const added = (change.added ?? []).map((block, i): Added => {
+			if (drops[i] <= 0) return block;
+
+			lifted.push({ uuid: block.uuid, to: block.location.Position });
+			return { ...block, location: block.location.sub(new Vector3(0, drops[i], 0)) };
+		});
+		if (lifted.isEmpty()) return { place: change };
+
+		return { place: { ...change, added }, lift: { version: change.version, moved: lifted } };
 	}
 
 	// a recording that adds hidden or scaled blocks, brought up to date by the save migrations; any that come out
