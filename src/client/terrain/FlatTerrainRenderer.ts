@@ -29,7 +29,7 @@ export const FlatTerrainRenderer = (
 	const parent = Element.create("Folder", { Name: "Flaterra", Parent: obstaclesFolder });
 
 	const baseBox = BB.fromModel(base).toAxisAligned();
-	const y = baseBox.center.Y + baseBox.getRotatedSize().Y / 2 - depth - thickness / 2;
+	const y = baseBox.center.Y + baseBox.getRotatedSize().Y / 2 - depth - thickness / 2 - 0.01;
 	const footprints: Rectangle[] = [];
 	for (const part of base.GetDescendants()) {
 		if (!part.IsA("BasePart")) continue;
