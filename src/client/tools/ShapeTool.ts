@@ -26,6 +26,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Signal } from "engine/shared/event/Signal";
 import { BB } from "engine/shared/fixes/BB";
 import { Instances } from "engine/shared/fixes/Instances";
+import { Lock } from "engine/shared/fixes/Lock";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockLimits } from "shared/blocks/BlockLimits";
@@ -58,19 +59,19 @@ const forbiddenColor = Colors.red;
 
 const alignmentCycle: readonly ShapeAlignment[] = ["top", "center", "bottom"];
 
-const polygonKeybinds = {
-	pick: Keybinds.registerDefinition("polygon_pick", ["Polygon Tool", "Pick block"], [["P"]]),
-	addPoint: Keybinds.registerDefinition("polygon_addPoint", ["Polygon Tool", "Add point"], [["ButtonX"]]),
-	undoPoint: Keybinds.registerDefinition("polygon_undoPoint", ["Polygon Tool", "Undo point"], [["ButtonY"]]),
-	winding: Keybinds.registerDefinition("polygon_winding", ["Polygon Tool", "Manual winding"], [["DPadLeft"]]),
-	flip: Keybinds.registerDefinition("polygon_flip", ["Polygon Tool", "Flip normal"], [["DPadRight"]]),
-	alignment: Keybinds.registerDefinition("polygon_alignment", ["Polygon Tool", "Cycle alignment"], [["DPadDown"]]),
-	alignTop: Keybinds.registerDefinition("polygon_alignTop", ["Polygon Tool", "Align top"], []),
-	alignCenter: Keybinds.registerDefinition("polygon_alignCenter", ["Polygon Tool", "Align center"], []),
-	alignBottom: Keybinds.registerDefinition("polygon_alignBottom", ["Polygon Tool", "Align bottom"], []),
-	confirm: Keybinds.registerDefinition("polygon_confirm", ["Polygon Tool", "Confirm"], []),
-	cancel: Keybinds.registerDefinition("polygon_cancel", ["Polygon Tool", "Cancel"], []),
-	select: Keybinds.registerDefinition("polygon_select", ["Polygon Tool", "Equip"], []),
+const shapeKeybinds = {
+	pick: Keybinds.registerDefinition("polygon_pick", ["Shape Tool", "Pick block"], [["P"]]),
+	addPoint: Keybinds.registerDefinition("polygon_addPoint", ["Shape Tool", "Add point"], [["ButtonX"]]),
+	undoPoint: Keybinds.registerDefinition("polygon_undoPoint", ["Shape Tool", "Undo point"], [["ButtonY"]]),
+	winding: Keybinds.registerDefinition("polygon_winding", ["Shape Tool", "Manual winding"], [["DPadLeft"]]),
+	flip: Keybinds.registerDefinition("polygon_flip", ["Shape Tool", "Flip normal"], [["DPadRight"]]),
+	alignment: Keybinds.registerDefinition("polygon_alignment", ["Shape Tool", "Cycle alignment"], [["DPadDown"]]),
+	alignTop: Keybinds.registerDefinition("polygon_alignTop", ["Shape Tool", "Align top"], []),
+	alignCenter: Keybinds.registerDefinition("polygon_alignCenter", ["Shape Tool", "Align center"], []),
+	alignBottom: Keybinds.registerDefinition("polygon_alignBottom", ["Shape Tool", "Align bottom"], []),
+	confirm: Keybinds.registerDefinition("polygon_confirm", ["Shape Tool", "Confirm"], []),
+	cancel: Keybinds.registerDefinition("polygon_cancel", ["Shape Tool", "Cancel"], []),
+	select: Keybinds.registerDefinition("polygon_select", ["Shape Tool", "Equip"], []),
 };
 
 const fromModelBB = (block: Model, additionalRotation?: CFrame): BB => {
@@ -302,7 +303,7 @@ const processPlaceResponse = (response: Response) => {
 namespace Scene {
 	@injectable
 	class TouchButtons extends Component {
-		constructor(@inject tool: PolygonTool, @inject mainScreen: MainScreenLayout) {
+		constructor(@inject tool: ShapeTool, @inject mainScreen: MainScreenLayout) {
 			super();
 
 			const isTouch = new ObservableValue(false);
@@ -334,10 +335,10 @@ namespace Scene {
 	}
 
 	@injectable
-	export class PolygonToolScene extends Component {
+	export class ShapeToolScene extends Component {
 		readonly tool;
 
-		constructor(@inject tool: PolygonTool, @inject mainScreen: MainScreenLayout, @inject di: DIContainer) {
+		constructor(@inject tool: ShapeTool, @inject mainScreen: MainScreenLayout, @inject di: DIContainer) {
 			super();
 			this.tool = tool;
 
@@ -430,8 +431,8 @@ namespace Scene {
 
 namespace PlaceController {
 	abstract class Controller extends Component {
-		protected readonly tool: PolygonTool;
-		constructor(state: PolygonTool, di: DIContainer) {
+		protected readonly tool: ShapeTool;
+		constructor(state: ShapeTool, di: DIContainer) {
 			super();
 			this.tool = state;
 
@@ -445,7 +446,7 @@ namespace PlaceController {
 	}
 	@injectable
 	class Desktop extends Controller {
-		constructor(@inject state: PolygonTool, @inject di: DIContainer) {
+		constructor(@inject state: ShapeTool, @inject di: DIContainer) {
 			super(state, di);
 
 			this.event.subInput((ih) => {
@@ -464,17 +465,17 @@ namespace PlaceController {
 						return "Pass";
 					}),
 				);
-			on(polygonKeybinds.addPoint, () => this.tool.addPoint(this.tool.targetPointPosition));
-			on(polygonKeybinds.undoPoint, () => this.tool.undoLastPoint());
-			on(polygonKeybinds.winding, () => this.tool.manualWinding.toggle());
-			on(polygonKeybinds.flip, () => this.tool.flippedNormal.toggle());
+			on(shapeKeybinds.addPoint, () => this.tool.addPoint(this.tool.targetPointPosition));
+			on(shapeKeybinds.undoPoint, () => this.tool.undoLastPoint());
+			on(shapeKeybinds.winding, () => this.tool.manualWinding.toggle());
+			on(shapeKeybinds.flip, () => this.tool.flippedNormal.toggle());
 			// D-pad Up rotates, as in the build tool, so alignment cycles on one button
-			on(polygonKeybinds.alignment, () => {
+			on(shapeKeybinds.alignment, () => {
 				const align = this.tool.alignment;
 				align.set(alignmentCycle[(alignmentCycle.indexOf(align.get()) + 1) % alignmentCycle.size()]);
 			});
 			this.event.subscribeRegistration(() =>
-				keybinds.fromDefinition(polygonKeybinds.pick).onDown(() => {
+				keybinds.fromDefinition(shapeKeybinds.pick).onDown(() => {
 					// ignore freecam's shift+p shortcut
 					if (!InputController.isShiftPressed()) this.pick();
 					return "Pass";
@@ -491,7 +492,7 @@ namespace PlaceController {
 	export class Touch extends Controller {
 		prevTarget: CursorHit | undefined;
 
-		constructor(@inject state: PolygonTool, @inject di: DIContainer) {
+		constructor(@inject state: ShapeTool, @inject di: DIContainer) {
 			super(state, di);
 
 			this.event.subInput((ih) => {
@@ -508,7 +509,7 @@ namespace PlaceController {
 	}
 	@injectable
 	class Gamepad extends Desktop {
-		constructor(@inject state: PolygonTool, @inject di: DIContainer) {
+		constructor(@inject state: ShapeTool, @inject di: DIContainer) {
 			super(state, di);
 		}
 
@@ -518,7 +519,7 @@ namespace PlaceController {
 		}
 	}
 
-	export function create(tool: PolygonTool, di: DIContainer) {
+	export function create(tool: ShapeTool, di: DIContainer) {
 		di = di.beginScope((di) => di.registerSingletonValue(tool));
 
 		return ClientComponentChild.createOnceBasedOnInputType<Controller>({
@@ -535,7 +536,7 @@ const pointParent = Element.create(
 	{ Name: "PolygonPoints", Parent: Workspace },
 	{ highlight: BlockGhoster.createHighlight({ FillColor: allowedColor }) },
 );
-// from the player's settings, kept by PolygonTool
+// from the player's settings, kept by ShapeTool
 let pointSize = 0.25;
 let pointColor = allowedColor;
 let handleTransparency = 0;
@@ -868,6 +869,8 @@ interface TriangleDetails {
 }
 
 const epsilon = 1e-8;
+/** One preview mesh baked at a time, as the server bakes them */
+const previewBaking = new Lock();
 const epsilonSq = epsilon * epsilon;
 
 const getTriangleWedges = (
@@ -974,7 +977,7 @@ const getTriangleWedges = (
 	return results;
 };
 
-type ShapePieceKind = "wedge" | "block";
+type ShapePieceKind = "wedge" | "block" | "volume";
 
 type PieceFit = "wedge" | "line";
 
@@ -1045,11 +1048,14 @@ interface ShapePiece {
 	readonly kind: ShapePieceKind;
 	readonly cframe: CFrame;
 	readonly size: Vector3;
+	/** A volume's corners, around `cframe` */
+	readonly points?: readonly Vector3[];
 }
 
 interface ShapeResult {
 	readonly pieces: readonly ShapePiece[];
-	readonly normal: CFrame;
+	/** Where the normal arrow is shown; a volume has none */
+	readonly normal?: CFrame;
 	readonly normalScale: number;
 	readonly warning?: string;
 }
@@ -1061,7 +1067,7 @@ interface ShapeDefinition {
 	readonly minPoints: number;
 	// undefined for shapes finished by hand
 	readonly maxPoints?: number;
-	readonly build: (tool: PolygonTool, points: readonly Vector3[]) => ShapeResult | undefined;
+	readonly build: (tool: ShapeTool, points: readonly Vector3[]) => ShapeResult | undefined;
 }
 
 const wedgePieces = (wedges: readonly WedgeDetails[]): ShapePiece[] =>
@@ -1069,7 +1075,7 @@ const wedgePieces = (wedges: readonly WedgeDetails[]): ShapePiece[] =>
 
 const triangleShape: ShapeDefinition = {
 	displayName: "Triangle",
-	keybind: Keybinds.registerDefinition("polygon_shape_triangle", ["Polygon Tool", "Triangle"], []),
+	keybind: Keybinds.registerDefinition("polygon_shape_triangle", ["Shape Tool", "Triangle"], []),
 	fits: "wedge",
 	minPoints: 3,
 	maxPoints: 3,
@@ -1087,7 +1093,7 @@ const triangleShape: ShapeDefinition = {
 
 const lineShape: ShapeDefinition = {
 	displayName: "Line",
-	keybind: Keybinds.registerDefinition("polygon_shape_line", ["Polygon Tool", "Line"], []),
+	keybind: Keybinds.registerDefinition("polygon_shape_line", ["Shape Tool", "Line"], []),
 	fits: "line",
 	minPoints: 2,
 	maxPoints: 2,
@@ -1095,8 +1101,8 @@ const lineShape: ShapeDefinition = {
 };
 
 const polygonShape: ShapeDefinition = {
-	displayName: "Polygon",
-	keybind: Keybinds.registerDefinition("polygon_shape_polygon", ["Polygon Tool", "Polygon"], []),
+	displayName: "Shape",
+	keybind: Keybinds.registerDefinition("polygon_shape_polygon", ["Shape Tool", "Shape"], []),
 	fits: "wedge",
 	minPoints: 3,
 	build: (tool, points) => tool.getPolygon(points),
@@ -1121,14 +1127,14 @@ const isRightCorner = (points: readonly Vector3[], i: number): boolean => {
 	return math.abs(p.sub(prev).Unit.Dot(nextPoint.sub(p).Unit)) < rightAngleTolerance;
 };
 
-const rotateKey = Keybinds.registerDefinition("polygon_rotate", ["Polygon Tool", "Rotate"], [["R"], ["DPadUp"]]);
+const rotateKey = Keybinds.registerDefinition("polygon_rotate", ["Shape Tool", "Rotate"], [["R"], ["DPadUp"]]);
 
 // #region Tool
 // #endregion
 
-/** A tool for creating triangles, lines and polygons */
+/** A tool for creating triangles, lines, flat shapes and, for developers, solids */
 @injectable
-export class PolygonTool extends ToolBase {
+export class ShapeTool extends ToolBase {
 	readonly selectedMaterial = new ObservableValue<GameMaterialId>(GameMaterials.plastic);
 	readonly selectedColor = new ObservableValue<Color4>({ color: Colors.white, alpha: 1 });
 
@@ -1151,7 +1157,6 @@ export class PolygonTool extends ToolBase {
 	private loftStart?: LoftEnd;
 	private hoveredEnd?: LoftEnd;
 	private loftView?: Model;
-	private loftPreviewKey?: string;
 	private loftAllowed?: boolean;
 	private readonly endMarks = {
 		hover: this.createEndMark(),
@@ -1267,7 +1272,7 @@ export class PolygonTool extends ToolBase {
 		this.building = di.resolve<ClientBuilding>();
 		this.plot = this.targetPlot;
 
-		this.parent(di.resolveForeignClass(Scene.PolygonToolScene));
+		this.parent(di.resolveForeignClass(Scene.ShapeToolScene));
 		this.controller = this.parent(new Component());
 		this.controller.onEnable(() => this.currentMode.set(PlaceController.create(this, di)));
 		this.controller.onDisable(() => this.currentMode.set(undefined));
@@ -1327,15 +1332,15 @@ export class PolygonTool extends ToolBase {
 		actions.setAlignmentTop.subCanExecuteFrom({ noController });
 		actions.setAlignmentCenter.subCanExecuteFrom({ noController });
 		actions.setAlignmentBottom.subCanExecuteFrom({ noController });
-		actions.setAlignmentTop.initKeybind(keybinds.fromDefinition(polygonKeybinds.alignTop));
-		actions.setAlignmentCenter.initKeybind(keybinds.fromDefinition(polygonKeybinds.alignCenter));
-		actions.setAlignmentBottom.initKeybind(keybinds.fromDefinition(polygonKeybinds.alignBottom));
+		actions.setAlignmentTop.initKeybind(keybinds.fromDefinition(shapeKeybinds.alignTop));
+		actions.setAlignmentCenter.initKeybind(keybinds.fromDefinition(shapeKeybinds.alignCenter));
+		actions.setAlignmentBottom.initKeybind(keybinds.fromDefinition(shapeKeybinds.alignBottom));
 
 		{
 			const cancel = this.parent(new Action(() => this.hideEverything()));
 			const confirm = this.parent(new Action(() => this.placeTheShape()));
-			cancel.initKeybind(keybinds.fromDefinition(polygonKeybinds.cancel));
-			confirm.initKeybind(keybinds.fromDefinition(polygonKeybinds.confirm));
+			cancel.initKeybind(keybinds.fromDefinition(shapeKeybinds.cancel));
+			confirm.initKeybind(keybinds.fromDefinition(shapeKeybinds.confirm));
 
 			const layer = this.parentGui(mainScreen.bottom.push());
 
@@ -1661,6 +1666,24 @@ export class PolygonTool extends ToolBase {
 
 		return { pieces, normal: data.normal.Rotation.add(centroid), normalScale, warning };
 	}
+	/** A developer's solid: the convex hull around points that are not flat, placed as one Shape Block */
+	private getVolume(points: readonly Vector3[]): ShapeResult | undefined {
+		if (!this.canLoft() || !DevShape.enclosesVolume(points)) return;
+
+		let [min, max] = [points[0], points[0]];
+		for (const point of points) {
+			min = min.Min(point);
+			max = max.Max(point);
+		}
+		const center = min.add(max).div(2);
+		const piece: ShapePiece = {
+			kind: "volume",
+			cframe: new CFrame(center),
+			size: max.sub(min),
+			points: points.map((point) => point.sub(center)),
+		};
+		return { pieces: [piece], normalScale: 0 };
+	}
 	getPolygon(points: readonly Vector3[]): ShapeResult | undefined {
 		// corners in a straight line with their neighbours can never be cut off as an ear
 		const corners = points.filter((p, i) => {
@@ -1682,7 +1705,7 @@ export class PolygonTool extends ToolBase {
 			centroid = centroid.add(a);
 		}
 		centroid = centroid.div(corners.size());
-		if (newell.Magnitude < epsilon) return;
+		if (newell.Magnitude < epsilon) return this.getVolume(points);
 
 		const planeNormal = newell.Unit;
 		let maxOffset = 0;
@@ -1691,6 +1714,10 @@ export class PolygonTool extends ToolBase {
 			maxOffset = math.max(maxOffset, math.abs(distance));
 			return p.sub(planeNormal.mul(distance));
 		});
+		if (maxOffset > flattenWarnDistance) {
+			const volume = this.getVolume(points);
+			if (volume) return volume;
+		}
 		const warning =
 			maxOffset > flattenWarnDistance
 				? `Points were flattened by up to ${Strings.prettyNumber(maxOffset, 0.01)} studs`
@@ -1809,6 +1836,7 @@ export class PolygonTool extends ToolBase {
 
 				SharedBuilding.scale(ghost, template, request.scale);
 				ghost.PivotTo(request.location);
+				if (request.id === DevShapeBlock.id) this.previewMesh(ghost, request.config);
 			}
 			// remove ghosts left over from a shape with more blocks
 			for (let i = requests.size(); i < ghosts.size(); i++) {
@@ -2081,7 +2109,30 @@ export class PolygonTool extends ToolBase {
 		const selected = this.selectedBlock.get();
 		return selected.fits === shape.fits ? selected : defaultCuratedBlocks[shape.fits];
 	}
+	/** The Shape Block holding a volume, sized to the box around the rounded corners the server builds it from */
+	private volumeRequest(piece: ShapePiece): PlaceBlockRequest {
+		const config = {
+			shape: { type: "enum", config: "hull" },
+			points: { type: "string", config: DevShape.writePoints(piece.points ?? []) },
+		} as PlacedBlockConfig;
+		const { min, max } = DevShape.bounds(DevShape.geometry(DevShape.params(config)));
+		const template = this.blockList.blocks[DevShapeBlock.id]!.model.PrimaryPart!.Size;
+
+		return {
+			id: DevShapeBlock.id,
+			color: this.selectedColor.get(),
+			material: this.selectedMaterial.get(),
+			scale: max.sub(min).Max(Vector3.one.mul(0.05)).div(template),
+			location: piece.cframe.mul(new CFrame(min.add(max).div(2))),
+			uuid: undefined,
+			config,
+		};
+	}
 	private shapeRequests(shape: ShapeDefinition, pieces: readonly ShapePiece[]): PlaceBlockRequest[] {
+		// a mirrored volume would need its corners mirrored too
+		const volumes = pieces.filter((piece) => piece.kind === "volume");
+		if (!volumes.isEmpty()) return volumes.map((piece) => this.volumeRequest(piece));
+
 		const block = this.blockFor(shape);
 		const rectangleBlock: CuratedBlock | undefined =
 			block.rectangle !== undefined ? { id: block.rectangle, fits: block.fits } : undefined;
@@ -2232,7 +2283,6 @@ export class PolygonTool extends ToolBase {
 		this.showEnd(this.endMarks.hover, undefined);
 		this.loftView?.Destroy();
 		this.loftView = undefined;
-		this.loftPreviewKey = undefined;
 
 		this.pointsChange.Fire();
 	}
@@ -2256,7 +2306,7 @@ export class PolygonTool extends ToolBase {
 		};
 	}
 	/** The ring around a rim or the plate on a face, on a part moved to the end */
-	private showEnd(mark: ReturnType<PolygonTool["createEndMark"]>, loftEnd: LoftEnd | undefined, color = pointColor) {
+	private showEnd(mark: ReturnType<ShapeTool["createEndMark"]>, loftEnd: LoftEnd | undefined, color = pointColor) {
 		mark.ring.Visible = loftEnd?.round === true;
 		mark.face.Visible = loftEnd?.round === false;
 		if (!loftEnd) return;
@@ -2323,7 +2373,6 @@ export class PolygonTool extends ToolBase {
 		if (!placement) {
 			this.loftView?.Destroy();
 			this.loftView = undefined;
-			this.loftPreviewKey = undefined;
 			return;
 		}
 
@@ -2349,18 +2398,32 @@ export class PolygonTool extends ToolBase {
 		);
 		BlockGhoster.setColor(canBePlaced ? allowedColor : forbiddenColor);
 
-		// the template has no mesh, so the preview bakes its own; only the newest one is applied
-		const key = DevShape.key(placement.params);
-		if (key === this.loftPreviewKey) return;
-		this.loftPreviewKey = key;
+		this.previewMesh(ghost, placement.config);
+	}
+	/**
+	 * Bakes a Shape Block ghost's mesh on the client, the template having none. A ghost reshaped while its bake waited
+	 * for its turn skips it, and only the newest mesh is applied
+	 */
+	private previewMesh(ghost: BlockModel, config: PlacedBlockConfig | undefined) {
+		const params = DevShape.params(config);
+		const key = DevShape.key(params);
+		if (ghost.GetAttribute("meshKey") === key) return;
+		ghost.SetAttribute("meshKey", key);
 
-		const shape = ghost.FindFirstChild("Shape");
+		const current = () => ghost.Parent !== undefined && ghost.GetAttribute("meshKey") === key;
 		task.spawn(() => {
-			const [ok, source] = pcall(DevShape.bake, placement.params);
-			if (!ok) return $warn("Loft preview could not be baked:", source);
-			if (this.loftPreviewKey !== key || !shape?.IsA("MeshPart") || !shape.Parent) return;
+			const source = previewBaking.execute(() => {
+				if (!current()) return;
 
-			shape.ApplyMesh(source);
+				const [ok, mesh] = pcall(DevShape.bake, params);
+				if (ok) return mesh;
+				$warn("Shape preview could not be baked:", mesh);
+			});
+			if (!source) return;
+
+			const shape = ghost.FindFirstChild("Shape");
+			if (current() && shape?.IsA("MeshPart")) shape.ApplyMesh(source);
+			source.Destroy();
 		});
 	}
 	private pickEnd() {
@@ -2435,10 +2498,10 @@ export class PolygonTool extends ToolBase {
 	}
 
 	getDisplayName(): string {
-		return "Polygon";
+		return "Shape";
 	}
 	getSelectKeybind(): KeybindDefinition {
-		return polygonKeybinds.select;
+		return shapeKeybinds.select;
 	}
 	getImageID(): string {
 		return "rbxassetid://101997657909058";

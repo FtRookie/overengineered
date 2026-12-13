@@ -21,17 +21,18 @@ const endType = {
 } as const;
 
 const definition = {
-	inputOrder: ["shape", "endA", "sizeA", "endB", "sizeB", "offset", "tilt", "curvature", "segments"],
+	inputOrder: ["shape", "endA", "sizeA", "endB", "sizeB", "offset", "tilt", "curvature", "segments", "points"],
 	input: {
 		shape: {
 			displayName: "Shape",
 			types: {
 				enum: {
 					config: "loft",
-					elementOrder: ["loft", "wedge"],
+					elementOrder: ["loft", "wedge", "hull"],
 					elements: {
 						loft: { displayName: "Loft", tooltip: "Straight sides from End A to End B" },
 						wedge: { displayName: "Wedge", tooltip: "A wedge whose slope bends by Curvature" },
+						hull: { displayName: "Hull", tooltip: "The convex solid around Points" },
 					},
 				},
 			},
@@ -75,6 +76,12 @@ const definition = {
 			types: { number: { config: 24, clamp: { showAsSlider: true, min: 3, max: 64, step: 1 } } },
 			connectorHidden: true,
 		},
+		points: {
+			displayName: "Points",
+			tooltip: "Hull only: up to 32 corners in studs, as x,y,z separated by ;",
+			types: { string: { config: "" } },
+			connectorHidden: true,
+		},
 	},
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
@@ -91,7 +98,7 @@ export type DevShapeEnd = {
 	readonly size: Vector3;
 };
 export type DevShapeParams = {
-	readonly shape: "loft" | "wedge";
+	readonly shape: "loft" | "wedge" | "hull";
 	readonly a: DevShapeEnd;
 	readonly b: DevShapeEnd;
 	readonly offset: Vector3;
@@ -99,6 +106,8 @@ export type DevShapeParams = {
 	readonly tilt: Vector3;
 	readonly curvature: number;
 	readonly segments: number;
+	/** The hull's corners, in studs */
+	readonly points: readonly Vector3[];
 };
 export type DevShapeGeometry = {
 	readonly vertices: readonly Vector3[];
@@ -137,7 +146,100 @@ const outline = (side: DevShapeEnd, angle: number, segments: number): Vector2 =>
 	return new Vector2(c * reach, s * reach);
 };
 
+/** At most this many of a hull's points are read; the rest are left out */
+const maxHullPoints = 32;
+const hullTolerance = 1e-4;
+
+type HullFace = { readonly normal: Vector3; readonly outline: readonly Vector3[] };
+
+/** The points' convex outline in the plane of `normal`, counterclockwise seen from the side `normal` points to */
+const faceOutline = (points: readonly Vector3[], normal: Vector3): Vector3[] => {
+	const u = (math.abs(normal.Y) < 0.9 ? Vector3.yAxis : Vector3.xAxis).Cross(normal).Unit;
+	const v = normal.Cross(u);
+	const flat = points
+		.map((point) => ({ point, x: point.Dot(u), y: point.Dot(v) }))
+		.sort((l, r) => (l.x !== r.x ? l.x < r.x : l.y < r.y));
+
+	// Andrew's monotone chain; points in a straight line with their neighbours are dropped
+	type Flat = (typeof flat)[number];
+	const turn = (o: Flat, a: Flat, b: Flat) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+	const chain = (ordered: readonly Flat[]) => {
+		const result: Flat[] = [];
+		for (const p of ordered) {
+			while (
+				result.size() >= 2 &&
+				turn(result[result.size() - 2], result[result.size() - 1], p) <= hullTolerance
+			) {
+				result.pop();
+			}
+			result.push(p);
+		}
+		result.pop();
+		return result;
+	};
+
+	return [...chain(flat), ...chain(flat.map((_, i) => flat[flat.size() - 1 - i]))].map((p) => p.point);
+};
+
+/**
+ * The faces of the convex hull around the points, or undefined when they enclose no volume (fewer than four apart,
+ * or all in one plane). Any three points whose plane has every point on one side lie on a face; all the points on
+ * that plane are outlined together, so a face through many points comes out once
+ */
+const hullFaces = (points: readonly Vector3[]): HullFace[] | undefined => {
+	const unique: Vector3[] = [];
+	for (const p of points) {
+		if (!unique.any((q) => q.sub(p).Magnitude < hullTolerance)) unique.push(p);
+	}
+	const n = unique.size();
+	if (n < 4) return;
+
+	const faces: HullFace[] = [];
+	const seen = new Set<string>();
+	for (let i = 0; i < n; i++) {
+		for (let j = i + 1; j < n; j++) {
+			for (let k = j + 1; k < n; k++) {
+				const cross = unique[j].sub(unique[i]).Cross(unique[k].sub(unique[i]));
+				if (cross.Magnitude < hullTolerance) continue;
+
+				const distances = unique.map((p) => p.sub(unique[i]).Dot(cross.Unit));
+				const above = distances.some((d) => d > hullTolerance);
+				const below = distances.some((d) => d < -hullTolerance);
+				if (!above && !below) return;
+				if (above && below) continue;
+
+				const on: Vector3[] = [];
+				let face = "";
+				for (let m = 0; m < n; m++) {
+					if (math.abs(distances[m]) > hullTolerance) continue;
+					on.push(unique[m]);
+					face += `${m},`;
+				}
+				if (seen.has(face)) continue;
+				seen.add(face);
+
+				const normal = above ? cross.Unit.mul(-1) : cross.Unit;
+				faces.push({ normal, outline: faceOutline(on, normal) });
+			}
+		}
+	}
+
+	return faces;
+};
+
 export namespace DevShape {
+	/** Whether the points enclose a volume, so a hull can be built around them */
+	export function enclosesVolume(points: readonly Vector3[]): boolean {
+		return hullFaces(points) !== undefined;
+	}
+
+	/** `points` written as a hull's Points setting, to 0.01 stud */
+	export function writePoints(points: readonly Vector3[]): string {
+		// adding 0 turns -0 into 0
+		const value = (v: number) => tostring(math.round(v * 100) / 100 + 0);
+		return points.map((p) => `${value(p.X)},${value(p.Y)},${value(p.Z)}`).join(";");
+	}
+
 	/** The block's settings with defaults filled in and every number clamped and rounded */
 	export function params(config: PlacedBlockConfig | undefined): DevShapeParams {
 		const c = config as BlockCreation.DefinitionToConfig<typeof definition> | undefined;
@@ -163,21 +265,38 @@ export namespace DevShape {
 			size: new Vector3(size.X, 0, size.Z),
 		});
 
+		const points: Vector3[] = [];
+		const written: unknown = BlockCreation.defaultIfWiredUnset(
+			c?.points,
+			definition.input.points.types.string.config,
+		);
+		for (const entry of typeIs(written, "string") ? written.split(";") : []) {
+			if (points.size() >= maxHullPoints) break;
+
+			const [x, y, z] = entry.split(",").map((part) => tonumber(part) ?? 0 / 0);
+			const axis = (v: number | undefined) => number(v, 0, -maxSize, maxSize, 0.01);
+			if (x !== x || y !== y || z !== z) continue;
+			points.push(new Vector3(axis(x), axis(y), axis(z)));
+		}
+
+		// a hull around points that enclose nothing falls back to the default shape
 		const shape = BlockCreation.defaultIfWiredUnset(c?.shape, definition.input.shape.types.enum.config);
 		return {
-			shape: shape === "wedge" ? "wedge" : "loft",
+			shape: shape === "wedge" ? "wedge" : shape === "hull" && hullFaces(points) ? "hull" : "loft",
 			a: side("endA", vector("sizeA", 0, maxSize, 0.01)),
 			b: side("endB", vector("sizeB", 0, maxSize, 0.01)),
 			offset: vector("offset", -maxSize, maxSize, 0.01),
 			tilt: vector("tilt", -180, 180, 0.1),
 			curvature: read("curvature"),
 			segments: read("segments"),
+			points,
 		};
 	}
 
 	/** Equal exactly when {@link geometry} builds the same mesh, so a baked mesh can be shared */
 	export function key(p: DevShapeParams): string {
 		if (p.shape === "wedge") return `wedge:${p.curvature}:${p.curvature === 0 ? 1 : p.segments}`;
+		if (p.shape === "hull") return `hull:${writePoints(p.points)}`;
 
 		const side = (e: DevShapeEnd) => `${e.round ? "o" : "s"}${e.size.X},${e.size.Z}`;
 		const v = (v: Vector3) => `${v.X},${v.Y},${v.Z}`;
@@ -259,6 +378,7 @@ export namespace DevShape {
 	/** Whether the shape may have a hollow, which a convex hull collider would fill in */
 	export function concave(p: DevShapeParams): boolean {
 		if (p.shape === "wedge") return p.curvature < 0;
+		if (p.shape === "hull") return false;
 		return p.tilt !== Vector3.zero;
 	}
 
@@ -284,6 +404,15 @@ export namespace DevShape {
 			triangle(a, b, c, outward);
 			triangle(a, c, d, outward);
 		};
+
+		if (p.shape === "hull") {
+			for (const face of hullFaces(p.points) ?? []) {
+				const ids = face.outline.map((point) => vertex(point));
+				for (let i = 1; i < ids.size() - 1; i++) triangle(ids[0], ids[i], ids[i + 1], face.normal);
+			}
+
+			return { vertices, triangles };
+		}
 
 		if (p.shape === "loft") {
 			// one shared list of angles for both ends, so their outlines have the same points and pair up; the corners
@@ -394,7 +523,7 @@ export const DevShapeBlock = {
 	id: "devshapeblock",
 	displayName: "Shape Block",
 	description:
-		"A loft between two square or round ends, or a curved wedge, whose mesh the server builds from its settings, developer use only",
+		"A loft between two square or round ends, a curved wedge, or the convex solid around a set of points, whose mesh the server builds from its settings, developer use only",
 	search: { partialAliases: ["dev"] },
 	requirements: BlockLimits.developersOnly,
 	weldRegionsOf: (block) =>

@@ -449,18 +449,18 @@ export class HelpWeldingTool extends HelpArticle {
 	}
 }
 
-export class HelpPolygonTool extends HelpArticle {
+export class HelpShapeTool extends HelpArticle {
 	constructor(gui: HelpArticleDefinition) {
 		super(gui);
 
 		this.addPage("What it builds");
 		{
-			this.addHeader("Triangles, lines and polygons");
+			this.addHeader("Triangles, lines and shapes");
 			this.addBody(
-				"The Polygon tool builds a shape between points you place. Pick Triangle, Line or Polygon from the row at the bottom.",
+				"The Shape tool builds a shape between points you place. Pick Triangle, Line or Shape from the row at the bottom.",
 			);
 			this.addBody(
-				"Triangles and polygons are made of wedge or wing blocks. A line is one long block, such as a block, cylinder, rope or truss.",
+				"Triangles and shapes are made of wedge or wing blocks. A line is one long block, such as a block, cylinder, rope or truss.",
 			);
 			this.addBody(
 				"Pick the block from the tool's own block menu. Picking a line block switches to Line, and picking a wedge or wing switches to Triangle. Changing the shape clears the points you placed.",
@@ -476,7 +476,9 @@ export class HelpPolygonTool extends HelpArticle {
 				Gamepad:
 					"Press {key:polygon_addPoint} to place a point and {key:polygon_undoPoint} to take the last one back.",
 			});
-			this.addBody("Points snap to block corners and to the middle of faces and edges.");
+			this.addBody(
+				"Points snap to block corners, to the middle of faces and edges, and to the middle of a cylinder's end.",
+			);
 			this.addBody(
 				"A triangle is placed as soon as its third point is down. A line is placed on its second point.",
 			);
@@ -484,11 +486,11 @@ export class HelpPolygonTool extends HelpArticle {
 				"A blue preview can be placed. A red one cannot, often because part of it is outside your plot. A point placed outside the plot clears all the points.",
 			);
 		}
-		this.addPage("Finishing a polygon");
+		this.addPage("Finishing a shape");
 		{
 			this.addHeader("Closing the shape");
 			this.addBody(
-				"A polygon can have as many points as you want. To finish it, place a point on the first point again, or press Confirm.",
+				"A shape can have as many points as you want. To finish it, place a point on the first point again, or press Confirm.",
 			);
 			this.addBody(
 				"The outline must not cross itself. If the points are not flat, they are flattened, and a yellow message says by how much.",

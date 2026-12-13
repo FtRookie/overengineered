@@ -10,7 +10,7 @@ import {
 	HelpGettingStarted,
 	HelpGroupTool,
 	HelpPaintingTool,
-	HelpPolygonTool,
+	HelpShapeTool,
 	HelpTips,
 	HelpAboutGame,
 	HelpWeldingTool,
@@ -306,7 +306,7 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 					addSection("Wiring tool", HelpWiring);
 					addSection("Welding tool", HelpWeldingTool);
 					addSection("Painting tool", HelpPaintingTool);
-					addSection("Polygon tool", HelpPolygonTool);
+					addSection("Shape tool", HelpShapeTool);
 					addSection("Group tool", HelpGroupTool);
 				}
 

@@ -75,7 +75,7 @@ export class PlayerSettingsTheme extends ConfigControlList {
 			}
 		}
 
-		this.addCategory("Polygon tool");
+		this.addCategory("Shape tool");
 		{
 			this.addSlider("Point size", { min: 0.01, max: 2, inputStep: 0.01 }) //
 				.initToObjectPart(value, ["visuals", "polygon", "pointSize"]);

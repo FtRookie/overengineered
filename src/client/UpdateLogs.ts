@@ -54,7 +54,8 @@ const logs: PreProcess[] = [
 			- The Grid window picks what the Edit tool rotates around: the box, the blocks, or a point you click
 			- Camera blocks hide your character when their view is inside it
 			- The pointer turns into a hand over anything you can click
-			- The Polygon tool's Line snaps to the center of a cylinder's end, shown by a ring
+			- The Polygon tool is now the Shape tool, and its Polygon mode is now Shape
+			- The Shape tool's Line snaps to the center of a cylinder's end, shown by a ring
 			- Logic blocks run faster, so large logic builds lag less
 			- Logic numbers are never -0
 			- Mirrored Control Surfaces keep their arrow pointing forward
