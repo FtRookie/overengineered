@@ -1073,6 +1073,7 @@ Splitting a flat 2D outline into triangles (ear clipping, concave outlines inclu
 - `type Rectangle`
 - `PolygonGeometry.crossesItself(coords: readonly Vector2[]): boolean`
 - `PolygonGeometry.rectangles(coords: readonly Vector2[], tolerance?: number): Rectangle[] | undefined`
+- `PolygonGeometry.subtractRectangles(rectangle: Rectangle, holes: readonly Rectangle[], tolerance?: number): Rectangle[]`
 - `PolygonGeometry.earClip(coords: readonly Vector2[]): [number, number, number][] | undefined`
 
 ### `shared/utils/TagUtils.ts`

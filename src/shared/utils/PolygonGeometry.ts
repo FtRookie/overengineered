@@ -120,6 +120,41 @@ export namespace PolygonGeometry {
 	}
 
 	/**
+	 * What is left of `rectangle` once every hole is cut out of it, as rectangles that do not overlap. Each hole splits
+	 * what it touches into the strips beside it and the pieces above and below it; strips thinner than `tolerance` are
+	 * dropped
+	 */
+	export function subtractRectangles(
+		rectangle: Rectangle,
+		holes: readonly Rectangle[],
+		tolerance = 1e-3,
+	): Rectangle[] {
+		let pieces = [rectangle];
+		for (const hole of holes) {
+			const left: Rectangle[] = [];
+			for (const piece of pieces) {
+				const min = piece.min.Max(hole.min);
+				const max = piece.max.Min(hole.max);
+				if (max.X - min.X <= tolerance || max.Y - min.Y <= tolerance) {
+					left.push(piece);
+					continue;
+				}
+
+				const keep = (from: Vector2, to: Vector2) => {
+					if (to.X - from.X > tolerance && to.Y - from.Y > tolerance) left.push({ min: from, max: to });
+				};
+				keep(piece.min, new Vector2(min.X, piece.max.Y));
+				keep(new Vector2(max.X, piece.min.Y), piece.max);
+				keep(new Vector2(min.X, piece.min.Y), new Vector2(max.X, min.Y));
+				keep(new Vector2(min.X, max.Y), new Vector2(max.X, piece.max.Y));
+			}
+			pieces = left;
+		}
+
+		return pieces;
+	}
+
+	/**
 	 * Split a simple polygon into triangles by cutting off "ears": corners whose triangle with both neighbours lies
 	 * inside the outline. Works for concave outlines; undefined for zero-area ones. A self-intersecting outline still
 	 * clips into overlapping triangles, so callers reject those first with {@link crossesItself}.
