@@ -47,7 +47,7 @@ import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme } from "client/Theme";
-import type { LoftEnd } from "client/tools/LoftEnds";
+import type { LoftEnd, LoftPlacement } from "client/tools/LoftEnds";
 import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
@@ -1073,6 +1073,46 @@ interface ShapeDefinition {
 const wedgePieces = (wedges: readonly WedgeDetails[]): ShapePiece[] =>
 	wedges.map((w) => ({ kind: "wedge", cframe: w.cframe, size: w.size }));
 
+/** A volume around world `points`, its frame unturned in the middle of their box */
+const volumePiece = (points: readonly Vector3[]): ShapePiece => {
+	let [min, max] = [points[0], points[0]];
+	for (const point of points) {
+		min = min.Min(point);
+		max = max.Max(point);
+	}
+
+	const center = min.add(max).div(2);
+	return {
+		kind: "volume",
+		cframe: new CFrame(center),
+		size: max.sub(min),
+		points: points.map((point) => point.sub(center)),
+	};
+};
+
+const reflectPoint = (planes: readonly CFrame[], point: Vector3): Vector3 => {
+	for (const plane of planes) point = BuildingManager.reflectPoint(plane, point);
+	return point;
+};
+
+/** A loft end reflected across `planes`; both outlines are symmetric about their X, so it keeps its size and sides */
+const reflectEnd = (planes: readonly CFrame[], loftEnd: LoftEnd): LoftEnd => {
+	let [x, y] = [loftEnd.cframe.RightVector, loftEnd.cframe.UpVector];
+	for (const plane of planes) {
+		x = BuildingManager.reflectVector(plane, x);
+		y = BuildingManager.reflectVector(plane, y);
+	}
+
+	return { ...loftEnd, cframe: CFrame.fromMatrix(reflectPoint(planes, loftEnd.cframe.Position), x, y) };
+};
+
+/** The same corners in any order give the same key, so a volume that reflects onto itself is recognised */
+const cornersKey = (points: readonly Vector3[]): string => {
+	const keys = points.map((point) => tostring(VectorUtils.roundVector3To(point, 0.01)));
+	keys.sort();
+	return keys.join(";");
+};
+
 const triangleShape: ShapeDefinition = {
 	displayName: "Triangle",
 	keybind: Keybinds.registerDefinition("polygon_shape_triangle", ["Shape Tool", "Triangle"], []),
@@ -1669,20 +1709,18 @@ export class ShapeTool extends ToolBase {
 	/** A developer's solid: the convex hull around points that are not flat, placed as one Shape Block */
 	private getVolume(points: readonly Vector3[]): ShapeResult | undefined {
 		if (!this.canLoft() || !DevShape.enclosesVolume(points)) return;
+		return { pieces: [volumePiece(points)], normalScale: 0 };
+	}
+	/** The enabled mirror planes, one list per combination of them, to reflect across in turn */
+	private mirrorCombinations(): readonly (readonly CFrame[])[] {
+		const center = this.plot.get().instance.BuildingArea.GetPivot();
+		const planes = BuildingManager.mirrorPlanes(center, this.mirrorMode.get()).map(([, plane]) => plane);
 
-		let [min, max] = [points[0], points[0]];
-		for (const point of points) {
-			min = min.Min(point);
-			max = max.Max(point);
+		const result: CFrame[][] = [];
+		for (let combination = 1; combination < 1 << planes.size(); combination++) {
+			result.push(planes.filter((_, i) => (combination & (1 << i)) !== 0));
 		}
-		const center = min.add(max).div(2);
-		const piece: ShapePiece = {
-			kind: "volume",
-			cframe: new CFrame(center),
-			size: max.sub(min),
-			points: points.map((point) => point.sub(center)),
-		};
-		return { pieces: [piece], normalScale: 0 };
+		return result;
 	}
 	getPolygon(points: readonly Vector3[]): ShapeResult | undefined {
 		// corners in a straight line with their neighbours can never be cut off as an ear
@@ -2129,9 +2167,8 @@ export class ShapeTool extends ToolBase {
 		};
 	}
 	private shapeRequests(shape: ShapeDefinition, pieces: readonly ShapePiece[]): PlaceBlockRequest[] {
-		// a mirrored volume would need its corners mirrored too
 		const volumes = pieces.filter((piece) => piece.kind === "volume");
-		if (!volumes.isEmpty()) return volumes.map((piece) => this.volumeRequest(piece));
+		if (!volumes.isEmpty()) return this.mirroredVolumes(volumes).map((piece) => this.volumeRequest(piece));
 
 		const block = this.blockFor(shape);
 		const rectangleBlock: CuratedBlock | undefined =
@@ -2142,6 +2179,46 @@ export class ShapeTool extends ToolBase {
 			// a NaN position can neither key the mirror set nor be placed
 			.filter(({ location: { X, Y, Z } }) => X === X && Y === Y && Z === Z);
 		return this.withMirrors(requests);
+	}
+	/** The volumes and their reflections, reflected corner by corner; one that reflects onto itself is kept once */
+	private mirroredVolumes(volumes: readonly ShapePiece[]): ShapePiece[] {
+		const result = [...volumes];
+		const taken = new Set<string>();
+		const worldCorners = (piece: ShapePiece) =>
+			(piece.points ?? []).map((point) => piece.cframe.PointToWorldSpace(point));
+		for (const piece of volumes) taken.add(cornersKey(worldCorners(piece)));
+
+		for (const planes of this.mirrorCombinations()) {
+			for (const piece of volumes) {
+				const corners = worldCorners(piece).map((point) => reflectPoint(planes, point));
+				const key = cornersKey(corners);
+				if (taken.has(key)) continue;
+
+				taken.add(key);
+				result.push(volumePiece(corners));
+			}
+		}
+
+		return result;
+	}
+	/** The loft from `a` to `b` and its reflections; one that reflects onto itself is kept once */
+	private loftPlacements(a: LoftEnd, b: LoftEnd): LoftPlacement[] | undefined {
+		const placement = LoftEnds.placement(a, b);
+		if (!placement) return;
+
+		const result = [placement];
+		const key = (p: LoftPlacement) =>
+			`${VectorUtils.roundVector3To(p.location.Position, 0.01)}|${DevShape.key(p.params)}`;
+		const taken = new Set([key(placement)]);
+		for (const planes of this.mirrorCombinations()) {
+			const mirrored = LoftEnds.placement(reflectEnd(planes, a), reflectEnd(planes, b));
+			if (!mirrored || taken.has(key(mirrored))) continue;
+
+			taken.add(key(mirrored));
+			result.push(mirrored);
+		}
+
+		return result;
 	}
 	private withMirrors(requests: readonly PlaceBlockRequest[]): PlaceBlockRequest[] {
 		const mode = this.mirrorMode.get();
@@ -2369,8 +2446,8 @@ export class ShapeTool extends ToolBase {
 	private updateLoftPreview() {
 		const start = this.loftStart;
 		const loftEnd = this.hoveredEnd;
-		const placement = start && loftEnd ? LoftEnds.placement(start, loftEnd) : undefined;
-		if (!placement) {
+		const placements = start && loftEnd ? this.loftPlacements(start, loftEnd) : undefined;
+		if (!placements) {
 			this.loftView?.Destroy();
 			this.loftView = undefined;
 			return;
@@ -2381,24 +2458,34 @@ export class ShapeTool extends ToolBase {
 		if (!view) {
 			view = new Instance("Model");
 			view.Name = "loftghost";
-			const ghost = template.Clone();
-			ghost.Parent = view;
-			BlockGhoster.ghostModel(view);
 			this.loftView = view;
 		}
 
-		const ghost = view.GetChildren()[0] as BlockModel;
-		SharedBuilding.scale(ghost, template, placement.scale);
-		ghost.PivotTo(placement.location);
-		const canBePlaced = BuildingManager.blockCanBePlacedAt(
-			this.plot.get(),
-			{ model: ghost },
-			placement.location,
-			Vector3.one,
-		);
-		BlockGhoster.setColor(canBePlaced ? allowedColor : forbiddenColor);
+		const ghosts = view.GetChildren() as BlockModel[];
+		for (let i = placements.size(); i < ghosts.size(); i++) ghosts[i].Destroy();
+		if (ghosts.size() < placements.size()) {
+			for (let i = ghosts.size(); i < placements.size(); i++) {
+				const ghost = template.Clone();
+				ghost.Parent = view;
+				ghosts[i] = ghost;
+			}
+			BlockGhoster.ghostModel(view);
+		}
 
-		this.previewMesh(ghost, placement.config);
+		let canBePlaced = true;
+		placements.forEach((placement, i) => {
+			const ghost = ghosts[i];
+			SharedBuilding.scale(ghost, template, placement.scale);
+			ghost.PivotTo(placement.location);
+			canBePlaced &&= BuildingManager.blockCanBePlacedAt(
+				this.plot.get(),
+				{ model: ghost },
+				placement.location,
+				Vector3.one,
+			);
+			this.previewMesh(ghost, placement.config);
+		});
+		BlockGhoster.setColor(canBePlaced ? allowedColor : forbiddenColor);
 	}
 	/**
 	 * Bakes a Shape Block ghost's mesh on the client, the template having none. A ghost reshaped while its bake waited
@@ -2445,30 +2532,29 @@ export class ShapeTool extends ToolBase {
 			return;
 		}
 
-		const placement = LoftEnds.placement(start, loftEnd);
-		if (!placement) return refuse("The ends are too far apart or too large for a loft");
+		const placements = this.loftPlacements(start, loftEnd);
+		if (!placements) return refuse("The ends are too far apart or too large for a loft");
 
 		const plot = this.plot.get();
 		const template = this.blockList.blocks[DevShapeBlock.id]!.model;
-		if (!BuildingManager.blockCanBePlacedAt(plot, { model: template }, placement.location, placement.scale)) {
-			return refuse("Loft cannot be formed here");
-		}
+		const fits = placements.all((placement) =>
+			BuildingManager.blockCanBePlacedAt(plot, { model: template }, placement.location, placement.scale),
+		);
+		if (!fits) return refuse("Loft cannot be formed here");
 
 		this.hideEverything();
 		this.actionController.combine("Place Loft", () => {
 			const response = this.building.placeOperation.execute({
 				plot,
-				blocks: [
-					{
-						id: DevShapeBlock.id,
-						color: this.selectedColor.get(),
-						material: this.selectedMaterial.get(),
-						scale: placement.scale,
-						location: placement.location,
-						uuid: undefined,
-						config: placement.config,
-					},
-				],
+				blocks: placements.map((placement) => ({
+					id: DevShapeBlock.id,
+					color: this.selectedColor.get(),
+					material: this.selectedMaterial.get(),
+					scale: placement.scale,
+					location: placement.location,
+					uuid: undefined,
+					config: placement.config,
+				})),
 			});
 			processPlaceResponse(response);
 		});

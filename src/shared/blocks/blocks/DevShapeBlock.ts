@@ -400,9 +400,17 @@ export namespace DevShape {
 
 			triangles.push(normal.Dot(outward) >= 0 ? [a, b, c] : [a, c, b]);
 		};
+		// split along the shorter diagonal, which a reflection keeps, so a mirrored shape is folded the same way
 		const quad = (a: number, b: number, c: number, d: number, outward: Vector3) => {
-			triangle(a, b, c, outward);
-			triangle(a, c, d, outward);
+			const ac = vertices[c].sub(vertices[a]).Magnitude;
+			const bd = vertices[d].sub(vertices[b]).Magnitude;
+			if (ac <= bd + 1e-6) {
+				triangle(a, b, c, outward);
+				triangle(a, c, d, outward);
+			} else {
+				triangle(a, b, d, outward);
+				triangle(b, c, d, outward);
+			}
 		};
 
 		if (p.shape === "hull") {

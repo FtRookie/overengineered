@@ -14,6 +14,7 @@ import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { Ponder } from "client/ponders/Ponder";
+import { ShapeTool } from "client/tools/ShapeTool";
 import { BuildingDiffer } from "client/tutorial2/BuildingDiffer";
 import { studioButtonPresses } from "engine/client/gui/ButtonComponent";
 import { InputController } from "engine/client/InputController";
@@ -1003,6 +1004,17 @@ export class AgentClientCommands extends HostedService {
 			tutorialSkipTo: (step: number) => {
 				while (runningTutorial().runner.current.get() < step) skipStep();
 				return tutorialStatus();
+			},
+			// the build mode's mirror planes, in studs from the plot's middle; {} turns them off
+			mirror: (mode: { readonly x?: number; readonly y?: number; readonly z?: number }) =>
+				buildingMode.mirrorMode.set(mode),
+			// the Shape tool's points as if clicked, in studs from the plot's origin, then its Confirm
+			shape: (points: readonly (readonly [number, number, number])[]) => {
+				const tool = toolController.selectedTool.get();
+				if (!(tool instanceof ShapeTool)) throw "equip the Shape tool first";
+
+				for (const [x, y, z] of points) tool.addPoint(plot().origin.PointToWorldSpace(new Vector3(x, y, z)));
+				if (!tool.placedPoints.get().isEmpty()) tool.placeTheShape();
 			},
 			// what a placing tool sends, through the client's own place operation (it caches the placed configs);
 			// `at` is in studs from the plot's origin, `yaw` in degrees about its up axis, then `rotation` in degrees about

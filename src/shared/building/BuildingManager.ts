@@ -202,22 +202,11 @@ export namespace BuildingManager {
 			};
 		};
 
-		const axes: ["x" | "y" | "z", CFrame][] = [];
-		if (mode.y !== undefined) {
-			axes.push(["y", CFrame.fromAxisAngle(Vector3.xAxis, math.pi / 2).add(new Vector3(0, mode.y, 0))]);
-		}
-		if (mode.x !== undefined) {
-			axes.push(["x", CFrame.identity.add(new Vector3(0, 0, mode.x))]);
-		}
-		if (mode.z !== undefined) {
-			axes.push(["z", CFrame.fromAxisAngle(Vector3.yAxis, math.pi / 2).add(new Vector3(mode.z, 0, 0))]);
-		}
-
 		const origPos = VectorUtils.roundVector3(origBlock.pos.Position);
 		const ret = new Map<Vector3, MirroredBlock>([[origPos, origBlock]]);
-		for (const [axe, axis] of axes) {
+		for (const [axe, plane] of mirrorPlanes(center, mode)) {
 			for (const [, frame] of [...ret]) {
-				const reflected = reflect(frame, axe, center.ToWorldSpace(axis));
+				const reflected = reflect(frame, axe, plane);
 				ret.set(
 					filterSamePositions ? VectorUtils.roundVector3(reflected.pos.Position) : reflected.pos.Position,
 					reflected,
@@ -229,6 +218,38 @@ export namespace BuildingManager {
 		}
 
 		return ret.values();
+	}
+
+	/** The enabled mirror planes in the order y, x, z; each reflects across its frame's XY plane, negating Z */
+	export function mirrorPlanes(center: CFrame, mode: MirrorMode): readonly (readonly ["x" | "y" | "z", CFrame])[] {
+		const planes: (readonly ["x" | "y" | "z", CFrame])[] = [];
+		if (mode.y !== undefined) {
+			planes.push([
+				"y",
+				center.ToWorldSpace(CFrame.fromAxisAngle(Vector3.xAxis, math.pi / 2).add(new Vector3(0, mode.y, 0))),
+			]);
+		}
+		if (mode.x !== undefined) {
+			planes.push(["x", center.ToWorldSpace(CFrame.identity.add(new Vector3(0, 0, mode.x)))]);
+		}
+		if (mode.z !== undefined) {
+			planes.push([
+				"z",
+				center.ToWorldSpace(CFrame.fromAxisAngle(Vector3.yAxis, math.pi / 2).add(new Vector3(mode.z, 0, 0))),
+			]);
+		}
+
+		return planes;
+	}
+	/** `point` reflected across a {@link mirrorPlanes} plane */
+	export function reflectPoint(plane: CFrame, point: Vector3): Vector3 {
+		const inPlane = plane.PointToObjectSpace(point);
+		return plane.PointToWorldSpace(new Vector3(inPlane.X, inPlane.Y, -inPlane.Z));
+	}
+	/** `vector` reflected across a {@link mirrorPlanes} plane */
+	export function reflectVector(plane: CFrame, vector: Vector3): Vector3 {
+		const inPlane = plane.VectorToObjectSpace(vector);
+		return plane.VectorToWorldSpace(new Vector3(inPlane.X, inPlane.Y, -inPlane.Z));
 	}
 
 	/**
