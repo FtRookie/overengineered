@@ -1250,6 +1250,7 @@ export class AgentClientCommands extends HostedService {
 			},
 			setConfig: (config: Parameters<typeof playerData.sendPlayerConfig>[0]) =>
 				playerData.sendPlayerConfig(config),
+			getConfig: () => playerData.config.get(),
 			// the ids the help menu lists under Blocks
 			// 40 at a time from `from`, so the text fits in one reply
 			pages: (from?: number) =>
