@@ -155,6 +155,7 @@ import { PlasmaGunBarrelBlock } from "shared/blocks/blocks/Weaponry/Plasma/Plasm
 import { PlasmaGunBlock } from "shared/blocks/blocks/Weaponry/Plasma/PlasmaGunBlock";
 import { PlasmaSeparatorMuzzleBlock } from "shared/blocks/blocks/Weaponry/Plasma/PlasmaSeparatorMuzzleBlock";
 import { PlasmaShotgunMuzzleBlock } from "shared/blocks/blocks/Weaponry/Plasma/PlasmaShotgunMuzzleBlock";
+import { XRayPanelBlock } from "shared/blocks/blocks/XRayPanelBlock";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -238,6 +239,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		GaugeBlock,
 		CameraBlock,
 		ThermalCameraBlock,
+		XRayPanelBlock,
 		BeaconBlock,
 		TextureBlock,
 		SizeBlock,
