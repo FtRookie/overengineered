@@ -108,6 +108,13 @@ export type BlockBuilder = {
 	readonly weldBorderAxis?: "X" | "Y" | "Z";
 	/** A part of the block that is a cylinder along its own Y axis, whose two round ends the Polygon tool can pick */
 	readonly rims?: { readonly part: string };
+	/**
+	 * Weld regions worked out from the placed block itself, in place of its asset's: frames around its pivot and sizes,
+	 * in studs (PlotWelder). Returning nothing falls back to the asset's
+	 */
+	readonly weldRegionsOf?: (
+		block: BlockModel,
+	) => readonly { readonly cframe: CFrame; readonly size: Vector3 }[] | undefined;
 	/** How much a build full of this block weighs toward being a lag machine (`LagScore`); unset weighs nothing */
 	readonly lagWeight?: number;
 	readonly featured?: boolean; // Generates a special button

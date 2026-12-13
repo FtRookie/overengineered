@@ -3,6 +3,7 @@ import { MathUtils } from "engine/shared/fixes/MathUtils";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockLimits } from "shared/blocks/BlockLimits";
+import { BlockManager } from "shared/building/BlockManager";
 import { PolygonGeometry } from "shared/utils/PolygonGeometry";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { BlockLogicFullBothDefinitions, BlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -187,6 +188,41 @@ export namespace DevShape {
 		return { min, max };
 	}
 
+	/**
+	 * Plates over a loft's two ends, around the centre of a block whose box is `size`, as thin as automatic regions
+	 * and inset as far; a round end gets the square inside its circle. A wedge has none of its own
+	 */
+	export function endRegions(
+		p: DevShapeParams,
+		size: Vector3,
+	): readonly { readonly cframe: CFrame; readonly size: Vector3 }[] | undefined {
+		if (p.shape !== "loft") return;
+
+		const { min, max } = bounds(geometry(p));
+		const center = min.add(max).div(2);
+		const stretch = size.div(max.sub(min).Max(Vector3.one.mul(0.05)));
+		const frameB = new CFrame(p.offset).mul(
+			CFrame.Angles(math.rad(p.tilt.X), math.rad(p.tilt.Y), math.rad(p.tilt.Z)),
+		);
+
+		const regions: { cframe: CFrame; size: Vector3 }[] = [];
+		for (const [side, frame] of [
+			[p.a, CFrame.identity],
+			[p.b, frameB],
+		] as const) {
+			const inside = side.round ? math.sqrt(0.5) : 1;
+			const [width, depth] = [side.size.X * stretch.X * inside - 0.05, side.size.Z * stretch.Z * inside - 0.05];
+			if (width <= 0 || depth <= 0) continue;
+
+			regions.push({
+				cframe: new CFrame(frame.Position.sub(center).mul(stretch)).mul(frame.Rotation),
+				size: new Vector3(width, 0.05, depth),
+			});
+		}
+
+		return regions;
+	}
+
 	/** A MeshPart holding the shape's mesh, for ApplyMesh to copy from. Yields; throws when the engine refuses */
 	export function bake(p: DevShapeParams): MeshPart {
 		const geometry = DevShape.geometry(p);
@@ -353,5 +389,7 @@ export const DevShapeBlock = {
 		"A loft between two square or round ends, or a curved wedge, whose mesh the server builds from its settings, developer use only",
 	search: { partialAliases: ["dev"] },
 	requirements: BlockLimits.developersOnly,
+	weldRegionsOf: (block) =>
+		DevShape.endRegions(DevShape.params(BlockManager.manager.config.get(block)), block.PrimaryPart!.Size),
 	logic: { definition, ctor: Logic },
 } as const satisfies BlockBuilder;

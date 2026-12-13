@@ -2,6 +2,8 @@ import { RunService, ServerStorage, Workspace } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
 import { Objects } from "engine/shared/fixes/Objects";
+import { BlockWeldInitializer } from "shared/blocks/BlockWeldInitializer";
+import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import {
 	BlocksSerializer,
@@ -51,6 +53,12 @@ export class AutoPlotWelder extends Component {
 			for (const edit of arg) {
 				welder.moveCollisions(edit.instance, edit.instance.GetPivot());
 			}
+		});
+		this.event.subscribe(BlockConfigStore.changed, (folder, uuid) => {
+			if (folder !== plot.instance || uuid === undefined) return;
+
+			const block = plot.tryGetBlock(uuid);
+			if (block && blockList.blocks[BlockManager.manager.id.get(block)]?.weldRegionsOf) welder.reweld(block);
 		});
 	}
 }
@@ -238,6 +246,26 @@ export class PlotWelder extends Component {
 
 		const info = this.blockList.blocks[id];
 		if (!info) return;
+
+		const computed = info.weldRegionsOf?.(block);
+		if (computed) {
+			const collider = new Instance("Model");
+			collider.Name = BlockManager.manager.uuid.get(block);
+			collider.WorldPivot = block.GetPivot();
+			computed.forEach((region, i) => {
+				const part = new Instance("Part");
+				part.Name = tostring(i);
+				part.CFrame = block.GetPivot().mul(region.cframe);
+				part.Size = region.size;
+				BlockWeldInitializer.setColliderProperties(part);
+				part.Parent = collider;
+			});
+
+			collider.Parent = this.collidersParent;
+			this.weld(collider, block);
+			return;
+		}
+
 		const originalCollider = this.originalRegions(block, info);
 		if (!originalCollider) return;
 
@@ -318,12 +346,24 @@ export class PlotWelder extends Component {
 		const child = this.collidersParent.FindFirstChild(BlockManager.manager.uuid.get(block)) as Model | undefined;
 		if (!child) throw "what";
 
+		const info = this.blockList.blocks[BlockManager.manager.id.get(block)]!;
+		if (info.weldRegionsOf) return this.reweld(block);
+
 		this.unweldFromOtherBlocks(block);
 		child.PivotTo(newpivot);
-		const info = this.blockList.blocks[BlockManager.manager.id.get(block)]!;
 		this.scaleWeldColliders(child, this.originalRegions(block, info), block, info);
 
 		this.weld(child, block);
+	}
+
+	/** Builds the block's regions again from scratch, for a block whose definition works them out from the block itself */
+	reweld(block: BlockModel) {
+		const child = this.collidersParent.FindFirstChild(BlockManager.manager.uuid.get(block));
+		if (!child) return;
+
+		this.unweldFromOtherBlocks(block);
+		child.Destroy();
+		this.weldOnPlot(block);
 	}
 
 	private makeJoints(part0: BasePart, part1: BasePart) {

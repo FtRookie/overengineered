@@ -19,7 +19,7 @@ export namespace BlockWeldInitializer {
 	function region(center: Vector3, size: Vector3) {
 		return new Region3(center.sub(size.div(2)), center.add(size.div(2)));
 	}
-	function setColliderProperties(collider: BasePart) {
+	export function setColliderProperties(collider: BasePart) {
 		collider.Transparency = 1;
 		collider.Material = Enum.Material.Plastic;
 		collider.Anchored = true;
