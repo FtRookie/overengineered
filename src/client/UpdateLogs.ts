@@ -72,6 +72,7 @@ const logs: PreProcess[] = [
 			- Graph lines are drawn as one continuous line instead of separate pieces
 			- Curve settings, like the Speaker's Falloff, show the curve above their points
 			- Fixed Freecam drifting, and your character walking off on its own afterwards, when you opened Freecam while walking
+			- Fixed being flung across your plot when going back to build mode while moving fast
 		`,
 	},
 	{

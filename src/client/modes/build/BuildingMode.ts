@@ -44,6 +44,7 @@ import { BlockManager } from "shared/building/BlockManager";
 import { SharedPlot } from "shared/building/SharedPlot";
 import { SharedRagdoll } from "shared/SharedRagdoll";
 import { spawnPositions } from "shared/SpawnPositions";
+import { PartUtils } from "shared/utils/PartUtils";
 import type { MirrorEditorControlDefinition } from "client/gui/buildmode/MirrorEditorControl";
 import type { SwitchControlDefinition } from "client/gui/controls/SwitchControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -552,8 +553,14 @@ export class BuildingMode extends PlayMode {
 		} else {
 			rootPart.CFrame = tplot.getSpawnCFrame();
 		}
-		rootPart.AssemblyLinearVelocity = Vector3.zero;
-		rootPart.AssemblyAngularVelocity = Vector3.zero;
+		// every part: a ragdolled character's limbs are assemblies of their own, and they pull the root back up
+		// to their speed
+		const character = rootPart.Parent;
+		if (!character) return;
+		PartUtils.applyToAllDescendantsOfType("BasePart", character, (part) => {
+			part.AssemblyLinearVelocity = Vector3.zero;
+			part.AssemblyAngularVelocity = Vector3.zero;
+		});
 	}
 
 	switchTutorialMode(tutorialMode: boolean): void {
