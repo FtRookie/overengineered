@@ -39827,7 +39827,7 @@ end</string>
                         <string name="Name">UIFlexItem</string>
                         <BinaryString name="AttributesSerialize"></BinaryString>
                         <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                        <token name="FlexMode">3</token>
+                        <token name="FlexMode">0</token>
                         <float name="GrowRatio">0</float>
                         <token name="ItemLineAlignment">0</token>
                         <bool name="DefinesCapabilities">false</bool>
@@ -40476,7 +40476,7 @@ end</string>
                         <string name="Name">UIFlexItem</string>
                         <BinaryString name="AttributesSerialize"></BinaryString>
                         <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                        <token name="FlexMode">3</token>
+                        <token name="FlexMode">0</token>
                         <float name="GrowRatio">0</float>
                         <token name="ItemLineAlignment">0</token>
                         <bool name="DefinesCapabilities">false</bool>
@@ -41877,7 +41877,7 @@ end</string>
                         <string name="Name">UIFlexItem</string>
                         <BinaryString name="AttributesSerialize"></BinaryString>
                         <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                        <token name="FlexMode">3</token>
+                        <token name="FlexMode">0</token>
                         <float name="GrowRatio">0</float>
                         <token name="ItemLineAlignment">0</token>
                         <bool name="DefinesCapabilities">false</bool>
@@ -42526,7 +42526,7 @@ end</string>
                         <string name="Name">UIFlexItem</string>
                         <BinaryString name="AttributesSerialize"></BinaryString>
                         <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                        <token name="FlexMode">3</token>
+                        <token name="FlexMode">0</token>
                         <float name="GrowRatio">0</float>
                         <token name="ItemLineAlignment">0</token>
                         <bool name="DefinesCapabilities">false</bool>

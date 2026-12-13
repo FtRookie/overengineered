@@ -265,7 +265,6 @@ namespace Scene {
 
 			this.configContainer.instance.Content.ScrollingFrame.Visible = false;
 			const gui = this.configContainer.instance.Content.ScrollingFrame.Clone();
-			gui.Visible = true;
 			gui.Parent = this.configContainer.instance.Content;
 
 			try {
@@ -306,6 +305,10 @@ namespace Scene {
 				// rethrown on its own thread so ScriptContext.Error, and so ClientTelemetry, sees it
 				task.spawn(error, err, 0);
 			}
+
+			// shown only once filled: shown first, a list taller than the panel took no mouse input, so the wheel did not
+			// scroll it, until it was hidden and shown again
+			gui.Visible = true;
 		}
 	}
 }
