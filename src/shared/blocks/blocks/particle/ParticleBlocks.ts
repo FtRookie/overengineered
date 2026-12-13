@@ -6,6 +6,7 @@ import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { ConfigSequences } from "shared/blockLogic/ConfigSequences";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { PublicEffects } from "shared/blocks/PublicEffects";
+import { BlockManager } from "shared/building/BlockManager";
 import { Colors } from "shared/Colors";
 import { AssetUtils } from "shared/utils/AssetUtils";
 import type {
@@ -17,7 +18,7 @@ import type {
 	InstanceBlockLogicArgs,
 } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
-import type { BlockBuilder } from "shared/blocks/Block";
+import type { BlockBuilder, LogicPreview } from "shared/blocks/Block";
 
 const defaultParticleID = "14198353638";
 
@@ -530,48 +531,53 @@ namespace ParticleCreator {
 		}
 	}
 
-	type PreviewGui = CanvasGroup & { Sheet: ImageLabel };
+	export type PreviewGui = CanvasGroup & { Sheet: ImageLabel };
+	export type Config = BlockCreation.DefinitionToConfig<typeof definition>;
 
 	// A CanvasGroup rather than a clipping Frame: clipping by a rotated parent is unsupported (GuiObject.ClipsDescendants)
-	const preview = BlockCreation.preview(
-		definition,
-		(Parent): PreviewGui =>
-			Element.create(
-				"CanvasGroup",
-				{
-					Name: "BlockParticlePreview",
-					AnchorPoint: new Vector2(0.5, 0.5),
-					Position: new UDim2(0.5, 0, 0.5, 0),
-					SizeConstraint: Enum.SizeConstraint.RelativeYY,
-					// a quarter of the screen height: the preview parent's UIScale of 8 multiplies a RelativeYY size (measured)
-					Size: new UDim2(0.25 / 8, 0, 0.25 / 8, 0),
+	export const createPreview = (Parent: Instance): PreviewGui =>
+		Element.create(
+			"CanvasGroup",
+			{
+				Name: "BlockParticlePreview",
+				AnchorPoint: new Vector2(0.5, 0.5),
+				Position: new UDim2(0.5, 0, 0.5, 0),
+				SizeConstraint: Enum.SizeConstraint.RelativeYY,
+				// a quarter of the screen height: the preview parent's UIScale of 8 multiplies a RelativeYY size (measured)
+				Size: new UDim2(0.25 / 8, 0, 0.25 / 8, 0),
+				BackgroundTransparency: 1,
+				Parent,
+			},
+			{
+				Sheet: Element.create("ImageLabel", {
+					Size: new UDim2(1, 0, 1, 0),
 					BackgroundTransparency: 1,
-					Parent,
-				},
-				{
-					Sheet: Element.create("ImageLabel", {
-						Size: new UDim2(1, 0, 1, 0),
-						BackgroundTransparency: 1,
-					}),
-				},
-			),
-		(group, config) => {
-			group.Sheet.Image = `rbxassetid://${BlockCreation.defaultIfWiredUnset(config.particleID, definition.input.particleID.types.string.config)}`;
-			// these inputs can hold a config sequence, which the image shows by its value at time 0
-			group.Sheet.ImageColor3 = ConfigSequences.firstColor(
-				BlockCreation.defaultIfWiredUnset(config.color, definition.input.color.types.color.config),
-			);
-			group.Sheet.ImageTransparency = ConfigSequences.firstNumber(
-				BlockCreation.defaultIfWiredUnset(
-					config.transparency,
-					definition.input.transparency.types.number.config,
-				),
-			);
-			group.Rotation = ConfigSequences.firstNumber(
-				BlockCreation.defaultIfWiredUnset(config.rotation, definition.input.rotation.types.number.config),
-			);
-		},
-	);
+				}),
+			},
+		);
+
+	/** The texture as the Creator's settings give it; a Particle Flipbook's preview draws its Creator's with this */
+	export const drawTexture = (group: PreviewGui, config: Partial<Config>) => {
+		group.Sheet.Image = `rbxassetid://${BlockCreation.defaultIfWiredUnset(config.particleID, definition.input.particleID.types.string.config)}`;
+		// these inputs can hold a config sequence, which the image shows by its value at time 0
+		group.Sheet.ImageColor3 = ConfigSequences.firstColor(
+			BlockCreation.defaultIfWiredUnset(config.color, definition.input.color.types.color.config),
+		);
+		group.Sheet.ImageTransparency = ConfigSequences.firstNumber(
+			BlockCreation.defaultIfWiredUnset(config.transparency, definition.input.transparency.types.number.config),
+		);
+		group.Rotation = ConfigSequences.firstNumber(
+			BlockCreation.defaultIfWiredUnset(config.rotation, definition.input.rotation.types.number.config),
+		);
+	};
+
+	/** Seconds a particle lives, the first of a range: a One Shot flipbook plays its frames over it */
+	export const lifetimeOf = (config: Partial<Config>) =>
+		ConfigSequences.firstNumber(
+			BlockCreation.defaultIfWiredUnset(config.lifetime, definition.input.lifetime.types.number.config),
+		);
+
+	const preview = BlockCreation.preview(definition, createPreview, drawTexture);
 
 	export const Block = {
 		...BlockCreation.defaults,
@@ -584,6 +590,8 @@ namespace ParticleCreator {
 }
 
 namespace ParticleFlipbook {
+	const flipbookId = "particleflipbook";
+
 	const definition = {
 		inputOrder: ["particle", "flipbookLayout", "flipbookMode", "flipbookFramerate", "flipbookStartRandom"],
 		input: {
@@ -673,6 +681,113 @@ namespace ParticleFlipbook {
 		}
 	}
 
+	type Config = BlockCreation.DefinitionToConfig<typeof definition>;
+	type Playback = { readonly side: number; readonly mode: string; readonly fps: number };
+
+	const framesPerSide: { readonly [k in string]?: number } = { None: 1, Grid2x2: 2, Grid4x4: 4, Grid8x8: 8 };
+
+	/** How each preview with more than one frame plays */
+	const playing = new Map<ParticleCreator.PreviewGui, Playback>();
+	/** Previews whose frame loop is running, so an update never starts a second one */
+	const looping = new Set<ParticleCreator.PreviewGui>();
+
+	// fixme: row-major frame order is assumed, not checked against the engine
+	const animate = (gui: ParticleCreator.PreviewGui) =>
+		task.spawn(() => {
+			looping.add(gui);
+			let side = 0;
+			let step = 0;
+			while (gui.Parent) {
+				const playback = playing.get(gui);
+				if (!playback) break;
+				if (playback.side !== side) {
+					side = playback.side;
+					step = 0;
+				}
+
+				const count = side * side;
+				const frame =
+					playback.mode === "Random"
+						? math.random(0, count - 1)
+						: playback.mode === "PingPong"
+							? count - 1 - math.abs((step % (2 * count - 2)) - (count - 1))
+							: step % count;
+				gui.Sheet.Position = new UDim2(-(frame % side), 0, -math.floor(frame / side), 0);
+
+				if (playback.fps > 0) step++;
+				task.wait(playback.fps > 0 ? 1 / playback.fps : 0.25);
+			}
+			looping.delete(gui);
+		});
+
+	/** The settings of the Particle Creator the particle comes from, through any Flipbooks between */
+	const creatorConfigOf = (block: BlockModel): Partial<ParticleCreator.Config> | undefined => {
+		let current = block;
+		for (let hop = 0; hop < 8; hop++) {
+			const particle = (BlockManager.manager.config.get(current) as Partial<Config> | undefined)?.particle;
+			if (particle?.type !== "wire") return;
+
+			const { blockUuid } = particle.config as BlockLogicTypes.WireValue;
+			const source = current.Parent?.FindFirstChild(blockUuid) as BlockModel | undefined;
+			if (!source) return;
+
+			const id = BlockManager.manager.id.get(source);
+			if (id === ParticleCreator.Block.id) {
+				return BlockManager.manager.config.get(source) as Partial<ParticleCreator.Config> | undefined;
+			}
+			if (id !== flipbookId) return;
+			current = source;
+		}
+	};
+
+	// the Creator's texture, cut and played as this block's settings say
+	const preview: LogicPreview = (block, parent) => {
+		const gui = ParticleCreator.createPreview(parent);
+		const apply = () => {
+			const config = (BlockManager.manager.config.get(block) ?? {}) as Partial<Config>;
+			const creator = creatorConfigOf(block) ?? {};
+			ParticleCreator.drawTexture(gui, creator);
+
+			const layout = BlockCreation.defaultIfWiredUnset(
+				config.flipbookLayout,
+				definition.input.flipbookLayout.types.enum.config,
+			);
+			const side = framesPerSide[layout] ?? 1;
+			gui.Sheet.Size = new UDim2(side, 0, side, 0);
+			if (playing.get(gui)?.side !== side) gui.Sheet.Position = new UDim2(0, 0, 0, 0);
+			if (side <= 1) {
+				playing.delete(gui);
+				return;
+			}
+
+			const mode = BlockCreation.defaultIfWiredUnset(
+				config.flipbookMode,
+				definition.input.flipbookMode.types.enum.config,
+			);
+			const framerate = ConfigSequences.firstNumber(
+				BlockCreation.defaultIfWiredUnset(
+					config.flipbookFramerate,
+					definition.input.flipbookFramerate.types.number.config,
+				),
+			);
+			// One Shot spreads the frames over a particle's lifetime instead of using Framerate
+			const fps =
+				mode === "OneShot" ? (side * side) / math.max(ParticleCreator.lifetimeOf(creator), 0.01) : framerate;
+
+			playing.set(gui, { side, mode, fps: math.min(fps, 30) });
+			if (!looping.has(gui)) animate(gui);
+		};
+		apply();
+
+		return {
+			update: apply,
+			destroy: () => {
+				playing.delete(gui);
+				gui.Destroy();
+			},
+		};
+	};
+
 	const page = BlockCreation.page((article) => {
 		article.addPage("Flipbooks");
 		article.addHeader("A texture of frames");
@@ -690,12 +805,12 @@ namespace ParticleFlipbook {
 
 	export const Block = {
 		...BlockCreation.defaults,
-		id: "particleflipbook",
+		id: flipbookId,
 		displayName: "Particle Flipbook",
 		description: "Plays a particle's texture as an animation: how it is cut into frames and how they play",
 		page,
 
-		logic: { definition, ctor: Logic },
+		logic: { definition, ctor: Logic, preview },
 		modelSource: {
 			model: BlockCreation.Model.fAutoCreated("GenericLogicBlockPrefab", "FLIPBOOK"),
 			category: () => BlockCreation.Categories.particle,
