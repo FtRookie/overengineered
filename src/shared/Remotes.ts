@@ -368,6 +368,8 @@ export const CustomRemotes = {
 			readonly quality: number;
 			readonly state: number;
 		}>("client_sample"),
+		/** Once a minute from the moment the player joins, sent by the ReplicatedFirst script `first/checkIn`, which loads nothing else */
+		checkIn: new C2SRemoteEvent("client_check_in"),
 		/** A feature the player opened themselves */
 		featureUsed: new C2SRemoteEvent<TelemetryFeature>("feature_used"),
 		/** A speaker of the sender's held its playback loudness over the threshold, once per sound it plays */
