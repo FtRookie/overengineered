@@ -7,27 +7,58 @@ import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { BlockLogicFullBothDefinitions, BlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
+const endType = {
+	enum: {
+		config: "round",
+		elementOrder: ["round", "square"],
+		elements: {
+			round: { displayName: "Round", tooltip: "A circle, or an ellipse when its width and depth differ" },
+			square: { displayName: "Square", tooltip: "A rectangle" },
+		},
+	},
+} as const;
+
 const definition = {
-	inputOrder: ["shape", "top", "curvature", "segments"],
+	inputOrder: ["shape", "endA", "sizeA", "endB", "sizeB", "offset", "tilt", "curvature", "segments"],
 	input: {
 		shape: {
 			displayName: "Shape",
 			types: {
 				enum: {
-					config: "frustum",
-					elementOrder: ["frustum", "wedge"],
+					config: "loft",
+					elementOrder: ["loft", "wedge"],
 					elements: {
-						frustum: { displayName: "Frustum", tooltip: "A cone, cut flat at Top" },
+						loft: { displayName: "Loft", tooltip: "Straight sides from End A to End B" },
 						wedge: { displayName: "Wedge", tooltip: "A wedge whose slope bends by Curvature" },
 					},
 				},
 			},
 			connectorHidden: true,
 		},
-		top: {
-			displayName: "Top",
-			tooltip: "Frustum only: the top's width against the base's, 0 for a point",
-			types: { number: { config: 0, clamp: { showAsSlider: true, min: 0, max: 1, step: 0.01 } } },
+		endA: { displayName: "End A", types: endType, connectorHidden: true },
+		sizeA: {
+			displayName: "End A Size",
+			tooltip: "Width (X) and depth (Z) in studs; Y is not used",
+			types: { vector3: { config: new Vector3(2, 0, 2) } },
+			connectorHidden: true,
+		},
+		endB: { displayName: "End B", types: endType, connectorHidden: true },
+		sizeB: {
+			displayName: "End B Size",
+			tooltip: "Width (X) and depth (Z) in studs, 0 for a point; Y is not used",
+			types: { vector3: { config: new Vector3(1, 0, 1) } },
+			connectorHidden: true,
+		},
+		offset: {
+			displayName: "End B Offset",
+			tooltip: "Where End B's middle is from End A's, in studs; Y runs out of End A",
+			types: { vector3: { config: new Vector3(0, 2, 0) } },
+			connectorHidden: true,
+		},
+		tilt: {
+			displayName: "End B Tilt",
+			tooltip: "End B's turn against End A, in degrees about X, Y and Z",
+			types: { vector3: { config: Vector3.zero } },
 			connectorHidden: true,
 		},
 		curvature: {
@@ -52,9 +83,18 @@ class Logic extends BlockLogic<typeof definition> {
 	}
 }
 
+export type DevShapeEnd = {
+	readonly round: boolean;
+	/** X is the width and Z the depth, in studs */
+	readonly size: Vector3;
+};
 export type DevShapeParams = {
-	readonly shape: "frustum" | "wedge";
-	readonly top: number;
+	readonly shape: "loft" | "wedge";
+	readonly a: DevShapeEnd;
+	readonly b: DevShapeEnd;
+	readonly offset: Vector3;
+	/** degrees */
+	readonly tilt: Vector3;
 	readonly curvature: number;
 	readonly segments: number;
 };
@@ -64,22 +104,62 @@ export type DevShapeGeometry = {
 	readonly triangles: readonly (readonly [number, number, number])[];
 };
 
+const maxSize = 64;
+
+/** The angles, from 0 to 2π, at which a square end has a corner */
+const corners = (side: DevShapeEnd): number[] => {
+	if (side.round) return [];
+
+	const a = math.atan2(side.size.Z, side.size.X);
+	return [a, math.pi - a, math.pi + a, 2 * math.pi - a];
+};
+
+/** The point of an end's outline at the angle, in the end's own plane as Vector2(x, z) */
+const outline = (side: DevShapeEnd, angle: number): Vector2 => {
+	const [w, d] = [side.size.X / 2, side.size.Z / 2];
+	const [c, s] = [math.cos(angle), math.sin(angle)];
+	if (side.round) return new Vector2(c * w, s * d);
+
+	const reach = math.min(
+		math.abs(c) > 1e-9 ? w / math.abs(c) : math.huge,
+		math.abs(s) > 1e-9 ? d / math.abs(s) : math.huge,
+	);
+	return new Vector2(c * reach, s * reach);
+};
+
 export namespace DevShape {
-	/** The block's settings with defaults filled in and every number clamped and rounded to its slider step */
+	/** The block's settings with defaults filled in and every number clamped and rounded */
 	export function params(config: PlacedBlockConfig | undefined): DevShapeParams {
 		const c = config as BlockCreation.DefinitionToConfig<typeof definition> | undefined;
-		const read = (key: "top" | "curvature" | "segments"): number => {
+		const number = (value: unknown, fallback: number, min: number, max: number, step: number): number => {
+			if (!typeIs(value, "number") || value !== value) return fallback;
+			return MathUtils.clamp(value, min, max, step);
+		};
+		const read = (key: "curvature" | "segments"): number => {
 			const { config: fallback, clamp } = definition.input[key].types.number;
 			const value: unknown = BlockCreation.defaultIfWiredUnset(c?.[key], fallback);
-			if (!typeIs(value, "number") || value !== value) return fallback;
-
-			return MathUtils.clamp(value, clamp.min, clamp.max, clamp.step);
+			return number(value, fallback, clamp.min, clamp.max, clamp.step);
 		};
+		const vector = (key: "sizeA" | "sizeB" | "offset" | "tilt", min: number, max: number, step: number) => {
+			const fallback = definition.input[key].types.vector3.config;
+			const value: unknown = BlockCreation.defaultIfWiredUnset(c?.[key], fallback);
+			if (!typeIs(value, "Vector3")) return fallback;
+
+			const axis = (v: number, f: number) => number(v, f, min, max, step);
+			return new Vector3(axis(value.X, fallback.X), axis(value.Y, fallback.Y), axis(value.Z, fallback.Z));
+		};
+		const side = (key: "endA" | "endB", size: Vector3): DevShapeEnd => ({
+			round: BlockCreation.defaultIfWiredUnset(c?.[key], endType.enum.config) !== "square",
+			size: new Vector3(size.X, 0, size.Z),
+		});
 
 		const shape = BlockCreation.defaultIfWiredUnset(c?.shape, definition.input.shape.types.enum.config);
 		return {
-			shape: shape === "wedge" ? "wedge" : "frustum",
-			top: read("top"),
+			shape: shape === "wedge" ? "wedge" : "loft",
+			a: side("endA", vector("sizeA", 0, maxSize, 0.01)),
+			b: side("endB", vector("sizeB", 0, maxSize, 0.01)),
+			offset: vector("offset", -maxSize, maxSize, 0.01),
+			tilt: vector("tilt", -89, 89, 0.1),
 			curvature: read("curvature"),
 			segments: read("segments"),
 		};
@@ -87,16 +167,24 @@ export namespace DevShape {
 
 	/** Equal exactly when {@link geometry} builds the same mesh, so a baked mesh can be shared */
 	export function key(p: DevShapeParams): string {
-		if (p.shape === "frustum") return `frustum:${p.top}:${p.segments}`;
-		return `wedge:${p.curvature}:${p.curvature === 0 ? 1 : p.segments}`;
+		if (p.shape === "wedge") return `wedge:${p.curvature}:${p.curvature === 0 ? 1 : p.segments}`;
+
+		const side = (e: DevShapeEnd) => `${e.round ? "o" : "s"}${e.size.X},${e.size.Z}`;
+		const v = (v: Vector3) => `${v.X},${v.Y},${v.Z}`;
+		const segments = p.a.round || p.b.round ? p.segments : 0;
+		return `loft:${side(p.a)}:${side(p.b)}:${v(p.offset)}:${v(p.tilt)}:${segments}`;
 	}
 
-	/** Whether the shape has a hollow, which a convex hull collider would fill in */
+	/** Whether the shape may have a hollow, which a convex hull collider would fill in */
 	export function concave(p: DevShapeParams): boolean {
-		return p.shape === "wedge" && p.curvature < 0;
+		if (p.shape === "wedge") return p.curvature < 0;
+		return p.tilt !== Vector3.zero;
 	}
 
-	/** The shape filling the box from -0.5 to 0.5 on every axis; each flat face has its own vertices, for hard edges */
+	/**
+	 * The shape, which the mesh stretches to fill the block's box: a loft in studs, a wedge from -0.5 to 0.5 on every
+	 * axis. Each flat face has its own vertices, for hard edges
+	 */
 	export function geometry(p: DevShapeParams): DevShapeGeometry {
 		const vertices: Vector3[] = [];
 		const triangles: [number, number, number][] = [];
@@ -107,6 +195,8 @@ export namespace DevShape {
 		};
 		const triangle = (a: number, b: number, c: number, outward: Vector3) => {
 			const normal = vertices[b].sub(vertices[a]).Cross(vertices[c].sub(vertices[a]));
+			if (normal.Magnitude < 1e-9) return;
+
 			triangles.push(normal.Dot(outward) >= 0 ? [a, b, c] : [a, c, b]);
 		};
 		const quad = (a: number, b: number, c: number, d: number, outward: Vector3) => {
@@ -114,34 +204,54 @@ export namespace DevShape {
 			triangle(a, c, d, outward);
 		};
 
-		if (p.shape === "frustum") {
-			const n = p.segments;
-			const angle = (i: number) => ((i % n) / n) * math.pi * 2;
-			const ring = (y: number, radius: number) => {
-				const ids: number[] = [];
-				for (let i = 0; i < n; i++) {
-					ids.push(vertex(new Vector3(math.cos(angle(i)) * radius, y, math.sin(angle(i)) * radius)));
-				}
-				return ids;
-			};
-			const cap = (y: number, radius: number, outward: Vector3) => {
-				const center = vertex(new Vector3(0, y, 0));
-				const ids = ring(y, radius);
+		if (p.shape === "loft") {
+			// one shared list of angles for both ends, so their outlines have the same points and pair up; the corners
+			// of a square end are in it exactly, and the sides turn sharply there
+			const hard = [...corners(p.a), ...corners(p.b)];
+			const sampled: number[] = [...hard];
+			if (p.a.round || p.b.round) {
+				for (let i = 0; i < p.segments; i++) sampled.push((i / p.segments) * 2 * math.pi);
+			}
+
+			const angles: number[] = [];
+			for (const angle of sampled.map((a) => a % (2 * math.pi)).sort((l, r) => l < r)) {
+				if (angles.isEmpty() || angle - angles[angles.size() - 1] > 1e-6) angles.push(angle);
+			}
+			if (angles.size() > 1 && angles[0] + 2 * math.pi - angles[angles.size() - 1] <= 1e-6) angles.pop();
+			const isHard = angles.map((angle) => hard.any((h) => math.abs((h % (2 * math.pi)) - angle) <= 1e-6));
+			const n = angles.size();
+
+			const frameB = new CFrame(p.offset).mul(
+				CFrame.Angles(math.rad(p.tilt.X), math.rad(p.tilt.Y), math.rad(p.tilt.Z)),
+			);
+			const at = (frame: CFrame, point: Vector2) => frame.PointToWorldSpace(new Vector3(point.X, 0, point.Y));
+			const ends = [
+				{ side: p.a, frame: CFrame.identity, outward: Vector3.yAxis.mul(-1) },
+				{ side: p.b, frame: frameB, outward: frameB.UpVector },
+			];
+
+			for (const { side, frame, outward } of ends) {
+				if (side.size.X * side.size.Z < 1e-6) continue;
+
+				const center = vertex(frame.Position);
+				const ids = angles.map((angle) => vertex(at(frame, outline(side, angle))));
 				for (let i = 0; i < n; i++) triangle(center, ids[i], ids[(i + 1) % n], outward);
-			};
+			}
 
-			cap(-0.5, 0.5, Vector3.yAxis.mul(-1));
-			if (p.top > 0) cap(0.5, 0.5 * p.top, Vector3.yAxis);
-
-			const bottom = ring(-0.5, 0.5);
-			const top = p.top > 0 ? ring(0.5, 0.5 * p.top) : undefined;
-			const apex = top ? undefined : vertex(new Vector3(0, 0.5, 0));
+			// at a hard angle the faces on either side get their own copy of the point, so it is not smoothed over
+			const columns = ends.map(({ side, frame }) =>
+				angles.map((angle, i) => {
+					const leaving = vertex(at(frame, outline(side, angle)));
+					return { leaving, arriving: isHard[i] ? vertex(vertices[leaving]) : leaving };
+				}),
+			);
+			const axis = p.offset.div(2);
 			for (let i = 0; i < n; i++) {
 				const j = (i + 1) % n;
-				const middle = (angle(i) + (j === 0 ? math.pi * 2 : angle(j))) / 2;
-				const outward = new Vector3(math.cos(middle), 0, math.sin(middle));
-				if (top) quad(bottom[i], bottom[j], top[j], top[i], outward);
-				else triangle(bottom[i], bottom[j], apex!, outward);
+				const [a, b] = columns;
+				const ids = [a[i].leaving, a[j].arriving, b[j].arriving, b[i].leaving] as const;
+				const middle = ids.reduce((sum, id) => sum.add(vertices[id]), Vector3.zero).div(4);
+				quad(ids[0], ids[1], ids[2], ids[3], middle.sub(axis));
 			}
 
 			return { vertices, triangles };
@@ -202,7 +312,8 @@ export const DevShapeBlock = {
 	...BlockCreation.defaults,
 	id: "devshapeblock",
 	displayName: "Shape Block",
-	description: "A cone, frustum or curved wedge whose mesh the server builds from its settings, developer use only",
+	description:
+		"A loft between two square or round ends, or a curved wedge, whose mesh the server builds from its settings, developer use only",
 	search: { partialAliases: ["dev"] },
 	requirements: BlockLimits.developersOnly,
 	logic: { definition, ctor: Logic },
