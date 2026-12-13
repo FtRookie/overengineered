@@ -47,6 +47,7 @@ const logs: PreProcess[] = [
 		Header: "ptp",
 		Effect: "ptp",
 		Date: "2026-12-12",
+		Icon: "131442568291599",
 		Content: `
 			- Export codes from No2's NOE can be imported
 		`,
