@@ -106,6 +106,8 @@ export type BlockBuilder = {
 	 * (PlotWelder), as a shaft's end caps keep their thickness along its length; across it they scale with the block
 	 */
 	readonly weldBorderAxis?: "X" | "Y" | "Z";
+	/** A part of the block that is a cylinder along its own Y axis, whose two round ends the Polygon tool can pick */
+	readonly rims?: { readonly part: string };
 	/** How much a build full of this block weighs toward being a lag machine (`LagScore`); unset weighs nothing */
 	readonly lagWeight?: number;
 	readonly featured?: boolean; // Generates a special button

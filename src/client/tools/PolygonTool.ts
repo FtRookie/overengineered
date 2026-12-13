@@ -1,4 +1,4 @@
-import { ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
+import { Players, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
 import { SoundController } from "client/controller/SoundController";
 import { castCursor, getCursorRay, hitFaceNormal } from "client/CursorService";
 import { BlockSelectionControl } from "client/gui/buildmode/BlockSelection";
@@ -8,6 +8,7 @@ import { LogControl } from "client/gui/static/LogControl";
 import { BlockGhoster } from "client/tools/additional/BlockGhoster";
 import { FloatingText } from "client/tools/additional/FloatingText";
 import { MoveGrid } from "client/tools/additional/Grid";
+import { LoftEnds } from "client/tools/LoftEnds";
 import { ToolBase } from "client/tools/ToolBase";
 import { Action } from "engine/client/Action";
 import { ClientComponentChild } from "engine/client/component/ClientComponentChild";
@@ -26,6 +27,9 @@ import { Signal } from "engine/shared/event/Signal";
 import { BB } from "engine/shared/fixes/BB";
 import { Instances } from "engine/shared/fixes/Instances";
 import { Strings } from "engine/shared/fixes/String.propmacro";
+import { PlayerRank } from "engine/shared/PlayerRank";
+import { BlockLimits } from "shared/blocks/BlockLimits";
+import { DevShape, DevShapeBlock } from "shared/blocks/blocks/DevShapeBlock";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
@@ -42,6 +46,7 @@ import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme } from "client/Theme";
+import type { LoftEnd } from "client/tools/LoftEnds";
 import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
@@ -1142,6 +1147,16 @@ export class PolygonTool extends ToolBase {
 	readonly placedPoints = new ObservableValue<ShapePoint[]>([]);
 	private finishedShape?: ShapeDefinition; // closed by clicking the first point in precision mode, waiting for Confirm
 	private targetPoint: Model | undefined = undefined;
+	// a developer's loft in Polygon mode: the end picked first, the rim or face under the cursor, and the preview
+	private loftStart?: LoftEnd;
+	private hoveredEnd?: LoftEnd;
+	private loftView?: Model;
+	private loftPreviewKey?: string;
+	private loftAllowed?: boolean;
+	private readonly endMarks = {
+		hover: this.createEndMark(),
+		start: this.createEndMark(),
+	};
 	targetPointPosition: Vector3 | undefined = undefined;
 
 	private currentViewMode = 0;
@@ -1179,7 +1194,7 @@ export class PolygonTool extends ToolBase {
 		@inject readonly di: DIContainer,
 		@inject keybinds: Keybinds,
 		@inject theme: Theme,
-		@inject playerData: PlayerDataStorage,
+		@inject private readonly playerData: PlayerDataStorage,
 	) {
 		super(mode);
 
@@ -1243,6 +1258,10 @@ export class PolygonTool extends ToolBase {
 			Parent: normalPart,
 		});
 		this.normalIndicator = normalPart;
+		this.onDestroy(() => {
+			this.endMarks.hover.holder.Destroy();
+			this.endMarks.start.holder.Destroy();
+		});
 		this.onDisable(() => this.showGuide(undefined));
 
 		this.building = di.resolve<ClientBuilding>();
@@ -1332,7 +1351,7 @@ export class PolygonTool extends ToolBase {
 
 			const check = () => {
 				const controller = noController.get();
-				const pointCount = this.placedPoints.get().size();
+				const pointCount = this.placedPoints.get().size() + (this.loftStart ? 1 : 0);
 				const complete = pointCount >= (this.finishedShape ?? this.shape.get()).minPoints;
 				confirmButton.setVisibleAndEnabled(complete);
 				layer.setVisibleAndEnabled(controller && pointCount !== 0);
@@ -1929,13 +1948,16 @@ export class PolygonTool extends ToolBase {
 		const positions = points.map((p) => p.position);
 		const drawnMidpoints: Vector3[] = [];
 		for (let i = 1; i < positions.size(); i++) drawnMidpoints.push(positions[i].Lerp(positions[i - 1], 0.5));
+		const loftEnd = hit && this.endAt(hit);
+		this.setHoveredEnd(loftEnd);
+
 		const snap =
-			hit && gridPos && !snapToCorner(hit.part, hit.position)
+			!loftEnd && hit && gridPos && !snapToCorner(hit.part, hit.position)
 				? snapToCenterline(hit, hitFaceNormal(hit), gridPos, drawnMidpoints)
 				: undefined;
 		this.showGuide(snap?.line);
 
-		const pos = snap?.position ?? gridPos;
+		const pos = loftEnd?.cframe.Position ?? snap?.position ?? gridPos;
 		if (pos) {
 			this.targetPointPosition = pos;
 			this.targetPoint.PivotTo(new CFrame(pos));
@@ -1951,6 +1973,7 @@ export class PolygonTool extends ToolBase {
 	}
 	addPoint(pos: Vector3 | undefined) {
 		if (!pos) return;
+		if (this.isPickingLoft()) return this.pickEnd();
 
 		const existing = this.placedPoints.get();
 		if (this.isComplete(existing.size())) return;
@@ -2157,6 +2180,11 @@ export class PolygonTool extends ToolBase {
 		SoundController.getUISounds().Build.BlockDelete.PlaybackSpeed = SoundController.randomSoundSpeed();
 		SoundController.getUISounds().Build.BlockDelete.Play();
 
+		if (this.loftStart && this.placedPoints.get().isEmpty()) {
+			this.hideEverything();
+			return;
+		}
+
 		// finishing added no point, so undoing it only reopens the shape
 		if (this.finishedShape) {
 			this.finishedShape = undefined;
@@ -2197,7 +2225,190 @@ export class PolygonTool extends ToolBase {
 		}
 		if (this.normalIndicator.Parent) this.normalIndicator.Parent = undefined; // hide the normal instead of deleting it
 		this.showGuide(undefined);
+
+		this.loftStart = undefined;
+		this.hoveredEnd = undefined;
+		this.showEnd(this.endMarks.start, undefined);
+		this.showEnd(this.endMarks.hover, undefined);
+		this.loftView?.Destroy();
+		this.loftView = undefined;
+		this.loftPreviewKey = undefined;
+
 		this.pointsChange.Fire();
+	}
+	// fixme: should be Studio assets (the rim ring and face plate)
+	private createEndMark() {
+		const holder = Element.create("Part", {
+			Name: "loftend",
+			Transparency: 1,
+			Anchored: true,
+			CanCollide: false,
+			CanQuery: false,
+			CanTouch: false,
+			Size: Vector3.one,
+		});
+		// a hollow CylinderHandleAdornment with AlwaysOnTop is not drawn at all
+		const common = { Adornee: holder, AlwaysOnTop: false, Transparency: 0.3, Visible: false };
+		return {
+			holder,
+			ring: Element.create("CylinderHandleAdornment", { ...common, Parent: holder }),
+			face: Element.create("BoxHandleAdornment", { ...common, Parent: holder }),
+		};
+	}
+	/** The ring around a rim or the plate on a face, on a part moved to the end */
+	private showEnd(mark: ReturnType<PolygonTool["createEndMark"]>, loftEnd: LoftEnd | undefined, color = pointColor) {
+		mark.ring.Visible = loftEnd?.round === true;
+		mark.face.Visible = loftEnd?.round === false;
+		if (!loftEnd) return;
+
+		mark.holder.CFrame = loftEnd.cframe;
+		mark.holder.Parent = Workspace;
+		const width = 0.08;
+		if (loftEnd.round) {
+			const radius = math.max(loftEnd.size.X, loftEnd.size.Y) / 2;
+			// the adornment's cylinder runs along its Z, the rim's axis is its Y
+			mark.ring.CFrame = CFrame.Angles(math.pi / 2, 0, 0);
+			mark.ring.Radius = radius + width;
+			mark.ring.InnerRadius = math.max(0, radius - width);
+			mark.ring.Height = width;
+			mark.ring.Color3 = color;
+		} else {
+			mark.face.CFrame = CFrame.identity;
+			mark.face.Size = new Vector3(loftEnd.size.X + width, width, loftEnd.size.Y + width);
+			mark.face.Color3 = color;
+		}
+	}
+	/** Whether the player may place the developer Shape Block the loft builds */
+	private canLoft(): boolean {
+		if (this.loftAllowed !== undefined) return this.loftAllowed;
+
+		const block = this.blockList.blocks[DevShapeBlock.id];
+		const player: BlockLimits.Player = {
+			isDev: PlayerRank.isDev(Players.LocalPlayer),
+			achieved: (id) => this.playerData.data.get().achievements[id]?.completed === true,
+		};
+		return (this.loftAllowed =
+			block !== undefined && BlockLimits.isVisible(block, player, this.playerData.data.get().blocks));
+	}
+	/** A rim the Line puts its point in the middle of, or in a developer's Polygon mode a loft end: a rim to start, then a rim or face */
+	private endAt(hit: CursorHit): LoftEnd | undefined {
+		const shape = this.shape.get();
+		if (shape === lineShape) return LoftEnds.rimAt(this.blockList, hit.part, hit.position);
+		if (shape !== polygonShape || !this.placedPoints.get().isEmpty() || !this.canLoft()) return;
+
+		const start = this.loftStart;
+		const loftEnd =
+			LoftEnds.rimAt(this.blockList, hit.part, hit.position) ??
+			(start ? LoftEnds.faceAt(hit.part, hit.normal) : undefined);
+		if (start && loftEnd && loftEnd.part === start.part && loftEnd.cframe === start.cframe) return;
+
+		return loftEnd;
+	}
+	private isPickingLoft(): boolean {
+		if (this.shape.get() !== polygonShape || !this.placedPoints.get().isEmpty()) return false;
+		return this.loftStart !== undefined || this.hoveredEnd !== undefined;
+	}
+	private setHoveredEnd(loftEnd: LoftEnd | undefined) {
+		const previous = this.hoveredEnd;
+		if (previous?.part === loftEnd?.part && previous?.cframe === loftEnd?.cframe) return;
+
+		this.hoveredEnd = loftEnd;
+		this.showEnd(this.endMarks.hover, loftEnd);
+		this.updateLoftPreview();
+	}
+	private updateLoftPreview() {
+		const start = this.loftStart;
+		const loftEnd = this.hoveredEnd;
+		const placement = start && loftEnd ? LoftEnds.placement(start, loftEnd) : undefined;
+		if (!placement) {
+			this.loftView?.Destroy();
+			this.loftView = undefined;
+			this.loftPreviewKey = undefined;
+			return;
+		}
+
+		const template = this.blockList.blocks[DevShapeBlock.id]!.model;
+		let view = this.loftView;
+		if (!view) {
+			view = new Instance("Model");
+			view.Name = "loftghost";
+			const ghost = template.Clone();
+			ghost.Parent = view;
+			BlockGhoster.ghostModel(view);
+			this.loftView = view;
+		}
+
+		const ghost = view.GetChildren()[0] as BlockModel;
+		SharedBuilding.scale(ghost, template, placement.scale);
+		ghost.PivotTo(placement.location);
+		const canBePlaced = BuildingManager.blockCanBePlacedAt(
+			this.plot.get(),
+			{ model: ghost },
+			placement.location,
+			Vector3.one,
+		);
+		BlockGhoster.setColor(canBePlaced ? allowedColor : forbiddenColor);
+
+		// the template has no mesh, so the preview bakes its own; only the newest one is applied
+		const key = DevShape.key(placement.params);
+		if (key === this.loftPreviewKey) return;
+		this.loftPreviewKey = key;
+
+		const shape = ghost.FindFirstChild("Shape");
+		task.spawn(() => {
+			const [ok, source] = pcall(DevShape.bake, placement.params);
+			if (!ok) return $warn("Loft preview could not be baked:", source);
+			if (this.loftPreviewKey !== key || !shape?.IsA("MeshPart") || !shape.Parent) return;
+
+			shape.ApplyMesh(source);
+		});
+	}
+	private pickEnd() {
+		const refuse = (message: string) => {
+			LogControl.instance.addLine(message, Colors.red);
+			SoundController.getUISounds().Build.BlockPlaceError.Play();
+		};
+
+		const loftEnd = this.hoveredEnd;
+		if (!loftEnd) return refuse("Pick a rim or a face to loft to");
+
+		const start = this.loftStart;
+		if (!start) {
+			this.loftStart = loftEnd;
+			this.showEnd(this.endMarks.start, loftEnd, allowedColor);
+			SoundController.getUISounds().Build.BlockPlace.PlaybackSpeed = SoundController.randomSoundSpeed();
+			SoundController.getUISounds().Build.BlockPlace.Play();
+			this.pointsChange.Fire();
+			return;
+		}
+
+		const placement = LoftEnds.placement(start, loftEnd);
+		if (!placement) return refuse("The ends are too far apart or too large for a loft");
+
+		const plot = this.plot.get();
+		const template = this.blockList.blocks[DevShapeBlock.id]!.model;
+		if (!BuildingManager.blockCanBePlacedAt(plot, { model: template }, placement.location, placement.scale)) {
+			return refuse("Loft cannot be formed here");
+		}
+
+		this.hideEverything();
+		this.actionController.combine("Place Loft", () => {
+			const response = this.building.placeOperation.execute({
+				plot,
+				blocks: [
+					{
+						id: DevShapeBlock.id,
+						color: this.selectedColor.get(),
+						material: this.selectedMaterial.get(),
+						scale: placement.scale,
+						location: placement.location,
+						uuid: undefined,
+						config: placement.config,
+					},
+				],
+			});
+			processPlaceResponse(response);
+		});
 	}
 	pickBlock() {
 		const target = castCursor("world")?.part;

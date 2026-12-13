@@ -1,4 +1,3 @@
-import { AssetService } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { DevShape, DevShapeBlock } from "shared/blocks/blocks/DevShapeBlock";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
@@ -15,28 +14,6 @@ const waiting = new Map<string, thread[]>();
 /** The key each block is waiting for; a newer setting replaces it, and the older bake then leaves the block alone */
 const wanted = new Map<BlockModel, string>();
 
-const bake = (params: DevShapeParams): MeshPart => {
-	const geometry = DevShape.geometry(params);
-	const mesh = AssetService.CreateEditableMesh();
-	try {
-		const ids = geometry.vertices.map((position) => mesh.AddVertex(position));
-		for (const [a, b, c] of geometry.triangles) mesh.AddTriangle(ids[a], ids[b], ids[c]);
-
-		const [result, content] = AssetService.CreateDataModelContentAsync(Content.fromObject(mesh)) as LuaTuple<
-			[Enum.CreateContentResult, Content]
-		>;
-		if (result !== Enum.CreateContentResult.Success) throw `CreateDataModelContentAsync: ${result}`;
-
-		return AssetService.CreateMeshPartAsync(content, {
-			CollisionFidelity: DevShape.concave(params)
-				? Enum.CollisionFidelity.PreciseConvexDecomposition
-				: Enum.CollisionFidelity.Hull,
-		});
-	} finally {
-		mesh.Destroy();
-	}
-};
-
 /** The baked part for the params, baking it once however many blocks ask at the same time. Yields */
 const get = (params: DevShapeParams): MeshPart | undefined => {
 	const key = DevShape.key(params);
@@ -51,7 +28,7 @@ const get = (params: DevShapeParams): MeshPart | undefined => {
 	}
 
 	waiting.set(key, []);
-	const [ok, part] = pcall(bake, params);
+	const [ok, part] = pcall(DevShape.bake, params);
 	if (ok) {
 		baked.set(key, part);
 		$log(`Baked shape ${key}, ${baked.size()} baked`);

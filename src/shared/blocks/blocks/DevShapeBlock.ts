@@ -1,3 +1,4 @@
+import { AssetService } from "@rbxts/services";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
@@ -159,7 +160,7 @@ export namespace DevShape {
 			a: side("endA", vector("sizeA", 0, maxSize, 0.01)),
 			b: side("endB", vector("sizeB", 0, maxSize, 0.01)),
 			offset: vector("offset", -maxSize, maxSize, 0.01),
-			tilt: vector("tilt", -89, 89, 0.1),
+			tilt: vector("tilt", -180, 180, 0.1),
 			curvature: read("curvature"),
 			segments: read("segments"),
 		};
@@ -173,6 +174,42 @@ export namespace DevShape {
 		const v = (v: Vector3) => `${v.X},${v.Y},${v.Z}`;
 		const segments = p.a.round || p.b.round ? p.segments : 0;
 		return `loft:${side(p.a)}:${side(p.b)}:${v(p.offset)}:${v(p.tilt)}:${segments}`;
+	}
+
+	/** The box around the geometry's vertices */
+	export function bounds(geometry: DevShapeGeometry): { readonly min: Vector3; readonly max: Vector3 } {
+		let [min, max] = [Vector3.one.mul(math.huge), Vector3.one.mul(-math.huge)];
+		for (const vertex of geometry.vertices) {
+			min = min.Min(vertex);
+			max = max.Max(vertex);
+		}
+
+		return { min, max };
+	}
+
+	/** A MeshPart holding the shape's mesh, for ApplyMesh to copy from. Yields; throws when the engine refuses */
+	export function bake(p: DevShapeParams): MeshPart {
+		const geometry = DevShape.geometry(p);
+		const mesh = AssetService.CreateEditableMesh();
+		try {
+			const { min, max } = bounds(geometry);
+			const center = min.add(max).div(2);
+			const ids = geometry.vertices.map((position) => mesh.AddVertex(position.sub(center)));
+			for (const [a, b, c] of geometry.triangles) mesh.AddTriangle(ids[a], ids[b], ids[c]);
+
+			const [result, content] = AssetService.CreateDataModelContentAsync(Content.fromObject(mesh)) as LuaTuple<
+				[Enum.CreateContentResult, Content]
+			>;
+			if (result !== Enum.CreateContentResult.Success) throw `CreateDataModelContentAsync: ${result}`;
+
+			return AssetService.CreateMeshPartAsync(content, {
+				CollisionFidelity: concave(p)
+					? Enum.CollisionFidelity.PreciseConvexDecomposition
+					: Enum.CollisionFidelity.Hull,
+			});
+		} finally {
+			mesh.Destroy();
+		}
 	}
 
 	/** Whether the shape may have a hollow, which a convex hull collider would fill in */
