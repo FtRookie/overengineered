@@ -353,10 +353,30 @@ const confirmPayload = (
 	return { success: true, payload: data.payload };
 };
 
+/** Database urls that answered at server start that they serve a save as stored, Zstd included, when asked with ?zstd=true */
+const zstdReaders = new Set<string>();
+// until a url answers, or if it never does, its saves are read without ?zstd=true: a backend that offers zstdReads
+// then inflates them to JSON, and one from before it serves them as stored, which parseSave reads either way
+const checkCapabilities = () => {
+	for (const [, { url }] of pairs(TRUSTED_GAMES)) {
+		task.spawn(() => {
+			const [ok, response] = pcall(() => HttpService.RequestAsync({ Url: `${url}/capabilities`, Method: "GET" }));
+			if (!ok || response.StatusCode !== 200) return;
+
+			try {
+				if (JSON.deserialize<{ zstdReads?: unknown }>(response.Body)?.zstdReads === true) zstdReaders.add(url);
+			} catch {
+				return;
+			}
+		});
+	}
+};
+
 function fetchPage(baseURL: string, userId: number, slotIndex: number, page: number) {
+	const query = zstdReaders.has(baseURL) ? "?zstd=true" : "";
 	const [ok, response] = pcall(() =>
 		HttpService.RequestAsync({
-			Url: `${baseURL}/save/${userId}/${slotIndex}/${page}`,
+			Url: `${baseURL}/save/${userId}/${slotIndex}/${page}${query}`,
 			Method: "GET",
 		}),
 	);
@@ -396,7 +416,9 @@ export class DatabaseLoader {
 	constructor(
 		@inject readonly slots: SlotDatabase,
 		@inject readonly blockList: BlockList,
-	) {}
+	) {
+		checkCapabilities();
+	}
 
 	encodePacket(
 		blocks: BuildingPlot,

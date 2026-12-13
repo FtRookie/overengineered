@@ -113,6 +113,8 @@ const capabilities = {
 	gzip: false,
 	zstd: false,
 	ifUnchanged: false,
+	// a save read is served as stored, Zstd included, only when asked with ?zstd=true; without, as JSON
+	zstdReads: false,
 };
 
 const baseUrl = new Lazy((): string => {
@@ -209,12 +211,17 @@ const negotiate = () => {
 		if (response.StatusCode !== 200 && response.StatusCode !== 404) return; // keep what was negotiated, or the baseline
 
 		// a 404 is a backend from before negotiation, upstream's included
-		const offered: { readonly gzip?: unknown; readonly zstd?: unknown; readonly ifUnchanged?: unknown } =
-			response.StatusCode === 200 ? JSON.deserialize(response.Body) : {};
+		const offered: {
+			readonly gzip?: unknown;
+			readonly zstd?: unknown;
+			readonly ifUnchanged?: unknown;
+			readonly zstdReads?: unknown;
+		} = response.StatusCode === 200 ? JSON.deserialize(response.Body) : {};
 
 		capabilities.gzip = offered.gzip === true;
 		capabilities.zstd = offered.zstd === true;
 		capabilities.ifUnchanged = offered.ifUnchanged === true;
+		capabilities.zstdReads = offered.zstdReads === true;
 		capabilities.negotiated = true;
 	} catch (err) {
 		markDown(tostring(err));
@@ -652,6 +659,8 @@ export namespace ExternalDatabase {
 	};
 	const getSave = ([ownerID, slotID]: SlotKeys): ExternalRead<ExternalSave> => {
 		if (isDown()) return { ok: false, error: downError() };
+		const query = negotiated().zstdReads ? "?zstd=true" : "";
+		if (isDown()) return { ok: false, error: downError() }; // negotiating can be what found it down
 
 		let body: string;
 		let reported = false;
@@ -660,7 +669,7 @@ export namespace ExternalDatabase {
 			const fetchPage = (page: number) => {
 				const response = request({
 					Method: "GET",
-					Url: `${baseUrl.get()}/save/${ownerID}/${slotID}/${page}`,
+					Url: `${baseUrl.get()}/save/${ownerID}/${slotID}/${page}${query}`,
 				});
 				// thrown, so "unreadable" never reads as "no slot"
 				if (response.StatusCode !== 200 && response.StatusCode !== 404) {

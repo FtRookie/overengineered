@@ -116,7 +116,7 @@ export namespace SandboxGame {
 		builder.services.registerService(SpreadingFireController);
 		builder.services.registerService(ServerDestructibleController);
 
-		builder.services.registerSingletonClass(DatabaseLoader);
+		builder.services.registerSingletonClass(DatabaseLoader).autoInit();
 
 		builder.services
 			.registerSingletonClass(ServerEffectCreator) //
