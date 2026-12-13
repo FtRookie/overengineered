@@ -5,13 +5,14 @@ import type { DevShapeParams } from "shared/blocks/blocks/DevShapeBlock";
 
 /**
  * A rim or face a loft can start or end at. `cframe` sits in its middle with Y pointing out of `part`, and `size`
- * is its width along that X and its depth along that Z
+ * is its width along that X and its depth along that Z. A rim has `sides` flat sides, the first corner on that X
  */
 export type LoftEnd = {
 	readonly part: BasePart;
 	readonly cframe: CFrame;
 	readonly round: boolean;
 	readonly size: Vector2;
+	readonly sides?: number;
 };
 
 export type LoftPlacement = {
@@ -48,6 +49,7 @@ export namespace LoftEnds {
 			cframe: CFrame.fromMatrix(center, cylinder.CFrame.RightVector, cylinder.CFrame.UpVector.mul(side)),
 			round: true,
 			size: new Vector2(cylinder.Size.X, cylinder.Size.Z),
+			sides: rims.sides,
 		};
 	}
 
@@ -73,17 +75,20 @@ export namespace LoftEnds {
 
 	/**
 	 * End B as the loft sees it: turned over, so its cap faces into its own part, and turned about its axis so its X
-	 * runs as close to A's as it can. A round end turns freely; a square one by quarter turns, swapping its width and
-	 * depth on an odd one. Without that the outlines' points would pair up around the axis and twist the sides
+	 * runs as close to A's as it can. A round end turns freely, or a rim by whole sides, so the loft's corners stay on
+	 * its cylinder's; a square one by quarter turns, swapping its width and depth on an odd one. Without that the
+	 * outlines' points would pair up around the axis and twist the sides
 	 */
 	const alignedB = (a: LoftEnd, b: LoftEnd): { readonly frame: CFrame; readonly size: Vector2 } => {
 		const frame = b.cframe.mul(CFrame.Angles(math.pi, 0, 0));
 		const target = a.cframe.RightVector.sub(frame.UpVector.mul(a.cframe.RightVector.Dot(frame.UpVector)));
 		if (target.Magnitude < 1e-6) return { frame, size: b.size };
 
+		const step = b.sides !== undefined ? (2 * math.pi) / b.sides : undefined;
+		const snapped = (angle: number) => (step !== undefined ? math.round(angle / step) * step : angle);
 		const turns = b.round
 			? [math.atan2(frame.RightVector.Cross(target).Dot(frame.UpVector), frame.RightVector.Dot(target))].flatmap(
-					(angle) => [angle, -angle],
+					(angle) => [snapped(angle), snapped(-angle)],
 				)
 			: [0, 1, 2, 3].map((quarter) => (quarter * math.pi) / 2);
 
@@ -109,6 +114,7 @@ export namespace LoftEnds {
 		if (math.max(a.size.X, a.size.Y, size.X, size.Y) > maxReach) return;
 
 		const [rx, ry, rz] = relative.ToEulerAnglesXYZ();
+		const sides = a.sides ?? b.sides;
 		const vector = (config: Vector3) => ({ type: "vector3", config });
 		const kind = (round: boolean) => ({ type: "enum", config: round ? "round" : "square" });
 		const config = {
@@ -119,6 +125,7 @@ export namespace LoftEnds {
 			sizeB: vector(new Vector3(size.X, 0, size.Y)),
 			offset: vector(offset),
 			tilt: vector(new Vector3(math.deg(rx), math.deg(ry), math.deg(rz))),
+			...(sides !== undefined ? { segments: { type: "number", config: sides } } : {}),
 		} as PlacedBlockConfig;
 
 		// the mesh is stretched to fill the block, so the block is the box around the loft, built from the same rounded

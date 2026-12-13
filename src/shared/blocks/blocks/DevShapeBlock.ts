@@ -116,11 +116,19 @@ const corners = (side: DevShapeEnd): number[] => {
 	return [a, math.pi - a, math.pi + a, 2 * math.pi - a];
 };
 
-/** The point of an end's outline at the angle, in the end's own plane as Vector2(x, z) */
-const outline = (side: DevShapeEnd, angle: number): Vector2 => {
+/**
+ * The point of an end's outline at the angle, in the end's own plane as Vector2(x, z). A round end is a polygon of
+ * `segments` sides with a corner at angle 0, as the cylinder blocks' meshes are, so a point between its corners lies
+ * on a cylinder's edge rather than just outside it
+ */
+const outline = (side: DevShapeEnd, angle: number, segments: number): Vector2 => {
 	const [w, d] = [side.size.X / 2, side.size.Z / 2];
 	const [c, s] = [math.cos(angle), math.sin(angle)];
-	if (side.round) return new Vector2(c * w, s * d);
+	if (side.round) {
+		const step = (2 * math.pi) / segments;
+		const reach = math.cos(step / 2) / math.cos(angle - (math.floor(angle / step) + 0.5) * step);
+		return new Vector2(c * w * reach, s * d * reach);
+	}
 
 	const reach = math.min(
 		math.abs(c) > 1e-9 ? w / math.abs(c) : math.huge,
@@ -307,14 +315,14 @@ export namespace DevShape {
 				if (side.size.X * side.size.Z < 1e-6) continue;
 
 				const center = vertex(frame.Position);
-				const ids = angles.map((angle) => vertex(at(frame, outline(side, angle))));
+				const ids = angles.map((angle) => vertex(at(frame, outline(side, angle, p.segments))));
 				for (let i = 0; i < n; i++) triangle(center, ids[i], ids[(i + 1) % n], outward);
 			}
 
 			// at a hard angle the faces on either side get their own copy of the point, so it is not smoothed over
 			const columns = ends.map(({ side, frame }) =>
 				angles.map((angle, i) => {
-					const leaving = vertex(at(frame, outline(side, angle)));
+					const leaving = vertex(at(frame, outline(side, angle, p.segments)));
 					return { leaving, arriving: isHard[i] ? vertex(vertices[leaving]) : leaving };
 				}),
 			);

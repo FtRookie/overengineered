@@ -389,24 +389,24 @@ const cylinders: BlockBuildersWithoutIdAndDefaults = {
 	cylinder1x1: {
 		displayName: "Cylinder",
 		description: "A simple cylinder",
-		rims: { part: "cy" },
+		rims: { part: "cy", sides: 24 },
 	},
 	cylinder1x2: {
 		displayName: "Cylinder 1x2",
 		description: "A not-so-simple cylinder",
-		rims: { part: "cy" },
+		rims: { part: "cy", sides: 24 },
 		hidden: true,
 	},
 	cylinder2x1: {
 		displayName: "Cylinder 2x1",
 		description: "A wider sibling of 1x1 cylinder",
-		rims: { part: "cy" },
+		rims: { part: "cy", sides: 24 },
 		hidden: true,
 	},
 	cylinder2x2: {
 		displayName: "Cylinder 2x2",
 		description: "A bigger sibling of 2x1 cylinder",
-		rims: { part: "cy" },
+		rims: { part: "cy", sides: 24 },
 		hidden: true,
 	},
 	halfcylinder1x1: {

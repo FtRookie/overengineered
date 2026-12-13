@@ -106,8 +106,11 @@ export type BlockBuilder = {
 	 * (PlotWelder), as a shaft's end caps keep their thickness along its length; across it they scale with the block
 	 */
 	readonly weldBorderAxis?: "X" | "Y" | "Z";
-	/** A part of the block that is a cylinder along its own Y axis, whose two round ends the Polygon tool can pick */
-	readonly rims?: { readonly part: string };
+	/**
+	 * A part of the block that is a cylinder along its own Y axis, whose two round ends the Polygon tool can pick, and
+	 * how many flat sides its mesh has, the first corner on the part's X axis
+	 */
+	readonly rims?: { readonly part: string; readonly sides: number };
 	/**
 	 * Weld regions worked out from the placed block itself, in place of its asset's: frames around its pivot and sizes,
 	 * in studs (PlotWelder). Returning nothing falls back to the asset's
