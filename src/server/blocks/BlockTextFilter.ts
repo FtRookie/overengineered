@@ -19,7 +19,9 @@ export function filterBlockText(block: BlockModel, raw: string, player: Player):
 		"PublicChat",
 	).GetNonChatStringForBroadcastAsync();
 
-	if (!last) block.Destroying.Once(() => lastFiltered.delete(block));
+	// the filter yields: the block may have been destroyed meanwhile, its Destroying already fired
+	if (!block.Parent) return filtered;
+	if (!lastFiltered.has(block)) block.Destroying.Once(() => lastFiltered.delete(block));
 	lastFiltered.set(block, { raw, userId: player.UserId, filtered });
 
 	return filtered;

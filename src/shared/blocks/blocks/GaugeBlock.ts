@@ -142,8 +142,12 @@ const drawDial = ({ block, min, max, start, sweep, needleColor, textColor }: Dia
 	const minor = step / (mantissa === 2 ? 4 : 5);
 	const first = math.ceil(low / minor - 1e-9);
 	const last = math.floor((low + span) / minor + 1e-9);
-	for (let i = first; i <= last; i++) {
-		const value = i * minor;
+	const count = last - first;
+	if (!(count <= 100)) return; // at most 41 on a real dial; NaN fails too
+
+	// counted from 0: past 2^53 `first + 1` can round back to `first`
+	for (let k = 0; k <= count; k++) {
+		const value = (first + k) * minor;
 		const major = math.abs(value / step - math.round(value / step)) < 1e-6;
 		tick(value, major ? majorLength : minorLength, major ? 4 : 2);
 		if (!major) continue;
