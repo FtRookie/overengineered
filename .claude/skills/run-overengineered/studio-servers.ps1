@@ -58,6 +58,9 @@ $studio = Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue |
 if ($null -eq $studio) { Write-Output "no Studio window"; exit 2 }
 $window = $studio.MainWindowHandle
 
+# warns whoever is at the keyboard before the mouse and focus are taken: three rising beeps over about two seconds
+foreach ($tone in 660, 880, 1100) { [console]::Beep($tone, 150); Start-Sleep -Milliseconds 500 }
+
 # the Alt+Tab switch, as studio-save.ps1 does: SetForegroundWindow is refused to a process without the focus
 if ([StudioUi]::IsIconic($window)) { [void][StudioUi]::ShowWindow($window, 9) }
 [StudioUi]::SwitchToThisWindow($window, $true)

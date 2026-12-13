@@ -31,6 +31,9 @@ $window = $studio.MainWindowHandle
 
 # the Alt+Tab switch: SetForegroundWindow is refused to a process without the focus (the foreground lock), and the
 # Alt-tap, AttachThreadInput and minimise-restore tricks were refused too with VS Code in front
+# warns whoever is at the keyboard before the focus is taken: three rising beeps over about two seconds
+foreach ($tone in 660, 880, 1100) { [console]::Beep($tone, 150); Start-Sleep -Milliseconds 500 }
+
 if ([Focus]::IsIconic($window)) { [void][Focus]::ShowWindow($window, 9) }
 [Focus]::SwitchToThisWindow($window, $true)
 Start-Sleep -Milliseconds 400
