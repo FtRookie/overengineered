@@ -189,14 +189,23 @@ export class BlockGroupsController extends Component {
 		// A sibling of the column rather than a child, which its list layout would stack with the panels
 		const openLabel = new Instance("TextLabel");
 		openLabel.Name = "OpenGroup";
-		openLabel.AnchorPoint = new Vector2(0, 1);
-		openLabel.Position = new UDim2(
-			left.Position.X,
+		const columnY = (at: number, gap: number) =>
 			new UDim(
-				left.Position.Y.Scale - left.Size.Y.Scale * left.AnchorPoint.Y,
-				left.Position.Y.Offset - left.Size.Y.Offset * left.AnchorPoint.Y - OPEN_LABEL_GAP,
-			),
-		);
+				left.Position.Y.Scale + left.Size.Y.Scale * (at - left.AnchorPoint.Y),
+				left.Position.Y.Offset + left.Size.Y.Offset * (at - left.AnchorPoint.Y) + gap,
+			);
+		// above the column's panels, or at the column's middle while none of them is shown
+		const placeOpenLabel = () => {
+			const panelShown = left.GetChildren().any((child) => child.IsA("GuiObject") && child.Visible);
+			openLabel.AnchorPoint = new Vector2(0, panelShown ? 1 : 0.5);
+			openLabel.Position = new UDim2(left.Position.X, panelShown ? columnY(0, -OPEN_LABEL_GAP) : columnY(0.5, 0));
+		};
+		placeOpenLabel();
+		this.onEnable(placeOpenLabel);
+		for (const child of left.GetChildren()) {
+			if (!child.IsA("GuiObject")) continue;
+			this.event.subscribe(child.GetPropertyChangedSignal("Visible"), placeOpenLabel);
+		}
 		openLabel.Size = new UDim2(left.Size.X, new UDim(0, OPEN_LABEL_HEIGHT));
 		openLabel.BackgroundTransparency = 1;
 		openLabel.FontFace = new Font(gui.TextLabel.FontFace.Family, Enum.FontWeight.Bold);
@@ -669,6 +678,8 @@ export class BlockGroupsController extends Component {
 		this.event.subscribe(lockedBlockGroups.changed, reequip);
 		this.event.subscribe(collapsed.changed, refresh);
 		this.event.subscribe(plot().changed, refresh);
+		// a slot load places its blocks on the server and does not fire the plot's changed
+		this.event.subscribeObservable(groupTool.enabledState, (enabled) => enabled && refresh());
 		this.event.subscribeObservable(isolated, refresh);
 		this.event.subscribe(actionController.onUndo, refresh);
 		this.event.subscribe(actionController.onRedo, refresh);
