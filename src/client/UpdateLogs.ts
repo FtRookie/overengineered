@@ -76,6 +76,7 @@ const logs: PreProcess[] = [
 			- Controllers can reach the buttons on the right side of the screen, like Select All
 			- Text to Speech blocks no longer say anything to other players that the text filter would hide
 			- The Gauge has Needle Color and Text Color settings
+			- Custom Display has Suspend drawing: while it is true, what you draw appears all at once when it turns false
 		`,
 	},
 	{

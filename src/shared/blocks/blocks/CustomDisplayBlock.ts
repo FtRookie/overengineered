@@ -11,7 +11,7 @@ import type { BlockBuilder, BlockLogicInfo } from "shared/blocks/Block";
 const resolutions = { r64: 64, r128: 128, r256: 256 } as const;
 
 const definition = {
-	inputOrder: ["resolution", "posx", "posy", "color", "update", "reset"],
+	inputOrder: ["resolution", "posx", "posy", "color", "update", "reset", "suspendDraw"],
 	input: {
 		resolution: {
 			displayName: "Resolution",
@@ -54,6 +54,16 @@ const definition = {
 		reset: {
 			displayName: "Reset",
 			types: { bool: { config: false } },
+			configHidden: true,
+		},
+		suspendDraw: {
+			displayName: "Suspend drawing",
+			tooltip: "When true, drawing updates are buffered and applied all at once after disabling",
+			types: {
+				bool: {
+					config: false,
+				},
+			},
 			configHidden: true,
 		},
 	},
@@ -251,9 +261,10 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 		let everything = false;
 		let queued = false;
 		let lastSent = -math.huge;
+		let suspended = false;
 		const sendChanges = () => {
 			queued = false;
-			if (released || !picture || !flags) return;
+			if (released || suspended || !picture || !flags) return;
 			lastSent = os.clock();
 
 			if (everything) {
@@ -275,7 +286,7 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 			table.clear(changed);
 		};
 		const queueSend = () => {
-			if (queued) return;
+			if (queued || suspended) return;
 			queued = true;
 			task.delay(math.max(0, lastSent + CUSTOM_DISPLAY_INTERVAL - os.clock()), sendChanges);
 		};
@@ -312,7 +323,7 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 			const y = math.clamp(math.floor(posy), 0, size - 1);
 			// NaN passes the clamp
 			if (!(x >= 0 && y >= 0)) return;
-			screen?.image.WritePixelsBuffer(new Vector2(x, y), Vector2.one, pixel);
+			if (!suspended) screen?.image.WritePixelsBuffer(new Vector2(x, y), Vector2.one, pixel);
 
 			const i = y * size + x;
 			buffer.copy(picture, i * RGB, pixel, 0, RGB);
@@ -332,12 +343,25 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 		this.onk(["reset"], ({ reset }) => {
 			if (!reset || !picture || !flags) return;
 
-			screen?.image.WritePixelsBuffer(Vector2.zero, screen.image.Size, blank(size));
+			if (!suspended) screen?.image.WritePixelsBuffer(Vector2.zero, screen.image.Size, blank(size));
 			buffer.fill(picture, 0, 0);
 			everything = true;
 			table.clear(changed);
 			buffer.fill(flags, 0, 0);
 			queueSend();
+		});
+
+		this.onk(["suspendDraw"], ({ suspendDraw }) => {
+			if (suspendDraw === suspended) return;
+			suspended = suspendDraw;
+			if (suspended || !picture) return;
+
+			if (screen) {
+				const rgba = blank(size);
+				writeCustomDisplayPixels(rgba, size, true, picture);
+				screen.image.WritePixelsBuffer(Vector2.zero, screen.image.Size, rgba);
+			}
+			if (everything || changed.size() > 0) queueSend();
 		});
 	}
 }
@@ -355,6 +379,9 @@ const page = BlockCreation.page((article) => {
 		"While <b>Update</b> is true, the pixel at X and Y takes <b>Color</b> whenever X, Y, Color or Update changes. Color can be a color, or a vector with red, green and blue from 0 to 255.",
 	);
 	article.addBody("When <b>Reset</b> turns true, every pixel turns black.");
+	article.addBody(
+		"While <b>Suspend drawing</b> is true, the screen keeps showing what it had. Everything drawn in the meantime appears at once when it turns false.",
+	);
 	article.addBody("Other players see the picture about once a second, as detailed as their Displays setting allows.");
 });
 
