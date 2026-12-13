@@ -1,7 +1,7 @@
 import { ContentProvider } from "@rbxts/services";
 
-/** How a log stands out in the list. Halo: a pulsing yellow glow around it. HotStuff: a background running from cold purple to white-hot */
-export type UpdateLogEffect = "Halo" | "HotStuff";
+/** How a log stands out in the list. Halo: a pulsing yellow glow around it. HotStuff: a background running from cold purple to white-hot. ptp: an image as its whole background */
+export type UpdateLogEffect = "Halo" | "HotStuff" | "ptp";
 
 type PreProcess = {
 	readonly Header: string;
@@ -45,6 +45,7 @@ const logs: PreProcess[] = [
 	// },
 	{
 		Header: "ptp",
+		Effect: "ptp",
 		Date: "2026-12-12",
 		Content: `
 			- Export codes from No2's NOE can be imported
