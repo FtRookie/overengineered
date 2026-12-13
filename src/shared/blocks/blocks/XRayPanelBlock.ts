@@ -5,10 +5,15 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
-/** Casts per frame, so also the most blocks hidden at once */
+/** The most blocks hidden at once */
 const MAX_HIDDEN = 64;
-/** The cast is the panel's face, swept away from the camera */
-const CAST_THICKNESS = 0.05;
+/** The most parts of the build looked at behind the panel in one frame */
+const MAX_PARTS = 1024;
+/** Share of a block, as seen from the camera, the panel covers before the block is hidden; a block that covers this
+ * share of the panel is hidden too */
+const COVERED = 0.5;
+/** Least depth in front of the camera, in studs, of a corner that is projected onto the screen */
+const NEAR = 0.05;
 
 const definition = {
 	inputOrder: ["enabled", "distance"],
@@ -37,6 +42,55 @@ const blockOf = (part: Instance, build: Instance): Instance | undefined => {
 	return current;
 };
 
+/** What boxes cover on the camera's screen, in units at depth 1, and the depths they span */
+class ScreenBounds {
+	x0 = math.huge;
+	x1 = -math.huge;
+	y0 = math.huge;
+	y1 = -math.huge;
+	near = math.huge;
+	far = -math.huge;
+	/** False once a corner is at or behind the camera, where its projection means nothing */
+	valid = true;
+
+	/** Adds a box given in camera space */
+	add(placement: CFrame, size: Vector3) {
+		for (let i = 0; i < 8; i++) {
+			const corner = placement.PointToWorldSpace(
+				new Vector3(
+					(i % 2 === 0 ? -0.5 : 0.5) * size.X,
+					(math.floor(i / 2) % 2 === 0 ? -0.5 : 0.5) * size.Y,
+					(i < 4 ? -0.5 : 0.5) * size.Z,
+				),
+			);
+			const depth = -corner.Z;
+			if (depth < NEAR) {
+				this.valid = false;
+				return;
+			}
+
+			const x = corner.X / depth;
+			const y = corner.Y / depth;
+			this.x0 = math.min(this.x0, x);
+			this.x1 = math.max(this.x1, x);
+			this.y0 = math.min(this.y0, y);
+			this.y1 = math.max(this.y1, y);
+			this.near = math.min(this.near, depth);
+			this.far = math.max(this.far, depth);
+		}
+	}
+
+	area() {
+		return (this.x1 - this.x0) * (this.y1 - this.y0);
+	}
+
+	overlap(other: ScreenBounds) {
+		const x = math.min(this.x1, other.x1) - math.max(this.x0, other.x0);
+		const y = math.min(this.y1, other.y1) - math.max(this.y0, other.y0);
+		return x > 0 && y > 0 ? x * y : 0;
+	}
+}
+
 class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
@@ -64,8 +118,10 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		};
 
 		const distanceCache = this.initializeInputCache("distance");
-		const params = new RaycastParams();
+		const params = new OverlapParams();
 		params.IncludeInstances = [build];
+		params.ExcludeInstances = [this.instance];
+		params.MaxParts = MAX_PARTS;
 
 		const ticker = new Component();
 		ticker.onDisable(() => {
@@ -75,23 +131,44 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const camera = Workspace.CurrentCamera;
 			if (!camera || !box.Parent) return;
 
-			const toward = box.Position.sub(camera.CFrame.Position);
-			if (toward.Magnitude < 1e-3) return;
+			const view = camera.CFrame;
+			const panel = new ScreenBounds();
+			panel.add(view.ToObjectSpace(box.CFrame), box.Size);
+			if (!panel.valid) return;
 
-			const direction = toward.Unit.mul(distanceCache.tryGet() ?? definition.input.distance.types.number.config);
-			const size = new Vector3(box.Size.X, box.Size.Y, CAST_THICKNESS);
+			// what is seen through the panel widens with depth: the parts looked at are those in the box around that
+			// view, from the panel's nearest corner to Distance past its farthest
+			const near = panel.near;
+			const far = panel.far + (distanceCache.tryGet() ?? definition.input.distance.types.number.config);
+			const x0 = math.min(panel.x0 * near, panel.x0 * far);
+			const x1 = math.max(panel.x1 * near, panel.x1 * far);
+			const y0 = math.min(panel.y0 * near, panel.y0 * far);
+			const y1 = math.max(panel.y1 * near, panel.y1 * far);
+			const parts = Workspace.GetPartBoundsInBox(
+				view.mul(new CFrame((x0 + x1) / 2, (y0 + y1) / 2, -(near + far) / 2)),
+				new Vector3(x1 - x0, y1 - y0, far - near),
+				params,
+			);
 
-			// each cast finds the next block behind the panel; the blocks found are left out of the casts after it
+			const blocks = new Map<Instance, ScreenBounds>();
+			for (const part of parts) {
+				const target = blockOf(part, build) ?? part;
+				let bounds = blocks.get(target);
+				if (!bounds) {
+					bounds = new ScreenBounds();
+					blocks.set(target, bounds);
+				}
+				bounds.add(view.ToObjectSpace(part.CFrame), part.Size);
+			}
+
+			const middle = (panel.near + panel.far) / 2;
 			const found = new Set<Instance>();
-			const excluded: Instance[] = [this.instance];
-			for (let i = 0; i < MAX_HIDDEN; i++) {
-				params.ExcludeInstances = excluded;
-				const result = Workspace.Blockcast(box.CFrame, size, direction, params);
-				if (!result) break;
+			for (const [target, bounds] of blocks) {
+				if (found.size() >= MAX_HIDDEN) break;
+				if (!bounds.valid || (bounds.near + bounds.far) / 2 <= middle) continue;
 
-				const target = blockOf(result.Instance, build) ?? result.Instance;
-				found.add(target);
-				excluded.push(target);
+				const covered = panel.overlap(bounds);
+				if (covered >= bounds.area() * COVERED || covered >= panel.area() * COVERED) found.add(target);
 			}
 
 			for (const [target] of hidden) {
