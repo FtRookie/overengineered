@@ -40,6 +40,7 @@ const logs: PreProcess[] = [
 	// 	Content: `
 	// 		- Added the Phosphor: glows when a Laser pointer hits it, brighter the longer it is hit, then slowly fades
 	// 		- Added the X-Ray Panel: look through it to see past your own build, which only you see hidden
+	// 		- The Gyroscope's Torque goes 10 times higher
 	// 		- The Polygon tool is now the Shape tool, and its Polygon mode is now Shape
 	// 		- The Shape tool's Line snaps to the center of a cylinder's end, shown by a ring
 	// 		- Groups in a build you load show in the Groups window when you take out the Group tool

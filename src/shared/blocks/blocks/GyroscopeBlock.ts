@@ -108,7 +108,7 @@ const definition = {
 					config: 100000,
 					clamp: {
 						min: 0,
-						max: 50_000_000,
+						max: 500_000_000,
 						showAsSlider: true,
 					},
 				},
