@@ -73,6 +73,8 @@ const logs: PreProcess[] = [
 			- Speakers have a Max Range, and a Falloff curve you can draw for how loud they are at each distance
 			- Added a help page for the Speaker
 			- Graph lines are drawn as one continuous line instead of separate pieces
+			- Flat ground no longer cuts through the map and sits level with it
+			- The Mirror button shows in build mode whatever tool you hold
 			- Curve settings, like the Speaker's Falloff, show the curve above their points
 			- Fixed Freecam drifting, and your character walking off on its own afterwards, when you opened Freecam while walking
 			- Fixed being flung across your plot when going back to build mode while moving fast

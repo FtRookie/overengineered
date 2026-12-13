@@ -218,12 +218,10 @@ export class BuildingModeScene extends Scene {
 			this.event.subscribeObservable(mode.mirrorMode, (val) => editor.value.set(val), true);
 			this.event.subscribe(editor.submitted, (val) => mode.mirrorMode.set(val));
 
-			// the planes are shown only for tools that mirror, and the editor goes with them
-			mode.mirrorVisualizer.onDisable(() => contol.hide());
 			this.onDisable(() => contol.hide());
+			this.event.subscribeObservable(contol.enabledState, (open) => mode.mirrorEditorOpen.set(open), true);
 
 			const toggle = this.parent(new Action(() => contol.setVisibleAndEnabled(!contol.isInstanceVisible())));
-			toggle.subCanExecuteFrom({ mirror_enabled: mode.mirrorVisualizer.enabledState });
 			toggle.initKeybind(keybinds.fromDefinition(buildModeKeybinds.mirror));
 			for (const [axis, definition] of [
 				["x", buildModeKeybinds.mirrorX],
@@ -231,15 +229,11 @@ export class BuildingModeScene extends Scene {
 				["z", buildModeKeybinds.mirrorZ],
 			] as const) {
 				const toggleAxis = this.parent(new Action(() => editor.toggleAxis(axis)));
-				toggleAxis.subCanExecuteFrom({ mirror_enabled: mode.mirrorVisualizer.enabledState });
 				toggleAxis.initKeybind(keybinds.fromDefinition(definition));
 			}
 			this.parent(mainScreen.addTopRightButton("mirror", 16686412951))
 				.subscribeToAction(toggle)
-				.subscribeVisibilityFrom({
-					main_enabled: this.enabledState,
-					mirror_enabled: mode.mirrorVisualizer.enabledState,
-				});
+				.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 		}
 
 		this.parent(mainScreen.top.main.addButton("TeleportToPlot", { iconId: 18886409314 }))
@@ -275,6 +269,8 @@ export class BuildingMode extends PlayMode {
 	readonly spawnPosition = new ObservableValue<SpawnPosition>("plot");
 
 	readonly mirrorMode = new ObservableValue<MirrorMode>({});
+	/** Whether the mirror window is open; the planes show while it is, whatever the tool */
+	readonly mirrorEditorOpen = new ObservableValue(false);
 	readonly targetPlot;
 	readonly mirrorVisualizer;
 	readonly gridEnabled = new ObservableValue(true);
@@ -341,11 +337,12 @@ export class BuildingMode extends PlayMode {
 		this.building = di.resolve<ClientBuilding>();
 		this.parent(di.resolve<ClientBuildingValidationController>());
 
-		this.event.subscribeObservable(
-			toolController.selectedTool,
-			(tool) => this.mirrorVisualizer.setEnabled(tool?.supportsMirror() ?? false),
-			true,
-		);
+		const showMirrorPlanes = () =>
+			this.mirrorVisualizer.setEnabled(
+				this.mirrorEditorOpen.get() || (toolController.selectedTool.get()?.supportsMirror() ?? false),
+			);
+		this.event.subscribeObservable(toolController.selectedTool, showMirrorPlanes, true);
+		this.event.subscribeObservable(this.mirrorEditorOpen, showMirrorPlanes);
 
 		let mg = this.moveGrid.get();
 		let rg = this.moveGrid.get();
