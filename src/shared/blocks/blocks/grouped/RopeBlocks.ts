@@ -1,5 +1,7 @@
 import { Instances } from "engine/shared/fixes/Instances";
+import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
+import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuildersWithoutIdAndDefaults } from "shared/blocks/Block";
@@ -52,16 +54,38 @@ type RopeModel = BlockModel & {
 	};
 };
 
+const lengthClamp = definition.input.length.types.number.clamp;
+const thicknessClamp = definition.input.thickness.types.number.clamp;
+const ropeType = t.interface({
+	block: t.instance("Model").nominal("blockModel"),
+	thickness: t.numberWithBounds(thicknessClamp.min, thicknessClamp.max),
+	color: t.color,
+	/** Only from the logic in ride mode; the build mode rope keeps the model's own */
+	length: t.numberWithBounds(lengthClamp.min, lengthClamp.max).orUndefined(),
+});
+
+const events = {
+	look: new BlockSynchronizer("b_rope_look", ropeType, ({ block, thickness, color, length }) => {
+		const rope = block.FindFirstChild("RopeSide")?.FindFirstChild("RopeConstraint");
+		if (!rope?.IsA("RopeConstraint")) return;
+
+		rope.Thickness = thickness;
+		rope.Color = new BrickColor(color);
+		if (length !== undefined) rope.Length = length;
+	}),
+} as const;
+
 export type { Logic as RopeBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, RopeModel> {
+	static readonly events = events;
+
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
-		const ropeConstraint = this.instance.RopeSide.RopeConstraint;
 		this.on(({ length, thickness, color }) => {
-			ropeConstraint.Length = length;
-			ropeConstraint.Thickness = thickness;
-			ropeConstraint.Color = new BrickColor(color);
+			// NaN passes the input's clamp and would burn the block
+			if (length !== length || thickness !== thickness) return;
+			events.look.sendOrBurn({ block: this.instance, thickness, color, length }, this);
 		});
 	}
 }
@@ -69,14 +93,12 @@ class Logic extends InstanceBlockLogic<typeof definition, RopeModel> {
 const immediate = BlockCreation.immediate(definition, (block: RopeModel, config) => {
 	Instances.waitForChild(block, "RopeSide", "RopeConstraint");
 
-	const rope = block.RopeSide.RopeConstraint;
-	rope.Thickness = BlockCreation.defaultIfWiredUnset(
-		config?.thickness,
-		definition.input.thickness.types.number.config,
-	);
-	rope.Color = new BrickColor(
-		BlockCreation.defaultIfWiredUnset(config?.color, definition.input.color.types.color.config),
-	);
+	events.look.send({
+		block,
+		thickness: BlockCreation.defaultIfWiredUnset(config?.thickness, definition.input.thickness.types.number.config),
+		color: BlockCreation.defaultIfWiredUnset(config?.color, definition.input.color.types.color.config),
+		length: undefined,
+	});
 });
 
 const page = BlockCreation.page(
@@ -102,7 +124,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "A very VERY robust rope",
 		page,
 		limitFamily: "rope",
-		logic: { definition, ctor: Logic, immediate },
+		logic: { definition, ctor: Logic, events, immediate },
 	},
 	baselessrope: {
 		lagWeight: 1,
@@ -110,7 +132,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "A very VERY robust rope, except without a base",
 		page,
 		limitFamily: "rope",
-		logic: { definition, ctor: Logic, immediate },
+		logic: { definition, ctor: Logic, events, immediate },
 	},
 };
 export const RopeBlocks = BlockCreation.arrayFromObject(list);
