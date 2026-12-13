@@ -739,5 +739,56 @@ test("LagScore prefers a weighted kind over a more numerous unweighted one", fun
 	assertEq(score.score, 200 * 5 / 3, "score")
 end)
 
+--- Lock -------------------------------------------------------------------------------------------
+
+-- the compiled Lock calls the global `task`, which Lune only offers as a library
+local ltask = require("@lune/task")
+task = task or ltask
+local Lock = rbxRequire("out/engine/shared/fixes/Lock").Lock
+
+test("Lock serves waiters in arrival order, even against a caller arriving as it is released", function()
+	local lock = Lock.new()
+	local order = {}
+	ltask.spawn(function()
+		lock:execute(function()
+			table.insert(order, "A")
+			ltask.wait(0.02)
+		end)
+		lock:execute(function()
+			table.insert(order, "C")
+		end)
+	end)
+	ltask.spawn(function()
+		lock:execute(function()
+			table.insert(order, "B")
+		end)
+	end)
+	ltask.wait(0.2)
+	assertEq(table.concat(order, ","), "A,B,C", "order")
+end)
+
+test("Lock skips a waiter cancelled while queued", function()
+	local lock = Lock.new()
+	local ran = {}
+	ltask.spawn(function()
+		lock:execute(function()
+			ltask.wait(0.02)
+		end)
+	end)
+	local cancelled = ltask.spawn(function()
+		lock:execute(function()
+			table.insert(ran, "B")
+		end)
+	end)
+	ltask.spawn(function()
+		lock:execute(function()
+			table.insert(ran, "C")
+		end)
+	end)
+	ltask.cancel(cancelled)
+	ltask.wait(0.2)
+	assertEq(table.concat(ran, ","), "C", "ran")
+end)
+
 report.detail(`{passed} passed, {report.failures} failed`)
 report.finish(`{passed} headless unit tests pass`)

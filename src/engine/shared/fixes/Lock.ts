@@ -1,17 +1,34 @@
 export class Lock {
 	private isInLock = false;
+	private readonly waiting: thread[] = [];
 
 	execute<T>(func: () => T): T {
-		while (this.isInLock) {
-			task.wait();
+		if (this.isInLock) {
+			// the releasing thread hands the lock over still held, so a later caller cannot take it first
+			this.waiting.push(coroutine.running());
+			coroutine.yield();
 		}
 
 		this.isInLock = true;
 		try {
 			return func();
 		} finally {
-			this.isInLock = false;
+			this.release();
 		}
+	}
+
+	private release() {
+		for (;;) {
+			const waiter = this.waiting.shift();
+			if (!waiter) break;
+			// a waiter cancelled while queued is dead and never takes the lock
+			if (coroutine.status(waiter) === "dead") continue;
+
+			task.defer(waiter);
+			return;
+		}
+
+		this.isInLock = false;
 	}
 }
 
