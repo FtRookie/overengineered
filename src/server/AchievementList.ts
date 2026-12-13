@@ -17,7 +17,7 @@ import { Donations } from "shared/Donations";
 import { CustomRemotes } from "shared/Remotes";
 import { PartUtils } from "shared/utils/PartUtils";
 import type { GameMaterialId } from "engine/shared/data/Materials";
-import type { BaseAchievementStats } from "server/Achievement";
+import type { AchievementClass, BaseAchievementStats } from "server/Achievement";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { ServerPlayerController } from "server/ServerPlayerController";
@@ -26,50 +26,42 @@ import type { DonationController } from "shared/Donations";
 import type { FireEffect } from "shared/effects/FireEffect";
 import type { PlayerDataStorageRemotesBuilding } from "shared/remotes/PlayerDataRemotes";
 
-type TriggerInstances = Folder & Record<`trigger${number}`, BasePart>;
+type TriggerGroup = "Centrifuge" | "AmogusTrack" | "AirRingsEasy" | "AirRingsMedium" | "AirRingsHard" | "OvalTrack";
 
-const ws = Workspace as Workspace & {
-	Triggers: {
-		Centrifuge: TriggerInstances;
-		AmogusTrack: TriggerInstances;
-		AirRingsEasy: TriggerInstances;
-		AirRingsMedium: TriggerInstances;
-		AirRingsHard: TriggerInstances;
-		OvalTrack: TriggerInstances;
-	};
-	Map: Folder & {
-		Unloadables: Folder & {
-			"Space Objects": {
-				Banana: Model;
-				UFO: Model;
-			};
-			Destructibles: Folder;
-		};
-	};
-};
-
-const _triggers = ws.Triggers;
+const mapObject = <T extends Instance>(...path: string[]) =>
+	Instances.findChild<T>(Workspace, "Map", "Unloadables", ...path);
 
 //make triggers invisible on run
-for (const f of Workspace.FindFirstChild("Triggers")!.GetChildren()) {
+for (const f of Workspace.FindFirstChild("Triggers")?.GetChildren() ?? []) {
 	f.GetChildren().forEach((v) => ((v as BasePart).Transparency = 1));
 }
 
 // DO NOT CHANGE! RETURNS SORTED ARRAY!
-const getTriggerList = (n: keyof typeof _triggers) => {
-	const tgs = _triggers[n];
-	const rawlist = tgs.GetChildren() as (BasePart | UnionOperation)[];
-	const list = [];
-	for (let i = 0; i < rawlist.size(); i++) {
+/** The group's triggers in order; undefined when the map lacks the group or any trigger in its sequence */
+const getTriggerList = (n: TriggerGroup): (BasePart | UnionOperation)[] | undefined => {
+	const tgs = Workspace.FindFirstChild("Triggers")?.FindFirstChild(n);
+	if (!tgs) return;
+
+	const count = tgs.GetChildren().size();
+	if (count === 0) return;
+
+	const list: (BasePart | UnionOperation)[] = [];
+	for (let i = 0; i < count; i++) {
 		const v = tgs.FindFirstChild(`trigger${i}`);
-		if (!v) throw `Trigger init error: "trigger${i}" not found in triggers of ${n}`;
+		if (!v) return;
 		list[i] = v as BasePart | UnionOperation;
 	}
 
-	const record: Record<`trigger${number}`, BasePart> = {};
-	list.forEach((v) => (record[v.Name as `trigger${number}`] = v));
-	return $tuple(list, record);
+	return list;
 };
+const hasTriggers = (n: TriggerGroup) => getTriggerList(n) !== undefined;
+
+type Hydrant = Model & { Main: BasePart & { TriggeredSound: Sound } };
+const hydrants = () =>
+	(mapObject<Folder>("Destructibles")?.GetChildren() ?? []).filter(
+		(o): o is Hydrant =>
+			o.Name === "Fire Hydrant" && Instances.findChild(o, "Main", "TriggeredSound") !== undefined,
+	);
 
 /*
 	PLEASE DO NOT SPOIL THE ACHIEVEMENTS FOR OTHER PLAYERS!!!
@@ -833,14 +825,15 @@ abstract class AchievementCheckpoints extends Achievement<{ checkpoints_finished
 		player: Player,
 		playModeController: PlayModeController,
 		data: BaseAchievementStats,
-		triggerGroup: keyof typeof _triggers,
+		triggerGroup: TriggerGroup,
 	) {
 		super(player, data);
 
 		this.onEnable(() => {
 			const checkpoints_finished = new Set(this.getData()?.checkpoints_finished ?? []);
 			const hitSequence: (BasePart | undefined)[] = [];
-			const [triggersList, triggersRecord] = getTriggerList(triggerGroup);
+			const triggersList = getTriggerList(triggerGroup);
+			if (!triggersList) return;
 			const listLen = triggersList.size();
 			for (let i = 0; i < listLen; i++) {
 				const t = triggersList[i];
@@ -885,12 +878,13 @@ abstract class AchievementCheckpointsWithTimeout extends Achievement {
 		playModeController: PlayModeController,
 		data: BaseAchievementStats,
 		timeout_seconds: number,
-		triggerGroup: keyof typeof _triggers,
+		triggerGroup: TriggerGroup,
 	) {
 		super(player, data);
 
 		const hitSequence: (BasePart | undefined)[] = [];
-		const [triggersList, triggersRecord] = getTriggerList(triggerGroup);
+		const triggersList = getTriggerList(triggerGroup);
+		if (!triggersList) return;
 		const listLen = triggersList.size();
 		for (let i = 0; i < listLen; i++) {
 			const t = triggersList[i];
@@ -928,6 +922,8 @@ abstract class AchievementCheckpointsWithTimeout extends Achievement {
 }
 
 abstract class AchievementCentrifuge extends AchievementCheckpointsWithTimeout {
+	static readonly available = () => hasTriggers("Centrifuge");
+
 	constructor(
 		player: Player,
 		playModeController: PlayModeController,
@@ -980,6 +976,8 @@ class AchievementCentrifuge5seconds extends AchievementCentrifuge {
 }
 
 abstract class AchievementAmogusTrack extends AchievementCheckpointsWithTimeout {
+	static readonly available = () => hasTriggers("AmogusTrack");
+
 	constructor(
 		player: Player,
 		playModeController: PlayModeController,
@@ -1026,6 +1024,8 @@ class AchievementAmogusTrack10seconds extends AchievementAmogusTrack {
 }
 
 abstract class AchievementOvalTrack extends AchievementCheckpointsWithTimeout {
+	static readonly available = () => hasTriggers("OvalTrack");
+
 	constructor(
 		player: Player,
 		playModeController: PlayModeController,
@@ -1071,6 +1071,8 @@ class AchievementOvalTrack10seconds extends AchievementOvalTrack {
 
 @injectable
 class AchievementAirRingsEasy extends AchievementCheckpoints {
+	static readonly available = () => hasTriggers("AirRingsEasy");
+
 	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
 		super(
 			player,
@@ -1088,6 +1090,8 @@ class AchievementAirRingsEasy extends AchievementCheckpoints {
 
 @injectable
 class AchievementAirRingsMedium extends AchievementCheckpointsWithTimeout {
+	static readonly available = () => hasTriggers("AirRingsMedium");
+
 	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
 		super(
 			player,
@@ -1106,6 +1110,8 @@ class AchievementAirRingsMedium extends AchievementCheckpointsWithTimeout {
 
 @injectable
 class AchievementAirRingsHard extends AchievementCheckpointsWithTimeout {
+	static readonly available = () => hasTriggers("AirRingsHard");
+
 	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
 		super(
 			player,
@@ -1155,6 +1161,8 @@ abstract class AchievementFindGetNearObject extends Achievement {
 
 @injectable
 class AchievementFindBanana extends AchievementFindGetNearObject {
+	static readonly available = () => mapObject<Model>("Space Objects", "Banana")?.PrimaryPart !== undefined;
+
 	constructor(@inject player: Player) {
 		super(
 			player,
@@ -1166,7 +1174,7 @@ class AchievementFindBanana extends AchievementFindGetNearObject {
 				max: 4,
 				imageID: "132805406903978",
 			},
-			ws.Map.Unloadables["Space Objects"].Banana.PrimaryPart,
+			mapObject<Model>("Space Objects", "Banana")?.PrimaryPart,
 			40,
 		);
 	}
@@ -1174,6 +1182,8 @@ class AchievementFindBanana extends AchievementFindGetNearObject {
 
 @injectable
 class AchievementFindUFO extends AchievementFindGetNearObject {
+	static readonly available = () => mapObject<Model>("Space Objects", "UFO")?.PrimaryPart !== undefined;
+
 	constructor(@inject player: Player) {
 		super(
 			player,
@@ -1185,7 +1195,7 @@ class AchievementFindUFO extends AchievementFindGetNearObject {
 				max: 4,
 				imageID: "110520480308001",
 			},
-			ws.Map.Unloadables["Space Objects"].UFO.PrimaryPart,
+			mapObject<Model>("Space Objects", "UFO")?.PrimaryPart,
 			150,
 		);
 	}
@@ -1194,6 +1204,8 @@ class AchievementFindUFO extends AchievementFindGetNearObject {
 // I would not be surprised if the name gets changed (I couldent think of anything else that fits)
 @injectable
 class BonkBonkByeBye extends Achievement {
+	static readonly available = () => mapObject("Big John", "maxwell") !== undefined;
+
 	constructor(@inject player: Player) {
 		super(player, {
 			id: "MAXWELL_BONK",
@@ -1204,7 +1216,7 @@ class BonkBonkByeBye extends Achievement {
 		});
 
 		// Maxwell not important enough for a capital name???
-		const maxwell = Instances.findChild(ws.Map.Unloadables, "Big John", "maxwell") as MeshPart;
+		const maxwell = mapObject<MeshPart>("Big John", "maxwell");
 		if (!maxwell) return;
 
 		// keep track of the last player that touched maxwell
@@ -1240,6 +1252,8 @@ class BonkBonkByeBye extends Achievement {
 
 @injectable
 class AchievementBreakSomething extends Achievement {
+	static readonly available = () => !hydrants().isEmpty();
+
 	constructor(@inject player: Player) {
 		super(player, {
 			id: "BREAK_MAP_DESTRUCTABLE",
@@ -1249,14 +1263,7 @@ class AchievementBreakSomething extends Achievement {
 		});
 
 		const activationDistance = 15;
-		for (const o of ws.Map.Unloadables.Destructibles.GetChildren()) {
-			if (o.Name !== "Fire Hydrant") continue;
-			const obj = o as Model & {
-				Main: BasePart & {
-					TriggeredSound: Sound;
-				};
-			};
-
+		for (const obj of hydrants()) {
 			this.event.subscribe(obj.Main.TriggeredSound.Played, () => {
 				const character = player.Character?.PrimaryPart;
 				if (!character) return;
@@ -1595,7 +1602,7 @@ class AchievementCartographer extends Achievement<{ chunks_generated: number }> 
 	}
 }
 
-export const allAchievements: readonly ConstructorOf<Achievement>[] = [
+export const allAchievements: readonly AchievementClass[] = [
 	AchievementDonate,
 	AchievementWelcome,
 	AchievementReturning,

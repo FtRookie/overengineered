@@ -22,6 +22,9 @@ export type BaseAchievementStats = {
 	readonly units?: "time" | "precise";
 };
 
+/** `available`, where set, decides whether a player gets the achievement on this server's map */
+export type AchievementClass = ConstructorOf<Achievement> & { readonly available?: () => boolean };
+
 export abstract class Achievement<Z = {}, T extends Z & AchievementData = Z & AchievementData> extends Component {
 	/**
 	 * Fired by `AchievementController` a few times a second, with the seconds since it last fired. For achievements

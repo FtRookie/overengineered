@@ -12,12 +12,14 @@ const SAMPLE_INTERVAL = 0.2; // seconds
 
 const init = (list: AchievementList, player: Player, data: { readonly [x: string]: AchievementData } | undefined) => {
 	$log(`[ach] init start for ${player.Name}`);
-	const instanced = allAchievements.map((ach) => {
-		const instance = list.add(ach);
-		instance.setData(data?.[instance.info.id]);
+	const instanced = allAchievements
+		.filter((ach) => ach.available?.() !== false)
+		.map((ach) => {
+			const instance = list.add(ach);
+			instance.setData(data?.[instance.info.id]);
 
-		return instance;
-	});
+			return instance;
+		});
 	$log(`[ach] instanced ${instanced.size()}/${allAchievements.size()} for ${player.Name}`);
 	const adata = asObject(list.list.mapToMap((k, v) => $tuple(k, v.info)));
 	CustomRemotes.achievements.loaded.send(player, {
