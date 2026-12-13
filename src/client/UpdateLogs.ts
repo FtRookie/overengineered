@@ -33,39 +33,20 @@ const logs: PreProcess[] = [
 	// 	- Bullets and shells bounce off when they hit at a shallow angle
 	// 	`,
 	// },
+	// Held back from the minor update; goes out with the next big one
+	// {
+	// 	Header: "Unnamed update",
+	// 	Date: "2026-12-13",
+	// 	Content: `
+	// 		- Added the Phosphor: glows when a Laser pointer hits it, brighter the longer it is hit, then slowly fades
+	// 		- The Polygon tool is now the Shape tool, and its Polygon mode is now Shape
+	// 		- The Shape tool's Line snaps to the center of a cylinder's end, shown by a ring
+	// 	`,
+	// },
 	{
-		Header: "Rainier Fog",
-		Date: "2026-12-12",
+		Header: "Unnamed update",
+		Date: "2026-12-13",
 		Content: `
-			- Added Rain in Settings, Environment: Mist, Light, Heavy or Typhoon. Rain and Snow turn each other off
-			- Added Snow fog indoors in Settings, Environment
-			- Rain no longer splashes on the ground
-			- Fixed buttons stopping working, and blocks healing or losing their fire, when part of a build broke off
-			- Snowfall goes up to 10, and the Blizzard preset fills the screen with fast snow
-			- Added the Solid Rocket Motor: burns once until its fuel runs out. Wider pushes harder, longer burns longer
-			- Added the Igniter: sets itself on fire when Ignite turns true (F by default)
-			- Added the Break Detector: true for a moment when a block breaks within 20 studs
-			- The Break Detector's radius can be set
-			- Added the Phone Gyro Sensor: how your phone is tilted since the ride started
-			- Added the Gauge: a needle that points at its value on a dial marked from Min to Max
-			- Added the Phosphor: glows when a Laser pointer hits it, brighter the longer it is hit, then slowly fades
-			- Added Sensitivity follows Field of View in Settings, Camera
-			- Other players see your Custom Displays, updated once a second
-			- Buttons stay pressed while held; Single Impulse brings back the short pulse
-			- The Grid window picks what the Edit tool rotates around: the box, the blocks, or a point you click
-			- Camera blocks hide your character when their view is inside it
-			- The pointer turns into a hand over anything you can click
-			- The Polygon tool is now the Shape tool, and its Polygon mode is now Shape
-			- The Shape tool's Line snaps to the center of a cylinder's end, shown by a ring
-			- Logic blocks run faster, so large logic builds lag less
-			- Logic numbers are never -0
-			- Mirrored Control Surfaces keep their arrow pointing forward
-			- Stretched shafts no longer weld to blocks a gap away from their ends
-			- Text blocks show the first 20000 characters of a longer text instead of freezing
-			- Fixed machines being flung apart after a part broke off
-			- Fixed fire going out at once on undamaged blocks
-			- Fixed engines losing their flames after a fire was put out
-			- Fixed Settings failing to open Environment for players with older settings
 			- Fixed blocks that kept burning without damage, set players on fire with no flames showing, and could not be lit again after part of a build broke off
 			- Burning blocks knocked off a build keep burning and taking damage
 			- Fixed Fire Sensors staying true after the fire went out
@@ -83,6 +64,40 @@ const logs: PreProcess[] = [
 			- The Gauge has Needle Color and Text Color settings
 			- Fixed other players seeing ropes and springs with the wrong length, thickness and color
 			- Custom Display has Suspend drawing: while it is true, what you draw appears all at once when it turns false
+			- Fixed the Gauge freezing the game when its Min and Max were huge and close together
+			- Fixed other players sometimes seeing an older text on a Screen after it changed quickly
+		`,
+	},
+	{
+		Header: "Rainier Fog",
+		Date: "2026-12-12",
+		Content: `
+			- Added Rain in Settings, Environment: Mist, Light, Heavy or Typhoon. Rain and Snow turn each other off
+			- Added Snow fog indoors in Settings, Environment
+			- Rain no longer splashes on the ground
+			- Fixed buttons stopping working, and blocks healing or losing their fire, when part of a build broke off
+			- Snowfall goes up to 10, and the Blizzard preset fills the screen with fast snow
+			- Added the Solid Rocket Motor: burns once until its fuel runs out. Wider pushes harder, longer burns longer
+			- Added the Igniter: sets itself on fire when Ignite turns true (F by default)
+			- Added the Break Detector: true for a moment when a block breaks within 20 studs
+			- The Break Detector's radius can be set
+			- Added the Phone Gyro Sensor: how your phone is tilted since the ride started
+			- Added the Gauge: a needle that points at its value on a dial marked from Min to Max
+			- Added Sensitivity follows Field of View in Settings, Camera
+			- Other players see your Custom Displays, updated once a second
+			- Buttons stay pressed while held; Single Impulse brings back the short pulse
+			- The Grid window picks what the Edit tool rotates around: the box, the blocks, or a point you click
+			- Camera blocks hide your character when their view is inside it
+			- The pointer turns into a hand over anything you can click
+			- Logic blocks run faster, so large logic builds lag less
+			- Logic numbers are never -0
+			- Mirrored Control Surfaces keep their arrow pointing forward
+			- Stretched shafts no longer weld to blocks a gap away from their ends
+			- Text blocks show the first 20000 characters of a longer text instead of freezing
+			- Fixed machines being flung apart after a part broke off
+			- Fixed fire going out at once on undamaged blocks
+			- Fixed engines losing their flames after a fire was put out
+			- Fixed Settings failing to open Environment for players with older settings
 		`,
 	},
 	{
