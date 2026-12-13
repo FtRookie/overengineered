@@ -29,8 +29,11 @@ const TRUSTED_GAMES: Record<
 	{ readonly url: string; readonly publicKey?: string; readonly behaviourVersion?: number }
 > = {
 	"ftrookie/oe": { url: "https://ftrookie.com/overengineered" },
-	// fixme: no2/noe has no key yet and its database serves none (404); paste its public key here once its PRIVATESAVETOKEN exists
-	"no2/noe": { url: "https://api.space-cee.com/overengineered", behaviourVersion: 37 },
+	"no2/noe": {
+		url: "https://api.space-cee.com/overengineered",
+		publicKey: "53c18cf35bc9fc5c7bb432e8441a499df8da26ffb7f5f1e40df11c86305f90b6",
+		behaviourVersion: 37,
+	},
 };
 
 // Skips the checksum, signature, and expiration checks when loading a save (for testing)
