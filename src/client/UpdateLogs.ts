@@ -43,6 +43,7 @@ const logs: PreProcess[] = [
 	// 		- The Gyroscope's Torque goes 10 times higher
 	// 		- Glass is no longer always see-through: its color's transparency decides, like every other material. Glass in your saved builds looks the same as before
 	// 		- Fixed the Suspension car tutorial asking for its first block in mid-air: you now place it on the ground and lift it up
+	// 		- Fixed touch buttons ignoring Reversed: a reversed key's button now reads true until you hold it, as the key does
 	// 		- The Polygon tool is now the Shape tool, and its Polygon mode is now Shape
 	// 		- The Shape tool's Line snaps to the center of a cylinder's end, shown by a ring
 	// 		- Groups in a build you load show in the Groups window when you take out the Group tool

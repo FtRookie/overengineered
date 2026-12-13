@@ -27,8 +27,9 @@ namespace ClientBlockControlsNamespace {
 			const set = (newValue: boolean) => value.set("bool", (val = newValue));
 			set(config.reversed);
 
+			const switching = definition.canBeSwitch && config.switch;
 			if (Keys.isKey(config.key)) {
-				if (definition.canBeSwitch && config.switch) {
+				if (switching) {
 					this.event.onKeyDown(config.key, () => set(!get()));
 				} else {
 					this.event.onKeyDown(config.key, () => set(!config.reversed));
@@ -39,10 +40,11 @@ namespace ClientBlockControlsNamespace {
 			this.touchButtonDatas = [
 				{
 					name: config.key,
-					press: () => set(true),
-					release: () => set(false),
+					// a switch's button flips the value through these, by whether isPressed reads true
+					press: () => set(switching || !config.reversed),
+					release: () => set(!switching && config.reversed),
 					isPressed: () => get(),
-					toggleMode: definition.canBeSwitch && config.switch,
+					toggleMode: switching,
 				},
 			];
 		}
