@@ -77976,9 +77976,9 @@ If you have any problem, do not overwrite your slot in any case and let us know 
                             <BinaryString name="Tags"></BinaryString>
                             <string name="Text">5 days ago</string>
                             <Color3 name="TextColor3">
-                              <R>0.5686275</R>
-                              <G>0.6</G>
-                              <B>0.6117647</B>
+                              <R>0</R>
+                              <G>0</G>
+                              <B>0</B>
                             </Color3>
                             <token name="TextDirection">0</token>
                             <bool name="TextScaled">true</bool>
@@ -78075,9 +78075,9 @@ If you have any problem, do not overwrite your slot in any case and let us know 
                             <BinaryString name="Tags"></BinaryString>
                             <string name="Text">Header 2025-04-27</string>
                             <Color3 name="TextColor3">
-                              <R>0.8039216</R>
-                              <G>0.8509804</G>
-                              <B>0.8666667</B>
+                              <R>0</R>
+                              <G>0</G>
+                              <B>0</B>
                             </Color3>
                             <token name="TextDirection">0</token>
                             <bool name="TextScaled">true</bool>
@@ -78354,9 +78354,9 @@ If you have any problem, do not overwrite your slot in any case and let us know 
                         <BinaryString name="Tags"></BinaryString>
                         <string name="Text">- A normal update but its a really really long line like super duper really freaking huge man amongus sus</string>
                         <Color3 name="TextColor3">
-                          <R>0.8039216</R>
-                          <G>0.8509804</G>
-                          <B>0.8666667</B>
+                          <R>0</R>
+                          <G>0</G>
+                          <B>0</B>
                         </Color3>
                         <token name="TextDirection">0</token>
                         <bool name="TextScaled">false</bool>
