@@ -1,8 +1,9 @@
+import { ClientTelemetry } from "client/ClientTelemetry";
 import { FlyController } from "client/controller/FlyController";
 import { ProtectedClass } from "client/integrity/ProtectedClass";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 //import type { IntegrityChecker } from "anywaymachines/client/integrity/IntegrityChecker";
-import { CustomRemotes } from "shared/Remotes";
+import { SampleState } from "shared/Remotes";
 
 const scriptInstances: (keyof Instances)[] = ["LocalScript", "ModuleScript", "Script"];
 
@@ -25,7 +26,7 @@ const forbiddenInstances: (keyof Instances)[] = [
 
 export class CharacterIntegrityChecker extends ProtectedClass {
 	constructor() {
-		super(script, (info) => CustomRemotes.integrityViolation.send(info));
+		super(script, () => ClientTelemetry.flag(SampleState.Moved));
 
 		this.initialize();
 	}
@@ -39,7 +40,7 @@ export class CharacterIntegrityChecker extends ProtectedClass {
 
 				if (forbiddenInstances.includes(desc.ClassName as keyof Instances)) {
 					if (FlyController.active) return; // admin fly tool legitimately adds a LinearVelocity/AlignOrientation
-					CustomRemotes.integrityViolation.send(`${desc.ClassName} added to character`);
+					ClientTelemetry.flag(desc.IsA("Highlight") ? SampleState.Highlight : SampleState.Mover);
 					return;
 				}
 
@@ -48,7 +49,7 @@ export class CharacterIntegrityChecker extends ProtectedClass {
 						return;
 					}
 
-					CustomRemotes.integrityViolation.send(`${desc.ClassName} added to character`);
+					ClientTelemetry.flag(SampleState.Script);
 				}
 			});
 		}, true);

@@ -1,0 +1,3 @@
+[submodule "src/server/anticheat"]
+	path = src/server/anticheat
+	url = https://github.com/FtRookie/Anticheat-TS

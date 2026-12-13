@@ -203,6 +203,8 @@ export class ServerBlockDamageController extends HostedService {
 	private readonly clientDamageThisFrame = new Map<Instance, number>();
 	private readonly pvpThisRide = new Map<number, boolean>();
 	private playMode?: PlayModeController;
+	/** Whether a hit the player's client reports could come from a shot of theirs; unset allows every such hit */
+	private reachCheck?: (player: Player, target: Instance) => boolean;
 
 	readonly blockBurnedOut = new ArgsSignal<[Instance]>(); // remove Burn tag if didn't get destroyed
 	private readonly brokenAt = new Map<Instance, number>();
@@ -687,6 +689,10 @@ export class ServerBlockDamageController extends HostedService {
 		const settings = this.playerDatabase.get(userId).settings; // before isDataLoaded: get() marks an unloaded row
 		this.pvpThisRide.set(userId, this.playerDatabase.isDataLoaded(userId) && (settings?.replication?.pvp ?? true));
 	}
+	setReachCheck(check: (player: Player, target: Instance) => boolean) {
+		this.reachCheck = check;
+	}
+
 	releasePvp(userId: number) {
 		this.pvpThisRide.delete(userId);
 	}
@@ -853,6 +859,7 @@ export class ServerBlockDamageController extends HostedService {
 
 		this.playMode ??= this.di.resolve<PlayModeController>();
 		if (this.playMode.getPlayerMode(player) !== "ride") return;
+		if (this.reachCheck && !this.reachCheck(player, block)) return;
 
 		const maxHealth = this.stats.get(block)?.maxHealth ?? this.initHealth(block);
 		if (maxHealth === undefined) return;

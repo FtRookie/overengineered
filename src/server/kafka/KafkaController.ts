@@ -87,6 +87,7 @@ const clientSampleType = t.strictInterface({
 	memoryMb: t.number,
 	device: t.union(t.const("Desktop"), t.const("Touch"), t.const("Gamepad")),
 	quality: t.number,
+	state: t.number,
 });
 /** Reports of each kind, bug or player, one player may send per window of seconds */
 const REPORTS_PER_WINDOW = 3;
@@ -296,13 +297,16 @@ export class KafkaController extends HostedService {
 		this.event.subscribe(Players.PlayerRemoving, (player) => this.samples.delete(player));
 		this.event.subscribe(CustomRemotes.telemetry.sample.invoked, (player, arg) => {
 			if (!t.typeCheck(arg, clientSampleType)) return;
+			// a sample sent early for its state (BanInvoker) carries the previous measurement
+			if (arg.state !== 0) return;
 			if (!(arg.fps >= 0 && arg.fps < 1000 && arg.memoryMb >= 0 && arg.memoryMb < 100_000)) return;
 			if (!(arg.quality >= 0 && arg.quality <= 10)) return;
 
 			const previous = this.samples.get(player);
 			if (previous && os.clock() - previous.at < MIN_SAMPLE_SPACING) return;
 
-			this.samples.set(player, { ...arg, at: os.clock() });
+			const { fps, memoryMb, device, quality } = arg;
+			this.samples.set(player, { fps, memoryMb, device, quality, at: os.clock() });
 		});
 		this.event.subscribe(CustomRemotes.telemetry.featureUsed.invoked, (player, feature) => {
 			if (!t.typeCheck(feature, t.string) || !telemetryFeatures.includes(feature as never)) return;

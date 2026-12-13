@@ -45,26 +45,26 @@ const FLAMMABLE_EXPLOSION_HEAT = 6.0;
 const DETONATED = "detonated";
 
 /** matches ShellProjectile's self-destruct time */
-const SHELL_LIFETIME = 15;
+export const SHELL_LIFETIME = 15;
 /** generous: the sender simulates flight, a rejected legit shot is worse than a spoofed one */
-const SHOT_DISTANCE_TOLERANCE = 2;
+export const SHOT_DISTANCE_TOLERANCE = 2;
 /** bounds the ledger for a player firing far faster than they detonate */
 const MAX_TRACKED_SHOTS = 64;
 /** fraction of a block's reload a shell from the same muzzle must wait, the rest absorbing sends bunched by lag */
 const RELOAD_SLACK = 0.5;
 
 /** block-scale jitter, before anything is scaled by the sender's speed */
-const POSITION_BASE_TOLERANCE = 4;
+export const POSITION_BASE_TOLERANCE = 4;
 /**
  * Replication cadence + smoothing, no measurable delay. Measured against a real machine: the sender-epicenter
  * vs server-copy offset is a flat ~92ms of travel at 693/1665/3841 studs/s alike — fixed time, not geometric —
  * while the message arrives in 14-19ms and ReceiveAge reads 0. Fitted on a 12-14ms link; `age` carries a worse one.
  */
-const REPLICATION_PIPELINE = 0.08;
+export const REPLICATION_PIPELINE = 0.08;
 /** Materials.Properties sets no density for the standard TNT's material, so a placed one has the engine's */
 const STANDARD_TNT_DENSITY = new PhysicalProperties(TNT.standardMaterial).Density;
 /** headroom over the worst sample: acceleration across the window, and links not yet measured */
-const LAG_SLACK = 1.5;
+export const LAG_SLACK = 1.5;
 /** claimed blocks are measured against lagging positions, so the radius test needs room of its own */
 const CLAIMED_RADIUS_SLACK = 1.5;
 /** unbounded, this list is a cheap way to make the server damage-check forever */

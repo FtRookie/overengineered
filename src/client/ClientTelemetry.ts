@@ -2,7 +2,7 @@ import { RunService, ScriptContext, Stats } from "@rbxts/services";
 import { InputController } from "engine/client/InputController";
 import { HostedService } from "engine/shared/di/HostedService";
 import { CustomRemotes, MAX_ERRORS_PER_BATCH } from "shared/Remotes";
-import type { TelemetryFeature } from "shared/Remotes";
+import type { SampleState, TelemetryFeature } from "shared/Remotes";
 
 /** Seconds errors are gathered before one batch goes to the server; repeats in it are counted */
 const ERROR_BATCH_DELAY = 30;
@@ -17,8 +17,17 @@ const SAMPLE_DURATION = 5;
  */
 @injectable
 export class ClientTelemetry extends HostedService {
+	private static state = 0;
+	private static sendSample?: () => void;
+
 	static featureUsed(feature: TelemetryFeature) {
 		CustomRemotes.telemetry.featureUsed.send(feature);
+	}
+
+	/** Adds integrity findings to every sample from now on, and sends one at once */
+	static flag(state: SampleState) {
+		ClientTelemetry.state |= state;
+		ClientTelemetry.sendSample?.();
 	}
 
 	constructor() {
@@ -49,6 +58,18 @@ export class ClientTelemetry extends HostedService {
 
 		// frames are counted only while a sample runs, so nothing is connected every frame in between
 		const gameSettings = UserSettings().GetService("UserGameSettings");
+		let fps = 0;
+		const sendSample = () =>
+			CustomRemotes.telemetry.sample.send({
+				fps,
+				memoryMb: Stats.GetTotalMemoryUsageMb(),
+				device: InputController.inputType.get(),
+				quality: gameSettings.SavedQualityLevel.Value,
+				state: ClientTelemetry.state,
+			});
+		ClientTelemetry.sendSample = sendSample;
+		if (ClientTelemetry.state !== 0) sendSample();
+
 		this.event.loop(SAMPLE_INTERVAL, (dt) => {
 			// the loop's first run is at once, while the game is still loading
 			if (dt === 0) return;
@@ -58,12 +79,8 @@ export class ClientTelemetry extends HostedService {
 			task.wait(SAMPLE_DURATION);
 			counting.Disconnect();
 
-			CustomRemotes.telemetry.sample.send({
-				fps: frames / SAMPLE_DURATION,
-				memoryMb: Stats.GetTotalMemoryUsageMb(),
-				device: InputController.inputType.get(),
-				quality: gameSettings.SavedQualityLevel.Value,
-			});
+			fps = frames / SAMPLE_DURATION;
+			sendSample();
 		});
 	}
 }

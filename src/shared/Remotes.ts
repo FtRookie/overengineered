@@ -289,6 +289,13 @@ export const PLAYER_REPORT_LIMITS = { reason: 100, body: 2000 } as const;
 /** Features whose use is counted for `game.server_stats`, the server's allow list as well */
 export const telemetryFeatures = ["update_log", "settings", "help", "ponder"] as const;
 export type TelemetryFeature = (typeof telemetryFeatures)[number];
+/** Findings of the client's integrity checks, as bits of a sample's `state`; inlined, so the names never reach a client */
+export const enum SampleState {
+	Mover = 1,
+	Highlight = 2,
+	Script = 4,
+	Moved = 8,
+}
 
 export const CustomRemotes = {
 	initPlayer: new C2S2CRemoteFunction<undefined, Response<PlayerInitResponse>>("player_init"),
@@ -350,12 +357,16 @@ export const CustomRemotes = {
 		errors: new C2SRemoteEvent<
 			readonly { readonly message: string; readonly stack: string; readonly count: number }[]
 		>("client_errors"),
-		/** Once a minute: frames per second over a few seconds, memory, input device and graphics quality (0 = auto) */
+		/**
+		 * Once a minute: frames per second over a few seconds, memory, input device and graphics quality (0 = auto).
+		 * Also the client's check-in: `state` carries {@link SampleState} findings, and a finding sends one at once
+		 */
 		sample: new C2SRemoteEvent<{
 			readonly fps: number;
 			readonly memoryMb: number;
 			readonly device: InputType;
 			readonly quality: number;
+			readonly state: number;
 		}>("client_sample"),
 		/** A feature the player opened themselves */
 		featureUsed: new C2SRemoteEvent<TelemetryFeature>("feature_used"),
@@ -455,7 +466,6 @@ export const CustomRemotes = {
 			teleportOnSeat: new C2SRemoteEvent("mdr_seat"),
 		},
 	},
-	integrityViolation: new C2SRemoteEvent<string>("integrity_violation"),
 } as const;
 
 /** @client */

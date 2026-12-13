@@ -25,7 +25,6 @@ import { RagdollController } from "server/RagdollController";
 import { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import { ServerEffectCreator } from "server/ServerEffectCreator";
 import { ServerPlayersController } from "server/ServerPlayersController";
-import { BanInvoker } from "server/services/BanInvoker";
 import { SpreadingFireController } from "server/SpreadingFireController";
 import { studioTestSettings } from "server/StudioConfig";
 import { AgentCommands } from "server/test/AgentCommands";
@@ -109,7 +108,11 @@ export namespace SandboxGame {
 		}
 
 		builder.services.registerService(ServerPlayersController);
-		builder.services.registerService(BanInvoker);
+		// private anticheat, a submodule at server/anticheat
+		const anticheat = Instances.findChild<ModuleScript>(ServerScriptService, "TS", "anticheat", "Anticheat");
+		if (anticheat) {
+			(require(anticheat) as { Anticheat: { init: (builder: GameHostBuilder) => void } }).Anticheat.init(builder);
+		}
 		builder.services.registerService(SpreadingFireController);
 		builder.services.registerService(ServerDestructibleController);
 
