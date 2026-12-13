@@ -40,6 +40,7 @@ const logs: PreProcess[] = [
 	// 	Content: `
 	// 		- Added the Phosphor: glows when a Laser pointer hits it, brighter the longer it is hit, then slowly fades
 	// 		- Added the X-Ray Panel: look through it to see past your own build, which only you see hidden
+	// 		- Added the Pulse Rocket: pushes in pulses, up to 4 times as hard as a Rocket Engine at the start of each, with the same push on average. Set how many pulses a second with Pulse Rate
 	// 		- The Gyroscope's Torque goes 10 times higher
 	// 		- Glass is no longer always see-through: its color's transparency decides, like every other material. Glass in your saved builds looks the same as before
 	// 		- Fixed the Suspension car tutorial asking for its first block in mid-air: you now place it on the ground and lift it up
