@@ -44,8 +44,8 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
-		Header: "Unnamed update",
-		Date: "2026-12-13",
+		Header: "Bug Spray",
+		Date: "2026-12-12",
 		Content: `
 			- Fixed blocks that kept burning without damage, set players on fire with no flames showing, and could not be lit again after part of a build broke off
 			- Burning blocks knocked off a build keep burning and taking damage
