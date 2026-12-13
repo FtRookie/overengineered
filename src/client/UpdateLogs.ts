@@ -75,6 +75,7 @@ const logs: PreProcess[] = [
 			- Fixed being flung across your plot when going back to build mode while moving fast
 			- Controllers can reach the buttons on the right side of the screen, like Select All
 			- Text to Speech blocks no longer say anything to other players that the text filter would hide
+			- The Gauge has Needle Color and Text Color settings
 		`,
 	},
 	{

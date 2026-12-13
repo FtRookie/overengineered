@@ -7,11 +7,12 @@ import type { BlockBuilder } from "shared/blocks/Block";
 
 type GaugeModel = BlockModel & {
 	readonly Dial: MeshPart & { readonly NeedleHinge: HingeConstraint };
+	readonly Needle: MeshPart;
 	readonly Face: BasePart & { readonly SurfaceGui: SurfaceGui };
 };
 
 const definition = {
-	inputOrder: ["value", "min", "max", "start", "sweep"],
+	inputOrder: ["value", "min", "max", "start", "sweep", "needleColor", "textColor"],
 	input: {
 		value: {
 			displayName: "Value",
@@ -53,6 +54,17 @@ const definition = {
 			},
 			connectorHidden: true,
 		},
+		needleColor: {
+			displayName: "Needle Color",
+			types: { color: { config: Color3.fromRGB(196, 40, 28) } },
+			connectorHidden: true,
+		},
+		textColor: {
+			displayName: "Text Color",
+			tooltip: "The numbers and marks on the dial",
+			types: { color: { config: Color3.fromRGB(30, 30, 30) } },
+			connectorHidden: true,
+		},
 	},
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
@@ -70,7 +82,6 @@ const tickOuter = 132;
 const majorLength = 22;
 const minorLength = 11;
 const labelRadius = 92;
-const tickColor = Color3.fromRGB(30, 30, 30);
 
 /** A round step between labelled ticks, about every 45° of the sweep */
 const majorStep = (span: number, sweep: number) => {
@@ -88,12 +99,17 @@ const dialType = t.interface({
 	max: t.number,
 	start: t.numberWithBounds(-180, 180),
 	sweep: t.numberWithBounds(30, 360),
+	needleColor: t.color,
+	textColor: t.color,
 });
 type DialData = t.Infer<typeof dialType>;
 
 const finite = (value: number) => value === value && math.abs(value) < math.huge;
 
-const drawDial = ({ block, min, max, start, sweep }: DialData) => {
+const drawDial = ({ block, min, max, start, sweep, needleColor, textColor }: DialData) => {
+	const needle = block.FindFirstChild("Needle");
+	if (needle?.IsA("BasePart")) needle.Color = needleColor;
+
 	const gui = block.FindFirstChild("Face")?.FindFirstChild("SurfaceGui") as SurfaceGui | undefined;
 	if (!gui) return;
 	gui.ClearAllChildren();
@@ -109,7 +125,7 @@ const drawDial = ({ block, min, max, start, sweep }: DialData) => {
 		frame.Size = UDim2.fromOffset(width, length);
 		frame.Position = UDim2.fromOffset(centre + radius * math.sin(radians), centre - radius * math.cos(radians));
 		frame.Rotation = angle;
-		frame.BackgroundColor3 = tickColor;
+		frame.BackgroundColor3 = textColor;
 		frame.BorderSizePixel = 0;
 		frame.Parent = gui;
 	};
@@ -143,7 +159,7 @@ const drawDial = ({ block, min, max, start, sweep }: DialData) => {
 		label.BackgroundTransparency = 1;
 		label.Font = Enum.Font.GothamBold;
 		label.TextSize = 20;
-		label.TextColor3 = tickColor;
+		label.TextColor3 = textColor;
 		label.Text = string.format("%g", math.abs(value) < step * 1e-6 ? 0 : value);
 		label.Parent = gui;
 	}
@@ -160,6 +176,11 @@ const immediate = BlockCreation.immediate(definition, (block, config) => {
 		max: BlockCreation.defaultIfWiredUnset(config?.max, definition.input.max.types.number.config),
 		start: BlockCreation.defaultIfWiredUnset(config?.start, definition.input.start.types.number.config),
 		sweep: BlockCreation.defaultIfWiredUnset(config?.sweep, definition.input.sweep.types.number.config),
+		needleColor: BlockCreation.defaultIfWiredUnset(
+			config?.needleColor,
+			definition.input.needleColor.types.color.config,
+		),
+		textColor: BlockCreation.defaultIfWiredUnset(config?.textColor, definition.input.textColor.types.color.config),
 	});
 });
 
@@ -171,8 +192,10 @@ class Logic extends InstanceBlockLogic<typeof definition, GaugeModel> {
 		super(definition, block);
 
 		const hinge = this.instance.Dial.NeedleHinge;
-		this.onk(["min", "max", "start", "sweep"], ({ min, max, start, sweep }) =>
-			events.dial.sendOrBurn({ block: this.instance, min, max, start, sweep }, this),
+		this.onk(
+			["min", "max", "start", "sweep", "needleColor", "textColor"],
+			({ min, max, start, sweep, needleColor, textColor }) =>
+				events.dial.sendOrBurn({ block: this.instance, min, max, start, sweep, needleColor, textColor }, this),
 		);
 		// the hinge turns counterclockwise seen from the face, so clockwise on the dial is a negative target
 		this.on(({ value, min, max, start, sweep }) => {
@@ -189,6 +212,7 @@ const page = BlockCreation.page((article) => {
 		"The needle points at <b>Value</b> on the dial. It turns clockwise from <b>Min</b> to <b>Max</b>, across <b>Sweep</b> degrees. <b>Start</b> is where Min sits, in degrees clockwise from straight ahead.",
 	);
 	article.addBody("A value below Min or above Max stops the needle at that end of the dial.");
+	article.addBody("<b>Needle Color</b> colors the needle, and <b>Text Color</b> the numbers and marks on the dial.");
 	article.addBody("The dial marks round numbers between Min and Max. Every player sees the needle and the dial.");
 });
 
