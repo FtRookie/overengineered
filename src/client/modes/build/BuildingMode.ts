@@ -269,7 +269,6 @@ export class BuildingMode extends PlayMode {
 	readonly spawnPosition = new ObservableValue<SpawnPosition>("plot");
 
 	readonly mirrorMode = new ObservableValue<MirrorMode>({});
-	/** Whether the mirror window is open; the planes show while it is, whatever the tool */
 	readonly mirrorEditorOpen = new ObservableValue(false);
 	readonly targetPlot;
 	readonly mirrorVisualizer;
@@ -553,11 +552,11 @@ export class BuildingMode extends PlayMode {
 		BuildingMode.stopCharacter(rootPart);
 	}
 
-	/** Every part: a ragdolled character's limbs are assemblies of their own, and they pull the root back up to their speed */
 	private static stopCharacter(rootPart: BasePart) {
 		const character = rootPart.Parent;
 		if (!character) return;
 
+		// every part: a ragdolled character's limbs are assemblies of their own and pull the root back to their speed
 		PartUtils.applyToAllDescendantsOfType("BasePart", character, (part) => {
 			part.AssemblyLinearVelocity = Vector3.zero;
 			part.AssemblyAngularVelocity = Vector3.zero;

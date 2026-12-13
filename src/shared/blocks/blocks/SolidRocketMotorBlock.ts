@@ -150,7 +150,7 @@ export type { Logic as SolidRocketMotorBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 	private readonly maxSoundVolume = 0.5;
 	private readonly plumeAcceleration = 120;
-	/** Seconds between relayed updates that only turn the plume or change its volume; each one goes to every other player */
+	// seconds between relayed plume/volume-only updates; each goes to every other player
 	private readonly relayInterval = 0.1;
 
 	static readonly events = {
@@ -175,8 +175,7 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 		let surfaceArea = 1;
 		let grain = 0;
 		let state: "unlit" | "burning" | "spent" = "unlit";
-		/** Fraction of the burn time elapsed */
-		let elapsed = 0;
+		let elapsed = 0; // fraction of the burn time
 		let force = 0;
 		let burnTime = 0;
 		let sentAcceleration: Vector3 | undefined;

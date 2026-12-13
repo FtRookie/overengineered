@@ -91,15 +91,14 @@ export class GraphSeriesRenderer extends Component {
 	// Entries handed out this render and shown last render, per pool; used entries always form a prefix.
 	private readonly used: PoolCounts = { points: 0, strokes: 0, sentinels: 0, gridX: 0, gridY: 0, cursors: 0 };
 	private readonly prev: PoolCounts = { points: 0, strokes: 0, sentinels: 0, gridX: 0, gridY: 0, cursors: 0 };
-	/** Per stroke, what was last written to it, so a redraw writes only what changed */
+	// per stroke, what was last written to it, so a redraw writes only what changed
 	private readonly strokeColors: Color3[] = [];
 	private readonly strokeTransparencies: number[] = [];
 	private readonly strokeGradients: UIGradient[] = [];
-	/** The stroke being built, reused across redraws */
-	private readonly strokePoints: Path2DControlPoint[] = [];
+	private readonly strokePoints: Path2DControlPoint[] = []; // reused across redraws
 	private strokeColor = CHANNEL_COLORS[0];
 	private strokeTransparency = 0;
-	/** In screen pixels: unlike a Frame's size, a Path2D's thickness is not multiplied by an ancestor UIScale */
+	// screen px: unlike a Frame's size, a Path2D's thickness is not multiplied by an ancestor UIScale
 	private strokeThickness = 0;
 	/**
 	 * Grid and cursor layers span the whole plot; the trace is inset by the axis gutters. A trace-space position

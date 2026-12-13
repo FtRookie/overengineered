@@ -21,27 +21,17 @@ type SnowLook = {
 
 type RainLevel = Exclude<TerrainConfiguration["rain"], "Off">;
 type RainLook = {
-	/** Drops per second over the whole emitter box */
-	readonly rate: number;
-	/** Fall speed, studs per second */
-	readonly speed: number;
-	/** Drop size; the texture is a streak, so this is mostly its length */
-	readonly size: number;
-	/** The drops' transparency once faded in */
-	readonly transparency: number;
-	/** Studs per second the wind blows the drops sideways, added to the global wind */
-	readonly wind: number;
-	/** Ground splashes per frame around the camera */
-	readonly splashes: number;
-	/** Ground splashes per frame close around the player's character, each throwing up droplets */
-	readonly nearSplashes: number;
-	/** Where the fog is full */
+	readonly rate: number; // drops/sec over the whole emitter box
+	readonly speed: number; // studs/sec
+	readonly size: number; // texture is a streak, so mostly its length
+	readonly transparency: number; // once faded in
+	readonly wind: number; // studs/sec sideways, added to the global wind
+	readonly splashes: number; // per frame around the camera
+	readonly nearSplashes: number; // per frame close around the character, each throwing droplets
 	readonly fogEnd: number;
 	readonly cloudCover: number;
-	/** How much the storm darkens the clouds and the light, 0 to 1 */
-	readonly storm: number;
-	/** The rain sound's volume, as a multiple of its template's */
-	readonly volume: number;
+	readonly storm: number; // 0 to 1, darkens clouds and light
+	readonly volume: number; // multiple of the template's
 };
 
 const rainLevels: { readonly [k in RainLevel]: RainLook } = {

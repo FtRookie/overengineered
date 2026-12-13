@@ -87,8 +87,7 @@ export class BlockSynchronizer<TArg extends { readonly block: BlockModel; reqid?
 
 	private readonly unreliable: boolean;
 	private readonly saved = new Map<BlockModel, { readonly invoker: Player | undefined; readonly arg: TArg }>();
-	/** @server Each block's items, one at a time through the server middleware */
-	private readonly relaying = new KeyedLock<BlockModel>();
+	private readonly relaying = new KeyedLock<BlockModel>(); // server: one item per block through the middleware at a time
 
 	/** If true, sends the event to the block owner. Useful for execting server-only middlewares like text censoring. */
 	sendBackToOwner = false;
