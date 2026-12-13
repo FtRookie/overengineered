@@ -25,6 +25,9 @@ const baking = new Lock();
 /** How long a mesh nobody uses stays cached: the plot is rebuilt whenever a ride ends, which would bake everything again */
 const releaseDelay = 30;
 
+/** The latest release of each key nobody uses; a release timer for an older one leaves the key alone */
+const released = new Map<string, object>();
+
 const isUsed = (key: string) => (users.get(key)?.size() ?? 0) > 0;
 
 const use = (block: BlockModel, key: string | undefined) => {
@@ -35,9 +38,12 @@ const use = (block: BlockModel, key: string | undefined) => {
 		if (set.size() !== 0) continue;
 
 		users.delete(k);
+		const release = {};
+		released.set(k, release);
 		task.delay(releaseDelay, () => {
-			if (isUsed(k)) return;
+			if (isUsed(k) || released.get(k) !== release) return;
 
+			released.delete(k);
 			baked.get(k)?.Destroy();
 			baked.delete(k);
 		});
@@ -114,6 +120,8 @@ const refresh = (plot: BuildingPlot, block: ShapeBlockModel) => {
 
 	const previous = fitted.get(block);
 	fitted.set(block, params);
+	// a plot destroyed whole fires no blockDestroyed for its blocks
+	if (!previous) block.Destroying.Once(() => forget(block));
 	if (previous && DevShape.key(previous) !== key) refit(plot, block, previous, params);
 
 	if (wanted.get(block) === key) return;
@@ -165,9 +173,13 @@ export class DevShapeMeshes extends Component {
 		this.event.subscribe(BlockConfigStore.changed, (folder, uuid) => {
 			if (folder !== plot.instance || uuid === undefined) return;
 
-			// deleting a block clears its settings first
 			const block = plot.tryGetBlock(uuid);
-			if (isShape(block) && BlockManager.manager.config.get(block)) refresh(plot, block);
+			if (!isShape(block)) return;
+
+			// deleting a block clears its settings just before destroying it, and resetting them clears them too
+			task.defer(() => {
+				if (block.Parent) refresh(plot, block);
+			});
 		});
 	}
 }

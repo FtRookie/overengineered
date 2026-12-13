@@ -107,7 +107,7 @@ export type BlockBuilder = {
 	 */
 	readonly weldBorderAxis?: "X" | "Y" | "Z";
 	/**
-	 * A part of the block that is a cylinder along its own Y axis, whose two round ends the Polygon tool can pick, and
+	 * A part of the block that is a cylinder along its own Y axis, whose two round ends the Shape tool can pick, and
 	 * how many flat sides its mesh has, the first corner on the part's X axis
 	 */
 	readonly rims?: { readonly part: string; readonly sides: number };

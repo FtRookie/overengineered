@@ -58,7 +58,12 @@ export class AutoPlotWelder extends Component {
 			if (folder !== plot.instance || uuid === undefined) return;
 
 			const block = plot.tryGetBlock(uuid);
-			if (block && blockList.blocks[BlockManager.manager.id.get(block)]?.weldRegionsOf) welder.reweld(block);
+			if (!block || !blockList.blocks[BlockManager.manager.id.get(block)]?.weldRegionsOf) return;
+
+			// deleting a block clears its settings just before destroying it, and resetting them clears them too
+			task.defer(() => {
+				if (block.Parent) welder.reweld(block);
+			});
 		});
 	}
 }
