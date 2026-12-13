@@ -363,7 +363,7 @@ export const CustomDisplayBlock = {
 	id: "customdisplay",
 	displayName: "Custom Display",
 	description: "A pixel display of 64, 128 or 256 pixels square",
-	search: { partialAliases: ["screen", "pixel", "image"] },
+	search: { partialAliases: ["pixel", "image"] },
 	page,
 	limitFamily: "display",
 	cost: 64,
