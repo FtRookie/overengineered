@@ -154,9 +154,11 @@ export namespace PlacementValidation {
 			const limit = BlockLimits.limitOf(regblock, limits);
 			const placed = BlockLimits.countPlaced(onPlot, blockList, family);
 
-			// limit <= 1 rather than === 1: a private server lifts ordinary limits, but not a unique or granted block.
-			if (placed + count > limit && (game.PrivateServerOwnerId === 0 || limit <= 1)) {
-				return `Type limit exceeded for ${regblock.id}.${limit > 1 ? " Maybe you should play on a private server?" : ""}`;
+			// A private server lifts ordinary limits, but not a unique block's; judged on the limit before grants, so a
+			// grant only ever adds to it.
+			const unique = BlockLimits.limitOf(regblock, undefined) <= 1;
+			if (placed + count > limit && (game.PrivateServerOwnerId === 0 || unique)) {
+				return `Type limit exceeded for ${regblock.id}.${unique ? "" : " Maybe you should play on a private server?"}`;
 			}
 		}
 
