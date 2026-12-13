@@ -386,7 +386,7 @@ export class HelpPaintingTool extends HelpArticle {
 			this.addBody(
 				"A material also changes how a block behaves: how heavy it is, how much it slides and how much it bounces.",
 			);
-			this.addBody("Glass is always a little see-through. Search the material list to find one by name.");
+			this.addBody("Search the material list to find a material by name.");
 			this.addBody("The color picker can also make a color see-through. Type a hex code to get an exact color.");
 		}
 		this.addPage("Copying paint");

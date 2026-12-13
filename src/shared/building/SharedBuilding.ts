@@ -328,32 +328,20 @@ export namespace SharedBuilding {
 		byBuild: boolean,
 	) {
 		const entry = material !== undefined ? GameMaterials.get(material) : undefined;
-		const glass = entry?.engine === Enum.Material.Glass;
 
 		if (material && entry) {
 			BlockManager.manager.material.set(block, material);
 			PartUtils.switchDescendantsMaterial(block, entry.engine);
-
-			// Make glass material transparent
-			if (glass) {
-				PartUtils.switchDescendantsTransparency(block, 0.3);
-			} else if (!byBuild) {
-				PartUtils.switchDescendantsTransparency(block, 0);
-			}
-
 			applyMaterialPhysics(block, entry);
 		}
 
 		if (color) {
 			BlockManager.manager.color.set(block, color);
 			PartUtils.switchDescendantsColor(block, color.color);
-
-			if (glass && color.alpha >= 0.99) {
-				PartUtils.switchDescendantsTransparency(block, 0.3);
-			} else if (!byBuild) {
-				PartUtils.switchDescendantsTransparency(block, 1 - color.alpha);
-			}
 		}
+
+		if (byBuild) return;
+		PartUtils.switchDescendantsTransparency(block, 1 - (color ?? BlockManager.manager.color.get(block)).alpha);
 	}
 
 	/** A block placed without paint keeps its model's look but weighs what a default plastic block does */

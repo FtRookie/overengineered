@@ -41,6 +41,7 @@ const logs: PreProcess[] = [
 	// 		- Added the Phosphor: glows when a Laser pointer hits it, brighter the longer it is hit, then slowly fades
 	// 		- Added the X-Ray Panel: look through it to see past your own build, which only you see hidden
 	// 		- The Gyroscope's Torque goes 10 times higher
+	// 		- Glass is no longer always see-through: its color's transparency decides, like every other material. Glass in your saved builds looks the same as before
 	// 		- Fixed the Suspension car tutorial asking for its first block in mid-air: you now place it on the ground and lift it up
 	// 		- The Polygon tool is now the Shape tool, and its Polygon mode is now Shape
 	// 		- The Shape tool's Line snaps to the center of a cylinder's end, shown by a ring

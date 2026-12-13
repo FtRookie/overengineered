@@ -2118,10 +2118,30 @@ const v47: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeo
 	},
 };
 
+// painted glass is no longer made 0.3 see-through whatever its color's alpha; saved glass with an opaque color gets
+// that see-through as its alpha, so it looks as it was built
+const v48: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeof v47> = {
+	version: 48,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV9>): SerializedBlocks<SerializedBlockV9> {
+		const update = (block: SerializedBlockV9): SerializedBlockV9 => {
+			if (block.unpainted || block.material === undefined) return block;
+			if (GameMaterials.get(block.material).engine !== Enum.Material.Glass) return block;
+
+			const color = block.color ?? { color: Color3.fromRGB(255, 255, 255), alpha: 1 };
+			if (color.alpha < 0.99) return block;
+
+			return { ...block, color: { color: color.color, alpha: 0.7 } };
+		};
+
+		return { version: this.version, blocks: prev.blocks.map(update) };
+	},
+};
+
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
-	...([v38, v39, v40, v41, v42, v43, v44, v45, v46, v47] as const),
+	...([v38, v39, v40, v41, v42, v43, v44, v45, v46, v47, v48] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 
