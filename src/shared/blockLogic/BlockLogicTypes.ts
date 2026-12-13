@@ -149,9 +149,21 @@ export namespace BlockLogicTypes {
 	export type Sound = BCPrimitive<SoundValue>;
 
 	//
-	export type ParticleValue = {
+	/** Set by the Particle Flipbook block, which adds them to the particle it passes on */
+	export type ParticleFlipbookValue = {
 		readonly flipbookLayout?: string;
+		readonly flipbookMode?: string;
+		readonly flipbookFramerate?: number | NumberSequence;
+		readonly flipbookStartRandom?: boolean;
+	};
+	export type ParticleValue = ParticleFlipbookValue & {
 		readonly particleID: string;
+
+		readonly lightEmission?: number;
+		readonly lightInfluence?: number;
+		readonly zOffset?: number;
+		readonly shapePartial?: number;
+		readonly windAffectsDrag?: boolean;
 
 		readonly acceleration?: Vector3;
 		readonly spreadAngle?: Vector3;

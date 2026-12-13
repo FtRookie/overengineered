@@ -2138,10 +2138,81 @@ const v48: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeo
 	},
 };
 
+// Flipbook Layout moved from the Particle Creator to the Particle Flipbook block. A Creator whose Layout is not None
+// gets a Flipbook block holding it, and every block wired to the Creator's particle is wired to the Flipbook's instead.
+// As in v42, the new block sits inside the Creator: the Flipbook's body (1×0.7×2) lies within the Creator's
+// (4×0.7×4) at the same pivot, and at 0.8 height its top plate stays under the Creator's
+const flipbookScale = new Vector3(1, 0.8, 1);
+const v49: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeof v48> = {
+	version: 49,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV9>): SerializedBlocks<SerializedBlockV9> {
+		type Entry = PlacedBlockConfig[string];
+		const wireOf = (entry: Entry | undefined) =>
+			entry?.type === "wire" ? (entry.config as BlockLogicTypes.WireValue) : undefined;
+
+		const flipbooks = new Map<BlockUuid, BlockUuid>();
+		for (const block of prev.blocks) {
+			if (block.id !== "particlecreator") continue;
+
+			const layout = block.config?.["flipbookLayout"];
+			if (!layout || (layout.type !== "wire" && layout.config === "None")) continue;
+			flipbooks.set(block.uuid, `${block.uuid}-flipbook` as BlockUuid);
+		}
+
+		const blocks: SerializedBlockV9[] = [];
+		for (const block of prev.blocks) {
+			if (block.id === "particlecreator" && block.config?.["flipbookLayout"] !== undefined) {
+				const { flipbookLayout: layout, ...config } = block.config as Record<string, Entry>;
+				blocks.push({ ...block, config: config as PlacedBlockConfig });
+
+				const flipbook = flipbooks.get(block.uuid);
+				if (!flipbook) continue;
+
+				blocks.push({
+					id: "particleflipbook" as BlockId,
+					uuid: flipbook,
+					location: block.location,
+					scale: (block.scale ?? Vector3.one).mul(flipbookScale),
+					collidable: false,
+					config: {
+						particle: {
+							type: "wire",
+							config: { blockUuid: block.uuid, connectionName: "output" as BlockConnectionName },
+						} as Entry,
+						flipbookLayout: layout,
+					},
+				});
+				continue;
+			}
+
+			if (!block.config) {
+				blocks.push(block);
+				continue;
+			}
+
+			let config: Record<string, Entry> | undefined;
+			for (const [key, entry] of pairs(block.config)) {
+				const wire = wireOf(entry);
+				if (!wire || wire.connectionName !== "output") continue;
+
+				const flipbook = flipbooks.get(wire.blockUuid);
+				if (!flipbook) continue;
+
+				config ??= { ...block.config };
+				config[key] = { ...entry, config: { ...wire, blockUuid: flipbook } } as Entry;
+			}
+			blocks.push(config ? { ...block, config: config as PlacedBlockConfig } : block);
+		}
+
+		return { version: this.version, blocks };
+	},
+};
+
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
-	...([v38, v39, v40, v41, v42, v43, v44, v45, v46, v47, v48] as const),
+	...([v38, v39, v40, v41, v42, v43, v44, v45, v46, v47, v48, v49] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 

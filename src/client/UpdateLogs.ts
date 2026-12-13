@@ -41,6 +41,8 @@ const logs: PreProcess[] = [
 	// 		- Added the Phosphor: glows when a Laser pointer hits it, brighter the longer it is hit, then slowly fades
 	// 		- Added the X-Ray Panel: look through it to see past your own build, which only you see hidden
 	// 		- Added the Pulse Rocket: pushes in pulses, up to 4 times as hard as a Rocket Engine at the start of each, with the same push on average. Set how many pulses a second with Pulse Rate
+	// 		- Added the Particle Flipbook: wire it between a Particle Creator and a Particle Emitter to animate a flipbook texture, with Layout, Mode, Framerate and Start Random. Flipbook Layout moved here from the Particle Creator: a saved Particle Creator with a Layout gets a Particle Flipbook hidden inside it, wired in, so it animates as before
+	// 		- The Particle Creator has Light Emission, Light Influence, Z Offset, Wind Affects Drag and Shape Partial. Its preview shows the whole texture, since the flipbook now lives on the Particle Flipbook
 	// 		- The Gyroscope's Torque goes 10 times higher
 	// 		- Glass is no longer always see-through: its color's transparency decides, like every other material. Glass in your saved builds looks the same as before
 	// 		- Fixed the Suspension car tutorial asking for its first block in mid-air: you now place it on the ground and lift it up

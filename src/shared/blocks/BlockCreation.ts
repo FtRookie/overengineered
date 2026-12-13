@@ -156,6 +156,7 @@ export namespace BlockCreation {
 		sensor: ["Logic", "Sensor"],
 		string: ["Logic", "String"],
 		sound: ["Logic", "Sound"],
+		particle: ["Logic", "Particle"],
 	} as const satisfies { [k in string]: BlockCategoryPath };
 
 	export namespace MarkerPositions {

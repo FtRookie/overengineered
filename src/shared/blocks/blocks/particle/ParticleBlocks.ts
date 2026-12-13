@@ -1,7 +1,7 @@
 import { RunService } from "@rbxts/services";
 import { Element } from "engine/shared/Element";
 import { t } from "engine/shared/t";
-import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
+import { CalculatableBlockLogic, InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { ConfigSequences } from "shared/blockLogic/ConfigSequences";
 import { BlockCreation } from "shared/blocks/BlockCreation";
@@ -9,6 +9,9 @@ import { PublicEffects } from "shared/blocks/PublicEffects";
 import { Colors } from "shared/Colors";
 import { AssetUtils } from "shared/utils/AssetUtils";
 import type {
+	AllInputKeysToObject,
+	AllOutputKeysToObject,
+	BlockLogicArgs,
 	BlockLogicFullBothDefinitions,
 	BlockLogicFullInputDef,
 	InstanceBlockLogicArgs,
@@ -76,6 +79,7 @@ export namespace ParticleEmitter {
 		t.partial({
 			particleID: AssetUtils.tId,
 			flipbookLayout: oneOf("None", "Grid2x2", "Grid4x4", "Grid8x8"),
+			flipbookMode: oneOf("Loop", "OneShot", "PingPong", "Random"),
 			orientation: oneOf("FacingCamera", "FacingCameraWorldUp", "VelocityParallel", "VelocityPerpendicular"),
 			emissionDirection: oneOf("Top", "Bottom", "Front", "Back", "Left", "Right"),
 			shape: oneOf("Box", "Cylinder", "Disc", "Sphere"),
@@ -101,6 +105,14 @@ export namespace ParticleEmitter {
 			drag: t.number,
 
 			lockedToPart: t.boolean,
+
+			flipbookFramerate: numberOrSequence(0, 30),
+			flipbookStartRandom: t.boolean,
+			lightEmission: t.numberWithBounds(0, 1),
+			lightInfluence: t.numberWithBounds(0, 1),
+			zOffset: t.number,
+			shapePartial: t.numberWithBounds(0, 1),
+			windAffectsDrag: t.boolean,
 		}),
 	) as unknown as t.Type<SentParticle>;
 
@@ -145,6 +157,16 @@ export namespace ParticleEmitter {
 		if (properties.rate !== undefined) emitter.Rate = properties.rate;
 		if (properties.flipbookLayout !== undefined)
 			emitter.FlipbookLayout = Enum.ParticleFlipbookLayout[properties.flipbookLayout as never];
+		if (properties.flipbookMode !== undefined)
+			emitter.FlipbookMode = Enum.ParticleFlipbookMode[properties.flipbookMode as never];
+		if (properties.flipbookFramerate !== undefined)
+			emitter.FlipbookFramerate = ConfigSequences.toNumberRange(properties.flipbookFramerate);
+		if (properties.flipbookStartRandom !== undefined) emitter.FlipbookStartRandom = properties.flipbookStartRandom;
+		if (properties.lightEmission !== undefined) emitter.LightEmission = properties.lightEmission;
+		if (properties.lightInfluence !== undefined) emitter.LightInfluence = properties.lightInfluence;
+		if (properties.zOffset !== undefined) emitter.ZOffset = properties.zOffset;
+		if (properties.shapePartial !== undefined) emitter.ShapePartial = properties.shapePartial;
+		if (properties.windAffectsDrag !== undefined) emitter.WindAffectsDrag = properties.windAffectsDrag;
 		if (properties.speed !== undefined) emitter.Speed = ConfigSequences.toNumberRange(properties.speed);
 		if (properties.acceleration !== undefined) emitter.Acceleration = properties.acceleration;
 		if (properties.color !== undefined) emitter.Color = ConfigSequences.toColorSequence(properties.color);
@@ -348,6 +370,9 @@ namespace ParticleCreator {
 		return res;
 	};
 
+	/** Everything but the flipbook, which the Particle Flipbook block adds */
+	type CreatorParticle = Omit<BlockLogicTypes.ParticleValue, keyof BlockLogicTypes.ParticleFlipbookValue>;
+
 	const definition = {
 		inputOrder: [
 			"particleID",
@@ -364,16 +389,20 @@ namespace ParticleCreator {
 			"acceleration",
 			"spreadAngle",
 			"velocityInheritance",
-			"flipbookLayout",
 			"brightness",
+			"lightEmission",
+			"lightInfluence",
+			"zOffset",
 			"drag",
+			"windAffectsDrag",
 			"timeScale",
 			"lockedToPart",
 			"emissionDirection",
 			"shape",
 			"shapeInOut",
 			"shapeStyle",
-		] as const satisfies (keyof BlockLogicTypes.ParticleValue | "particleID")[],
+			"shapePartial",
+		] as const satisfies (keyof CreatorParticle)[],
 		input: {
 			particleID: inpCreate("Particle", "ID of the particle.", stringIdType),
 			rotation: inpCreate("Rotation", "The rotation. Speaks for itself", cseq(0, "range")),
@@ -390,8 +419,29 @@ namespace ParticleCreator {
 			speed: inpCreate("Particle Speed", "The speed. Ka-Chau.", cseq(2, "range")),
 			rate: inpCreate("Spawn Rate", "How often the particles will spawn", cnum(5)),
 			brightness: inpCreate("Brightness", "How bright the particle's texture is", cnum(1)),
+			lightEmission: {
+				displayName: "Light Emission",
+				tooltip:
+					"How much the particles add to the colors behind them: 0 covers them, 1 brightens them, for fire and sparks",
+				types: cnumrange(0, 0, 1),
+			},
+			lightInfluence: {
+				displayName: "Light Influence",
+				tooltip: "How much the world's lighting darkens or tints the particles: 0 ignores it",
+				types: cnumrange(0.5, 0, 1),
+			},
+			zOffset: {
+				displayName: "Z Offset",
+				tooltip: "Studs the particles are drawn toward the camera, or away when negative, without moving them",
+				types: defaultNum,
+			},
 			size: inpCreate("Size", "The size of the partice", cseq(1, "curve")),
 			drag: inpCreate("Drag", "How fast the particle will decelerate", defaultNum),
+			windAffectsDrag: {
+				displayName: "Wind Affects Drag",
+				tooltip: "Particles with Drag drift with the world's wind, where the map has one",
+				types: defaultBool,
+			},
 			velocityInheritance: inpCreate("Velocity Inheritance", "", defaultNum),
 			timeScale: inpCreate("Time Scale", "The speed of animation of the particle.", cnumrange(1, 0, 1)),
 			spreadAngle: inpCreate(
@@ -404,18 +454,6 @@ namespace ParticleCreator {
 				"Determines if the particle gets affected by the spawner's movement",
 				defaultBool,
 			),
-			flipbookLayout: inpCreate("Flipbook Layout", "idk ask the internet", {
-				enum: {
-					config: "None",
-					elements: {
-						None: { displayName: "None" },
-						Grid2x2: { displayName: "Grid 2x2" },
-						Grid4x4: { displayName: "Grid 4x4" },
-						Grid8x8: { displayName: "Grid 8x8" },
-					},
-					elementOrder: ["None", "Grid2x2", "Grid4x4", "Grid8x8"],
-				},
-			}),
 			orientation: inpCreate("Orientation", "Which way the paricle will be facing", {
 				enum: {
 					config: "FacingCamera",
@@ -463,7 +501,13 @@ namespace ParticleCreator {
 					elementOrder: ["Volume", "Surface"],
 				},
 			}),
-		} satisfies { [k in keyof BlockLogicTypes.ParticleValue]: BlockLogicFullInputDef },
+			shapePartial: {
+				displayName: "Shape Partial",
+				tooltip:
+					"How much of the shape emits: a cylinder's top width, a disc's hole, or how far round a sphere",
+				types: cnumrange(1, 0, 1),
+			},
+		} satisfies { [k in keyof CreatorParticle]: BlockLogicFullInputDef },
 		output: {
 			output: {
 				displayName: "Output particle",
@@ -486,39 +530,7 @@ namespace ParticleCreator {
 		}
 	}
 
-	const flipbookFramesPerSide: { readonly [k in string]?: number } = {
-		None: 1,
-		Grid2x2: 2,
-		Grid4x4: 4,
-		Grid8x8: 8,
-	};
-
 	type PreviewGui = CanvasGroup & { Sheet: ImageLabel };
-
-	/** Frames per side of each preview whose flipbook is playing. Its loop ends once the entry drops to 1. */
-	const animating = new Map<PreviewGui, number>();
-
-	// The emitter never sets its flipbook properties, so it plays the engine defaults: Loop at 1 frame per second
-	// fixme: row-major frame order is assumed, not checked against the engine
-	const animate = (gui: PreviewGui) =>
-		task.spawn(() => {
-			let side = 0;
-			let frame = 0;
-			while (gui.Parent) {
-				const current = animating.get(gui) ?? 1;
-				if (current <= 1) break;
-				if (current !== side) {
-					side = current;
-					frame = 0;
-				}
-
-				gui.Sheet.Position = new UDim2(-(frame % side), 0, -math.floor(frame / side), 0);
-				task.wait(1);
-				frame = (frame + 1) % (side * side);
-			}
-
-			animating.delete(gui);
-		});
 
 	// A CanvasGroup rather than a clipping Frame: clipping by a rotated parent is unsupported (GuiObject.ClipsDescendants)
 	const preview = BlockCreation.preview(
@@ -536,27 +548,14 @@ namespace ParticleCreator {
 					BackgroundTransparency: 1,
 					Parent,
 				},
-				{ Sheet: Element.create("ImageLabel", { BackgroundTransparency: 1 }) },
+				{
+					Sheet: Element.create("ImageLabel", {
+						Size: new UDim2(1, 0, 1, 0),
+						BackgroundTransparency: 1,
+					}),
+				},
 			),
 		(group, config) => {
-			const frames =
-				flipbookFramesPerSide[
-					BlockCreation.defaultIfWiredUnset(
-						config.flipbookLayout,
-						definition.input.flipbookLayout.types.enum.config,
-					)
-				] ?? 1;
-			group.Sheet.Size = new UDim2(frames, 0, frames, 0);
-
-			const previous = animating.get(group);
-			if (previous !== frames) group.Sheet.Position = new UDim2(0, 0, 0, 0);
-			if (frames > 1) {
-				animating.set(group, frames);
-				if (previous === undefined) animate(group);
-			} else if (previous !== undefined) {
-				animating.set(group, 1);
-			}
-
 			group.Sheet.Image = `rbxassetid://${BlockCreation.defaultIfWiredUnset(config.particleID, definition.input.particleID.types.string.config)}`;
 			// these inputs can hold a config sequence, which the image shows by its value at time 0
 			group.Sheet.ImageColor3 = ConfigSequences.firstColor(
@@ -584,5 +583,129 @@ namespace ParticleCreator {
 	};
 }
 
+namespace ParticleFlipbook {
+	const definition = {
+		inputOrder: ["particle", "flipbookLayout", "flipbookMode", "flipbookFramerate", "flipbookStartRandom"],
+		input: {
+			particle: {
+				displayName: "Particle",
+				types: { particle: { config: { particleID: defaultParticleID } } },
+				configHidden: true,
+			},
+			flipbookLayout: {
+				displayName: "Layout",
+				tooltip: "How the texture is cut into frames. The texture must be 1024 by 1024",
+				types: {
+					enum: {
+						config: "None",
+						elements: {
+							None: { displayName: "None" },
+							Grid2x2: { displayName: "Grid 2x2" },
+							Grid4x4: { displayName: "Grid 4x4" },
+							Grid8x8: { displayName: "Grid 8x8" },
+						},
+						elementOrder: ["None", "Grid2x2", "Grid4x4", "Grid8x8"],
+					},
+				},
+			},
+			flipbookMode: {
+				displayName: "Mode",
+				types: {
+					enum: {
+						config: "Loop",
+						elements: {
+							Loop: { displayName: "Loop", tooltip: "Plays the frames in order, over and over" },
+							OneShot: {
+								displayName: "One Shot",
+								tooltip: "Plays the frames once over each particle's Lifetime, ignoring Framerate",
+							},
+							PingPong: { displayName: "Ping Pong", tooltip: "Plays the frames forward, then backward" },
+							Random: { displayName: "Random", tooltip: "Fades between frames in a random order" },
+						},
+						elementOrder: ["Loop", "OneShot", "PingPong", "Random"],
+					},
+				},
+			},
+			flipbookFramerate: {
+				displayName: "Framerate",
+				tooltip: "Frames a second; a range gives each particle its own",
+				unit: "frames/second",
+				types: {
+					number: {
+						config: 1,
+						sequence: "range" as const,
+						clamp: { min: 0, max: 30, step: 0.01, showAsSlider: true },
+					},
+				},
+			},
+			flipbookStartRandom: {
+				displayName: "Start Random",
+				tooltip: "Each particle starts on a random frame",
+				types: { bool: { config: false } },
+			},
+		},
+		output: {
+			output: {
+				displayName: "Output particle",
+				types: ["particle"],
+			},
+		},
+	} satisfies BlockLogicFullBothDefinitions;
+
+	class Logic extends CalculatableBlockLogic<typeof definition> {
+		constructor(block: BlockLogicArgs) {
+			super(definition, block);
+		}
+
+		protected override calculate({
+			particle,
+			flipbookLayout,
+			flipbookMode,
+			flipbookFramerate,
+			flipbookStartRandom,
+		}: AllInputKeysToObject<(typeof definition)["input"]>): AllOutputKeysToObject<(typeof definition)["output"]> {
+			return {
+				output: {
+					type: "particle",
+					value: { ...particle, flipbookLayout, flipbookMode, flipbookFramerate, flipbookStartRandom },
+				},
+			};
+		}
+	}
+
+	const page = BlockCreation.page((article) => {
+		article.addPage("Flipbooks");
+		article.addHeader("A texture of frames");
+		article.addBody(
+			"A flipbook texture holds several pictures in a grid. Wire a Particle Creator into this block and this block into a Particle Emitter, and each particle shows one picture at a time instead of the whole grid.",
+		);
+		article.addBody(
+			"<b>Layout</b> is how many pictures the grid has on each side. Flipbooks work only with textures of 1024 by 1024.",
+		);
+		article.addHeader("Playing the frames");
+		article.addBody(
+			"<b>Mode</b> picks the order, <b>Framerate</b> how many frames a second, and <b>Start Random</b> makes each particle begin on a random frame. One Shot ignores Framerate and spreads the frames over each particle's Lifetime.",
+		);
+	});
+
+	export const Block = {
+		...BlockCreation.defaults,
+		id: "particleflipbook",
+		displayName: "Particle Flipbook",
+		description: "Plays a particle's texture as an animation: how it is cut into frames and how they play",
+		page,
+
+		logic: { definition, ctor: Logic },
+		modelSource: {
+			model: BlockCreation.Model.fAutoCreated("GenericLogicBlockPrefab", "FLIPBOOK"),
+			category: () => BlockCreation.Categories.particle,
+		},
+	} as const satisfies BlockBuilder;
+}
+
 export type ParticleEmitterBlockLogic = typeof ParticleEmitter.Logic;
-export const ParticleBlocks: readonly BlockBuilder[] = [ParticleCreator.Block, ParticleEmitter.Block];
+export const ParticleBlocks: readonly BlockBuilder[] = [
+	ParticleCreator.Block,
+	ParticleFlipbook.Block,
+	ParticleEmitter.Block,
+];
