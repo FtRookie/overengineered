@@ -133,7 +133,7 @@ export class TerrainController extends HostedService {
 				case "Lava":
 					addLoader(
 						new ChunkLoader(
-							FlatTerrainRenderer(0.01 + (terrain.kind === "Lava" ? 1.5 : 0), 2048, config),
+							FlatTerrainRenderer(terrain.kind === "Lava" ? 1.5 : 0, 2048, config),
 							terrain.loadDistance,
 							recordChunk,
 						),
