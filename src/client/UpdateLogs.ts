@@ -44,6 +44,13 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "ptp",
+		Date: "2026-12-12",
+		Content: `
+			- Export codes from No2's NOE can be imported
+		`,
+	},
+	{
 		Header: "Bug Spray",
 		Date: "2026-12-12",
 		Content: `
@@ -66,7 +73,6 @@ const logs: PreProcess[] = [
 			- Custom Display has Suspend drawing: while it is true, what you draw appears all at once when it turns false
 			- Fixed the Gauge freezing the game when its Min and Max were huge and close together
 			- Fixed other players sometimes seeing an older text on a Screen after it changed quickly
-			- Export codes from No2's NOE can be imported
 		`,
 	},
 	{
