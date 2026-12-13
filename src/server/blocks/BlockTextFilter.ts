@@ -13,9 +13,11 @@ export function filterBlockText(block: BlockModel, raw: string, player: Player):
 	const last = lastFiltered.get(block);
 	if (last && last.raw === raw && last.userId === player.UserId) return last.filtered;
 
-	const filtered = TextService.FilterStringAsync(raw, player.UserId, "PublicChat").GetNonChatStringForUserAsync(
+	const filtered = TextService.FilterStringAsync(
+		raw,
 		player.UserId,
-	);
+		"PublicChat",
+	).GetNonChatStringForBroadcastAsync();
 
 	if (!last) block.Destroying.Once(() => lastFiltered.delete(block));
 	lastFiltered.set(block, { raw, userId: player.UserId, filtered });
