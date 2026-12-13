@@ -130,7 +130,20 @@ const EARTH_MESH_RADIUS = 50 / 2;
 /** Below this altitude the disc keeps SURFACE_DEPTH */
 const SURFACE_HOLD_ALTITUDE = 200000;
 /** Rim depth over the depth at which the camera sees the planet's limb, as the disc sits at SURFACE_HOLD_ALTITUDE */
-const SURFACE_RIM_TO_LIMB = 0.861;
+const SURFACE_RIM_TO_LIMB = 0.833;
+/** The planet's radius, in the units of the atmosphere's altitude x */
+const EARTH_RADIUS = 20925656.2;
+/**
+ * The planet is drawn this far below the camera, its radius shrunk by the same factor as its distance, so it covers the
+ * angle the real planet would. 322000 below x 1050000, 100000 above x 3380000, and inversely with x between: within
+ * 5% of the distances the 3D Atmosphere script's fitted curves used.
+ */
+const planetDrawDistance = (x: number) => math.clamp(3.38e11 / x, 100000, 322000);
+const initialPlanetRotation = CFrame.fromOrientation(
+	math.rad(Config.InitialPlanetOrientation.X),
+	math.rad(Config.InitialPlanetOrientation.Y),
+	math.rad(Config.InitialPlanetOrientation.Z),
+);
 
 /**
  * Translates the 3D Atmosphere LocalScript into a HostedService.
@@ -591,7 +604,7 @@ export class AtmosphereService extends HostedService {
 		const [screenPosition, isVisible] = this.camera().WorldToScreenPoint(sunPosition);
 		const camToSunDir = sunDirV.mul(999).sub(camCF.LookVector);
 		const sunElevation = math.deg(math.atan(camToSunDir.Y / math.sqrt(camToSunDir.X ** 2 + camToSunDir.Z ** 2)));
-		const horizElev = -math.deg(math.acos(20925656.2 / (20925656.2 + x)));
+		const horizElev = -math.deg(math.acos(EARTH_RADIUS / (EARTH_RADIUS + x)));
 		const camZoomDist = this.camera().Focus.Position.sub(camPos).Magnitude;
 		const horizElevSunsetDiff = sunElevation - horizElev;
 		const apparentDiameter = Config.SunApparentDiameter;
@@ -842,7 +855,7 @@ export class AtmosphereService extends HostedService {
 		const sunDirV = Lighting.GetSunDirection();
 		const camToSunDir = sunDirV.mul(999).sub(camCF.LookVector);
 		const sunElevation = math.deg(math.atan(camToSunDir.Y / math.sqrt(camToSunDir.X ** 2 + camToSunDir.Z ** 2)));
-		const horizElev = -math.deg(math.acos(20925656.2 / (20925656.2 + math.clamp(x, 0, math.huge))));
+		const horizElev = -math.deg(math.acos(EARTH_RADIUS / (EARTH_RADIUS + math.clamp(x, 0, math.huge))));
 		const horizElevSunsetDiff = sunElevation - horizElev;
 		const daylight = math.clamp(horizElevSunsetDiff / 10, 0, 1);
 		const earthTransAltMult = 1 / (1 + 5 ** (horizElevSunsetDiff - 4));
@@ -891,22 +904,16 @@ export class AtmosphereService extends HostedService {
 			}
 		};
 		const updateEarthApparentMovement = () => {
-			const earthPos = this.earth.surface.CFrame.Position;
-			const earthOrientation = this.earth.surface.CFrame.sub(earthPos);
 			const scaleVal = Config.Scale;
-			const hrpVel = this.humanoidRootPart.Velocity;
-			const hrpY = this.humanoidRootPart.Position.Y;
-			const circumference = (2 * math.pi * (20925656.2 + hrpY * scaleVal)) / 360;
-			const velocityX = ((hrpVel.X / scaleVal) * dt) / circumference;
-			const velocityZ = ((hrpVel.Z / scaleVal) * dt) / circumference;
-			const rotationSpeed = CFrame.Angles(math.rad(-velocityZ), 0, math.rad(velocityX));
-			const newEarthRotation = rotationSpeed.mul(earthOrientation);
-			const newEarthOrientation = newEarthRotation.add(earthPos);
-
+			const hrpPos = this.humanoidRootPart.Position;
 			if (Config.EnableApparentPlanetRotation) {
-				this.write(this.earth.surface, "CFrame", newEarthOrientation);
-			} else {
-				this.write(this.earth.surface, "CFrame", earthOrientation);
+				const turnX = hrpPos.X / scaleVal / EARTH_RADIUS;
+				const turnZ = hrpPos.Z / scaleVal / EARTH_RADIUS;
+				this.write(
+					this.earth.surface,
+					"CFrame",
+					CFrame.Angles(-turnZ, 0, turnX).mul(initialPlanetRotation).add(this.earthPosVec),
+				);
 			}
 
 			if (this.clockTimeExists && Config.EnableApparentSunMovement) {
@@ -914,6 +921,10 @@ export class AtmosphereService extends HostedService {
 			}
 
 			if (Config.EnableApparentSunMovement) {
+				const hrpVel = this.humanoidRootPart.Velocity;
+				const circumference = (2 * math.pi * (EARTH_RADIUS + hrpPos.Y * scaleVal)) / 360;
+				const velocityX = ((hrpVel.X / scaleVal) * dt) / circumference;
+				const velocityZ = ((hrpVel.Z / scaleVal) * dt) / circumference;
 				this.sunOffsetX += velocityX * 4;
 				this.sunOffsetZ += -velocityZ;
 				if (Config.EquatorialMovementOnly) {
@@ -922,101 +933,51 @@ export class AtmosphereService extends HostedService {
 					Lighting.SetMinutesAfterMidnight(this.initialTime * 60 + this.sunOffsetX);
 					this.write(Lighting, "GeographicLatitude", this.initialGL + this.sunOffsetZ);
 				}
-				const hrpPos = this.humanoidRootPart.Position;
 				if (hrpPos.X >= -10000 && hrpPos.X < 10000 && hrpPos.Z >= -10000 && hrpPos.Y + altOff < 1000) {
 					this.sunOffsetX = 0;
 					this.sunOffsetZ = 0;
-					this.write(this.earth.surface, "Orientation", Config.InitialPlanetOrientation);
 				}
 			}
 		};
 		const updateEarthPosition = () => {
 			// lua has no branch for x <= 0; keep the last finite geometry instead of evaluating NaN powers
 			if (x <= 0) return;
-			let earthPositionEquation: number;
-
-			if (x > 100000 && x <= 1000000) {
-				earthPositionEquation =
-					xOverSF -
-					(x -
-						(x -
-							100000 +
-							7306.78 * x ** 0.872004 +
-							-266624 * x ** -0.0237557 +
-							-7309.42 * x ** 0.87197956847));
-				this.earthMeshEquation =
-					(-25.3972387974 * x ** 1.05354335619 + 25.4369609378 * x ** 1.05342854607 + 101237.056899) /
-					8.13653899048;
-				this.write(
-					this.earth.texture,
-					"Transparency",
-					(1 - earthTransparency) / (1 + 1.0001 ** (x - 150000)) + earthTransparency,
-				);
-				this.write(this.terminator.texture, "Transparency", 1 / (1 + 1.00002 ** (x - 500000)) + showTerminator);
-				this.write(this.earth.surface, "Transparency", 1 / (1 + 1.0001 ** (x - 150000)) + earthTransAltMult);
-			} else if (x > 1000000 && x <= 3500000) {
-				earthPositionEquation =
-					xOverSF -
-					(x -
-						(2.0240445172e13 / (x ** -1.61220817515 - 0.410381984491) +
-							-2.9626966906e11 / (x + 55704.2710045) +
-							4.9320988669e13) -
-						(x - 100000) +
-						836.387);
-				this.earthMeshEquation = 100000000000 / x / 8.13653899048;
-				this.write(this.earth.texture, "Transparency", earthTransparency);
-				this.write(this.terminator.texture, "Transparency", 0 + showTerminator);
-				this.write(this.earth.surface, "Transparency", 0);
-			} else if (x > 3500000 && x <= 5246873.871) {
-				earthPositionEquation = xOverSF - (x - (1.00123264194 * x - 106467.5166));
-				this.earthMeshEquation =
-					(7.8380064061e17 * (x + 222825889.501) ** -1.50563875544 - 177960.408667) / 8.13653899048;
-				this.write(this.earth.texture, "Transparency", earthTransparency);
-				this.write(this.terminator.texture, "Transparency", 0 + showTerminator);
-				this.write(this.earth.surface, "Transparency", 0);
-			} else if (x > 5246873.871 && x <= 67263000) {
-				const [a3, b3, c3, d3, f3, m3, n3, o3, p3, q3, r3, s3, t3b, u3, A3, B3, C3, D3, E3, F3, G3] = [
-					4709.38474994, 1.01381720703491, -204535111.700394, 0.35687924465605, -218410.864076,
-					1.03658947921442, 1002557179.90194, 0.30452396966735, -1283983614.10178, 0.25251698544549,
-					214169.771949, 1.03688424616217, -5.0691452176e10, -0.36586684180984, -3431253.77136,
-					0.999999652745506, 0.636617990425165, -4568303.25078, 0.999999267725124, -1.20549365154807,
-					3229298347.72085,
-				];
-				earthPositionEquation = xOverSF - (x - (x - 100000));
-				this.earthMeshEquation =
-					(a3 * x ** b3 +
-						c3 * x ** d3 +
-						f3 * x ** m3 +
-						n3 * x ** o3 +
-						p3 * x ** q3 +
-						r3 * x ** s3 +
-						t3b * x ** u3 +
-						A3 * B3 ** (x - C3) +
-						D3 * E3 ** (x - F3) +
-						G3) /
-					8.13653899048;
-				this.write(this.earth.texture, "Transparency", earthTransparency);
-				this.write(this.terminator.texture, "Transparency", 0 + showTerminator);
-				this.write(this.earth.surface, "Transparency", 0);
-			} else if (x > 67263000) {
-				const [g3, h3] = [8.5549040903e11, -0.487707702858];
-				const [i3, j3, k3] = [-8.5504558849e11, -0.487681650235, 1321.30366835];
-				earthPositionEquation = xOverSF - (x - (x - 100000));
-				this.earthMeshEquation = (g3 * x ** h3 + i3 * x ** j3 + k3) / 8.13653899048;
-				this.write(this.earth.texture, "Transparency", earthTransparency);
-				this.write(this.terminator.texture, "Transparency", 0 + showTerminator);
-				this.write(this.earth.surface, "Transparency", 0);
+			// camera to the planet's centre
+			let earthDistance: number;
+			if (x > 100000) {
+				earthDistance = planetDrawDistance(x);
+				this.earthMeshEquation = (earthDistance * EARTH_RADIUS) / (EARTH_RADIUS + x) / EARTH_MESH_RADIUS;
+				if (x <= 1000000) {
+					this.write(
+						this.earth.texture,
+						"Transparency",
+						(1 - earthTransparency) / (1 + 1.0001 ** (x - 150000)) + earthTransparency,
+					);
+					this.write(
+						this.terminator.texture,
+						"Transparency",
+						1 / (1 + 1.00002 ** (x - 500000)) + showTerminator,
+					);
+					this.write(
+						this.earth.surface,
+						"Transparency",
+						1 / (1 + 1.0001 ** (x - 150000)) + earthTransAltMult,
+					);
+				} else {
+					this.write(this.earth.texture, "Transparency", earthTransparency);
+					this.write(this.terminator.texture, "Transparency", 0 + showTerminator);
+					this.write(this.earth.surface, "Transparency", 0);
+				}
 			} else {
-				// x <= 100000 && x > 0
-				earthPositionEquation =
-					xOverSF -
+				// hidden down here; the airglow still takes its size from it
+				earthDistance =
 					(x -
 						(x -
 							100000 +
 							7306.78 * x ** 0.872004 +
 							-266624 * x ** -0.0237557 +
 							-7309.42 * x ** 0.87197956847)) /
-						8.13653899048;
+					8.13653899048;
 				this.earthMeshEquation =
 					-25.3972387974 * x ** 1.05354335619 + 25.4369609378 * x ** 1.05342854607 + 101237.056899;
 				this.write(this.earth.texture, "Transparency", 1);
@@ -1034,7 +995,7 @@ export class AtmosphereService extends HostedService {
 				earthTerminatorY = 1.2;
 			}
 
-			this.earthPosVec = new Vector3(camPosX, earthPositionEquation - altOff, camPosZ);
+			this.earthPosVec = new Vector3(camPosX, camPosY - earthDistance, camPosZ);
 			this.write(this.earth.surface, "Position", this.earthPosVec);
 			this.write(this.terminator.part, "Position", this.earthPosVec);
 			this.write(this.terminator2.part, "Position", this.earthPosVec);

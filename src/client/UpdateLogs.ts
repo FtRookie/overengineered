@@ -54,6 +54,7 @@ const logs: PreProcess[] = [
 	// 		- Groups in a build you load show in the Groups window when you take out the Group tool
 	// 		- The open group's name sits halfway down the left side while no panel is open there
 	// 		- Space starts 3 times higher: the air runs out at an altitude of 60000 studs instead of 20000, and gravity at 90000 instead of 30000. Asteroids start at 90000
+	// 		- The planet seen from space is its true size at every height, and stays lined up with where you are over it instead of slowly drifting
 	// 	`,
 	// },
 	{
