@@ -22,6 +22,7 @@ import { CouplingBlock } from "shared/blocks/blocks/CouplingBlock";
 import { CustomDisplayBlock } from "shared/blocks/blocks/CustomDisplayBlock";
 import { DelayBlock } from "shared/blocks/blocks/DelayBlock";
 import { DevMeshBlock } from "shared/blocks/blocks/DevMeshBlock";
+import { DevShapeBlock } from "shared/blocks/blocks/DevShapeBlock";
 import { DisconnectBlock } from "shared/blocks/blocks/DisconnectBlock";
 import { DozerBladeBlock } from "shared/blocks/blocks/DozerBladeBlock";
 import { DynamometerBlock } from "shared/blocks/blocks/DynamometerBlock";
@@ -343,6 +344,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		});
 	}
 	blocksArr.push(DevMeshBlock);
+	blocksArr.push(DevShapeBlock);
 
 	if (GameDefinitions.isTesting) {
 		const testBlocks: readonly BlockBuilder[] = [...weapons];

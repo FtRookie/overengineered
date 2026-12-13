@@ -1,6 +1,7 @@
 import { RunService, Workspace } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
+import { DevShapeMeshes } from "server/blocks/DevShapeMeshes";
 import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { BuildingPlot } from "shared/building/BuildingPlot";
 import { AutoPlotWelder } from "shared/building/PlotWelder";
@@ -79,6 +80,7 @@ export class ServerPlotController extends Component {
 		}
 
 		this.parent(di.resolveForeignClass(AutoPlotWelder, [this.blocks]));
+		this.parent(new DevShapeMeshes(this.blocks));
 
 		this.onDestroy(() => {
 			spawn.Enabled = false;
