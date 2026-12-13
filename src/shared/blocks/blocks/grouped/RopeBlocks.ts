@@ -64,16 +64,23 @@ const ropeType = t.interface({
 	length: t.numberWithBounds(lengthClamp.min, lengthClamp.max).orUndefined(),
 });
 
-const events = {
-	look: new BlockSynchronizer("b_rope_look", ropeType, ({ block, thickness, color, length }) => {
-		const rope = block.FindFirstChild("RopeSide")?.FindFirstChild("RopeConstraint");
-		if (!rope?.IsA("RopeConstraint")) return;
+type RopeLook = t.Infer<typeof ropeType>;
 
-		rope.Thickness = thickness;
-		rope.Color = new BrickColor(color);
-		if (length !== undefined) rope.Length = length;
-	}),
+const showLook = ({ block, thickness, color, length }: RopeLook) => {
+	const rope = block.FindFirstChild("RopeSide")?.FindFirstChild("RopeConstraint");
+	if (!rope?.IsA("RopeConstraint")) return;
+
+	rope.Thickness = thickness;
+	rope.Color = new BrickColor(color);
+	if (length !== undefined) rope.Length = length;
+};
+
+const events = {
+	look: new BlockSynchronizer("b_rope_look", ropeType, showLook),
 } as const;
+
+/** Minimum seconds between sends; a wired Length can change every tick */
+const sendInterval = 0.1;
 
 export type { Logic as RopeBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, RopeModel> {
@@ -82,10 +89,29 @@ class Logic extends InstanceBlockLogic<typeof definition, RopeModel> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
+		let pending: RopeLook | undefined;
+		let lastSend = -math.huge;
+		const send = () => {
+			if (!pending || !this.isEnabled()) return;
+
+			lastSend = time();
+			events.look.sendOrBurn(pending, this);
+			pending = undefined;
+		};
+
 		this.on(({ length, thickness, color }) => {
 			// NaN passes the input's clamp and would burn the block
 			if (length !== length || thickness !== thickness) return;
-			events.look.sendOrBurn({ block: this.instance, thickness, color, length }, this);
+
+			const look = { block: this.instance, thickness, color, length };
+			showLook(look);
+
+			// the latest look waits out the interval rather than being dropped
+			const waiting = pending !== undefined;
+			pending = look;
+			const wait = lastSend + sendInterval - time();
+			if (wait <= 0) send();
+			else if (!waiting) task.delay(wait, send);
 		});
 	}
 }

@@ -2,6 +2,7 @@ import { Players, RunService } from "@rbxts/services";
 import { C2SRemoteEvent, S2CRemoteEvent } from "engine/shared/event/PERemoteEvent";
 import { RemoteCodec } from "engine/shared/event/RemoteCodec";
 import { ArgsSignal } from "engine/shared/event/Signal";
+import { KeyedLock } from "engine/shared/fixes/Lock";
 import { t } from "engine/shared/t";
 import { playerLoadedOnce } from "shared/Remotes";
 import { MalformedRemote } from "shared/remotes/MalformedRemote";
@@ -86,6 +87,8 @@ export class BlockSynchronizer<TArg extends { readonly block: BlockModel; reqid?
 
 	private readonly unreliable: boolean;
 	private readonly saved = new Map<BlockModel, { readonly invoker: Player | undefined; readonly arg: TArg }>();
+	/** @server Each block's items, one at a time through the server middleware */
+	private readonly relaying = new KeyedLock<BlockModel>();
 
 	/** If true, sends the event to the block owner. Useful for execting server-only middlewares like text censoring. */
 	sendBackToOwner = false;
@@ -180,7 +183,11 @@ export class BlockSynchronizer<TArg extends { readonly block: BlockModel; reqid?
 					return;
 				}
 
-				if (!synchronizer.handleC2S(invoker, arg as never)) return;
+				// a thread each, so an item whose middleware yields holds up only the items of its own block; a kick
+				// comes from the type check, before anything yields
+				let kicked = false;
+				task.spawn(() => (kicked = !synchronizer.handleC2S(invoker, arg as never)));
+				if (kicked) return;
 			}
 		});
 	}
@@ -279,20 +286,36 @@ export class BlockSynchronizer<TArg extends { readonly block: BlockModel; reqid?
 			return false;
 		}
 
-		if (this.serverMiddleware) {
-			for (const func of this.serverMiddleware) {
+		const middleware = this.serverMiddleware;
+		if (!middleware) {
+			this.relay(invoker, arg);
+			return true;
+		}
+
+		// a middleware can yield (the text filters call the web), and the block's items still go out in the order sent
+		this.relaying.execute(arg.block, () => {
+			for (const func of middleware) {
 				const result = func(invoker, arg);
-				if (result === "dontsend") return true;
+				if (result === "dontsend") return;
 
 				if (!result.success) {
 					$err(`Error invoking synchronizer remote ${this.name}: ${result.message}`);
-					return true;
+					return;
 				}
 
 				arg = result.value;
 			}
-		}
 
+			// destroyed while a middleware yielded, its saved state would never be dropped
+			if (!arg.block.Parent) return;
+			this.relay(invoker, arg);
+		});
+
+		return true;
+	}
+
+	/** @server Saves `arg` for players who join later and sends it to everyone else */
+	private relay(invoker: Player, arg: TArg) {
 		if (!this.saved.has(arg.block)) {
 			arg.block.Destroying.Connect(() => this.saved.delete(arg.block));
 		}
@@ -318,8 +341,6 @@ export class BlockSynchronizer<TArg extends { readonly block: BlockModel; reqid?
 
 			BlockSynchronizer.queue(player, this as never, parg, this.unreliable);
 		}
-
-		return true;
 	}
 
 	/** What `target` receives of `invoker`'s send, or undefined if a per-player middleware drops it */

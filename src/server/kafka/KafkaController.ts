@@ -297,7 +297,7 @@ export class KafkaController extends HostedService {
 		this.event.subscribe(Players.PlayerRemoving, (player) => this.samples.delete(player));
 		this.event.subscribe(CustomRemotes.telemetry.sample.invoked, (player, arg) => {
 			if (!t.typeCheck(arg, clientSampleType)) return;
-			// a sample sent early for its state (BanInvoker) carries the previous measurement
+			// a flagged sample is sent early with the previous measurement, and IntegrityMonitor kicks its sender
 			if (arg.state !== 0) return;
 			if (!(arg.fps >= 0 && arg.fps < 1000 && arg.memoryMb >= 0 && arg.memoryMb < 100_000)) return;
 			if (!(arg.quality >= 0 && arg.quality <= 10)) return;
