@@ -236,7 +236,10 @@ const show = ({ block, size, full, pixels }: CustomDisplayShown) => {
 
 if (RunService.IsClient()) {
 	customDisplayShow.invoked.Connect((items) => {
-		for (const item of items) show(item);
+		for (const item of items) {
+			if (!(item.block as CustomDisplayModel | undefined)) continue;
+			show(item);
+		}
 	});
 }
 

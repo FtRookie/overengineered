@@ -272,7 +272,10 @@ export class SoundEditorPopup extends Control<SoundEditorPopupDefinition> {
 			if (soundLength === undefined) return;
 
 			const start = MathUtils.round(math.clamp(region.start.get(), 0, soundLength), regionStep);
-			const finish = MathUtils.round(math.clamp(region.finish.get(), start, soundLength), regionStep);
+			const finish = MathUtils.round(
+				math.clamp(region.finish.get(), start, math.max(start, soundLength)),
+				regionStep,
+			);
 			const whole = start <= 0 && finish >= MathUtils.round(soundLength, regionStep);
 			edit((v) => ({
 				...v,

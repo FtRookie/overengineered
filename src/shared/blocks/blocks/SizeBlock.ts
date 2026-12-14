@@ -109,7 +109,7 @@ class Logic extends InstanceBlockLogic<typeof definition, SizeBlockModel> {
 		super(definition, block);
 
 		this.on(({ unit, display }) => {
-			const ratio = Logic.unitRatios[unit];
+			const ratio = Logic.unitRatios[unit] ?? Logic.unitRatios.studs;
 			events.update.send({ block: this.instance, ratio, display });
 		});
 	}
@@ -123,7 +123,8 @@ const immediate = BlockCreation.immediate(definition, (block: SizeBlockModel, co
 	Instances.waitForChild(block, "Banana");
 	Instances.waitForChild(block, "Pickle");
 	const ratio =
-		Logic.unitRatios[BlockCreation.defaultIfWiredUnset(config?.unit, definition.input.unit.types.enum.config)];
+		Logic.unitRatios[BlockCreation.defaultIfWiredUnset(config?.unit, definition.input.unit.types.enum.config)] ??
+		Logic.unitRatios.studs;
 	const display = BlockCreation.defaultIfWiredUnset(config?.display, definition.input.display.types.enum.config);
 	events.update.send({ block, ratio, display });
 });

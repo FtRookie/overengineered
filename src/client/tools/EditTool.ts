@@ -274,7 +274,16 @@ namespace Controllers {
 
 			const result: ClientBuildingTypes.EditBlockInfo[] = [];
 			for (const twin of this.twins) {
-				const source = bySource.get(twin.source)!;
+				const source = bySource.get(twin.source);
+				if (!source) {
+					result.push({
+						instance: twin.block,
+						origPosition: twin.origPosition,
+						newPosition: twin.origPosition,
+					});
+					continue;
+				}
+
 				const reflection = BuildingManager.getMirroredBlockCombinations(
 					center,
 					{
