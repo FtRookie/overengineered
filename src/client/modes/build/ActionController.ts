@@ -161,21 +161,33 @@ export class ActionController extends Component {
 		const operation = from.pop();
 		if (!operation) return;
 
+		const fail = (message: string) =>
+			LogControl.instance.addLine(
+				`Error ${kind === "undo" ? "undoing" : "redoing"} "${operation.description}": ${message}`,
+			);
+
 		let done = false;
+		let dropped = false;
 		this.running.set(true);
 		try {
 			const response = operation[kind]();
 			if (response && !response.success) {
-				LogControl.instance.addLine(
-					`Error ${kind === "undo" ? "undoing" : "redoing"} "${operation.description}": ${response.message}`,
-				);
+				fail(response.message);
 				return;
 			}
 
 			done = true;
+		} catch (err) {
+			// indexing a plot's Blocks folder by the uuid of a block deleted since the operation was recorded
+			const [missing] = tostring(err).find("is not a valid member of", 1, true);
+			if (missing === undefined) throw err;
+
+			dropped = true;
+			fail("a block in it no longer exists");
+			return;
 		} finally {
 			this.running.set(false);
-			(done ? to : from).push(operation);
+			if (!dropped) (done ? to : from).push(operation);
 		}
 
 		(kind === "undo" ? this.onUndo : this.onRedo).Fire(operation);

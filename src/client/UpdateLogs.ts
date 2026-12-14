@@ -61,6 +61,8 @@ const logs: PreProcess[] = [
 	// 		- Fixed some builds with a Size Block failing to load
 	// 		- Fixed the sound editor erroring when a region starts right at the end of the sound
 	// 		- Fixed moving or resizing a mirrored block erroring when a block it was moving disappeared
+	// 		- Undo and redo no longer get stuck on a step whose blocks were removed: it is skipped with a message
+	// 		- Block text settings too long to show say so instead of erroring
 	// 	`,
 	// },
 	{

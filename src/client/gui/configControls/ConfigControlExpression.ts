@@ -1,4 +1,5 @@
 import { ConfigControlEdit } from "client/gui/configControls/ConfigControlEdit";
+import { MAX_TEXT_LENGTH } from "client/gui/configControls/ConfigControlString";
 import { ExpressionEditorPopup } from "client/gui/popup/ExpressionEditorPopup";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import type { ConfigControlEditDefinition } from "client/gui/configControls/ConfigControlEdit";
@@ -20,6 +21,12 @@ export class ConfigControlExpression extends ConfigControlEdit<string> {
 		// the row keeps its preview box, unlike code: an expression is one line and reads fine at a glance.
 		// Display only — typing into it would look like editing while submitting nothing.
 		gui.Buttons.Preview.TextEditable = false;
-		this.event.subscribeObservable(v, (value) => (gui.Buttons.Preview.Text = value), true);
+		this.event.subscribeObservable(
+			v,
+			(value) =>
+				(gui.Buttons.Preview.Text =
+					value.size() >= MAX_TEXT_LENGTH ? `Too long to show (${value.size()} characters)` : value),
+			true,
+		);
 	}
 }
