@@ -3,6 +3,7 @@ import { initLavaKillPlane } from "client/controller/KillPlane";
 import { Element } from "engine/shared/Element";
 import { BB } from "engine/shared/fixes/BB";
 import { Instances } from "engine/shared/fixes/Instances";
+import { GameDefinitions } from "shared/data/GameDefinitions";
 import { PolygonGeometry } from "shared/utils/PolygonGeometry";
 import type { ChunkRenderer } from "client/terrain/ChunkLoader";
 import type { Rectangle } from "shared/utils/PolygonGeometry";
@@ -15,6 +16,8 @@ type config = {
 	readonly snowOnly: boolean;
 	readonly isLava: boolean;
 	readonly override: TerrainConfiguration["override"];
+	/** Draws see-through water of this color with its top at sea level, which nothing collides with */
+	readonly water?: Color3;
 };
 /**
  * `depth` is how far the surface sits below the top of the map's base, which it goes around rather than through.
@@ -29,7 +32,10 @@ export const FlatTerrainRenderer = (
 	const parent = Element.create("Folder", { Name: "Flaterra", Parent: obstaclesFolder });
 
 	const baseBox = BB.fromModel(base).toAxisAligned();
-	const y = baseBox.center.Y + baseBox.getRotatedSize().Y / 2 - depth - thickness / 2 - 0.01;
+	const water = config?.water;
+	const y = water
+		? GameDefinitions.HEIGHT_OFFSET - thickness / 2
+		: baseBox.center.Y + baseBox.getRotatedSize().Y / 2 - depth - thickness / 2 - 0.01;
 	const footprints: Rectangle[] = [];
 	for (const part of base.GetDescendants()) {
 		if (!part.IsA("BasePart")) continue;
@@ -49,7 +55,14 @@ export const FlatTerrainRenderer = (
 		part.Position = new Vector3((min.X + max.X) / 2, y, (min.Y + max.Y) / 2);
 		part.Size = new Vector3(max.X - min.X, thickness, max.Y - min.Y);
 
-		if (config?.override?.enabled) {
+		if (water) {
+			part.Material = Enum.Material.SmoothPlastic;
+			part.Color = water;
+			part.Transparency = 0.5;
+			part.CanCollide = false;
+			part.CanTouch = false;
+			part.CanQuery = false;
+		} else if (config?.override?.enabled) {
 			part.Material = Enum.Material[config.override.material];
 			part.Color = config.override.color.color;
 		} else if (config?.isLava) {

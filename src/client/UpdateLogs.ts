@@ -59,6 +59,7 @@ const logs: PreProcess[] = [
 	// 		- Space starts 3 times higher: the air runs out at an altitude of 60000 studs instead of 20000, and gravity at 90000 instead of 30000. Asteroids start at 90000
 	// 		- The planet seen from space is its true size at every height, and stays lined up with where you are over it instead of slowly drifting
 	// 		- Surveys can be turned off in Settings, under Interface
+	// 		- Simple Water in Settings, under Environment: flat see-through water you pass through, in place of terrain water
 	// 		- Fixed some builds with a Size Block failing to load
 	// 		- Fixed the sound editor erroring when a region starts right at the end of the sound
 	// 		- Fixed moving or resizing a mirrored block erroring when a block it was moving disappeared

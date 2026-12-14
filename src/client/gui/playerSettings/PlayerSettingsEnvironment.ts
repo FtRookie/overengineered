@@ -382,6 +382,11 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 			{
 				const triangleWater = this.addToggle("Enabled") //
 					.initToObjectPart(value, ["environment", "terrain", "water", "enabled"]);
+				const simpleWater = this.addToggle("Simple Water") //
+					.setDescription(
+						"Flat see-through water at sea level that you pass through, in place of terrain water",
+					)
+					.initToObjectPart(value, ["environment", "terrain", "water", "simple"]);
 				const terrainWaterColor = this.addColor("Color", dfterrain.water.color, true) //
 					.setDescription("Alpha controls water opacity")
 					.initToObjectPart(value, ["environment", "terrain", "water", "color"]);
@@ -397,8 +402,9 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 
 				this.event.subscribeObservable(
 					terrain,
-					({ kind }) => {
+					({ kind, water }) => {
 						triangleWater.setVisibleAndEnabled(kind === "Triangle");
+						simpleWater.setVisibleAndEnabled(kind === "Triangle" && water.enabled);
 						terrainWaterColor.setVisibleAndEnabled(kind !== "Flat");
 					},
 					true,

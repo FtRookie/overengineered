@@ -165,6 +165,8 @@ declare global {
 		};
 		readonly water: {
 			readonly enabled: boolean;
+			/** Flat see-through parts at sea level in place of terrain water */
+			readonly simple: boolean;
 			readonly color: Color4;
 			readonly reflectance: number;
 			readonly waveSize: number;
@@ -554,6 +556,7 @@ export const PlayerConfigDefinition = {
 				},
 				water: {
 					enabled: false as boolean,
+					simple: false as boolean,
 					color: { color: new Color3(0.078431375, 0.54901963, 0.6), alpha: 0.1 },
 					reflectance: 0.5 as number,
 					waveSize: 0.15 as number,

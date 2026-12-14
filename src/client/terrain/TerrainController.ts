@@ -114,7 +114,15 @@ export class TerrainController extends HostedService {
 					);
 					addLoader(triangleLoader, 1);
 
-					if (terrain.water.enabled) {
+					if (terrain.water.enabled && terrain.water.simple) {
+						addLoader(
+							new ChunkLoader(
+								FlatTerrainRenderer(0, 2048, { ...config, water: terrain.water.color.color }),
+								terrain.loadDistance,
+							),
+							1,
+						);
+					} else if (terrain.water.enabled) {
 						addLoader(new ChunkLoader(WaterTerrainChunkRenderer(), terrain.loadDistance * 2), 2);
 					}
 
@@ -165,10 +173,11 @@ export class TerrainController extends HostedService {
 		};
 
 		const terrain = this.event.addObservable(playerData.config.fReadonlyCreateBased((c) => c.environment.terrain));
-		// only water.enabled changes which renderers load; color/waves, cloud, and loadDistance apply live without a rebuild
+		// only water.enabled and simple change which renderers load, and simple water's parts take the color when built;
+		// otherwise color/waves, cloud, and loadDistance apply live without a rebuild
 		const regenShape = (t: TerrainConfiguration) => ({
 			...t,
-			water: t.water.enabled,
+			water: [t.water.enabled, t.water.simple && t.water.color],
 			cloud: undefined,
 			loadDistance: undefined,
 			forwardLoading: undefined,
