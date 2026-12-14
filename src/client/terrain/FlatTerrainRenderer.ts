@@ -16,8 +16,8 @@ type config = {
 	readonly snowOnly: boolean;
 	readonly isLava: boolean;
 	readonly override: TerrainConfiguration["override"];
-	/** Draws see-through water of this color with its top at sea level, which nothing collides with */
-	readonly water?: Color3;
+	/** Draws see-through water of this color with its top at `level` studs above sea level, which nothing collides with */
+	readonly water?: { readonly color: Color3; readonly level: number };
 };
 /**
  * `depth` is how far the surface sits below the top of the map's base, which it goes around rather than through.
@@ -34,7 +34,7 @@ export const FlatTerrainRenderer = (
 	const baseBox = BB.fromModel(base).toAxisAligned();
 	const water = config?.water;
 	const y = water
-		? GameDefinitions.HEIGHT_OFFSET - thickness / 2
+		? GameDefinitions.HEIGHT_OFFSET + water.level - thickness / 2
 		: baseBox.center.Y + baseBox.getRotatedSize().Y / 2 - depth - thickness / 2 - 0.01;
 	const footprints: Rectangle[] = [];
 	for (const part of base.GetDescendants()) {
@@ -57,7 +57,7 @@ export const FlatTerrainRenderer = (
 
 		if (water) {
 			part.Material = Enum.Material.SmoothPlastic;
-			part.Color = water;
+			part.Color = water.color;
 			part.Transparency = 0.5;
 			part.CanCollide = false;
 			part.CanTouch = false;

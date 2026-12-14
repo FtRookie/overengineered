@@ -404,7 +404,9 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 					terrain,
 					({ kind, water }) => {
 						triangleWater.setVisibleAndEnabled(kind === "Triangle");
-						simpleWater.setVisibleAndEnabled(kind === "Triangle" && water.enabled);
+						simpleWater.setVisibleAndEnabled(
+							(kind === "Triangle" && water.enabled) || kind === "Classic" || kind === "Water",
+						);
 						terrainWaterColor.setVisibleAndEnabled(kind !== "Flat");
 					},
 					true,

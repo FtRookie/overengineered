@@ -5,6 +5,8 @@ import type { ChunkGenerator, ChunkRenderer } from "client/terrain/ChunkLoader";
 type config = {
 	readonly snowOnly: boolean;
 	readonly generator?: string;
+	/** Leaves out the water below sea level */
+	readonly noWater?: boolean;
 };
 /**
  * Whether a chunk of `cells` voxels a side lies wholly outside Terrain.MaxExtents, where terrain holds nothing. Far
@@ -167,6 +169,7 @@ export const TerrainChunkRenderer = (
 				foliage,
 				config?.snowOnly ?? false,
 				config?.generator ?? "Default",
+				config?.noWater ?? false,
 			);
 
 			return true;

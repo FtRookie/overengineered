@@ -80,7 +80,7 @@ if (actor) {
 	const ready = actor.WaitForChild("Ready") as BindableEvent;
 
 	// eslint-disable-next-line prettier/prettier
-	actor.BindToMessageParallel("load", (chunkX: number, chunkZ: number, loadFoliage: boolean, snowOnly: boolean, generatorName: string) => {
+	actor.BindToMessageParallel("load", (chunkX: number, chunkZ: number, loadFoliage: boolean, snowOnly: boolean, generatorName: string, noWater: boolean) => {
 			const generator = generators[generatorName] ?? generators.Default;
 			const startX = chunkX * chunkSize;
 			const startZ = chunkZ * chunkSize;
@@ -341,6 +341,7 @@ if (actor) {
 								materials[x][y][z] = material;
 								occupancys[x][y][z] = occupancy;
 							} else {
+								if (noWater) continue;
 								const occupancy = terrainData.waterHeight / 4 - yHeight;
 								if (occupancy <= 0) {
 									continue;

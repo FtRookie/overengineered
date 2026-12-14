@@ -104,6 +104,16 @@ export class TerrainController extends HostedService {
 				generator: terrain.generator,
 			};
 			const generator = terrain.generator === "Realistic" ? RealisticChunkGenerator : DefaultChunkGenerator;
+			const simple = terrain.water.simple;
+			const addSimpleWater = (level: number, onChunk?: typeof recordChunk) =>
+				addLoader(
+					new ChunkLoader(
+						FlatTerrainRenderer(0, 2048, { ...config, water: { color: terrain.water.color.color, level } }),
+						terrain.loadDistance,
+						onChunk,
+					),
+					1,
+				);
 
 			switch (terrain.kind) {
 				case "Triangle":
@@ -114,14 +124,8 @@ export class TerrainController extends HostedService {
 					);
 					addLoader(triangleLoader, 1);
 
-					if (terrain.water.enabled && terrain.water.simple) {
-						addLoader(
-							new ChunkLoader(
-								FlatTerrainRenderer(0, 2048, { ...config, water: terrain.water.color.color }),
-								terrain.loadDistance,
-							),
-							1,
-						);
+					if (terrain.water.enabled && simple) {
+						addSimpleWater(0);
 					} else if (terrain.water.enabled) {
 						addLoader(new ChunkLoader(WaterTerrainChunkRenderer(), terrain.loadDistance * 2), 2);
 					}
@@ -130,12 +134,14 @@ export class TerrainController extends HostedService {
 				case "Classic":
 					addLoader(
 						new ChunkLoader(
-							TerrainChunkRenderer(generator, terrain.foliage, config),
+							TerrainChunkRenderer(generator, terrain.foliage, { ...config, noWater: simple }),
 							terrain.loadDistance,
 							recordChunk,
 						),
 						1,
 					);
+					// measured in Studio: Classic's water surface sits 6 studs below sea level
+					if (simple) addSimpleWater(-6);
 					break;
 				case "Flat":
 				case "Lava":
@@ -149,6 +155,11 @@ export class TerrainController extends HostedService {
 					);
 					break;
 				case "Water":
+					if (simple) {
+						addSimpleWater(0, recordChunk);
+						break;
+					}
+
 					addLoader(new ChunkLoader(WaterTerrainChunkRenderer(), terrain.loadDistance, recordChunk), 1);
 					break;
 				case "Void":
