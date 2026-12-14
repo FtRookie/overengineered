@@ -2,6 +2,7 @@ import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BlockListBuilder } from "shared/blocks/BlockListBuilder";
 import { AESARadar } from "shared/blocks/blocks/AESARadar";
 import { AltimeterBlock } from "shared/blocks/blocks/AltimeterBlock";
+import { AngleOfAttackSensorBlock } from "shared/blocks/blocks/AngleOfAttackSensorBlock";
 import { AngleSensorBlock } from "shared/blocks/blocks/AngleSensorBlock";
 import { AttractorBlock } from "shared/blocks/blocks/AttractorBlock";
 import { BackMountBlock } from "shared/blocks/blocks/BackMountBlock";
@@ -294,6 +295,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		ControllerBlock,
 		FlightControllerBlock,
 		AngleSensorBlock,
+		AngleOfAttackSensorBlock,
 		GPSSensorBlock,
 		FireSensorBlock,
 		BreakDetectorBlock,
