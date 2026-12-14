@@ -49,6 +49,7 @@ export class SurveyController extends HostedService {
 						stopped = true;
 						return;
 					}
+					if (!playerData.config.get().interface.surveys) return;
 					if (playModes.playmode.get() !== "build") return;
 					if (tutorials.isRunning() || oldTutorials.isRunning()) return;
 					if (popupController.getShown().size() > 0) return;

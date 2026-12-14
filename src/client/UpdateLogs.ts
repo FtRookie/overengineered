@@ -57,6 +57,7 @@ const logs: PreProcess[] = [
 	// 		- Deselect Mode on the Group tool: click blocks in the open group to take them out of it
 	// 		- Space starts 3 times higher: the air runs out at an altitude of 60000 studs instead of 20000, and gravity at 90000 instead of 30000. Asteroids start at 90000
 	// 		- The planet seen from space is its true size at every height, and stays lined up with where you are over it instead of slowly drifting
+	// 		- Surveys can be turned off in Settings, under Interface
 	// 	`,
 	// },
 	{

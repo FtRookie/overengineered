@@ -21,6 +21,7 @@ type SurveyDefinition = TextCopyPopupDefinition & {
 const STAR_SIZE = 44;
 /** Height the star row adds to the template: the row and the content list's 20 of padding */
 const STAR_ROW_HEIGHT = STAR_SIZE + 20;
+const DISCLOSURE_HEIGHT = 22;
 
 /**
  * Asks how the game is going: 1 to 5 stars and an optional comment, sent once per game version. Put together from the
@@ -34,7 +35,7 @@ export class SurveyPopup extends Control<SurveyDefinition> {
 		}>().Popups.Crossplatform.ReportSubmit.Clone();
 		super(gui);
 
-		gui.Size = gui.Size.add(UDim2.fromOffset(0, STAR_ROW_HEIGHT));
+		gui.Size = gui.Size.add(UDim2.fromOffset(0, STAR_ROW_HEIGHT + DISCLOSURE_HEIGHT + 20));
 		gui.Heading.TitleLabel.Text = "<uc>SURVEY</uc>";
 		gui.Content.Text.Text = "How are you enjoying the game?";
 
@@ -55,10 +56,22 @@ export class SurveyPopup extends Control<SurveyDefinition> {
 		starList.Padding = new UDim(0, 0);
 		starRow.Parent = content;
 
+		// the question label grows to fill the free height, so the disclosure is a copy with a fixed one
+		const disclosure = content.Text.Clone();
+		disclosure.Name = "Disclosure";
+		disclosure.FindFirstChildOfClass("UIFlexItem")?.Destroy();
+		disclosure.Size = new UDim2(1, 0, 0, DISCLOSURE_HEIGHT);
+		disclosure.TextScaled = false;
+		disclosure.TextSize = DISCLOSURE_HEIGHT;
+		disclosure.TextColor3 = Colors.accentLight;
+		disclosure.Text = "You can turn these off in settings";
+		disclosure.Parent = content;
+
 		content.Text.LayoutOrder = 1;
-		starRow.LayoutOrder = 2;
-		content.TextBox.LayoutOrder = 3;
-		content.Buttons.LayoutOrder = 4;
+		disclosure.LayoutOrder = 2;
+		starRow.LayoutOrder = 3;
+		content.TextBox.LayoutOrder = 4;
+		content.Buttons.LayoutOrder = 5;
 
 		let rating = 0;
 		const stars: TextButton[] = [];

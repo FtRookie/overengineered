@@ -266,6 +266,7 @@ declare global {
 		readonly uiScale: number;
 		readonly fpsCounter: boolean;
 		readonly chatTips: boolean;
+		readonly surveys: boolean;
 		readonly nametags: boolean;
 		/** How see-through blocks outside the open block group are, 1 being invisible */
 		readonly groupFade: number;
@@ -437,6 +438,7 @@ export const PlayerConfigDefinition = {
 			// on by default: the counter was unconditional before this became a setting
 			fpsCounter: true as boolean,
 			chatTips: true as boolean,
+			surveys: true as boolean,
 			nametags: true as boolean,
 			groupFade: 0.8 as number,
 			windowPositions: {} as WindowPositionsConfiguration,
