@@ -3,7 +3,7 @@ import { SoundController } from "client/controller/SoundController";
 import { castCursor, getCursorRay, hitFaceNormal } from "client/CursorService";
 import { BlockSelectionControl } from "client/gui/buildmode/BlockSelection";
 import { MaterialColorEditControl } from "client/gui/buildmode/MaterialColorEditControl";
-import { ToggleControl } from "client/gui/controls/ToggleControl";
+import { createToolToggle } from "client/gui/controls/ToggleControl";
 import { LogControl } from "client/gui/static/LogControl";
 import { BlockGhoster } from "client/tools/additional/BlockGhoster";
 import { FloatingText } from "client/tools/additional/FloatingText";
@@ -12,7 +12,6 @@ import { LoftEnds } from "client/tools/LoftEnds";
 import { ToolBase } from "client/tools/ToolBase";
 import { Action } from "engine/client/Action";
 import { ClientComponentChild } from "engine/client/component/ClientComponentChild";
-import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
 import { Keybinds } from "engine/client/Keybinds";
@@ -40,7 +39,6 @@ import { PolygonGeometry } from "shared/utils/PolygonGeometry";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { CursorHit } from "client/CursorService";
 import type { BlockSelectionControlDefinition } from "client/gui/buildmode/BlockSelection";
-import type { ToggleControlDefinition } from "client/gui/controls/ToggleControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
@@ -395,26 +393,7 @@ namespace Scene {
 
 			{
 				const newToggle = (name: string, value: ObservableValue<boolean>) => {
-					const template = Interface.getInterface<{
-						Tools: {
-							Shared: {
-								Bottom: {
-									Toggle: GuiObject & {
-										readonly Data: { readonly TitleLabel: TextLabel };
-										readonly Toggle: ToggleControlDefinition;
-									};
-								};
-							};
-						};
-					}>().Tools.Shared.Bottom.Toggle;
-
-					const gui = template.Clone();
-					gui.Data.TitleLabel.Text = name.upper();
-					gui.Visible = true;
-
-					const control = new Control(gui);
-					const toggle = control.parent(new ToggleControl(gui.Toggle));
-					value.connect(toggle.value);
+					const { control, toggle } = createToolToggle(name, value);
 					toggle.value.subscribe((v) => this.tool.updateView());
 
 					return control;

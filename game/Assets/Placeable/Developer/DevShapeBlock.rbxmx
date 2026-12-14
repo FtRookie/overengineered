@@ -344,7 +344,7 @@
         <token name="FrontSurfaceInput">0</token>
         <bool name="HasJointOffset">false</bool>
         <bool name="HasSkinnedMesh">false</bool>
-        <bool name="InertiaMigrated">false</bool>
+        <bool name="InertiaMigrated">true</bool>
         <Vector3 name="InitialSize">
           <X>0</X>
           <Y>0</Y>
@@ -367,7 +367,7 @@
           <null>
           </null>
         </Content>
-        <SharedString name="PhysicalConfigData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
+        <SharedString name="PhysicalConfigData">jMO+3ujG8WZbCV+FbCLE5Q==</SharedString>
         <BinaryString name="PhysicsData">
         </BinaryString>
         <CoordinateFrame name="PivotOffset">
@@ -416,21 +416,21 @@
         <token name="TopSurfaceInput">0</token>
         <float name="Transparency">0</float>
         <Vector3 name="UnscaledCofm">
-          <X>NAN</X>
-          <Y>NAN</Y>
-          <Z>NAN</Z>
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaDiags">
-          <X>NAN</X>
-          <Y>NAN</Y>
-          <Z>NAN</Z>
+          <X>0.00000000000000000000000000000016666664</X>
+          <Y>0.00000000000000000000000000000016666664</Y>
+          <Z>0.00000000000000000000000000000016666664</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaOffDiags">
-          <X>NAN</X>
-          <Y>NAN</Y>
-          <Z>NAN</Z>
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
         </Vector3>
-        <float name="UnscaledVolume">NAN</float>
+        <float name="UnscaledVolume">0.0000000000000000009999999</float>
         <Vector3 name="Velocity">
           <X>0</X>
           <Y>0</Y>
@@ -441,6 +441,7 @@
     </Item>
   </Item>
   <SharedStrings>
+    <SharedString md5="jMO+3ujG8WZbCV+FbCLE5Q==">Q1NHUEhTAAAAAEJMT0NL</SharedString>
     <SharedString md5="rxNJufX5oaagQE3qNtzJSQ=="></SharedString>
   </SharedStrings>
 </roblox>

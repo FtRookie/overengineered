@@ -128,9 +128,15 @@ end
 -- 1. the window's instances and service properties
 if fs.isDir(CONFIG.StagingPath) then fs.removeDir(CONFIG.StagingPath) end
 fs.writeDir(CONFIG.StagingPath)
+local missing = {}
 for _, path in PULLS do
 	print(`pulling {path}`)
-	node({ "scripts/studio-mcp.js", "pull", window, path, `{CONFIG.StagingPath}/{path}.rbxm` })
+	local ok, err = pcall(node, { "scripts/studio-mcp.js", "pull", window, path, `{CONFIG.StagingPath}/{path}.rbxm` })
+	if not ok then
+		if not tostring(err):find(`no {path}`, 1, true) then error(err) end
+		missing[path] = true
+		shared.log(`{shared.colors.YELLOW}{path} is not in the window, skipped`)
+	end
 end
 
 local names = {}
@@ -168,6 +174,7 @@ for _, name in SERVICES do
 end
 
 for _, path in PULLS do
+	if missing[path] then continue end
 	local parts = string.split(path, ".")
 	local parent: any = dm:GetService(parts[1])
 	for i = 2, #parts - 1 do

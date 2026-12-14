@@ -4,6 +4,7 @@ import { ClientEffectCreator } from "client/ClientEffectCreator";
 import { ClientTelemetry } from "client/ClientTelemetry";
 import { AchievementController } from "client/controller/AchievementController";
 import { AnnouncementController } from "client/controller/AnnouncementController";
+import { AuroraController } from "client/controller/AuroraController";
 import { BeaconController } from "client/controller/BeaconController";
 import { BlockConnectionPulseController } from "client/controller/BlockConnectionPulseController";
 import { BlurController } from "client/controller/BlurController";
@@ -184,6 +185,7 @@ export namespace SandboxGame {
 		builder.services.registerService(MapLoadingConfigurator);
 		builder.services.registerService(TerrainController);
 		builder.services.registerService(AsteroidFieldController);
+		builder.services.registerService(AuroraController);
 		builder.services.registerService(MusicController);
 		builder.services.registerService(SpacialAudio);
 		builder.services.registerService(GuiAutoScaleController);

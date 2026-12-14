@@ -1,17 +1,15 @@
 import { castCursor } from "client/CursorService";
 import { MaterialColorEditControl } from "client/gui/buildmode/MaterialColorEditControl";
-import { ToggleControl } from "client/gui/controls/ToggleControl";
+import { createToolToggle } from "client/gui/controls/ToggleControl";
 import { MultiBlockSelector } from "client/tools/highlighters/MultiBlockSelector";
 import { ToolBase } from "client/tools/ToolBase";
 import { Action } from "engine/client/Action";
-import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BlockManager } from "shared/building/BlockManager";
-import type { ToggleControlDefinition } from "client/gui/controls/ToggleControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
@@ -37,34 +35,9 @@ namespace Scene {
 				this.tool.controller.disable();
 			};
 
-			const newToggle = (name: string, value: ObservableValue<boolean>) => {
-				const template = Interface.getInterface<{
-					Tools: {
-						Shared: {
-							Bottom: {
-								Toggle: GuiObject & {
-									readonly Data: { readonly TitleLabel: TextLabel };
-									readonly Toggle: ToggleControlDefinition;
-								};
-							};
-						};
-					};
-				}>().Tools.Shared.Bottom.Toggle;
-
-				const gui = template.Clone();
-				gui.Data.TitleLabel.Text = name.upper();
-				gui.Visible = true;
-
-				const control = new Control(gui);
-				const toggle = control.parent(new ToggleControl(gui.Toggle));
-				value.connect(toggle.value);
-
-				return control;
-			};
-
 			const topLayer = this.parentGui(mainScreen.top.push());
-			topLayer.parentGui(newToggle("Colors", tool.enableColor));
-			topLayer.parentGui(newToggle("Materials", tool.enableMaterial));
+			topLayer.parentGui(createToolToggle("Colors", tool.enableColor).control);
+			topLayer.parentGui(createToolToggle("Materials", tool.enableMaterial).control);
 
 			const actions = {
 				toggleColors: this.parent(new Action(() => tool.enableColor.toggle())),

@@ -53,6 +53,8 @@ const logs: PreProcess[] = [
 	// 		- The Shape tool's Line snaps to the center of a cylinder's end, shown by a ring
 	// 		- Groups in a build you load show in the Groups window when you take out the Group tool
 	// 		- The open group's name sits halfway down the left side while no panel is open there
+	// 		- The Groups window has Hide All and Collapse All buttons in place of Isolate and Close; Hide All keeps the open group shown
+	// 		- Deselect Mode on the Group tool: click blocks in the open group to take them out of it
 	// 		- Space starts 3 times higher: the air runs out at an altitude of 60000 studs instead of 20000, and gravity at 90000 instead of 30000. Asteroids start at 90000
 	// 		- The planet seen from space is its true size at every height, and stays lined up with where you are over it instead of slowly drifting
 	// 	`,
