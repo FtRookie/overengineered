@@ -4,6 +4,7 @@ import { BlastImpulse, blastConeOf } from "shared/BlastImpulse";
 import { ImpactController } from "shared/block/impact/ImpactController";
 import { InstanceBlockLogic as InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BlockManager } from "shared/building/BlockManager";
 import { RemoteEvents } from "shared/RemoteEvents";
 import type { BlockDamageController } from "engine/shared/BlockDamageController";
@@ -290,6 +291,8 @@ const shapedChargePage = BlockCreation.page((article) => {
 	}
 });
 
+const requirements = BlockLimits.achievements(["SPEND_12_HOUR"], "This will be available to you later");
+
 const logic: BlockLogicInfo = { definition, ctor: Logic };
 const list: BlockBuildersWithoutIdAndDefaults = {
 	tnt: {
@@ -298,6 +301,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "A box of explosives. DO NOT HIT!",
 		page: tntPage,
 		limitFamily: "tnt",
+		requirements,
 		logic,
 	},
 	cylindricaltnt: {
@@ -306,6 +310,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Not a boxed version",
 		page: tntPage,
 		limitFamily: "tnt",
+		requirements,
 		logic,
 	},
 	sphericaltnt: {
@@ -314,6 +319,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Catch this, anarchid boy!",
 		page: tntPage,
 		limitFamily: "tnt",
+		requirements,
 		logic,
 	},
 	halfsphericaltnt: {
@@ -322,6 +328,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Had to cut corners. Unfortunately, sphere doesn't have corners.. So we sliced it in half!",
 		page: tntPage,
 		limitFamily: "tnt",
+		requirements,
 		logic,
 	},
 	shapedcharge: {
@@ -330,6 +337,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "TNT but it only explodes whats in front of it (size changes cone)",
 		page: shapedChargePage,
 		limitFamily: "tnt",
+		requirements,
 		logic: { definition: shapedChargeDefinition, ctor: ShapedChargeLogic },
 	},
 };
