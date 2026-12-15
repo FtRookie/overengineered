@@ -383,9 +383,7 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 				const triangleWater = this.addToggle("Enabled") //
 					.initToObjectPart(value, ["environment", "terrain", "water", "enabled"]);
 				const simpleWater = this.addToggle("Simple Water") //
-					.setDescription(
-						"Flat see-through water at sea level that you pass through, in place of terrain water",
-					)
+					.setDescription("Water made of parts instead of Terrain water")
 					.initToObjectPart(value, ["environment", "terrain", "water", "simple"]);
 				const terrainWaterColor = this.addColor("Color", dfterrain.water.color, true) //
 					.setDescription("Alpha controls water opacity")
