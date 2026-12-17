@@ -106,7 +106,7 @@ export const CooldownBlock = {
 	...BlockCreation.defaults,
 	id: "cooldown",
 	displayName: "Cooldown",
-	description: "While Value is true, outputs true for the set length, then false for one tick, and repeats",
+	description: "While Value is true: true for the set length, false for a tick, repeat",
 	page,
 	search: { partialAliases: ["pulse", "repeat", "timer"] },
 

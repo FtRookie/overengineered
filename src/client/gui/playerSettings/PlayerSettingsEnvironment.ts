@@ -248,9 +248,7 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 				.setDescription("Load terrain only in the direction you are looking")
 				.initToObjectPart(value, ["environment", "terrain", "forwardLoading"]);
 			const cullTerrain = this.addToggle("Cull distant terrain") //
-				.setDescription(
-					"Unload far triangle chunks to save memory. Off keeps them loaded: smoother, more memory.",
-				)
+				.setDescription("Unload far triangle chunks: less memory, but less smooth")
 				.initToObjectPart(value, ["environment", "terrain", "culling"]);
 
 			const triangleResolution = this.addSlider("Resolution", { min: 1, max: 16, step: 1 }) //
@@ -460,7 +458,7 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 							mapUnload: asObject(unloadables.mapToMap((e) => $tuple(e.Name, shown))),
 						},
 					});
-				}).setDescription("Show/hide all toggleable map objects, hide reccomended for lower end devices");
+				}).setDescription("Show all toggleable map objects. Turn off on lower end devices");
 
 				this.event.subscribeObservable(
 					this.event.addObservable(value.fReadonlyCreateBased((c) => c.environment.mapUnload)),

@@ -19,7 +19,7 @@ const definition = {
 	input: {
 		enabled: {
 			displayName: "Enabled",
-			tooltip: "Disables aerodynamic properties if you are a fan of using this block for other purposes",
+			tooltip: "Turn off to remove its aerodynamics and use it for other purposes",
 			types: {
 				bool: {
 					config: true,

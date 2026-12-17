@@ -19,8 +19,7 @@ const definition = {
 		...servoDefinition.input,
 		cframe: {
 			...servoDefinition.input.cframe,
-			tooltip:
-				"Turns the surface without physics, so with realistic aerodynamics its angle makes no lift. Simplified aerodynamics still works.",
+			tooltip: "Turns without physics. Makes no lift with realistic aerodynamics.",
 		},
 		enabled: { ...WingAerodynamicsInput, displayName: "Aerodynamics" },
 	},

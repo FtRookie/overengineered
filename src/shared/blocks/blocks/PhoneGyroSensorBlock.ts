@@ -121,7 +121,7 @@ export const PhoneGyroSensorBlock = {
 	...BlockCreation.defaults,
 	id: "phonegyrosensor",
 	displayName: "Phone Gyro Sensor",
-	description: "Returns how your phone or tablet is tilted, from the way you held it when the ride started",
+	description: "How your phone or tablet is tilted from how you held it at the start",
 	page,
 
 	logic: { definition, ctor: Logic },

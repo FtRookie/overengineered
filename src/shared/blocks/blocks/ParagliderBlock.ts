@@ -103,7 +103,7 @@ const definition = {
 		},
 		canopySize: {
 			displayName: "Canopy Size",
-			tooltip: "The canopy's span; a larger one lifts and drags more, as a larger wing does",
+			tooltip: "The canopy's span. A larger one has more lift and more drag",
 			unit: "studs",
 			types: { number: { config: 24, clamp: { showAsSlider: true, min: 8, max: 32 } } },
 			connectorHidden: true,
@@ -115,7 +115,7 @@ const definition = {
 		},
 		canopyImage: {
 			displayName: "Canopy Image",
-			tooltip: "The ID of an image to wrap over the whole canopy in place of Canopy Color; empty for none",
+			tooltip: "Image ID to cover the canopy, in place of Canopy Color. Empty for none",
 			types: { string: { config: "" } },
 			connectorHidden: true,
 		},
@@ -1027,7 +1027,7 @@ export const ParagliderBlock = {
 	...BlockCreation.defaults,
 	id: "paraglider",
 	displayName: "Paraglider",
-	description: "Opens a steerable wing that glides the machine forward; deploy again to cut it away",
+	description: "Opens a wing you steer to glide forward. Deploy again to cut it away",
 	search: { partialAliases: ["glider", "parachute", "parafoil", "wing", "drag"] },
 	limitFamily: "parachutes",
 	requirements: BlockLimits.achievements(["FALLEN_STAR"], 'Unlocked by the achievement "Fallen Star"'),

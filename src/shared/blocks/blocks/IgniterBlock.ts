@@ -67,7 +67,7 @@ export const IgniterBlock = {
 	...BlockCreation.defaults,
 	id: "igniter",
 	displayName: "Igniter",
-	description: "Sets itself on fire once when Ignite turns true; the fire spreads to what it is welded to.",
+	description: "Catches fire when Ignite turns true, and spreads it to welded blocks.",
 	search: { partialAliases: ["fire"] },
 	limit: 100,
 

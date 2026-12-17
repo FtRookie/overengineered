@@ -122,7 +122,7 @@ export const SelfVectorToTarget = {
 	...BlockCreation.defaults,
 	id: "selfvectortotarget",
 	displayName: "Self Vector To Target",
-	description: "Returns the angles (yaw, pitch) to the target relative to the self rotation vectors",
+	description: "The yaw and pitch from this block's rotation to the target",
 	page,
 	logic: { definition, ctor: Logic },
 	modelSource: {

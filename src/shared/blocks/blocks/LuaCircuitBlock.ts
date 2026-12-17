@@ -711,7 +711,7 @@ export const LuaCircuitBlock = {
 	...BlockCreation.defaults,
 	id: "luacircuit",
 	displayName: "Lua Circuit",
-	description: "Allows you to run Lua code to program your buildings. If the code is too large, use a minifier.",
+	description: "Runs Lua code to program your builds. Minify code that is too large.",
 	page,
 	limit: 1,
 	requirements: BlockLimits.achievements(["VERIFIED"], "Join the community and verify your account"),

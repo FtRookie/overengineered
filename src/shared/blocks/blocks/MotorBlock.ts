@@ -65,8 +65,7 @@ const definition = {
 		},
 		max_torque: {
 			displayName: "Max Torque",
-			tooltip:
-				"The maximum torque that Motor can apply when trying to reach its desired Angular Speed. Does not affect the operation of infinite torque version.",
+			tooltip: "Most torque used to reach Angular Speed. No effect on infinite torque.",
 			unit: "RMU stud²/s²",
 			types: {
 				number: {

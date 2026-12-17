@@ -23,8 +23,7 @@ const definition = {
 		throttleInput: {
 			displayName: "Throttle",
 			unit: "Percentage",
-			tooltip:
-				"The speed to hold, as a share of Top Speed. Hold the keys to raise or lower it; it stays where you let go.",
+			tooltip: "The speed to hold, as a share of Top Speed. Stays where you let go.",
 			types: {
 				number: {
 					config: 0,
@@ -78,7 +77,7 @@ const definition = {
 		yawInput: {
 			displayName: "Yaw",
 			unit: "Percentage",
-			tooltip: "Turns the nose left or right while a key is held, and centres when released.",
+			tooltip: "Turns the nose left or right while held, and centres when released.",
 			types: {
 				number: {
 					config: 0,
@@ -114,8 +113,7 @@ const definition = {
 		maxAngle: {
 			displayName: "Max Deflection",
 			unit: "Degrees",
-			tooltip:
-				"The furthest pitch, roll and yaw turn the control surfaces. Place the block with its arrow pointing to the nose.",
+			tooltip: "The furthest the surfaces turn. Point the block's arrow at the nose.",
 			types: {
 				number: {
 					config: 30,
@@ -131,8 +129,7 @@ const definition = {
 		response: {
 			displayName: "Response",
 			unit: "Percentage",
-			tooltip:
-				"How hard it steers at speed. Raise it if the plane climbs or turns sluggishly, lower it if the plane wobbles.",
+			tooltip: "Raise it if the plane turns sluggishly, lower it if the plane wobbles.",
 			types: {
 				number: {
 					config: 100,
@@ -171,7 +168,7 @@ const definition = {
 		leftAileron: {
 			displayName: "Left Aileron",
 			unit: "Degrees",
-			tooltip: "For a servo behind the left wing. Mirror it to the right wing for the Right Aileron.",
+			tooltip: "For a servo behind the left wing. Mirror it for the Right Aileron.",
 			types: ["number"],
 		},
 		rightAileron: {
@@ -183,7 +180,7 @@ const definition = {
 		leftElevator: {
 			displayName: "Left Elevator",
 			unit: "Degrees",
-			tooltip: "For a servo on the left of the tail. Mirror it to the right for the Right Elevator.",
+			tooltip: "For a servo left of the tail. Mirror it for the Right Elevator.",
 			types: ["number"],
 		},
 		rightElevator: {

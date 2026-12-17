@@ -27,8 +27,7 @@ const definition = {
 					elements: {
 						follow: {
 							displayName: "Drag and Follow",
-							tooltip:
-								"Stays under your cursor at the distance you grabbed it, and follows you as you move",
+							tooltip: "Stays under your cursor as you move, at the distance you grabbed it",
 						},
 						translateViewPlane: {
 							displayName: "Translate View Plane",

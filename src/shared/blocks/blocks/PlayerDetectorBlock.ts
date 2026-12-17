@@ -43,7 +43,7 @@ const definition = {
 		},
 		relativePositioning: {
 			displayName: "Object-Relative Output",
-			tooltip: "Returns coordinates relative to this block instead of relative to global grid",
+			tooltip: "Coordinates are relative to this block, not to the world",
 			types: {
 				bool: { config: true },
 			},

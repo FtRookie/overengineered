@@ -207,7 +207,7 @@ export const MagnetBlock = {
 	...BlockCreation.defaults,
 	id: "magnet",
 	displayName: "Magnet",
-	description: "Block that attracts to different polarity magnets, repels from same. Only for your blocks, though",
+	description: "Attracts opposite magnets and repels same ones. Your own blocks only",
 	page,
 
 	search: {

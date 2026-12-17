@@ -121,7 +121,7 @@ const definition = {
 					elements: {
 						static: {
 							displayName: "Static",
-							tooltip: "Texture length times beam width in size, relative velocity to world is zero",
+							tooltip: "The texture keeps its size and stays still in the world",
 						},
 						stretch: { displayName: "Stretch", tooltip: "Stretches across the entire length of the trail" },
 						wrap: {

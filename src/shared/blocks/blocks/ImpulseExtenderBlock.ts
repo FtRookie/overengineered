@@ -26,7 +26,7 @@ const definition = {
 		},
 		tickBased: {
 			displayName: "Delaying in ticks",
-			tooltip: "Controls whether the duration is measured in ticks (true) or seconds (false)",
+			tooltip: "Measures the duration in ticks when true, in seconds when false",
 			types: {
 				bool: {
 					config: true,

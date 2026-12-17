@@ -10,8 +10,7 @@ const definition = {
 	input: {
 		density: {
 			displayName: "Density",
-			tooltip:
-				"Amount of mass per unit volume. The more dense a part is, the more force it takes to accelerate it.",
+			tooltip: "Mass per unit volume. A denser block takes more force to move.",
 			unit: "m/V",
 			types: {
 				number: {

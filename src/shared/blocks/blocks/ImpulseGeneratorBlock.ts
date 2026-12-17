@@ -30,7 +30,7 @@ const definition = {
 		},
 		isInverted: {
 			displayName: "Invert",
-			tooltip: `Make signal inverted. True will be false and false will be true. Basically, switchable "NOT" gate.`,
+			tooltip: 'Swaps true and false in the signal. Basically, a switchable "NOT" gate.',
 			types: {
 				bool: {
 					config: false,
@@ -48,7 +48,7 @@ const definition = {
 		},
 		isInSeconds: {
 			displayName: "In Seconds",
-			tooltip: `Make the delay count in seconds instead of ticks. Disables "Single Pulse" option.`,
+			tooltip: 'Counts the delay in seconds, not ticks. Disables "Single Pulse".',
 			types: {
 				bool: {
 					config: false,
@@ -158,7 +158,7 @@ export const ImpulseGeneratorBlock = {
 	...BlockCreation.defaults,
 	id: "impulsegenerator",
 	displayName: "Impulse Generator",
-	description: "A signal generator. Generates meander (a fancy way of saying square-shaped signal).",
+	description: "Generates a meander (a fancy way of saying square-shaped signal).",
 	page,
 	search: {
 		partialAliases: ["clock", "clk"],

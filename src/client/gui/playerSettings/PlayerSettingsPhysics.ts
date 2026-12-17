@@ -64,7 +64,7 @@ export class PlayerSettingsPhysics extends ConfigControlList {
 				max: 5,
 				inputStep: 0.05,
 			})
-				.setDescription("Scales the whole atmosphere. Drives drag, jet thrust and helium lift; 0 is vacuum")
+				.setDescription("Scales air density: drag, jet thrust and helium lift. 0 is vacuum")
 				.initToObjectPart(value, ["environment", "physics", "airDensityMultiplier"], "value");
 
 			const aerov = this.event.addObservable(

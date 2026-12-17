@@ -24,8 +24,7 @@ const definition = {
 		},
 		heatColored: {
 			displayName: "Heat Colored",
-			tooltip:
-				"Shows heat as red, then yellow, then white for the hottest, on a purple world. Overrides Tint and Hot Color",
+			tooltip: "Red, yellow, then white for the hottest. Overrides Tint and Hot Color",
 			connectorHidden: true,
 			types: { bool: { config: false } },
 		},

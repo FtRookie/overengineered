@@ -32,13 +32,11 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 		{
 			this.addToggle("Logic Effects") //
 				.initToObjectPart(value, ["graphics", "logicEffects"])
-				.setDescription("Extra effects of logic blocks (e.g. flickering lights and other fancy stuff)");
+				.setDescription("Extra effects of logic blocks, like flickering lights");
 
 			this.addSlider("Lua Circuit timeout", { min: 0.01, max: 10, inputStep: 0.01 }) //
 				.initToObjectPart(value, ["graphics", "luaTimeout"])
-				.setDescription(
-					"Seconds a Lua Circuit's code can run in one tick before it is stopped with an error. Longer lets heavy code finish, but can freeze the game for that long",
-				);
+				.setDescription("Seconds Lua code can run in one tick. Higher values can freeze the game");
 		}
 	}
 }

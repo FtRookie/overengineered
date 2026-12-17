@@ -6,8 +6,8 @@ Headless checks, Studio tests, running compiled game code from the console, and 
 
 ## Checks that run without Studio
 
-`npm run check` runs seven checks: `assetcheck`, `updatelogs`, `testsave` and `unit` under Lune, then
-`tripwires`, `utility-index` and `comment-history` under Node. `npm run publish` (`scripts/publish.js`) refuses
+`npm run check` runs eight checks: `assetcheck`, `updatelogs`, `testsave` and `unit` under Lune, then
+`tripwires`, `utility-index`, `comment-history` and `text-length` under Node. `npm run publish` (`scripts/publish.js`) refuses
 cheapest first, so the usual mistake surfaces in a second: an unknown option, no `PUBLISH_KEY`, no `place.rbxl`, or a
 place older than `out/` (not saved in Studio since the code changed), then `placecheck` (~1s), then `npm run check`
 (~10s), then the upload. Any failure blocks the publish.
@@ -116,6 +116,17 @@ order/gate/check/…", and "used to" when it is not "is used to …". The story 
 comment should state the rule as it stands. Only comments are read, and "no longer", "fixed" and a bare "old" are
 left alone because they mostly describe current behaviour. Commented-out code and notes are not its concern. The
 patterns run against in-script fixtures before `src/` is scanned, and the run exits 2 if one stops matching.
+
+### `text-length` — player-facing texts stay under 75 characters
+
+`scripts/text-length.js`, alone with `npm run checktext`. Fails on a text of 75 characters or more in an update log
+line (the commented-out, held-back entry too), a `description`, `tooltip` or `displayName` property, or a
+`setDescription()` / `setTooltipText()` call. Rich text tags are not counted, and a template's `${…}` counts as
+nothing. Help pages (`addBody`) and tutorial steps are paragraphs and are not checked.
+
+`tests/text-length.json` lists the texts that were already too long when the limit was set. A listed text passes until
+it is edited, and then has to fit. `node ./scripts/text-length.js --prune` drops listed texts no longer in `src/`;
+do not add to the list to turn a red check green.
 
 ### Scanner cache
 

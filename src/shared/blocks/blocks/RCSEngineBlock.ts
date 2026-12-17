@@ -15,8 +15,7 @@ const definition = {
 	input: {
 		direction: {
 			displayName: "Direction",
-			tooltip:
-				"Each vector axis represents the direction and force of the each engine. Each axis is clamped between -100 and 100.",
+			tooltip: "Direction and force of each engine, from -100 to 100 on each axis.",
 			unit: "Vector3 unit",
 			types: {
 				vector3: {
@@ -297,7 +296,7 @@ export const RCSEngineBlock = {
 	id: "rcsengine",
 	limitFamily: "engine",
 	displayName: "RCS Engine",
-	description: "Small rockets used to reorient a spacecraft, input vector correlates to each axis",
+	description: "Small rockets that turn a spacecraft, one input axis for each direction",
 	page,
 	limit: 50,
 	mirror: {

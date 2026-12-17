@@ -76,7 +76,7 @@ function createDefinition(size: number) {
 			},
 			suspendDraw: {
 				displayName: "Suspend drawing",
-				tooltip: "When true, drawing updates are buffered and applied all at once after disabling",
+				tooltip: "While true, drawing is held back, then appears all at once",
 				types: {
 					bool: {
 						config: false,

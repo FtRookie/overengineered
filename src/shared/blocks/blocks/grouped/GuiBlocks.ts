@@ -483,7 +483,7 @@ const definitionSwitch = {
 		},
 		thumbColor: {
 			displayName: "Thumb Color",
-			tooltip: "Add a second color to tell the states apart: the one @ 0 is off, the one @ 1 is on.",
+			tooltip: "Add a second color to tell the states apart: @ 0 is off, @ 1 is on.",
 			types: {
 				color: { config: Colors.white, sequence: "range" },
 			},
@@ -496,7 +496,7 @@ const definitionSwitch = {
 		},
 		trackColor: {
 			displayName: "Track Color",
-			tooltip: "Add a second color to tell the states apart: the one @ 0 is off, the one @ 1 is on.",
+			tooltip: "Add a second color to tell the states apart: @ 0 is off, @ 1 is on.",
 			types: {
 				color: { config: Colors.black, sequence: "range" },
 			},
@@ -736,7 +736,7 @@ const definitionSlider = {
 		},
 		thumbInside: {
 			displayName: "Thumb Inside Track",
-			tooltip: "Keeps the whole thumb inside the track, instead of its middle reaching each end.",
+			tooltip: "Keeps the whole thumb inside the track, not just its middle.",
 			types: BlockConfigDefinitions.bool,
 			connectorHidden: true,
 		},
@@ -983,7 +983,7 @@ const definitionLine = {
 		},
 		points: {
 			displayName: "Points",
-			tooltip: "Screen positions from 0 to 1. Two points draw a straight line, more draw a curve through them.",
+			tooltip: "Screen positions from 0 to 1. Three or more points draw a curve.",
 			types: {
 				vector3: { config: pointList(new Vector3(0.4, 0.5, 0), new Vector3(0.6, 0.5, 0)), list: true },
 			},
@@ -991,7 +991,7 @@ const definitionLine = {
 		},
 		curve: {
 			displayName: "Curve",
-			tooltip: "How smoothly the line bends at each point; 0 is sharp corners. Needs three or more points.",
+			tooltip: "How smoothly the line bends; 0 is sharp. Needs three or more points.",
 			types: {
 				number: { config: 0.5, clamp: { showAsSlider: true, min: 0, max: 1, step: 0.01 } },
 			},

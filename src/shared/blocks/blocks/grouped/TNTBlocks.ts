@@ -325,7 +325,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	halfsphericaltnt: {
 		lagWeight: 5,
 		displayName: "Half Spherical TNT",
-		description: "Had to cut corners. Unfortunately, sphere doesn't have corners.. So we sliced it in half!",
+		description: "Spheres have no corners to cut.. So we sliced it in half!",
 		page: tntPage,
 		limitFamily: "tnt",
 		requirements,

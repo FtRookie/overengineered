@@ -907,8 +907,7 @@ namespace Demux {
 			...BlockCreation.defaults,
 			id: "demultiplexer",
 			displayName: "Demultiplexer",
-			description:
-				"Selects output depending on 'State/Index' input, non-indexed outputs are set to default, or have no value if no default is set",
+			description: "Sends to the output picked by State/Index; the rest give the default",
 			page: demultiplexerPage,
 			search: {
 				aliases: ["mux", "demux", ":"],
@@ -920,8 +919,7 @@ namespace Demux {
 			...BlockCreation.defaults,
 			id: "bigdemultiplexer",
 			displayName: "Demultiplexer x8",
-			description:
-				"Selects output depending on 'State/Index' input, non-indexed outputs are set to default, or have no value if no default is set",
+			description: "Sends to the output picked by State/Index; the rest give the default",
 			page: bigDemultiplexerPage,
 			search: {
 				aliases: ["mux", "demux", ":"],
@@ -1068,7 +1066,7 @@ namespace ShiftRegisterOutput {
 		...BlockCreation.defaults,
 		id: "shiftregisteroutput",
 		displayName: "Shift Register (Output)",
-		description: "Shifts input values while 'Shift' input is active. Can be connected serially to extends inputs",
+		description: "Shifts input values while Shift is true. Chain them for more inputs",
 		page: shiftRegisterOutputPage,
 		search: {
 			aliases: ["extend", "bit"],
@@ -1208,7 +1206,7 @@ namespace ShiftRegisterInput {
 		...BlockCreation.defaults,
 		id: "shiftregisterinput",
 		displayName: "Shift Register (Input)",
-		description: "Shifts input values while 'Shift' input is active. Can be connected serially to extends inputs",
+		description: "Shifts input values while Shift is true. Chain them for more inputs",
 		page: shiftRegisterInputPage,
 		search: {
 			aliases: ["extend", "bit", "input"],
@@ -1416,8 +1414,7 @@ namespace Latches {
 			...BlockCreation.defaults,
 			id: "srlatch",
 			displayName: "SR Latch",
-			description:
-				"Set turns the output true and Reset turns it false. It keeps its state until one of them changes it.", // Should this be added?
+			description: "Set turns the output true, Reset turns it false. It stays until then.", // Should this be added?
 			//"Sets state to true, or resets to false, if both S and R are true, returns AVAILATER for both outputs",
 			page: srLatchPage,
 			modelSource: autoModel("DoubleGenericLogicBlockPrefab", "SR LATCH", BlockCreation.Categories.bool),
@@ -1428,7 +1425,7 @@ namespace Latches {
 			...BlockCreation.defaults,
 			id: "jklatch",
 			displayName: "JK Latch",
-			description: "J sets, K resets, both together flip the state. Acts only when an input turns true",
+			description: "J sets, K resets, both flip it. Acts only when an input turns true",
 			page: jkLatchPage,
 			modelSource: autoModel("DoubleGenericLogicBlockPrefab", "JK LATCH", BlockCreation.Categories.bool),
 			search: { partialAliases: ["jk", "flipflop"] },

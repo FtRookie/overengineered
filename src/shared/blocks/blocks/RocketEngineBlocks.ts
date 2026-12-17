@@ -431,8 +431,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	pulserocket: {
 		limitFamily: "engine",
 		displayName: "Pulse Rocket",
-		description:
-			"A rocket engine that pushes in pulses, 4 times as hard at the start of each, with the same average push",
+		description: "Pushes in pulses, 4 times as hard at the start, the same on average",
 		page: pulsePage,
 		heat,
 		logic: pulseLogic,

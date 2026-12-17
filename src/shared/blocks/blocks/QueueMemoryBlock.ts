@@ -142,7 +142,7 @@ export const QueueMemoryBlock = {
 	...BlockCreation.defaults,
 	id: "queuememory",
 	displayName: "Queue",
-	description: `Works like Stack, except values come out the bottom. Allows to store up to ${size} values`,
+	description: `Like Stack, but values come out the bottom. Holds up to ${size} values`,
 	page,
 
 	logic: { definition, ctor: Logic },

@@ -435,7 +435,7 @@ namespace StringSearch {
 		...BlockCreation.defaults,
 		id: "stringsearch",
 		displayName: "String search",
-		description: "Returns index of the beginning of the string you're looking for, otherwise returns -1.",
+		description: "Returns the index where the searched string begins, or -1 if not found.",
 		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strfind", BlockCreation.Categories.string),
 		search: {
@@ -618,7 +618,7 @@ namespace StringSplit {
 		...BlockCreation.defaults,
 		id: "stringsplit",
 		displayName: "String Split",
-		description: "Splits a string by a separator and returns the piece at the given index, counting from 0",
+		description: "Splits a string by a separator and returns one piece, counting from 0",
 		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strsplit", BlockCreation.Categories.string),
 		search: {
@@ -681,7 +681,7 @@ namespace StringRandom {
 			},
 			selection: {
 				displayName: "Selection",
-				tooltip: "Words or characters to pick from when Characters is Selection, separated by spaces",
+				tooltip: "Words or characters to pick from, separated by spaces. For Selection",
 				types: { string: { config: "0 1" } },
 			},
 			separator: {
@@ -803,7 +803,7 @@ namespace StringRandom {
 		...BlockCreation.defaults,
 		id: "strrand",
 		displayName: "Random string",
-		description: "Returns random text of a length between min and max, made of the chosen characters",
+		description: "Returns random text between min and max long, from the chosen characters",
 		page,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "strrand", BlockCreation.Categories.string),
 		search: {

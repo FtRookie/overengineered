@@ -131,7 +131,7 @@ const sliderDefinition = {
 		position: {
 			displayName: "Position (%)",
 			unit: "Percent",
-			tooltip: "Where the carriage is along the slider's travel, on the same scale as Target Position",
+			tooltip: "Where the carriage is, on the same scale as Target Position",
 			types: ["number"],
 		},
 	},

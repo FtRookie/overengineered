@@ -39,7 +39,7 @@ const definition = {
 		},
 		surfaceArea: {
 			displayName: "Surface Area",
-			tooltip: "How much of the grain burns at once: more pushes harder for a shorter time, with the same fuel",
+			tooltip: "How much fuel burns at once: more pushes harder, for a shorter time",
 			connectorHidden: true,
 			types: {
 				number: {
@@ -55,8 +55,7 @@ const definition = {
 		},
 		grain: {
 			displayName: "Grain",
-			tooltip:
-				"How the thrust changes over the burn: below 0 it starts strong and falls off, above 0 it starts weak and builds up. The burn time and fuel stay the same",
+			tooltip: "Below 0 starts strong and fades, above 0 builds up. Same burn time",
 			connectorHidden: true,
 			types: {
 				number: {
@@ -360,8 +359,7 @@ export const SolidRocketMotorBlock = {
 	...BlockCreation.defaults,
 	id: "solidrocketmotor",
 	displayName: "Solid Rocket Motor",
-	description:
-		"Burns once until its fuel runs out, shortening as it burns. Only its top welds. Wider pushes harder, longer burns longer; Surface Area trades burn time for thrust, and Grain shapes the thrust over the burn.",
+	description: "Burns once until its fuel runs out. Wider is stronger, longer lasts longer",
 	search: { partialAliases: ["srb", "booster", "solid"] },
 	limitFamily: "engine",
 	limit: 50,

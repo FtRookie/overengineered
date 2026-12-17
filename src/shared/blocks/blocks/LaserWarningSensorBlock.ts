@@ -20,7 +20,7 @@ const channel = (displayName: string, color: Color3) => ({
 });
 const direction = (displayName: string) => ({
 	displayName,
-	tooltip: "Where the beam comes from, as a unit vector; (0, 0, 0) when no laser of this channel hits",
+	tooltip: "Direction the beam comes from, length 1; (0, 0, 0) when no laser hits",
 	types: ["vector3" as const],
 });
 
@@ -29,7 +29,7 @@ const definition = {
 	input: {
 		relativePositioning: {
 			displayName: "Object-Relative Output",
-			tooltip: "Returns directions relative to this block instead of relative to global grid",
+			tooltip: "Directions are relative to this block, not to the world",
 			types: { bool: { config: true } },
 		},
 		channel1: channel("Laser 1 Color", Color3.fromRGB(255, 255, 255)),

@@ -236,7 +236,7 @@ class DeveloperModerationTab extends ConfigControlList {
 					adminPopup.hideThenDestroy();
 					di.resolve<SpectateController>().target.set(player);
 				})
-					.setDescription("Follows the target with your camera; switch players with the bar at the bottom")
+					.setDescription("Follows the target with your camera; switch players with the bottom bar")
 					.button.setButtonText("Spectate");
 				this.addButton("Kick", () => {
 					report(`Kicked ${pid.get()}`, () =>
@@ -274,7 +274,7 @@ class DeveloperModerationTab extends ConfigControlList {
 			{
 				const messagev = new ObservableValue<string>("");
 				this.addString("Message") //
-					.setDescription("Sent to the target player as a warning popup they cannot close for 10 seconds")
+					.setDescription("Warns the target player with a popup they cannot close for 10 seconds")
 					.initToObservable(messagev);
 				this.addButton("Send Message", () => {
 					report(`Messaged ${pid.get()}`, () =>
@@ -448,9 +448,7 @@ class DeveloperSwitchesTab extends ConfigControlList {
 				const fly = di.tryResolve<FlyController>();
 				if (fly) {
 					this.addToggle("Fly / Noclip")
-						.setDescription(
-							"Noclip flight, passes through everything. WASD and E/Q move, Shift accelerates, Ctrl slows",
-						)
+						.setDescription("Fly through everything. WASD and E/Q move, Shift speeds up, Ctrl slows")
 						.initToObservable(fly.enabled);
 				}
 			}
@@ -592,10 +590,7 @@ class DeveloperManageDataTab extends ConfigControlList {
 				const val = pid.get();
 				report(`Wiped ${val}'s slot list`, () => sendAdminCommand("wipeData", getNumberID(val)));
 			})
-				.setDescription(
-					"Cuts the target off from their saves: clears their slot list so nothing shows up in game. " +
-						"The builds themselves are NOT deleted and come back if the list is restored",
-				)
+				.setDescription("Hides all the target's saves. Nothing is deleted; restore the list to undo")
 				.button.setButtonText("DEATH");
 			wipe.setVisibleAndEnabled(false);
 

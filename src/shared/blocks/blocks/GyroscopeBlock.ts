@@ -82,18 +82,15 @@ const definition = {
 						followCursor: { displayName: "Follow Cursor", tooltip: "Follow player's cursor." },
 						followAngleLegacy: {
 							displayName: "Follow Angle (Legacy)",
-							tooltip:
-								"Follow Angle as it worked before: every axis follows the target, whatever the Update Angle switches say.",
+							tooltip: "The old Follow Angle: every axis follows, whatever Update Angle says.",
 						},
 						followCameraLegacy: {
 							displayName: "Follow Camera (Legacy)",
-							tooltip:
-								"Follow Camera as it worked before: an axis with Update Angle off is held at 0 instead of left free.",
+							tooltip: "The old Follow Camera: an axis with Update Angle off is held at 0.",
 						},
 						followCursorLegacy: {
 							displayName: "Follow Cursor (Legacy)",
-							tooltip:
-								"Follow Cursor as it worked before: an axis with Update Angle off is held at 0 instead of left free.",
+							tooltip: "The old Follow Cursor: an axis with Update Angle off is held at 0.",
 						},
 					},
 				},

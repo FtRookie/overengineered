@@ -30,7 +30,7 @@ const definition = {
 		},
 		overrideScale: {
 			displayName: "Override Scale",
-			tooltip: "Use Scale as-is instead of fitting the mesh to the block. Most meshes cannot be measured.",
+			tooltip: "Use Scale as-is, without fitting. Most meshes cannot be measured.",
 			types: {
 				bool: {
 					config: false,

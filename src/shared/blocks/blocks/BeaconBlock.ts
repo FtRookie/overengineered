@@ -304,7 +304,7 @@ export const BeaconBlock = {
 	id: "beacon",
 	logicPriority: BlockCreation.priority.Output,
 	displayName: "Beacon",
-	description: "Switchable marker. Only you can see it. Shows itself if its position input is [0, 0, 0]",
+	description: "A marker only you can see. Marks itself if its position is [0, 0, 0]",
 
 	logic: { definition, ctor: Logic, events },
 	ponder,

@@ -41,7 +41,7 @@ const definition = {
 		},
 		width: {
 			displayName: "Width",
-			tooltip: "Thickness of the deposited line, and how far the block moves before adding to it, in studs",
+			tooltip: "The line's thickness and the distance between its points, in studs",
 			types: {
 				number: {
 					config: defaultWidth,
@@ -77,8 +77,7 @@ const definition = {
 		},
 		surface: {
 			displayName: "On Surfaces",
-			tooltip:
-				"Lays the line on the surface below, or on a line already laid, only where one is within half a width. Off lays it in the air",
+			tooltip: "Lays on a surface or line within half a width. Off lays it in the air",
 			types: {
 				bool: {
 					config: true,
@@ -97,7 +96,7 @@ const definition = {
 		filament: {
 			displayName: "Filament Used",
 			unit: "Percentage",
-			tooltip: "How much of the filament all your synthesizers share has been laid this ride, from 0 to 100",
+			tooltip: "How much of your shared filament has been laid so far, from 0 to 100",
 			types: ["number"],
 		},
 	},
@@ -691,7 +690,7 @@ export const SynthesizerBlock = {
 	...BlockCreation.defaults,
 	id: "synthesizer",
 	displayName: "Synthesizer",
-	description: "Deposits a line behind itself while moving, like the head of a 3D printer. Only you can see it",
+	description: "Lays a line as it moves, like a 3D printer. Only you can see it",
 	page,
 	ponder,
 	limit: 20,

@@ -299,8 +299,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	gravipane: {
 		limitFamily: "engine",
 		displayName: "Gravi Pane",
-		description:
-			"Basically a bi-directonal magic board that works well in space and not so well in the existing gravity field of the planet",
+		description: "A two-way magic board: great in space, not so great in planet gravity",
 		page,
 		logic,
 		search,

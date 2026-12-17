@@ -154,7 +154,7 @@ export namespace SoundEffectBlockCreator {
 		ezcreate({
 			id: "EqualizerSoundEffect",
 			name: "Equalizer",
-			description: "Allows you to adjust the volume of the low, middle, and high frequencies of the sound.",
+			description: "Adjusts the volume of the sound's low, middle and high frequencies.",
 			modelText: "EQ",
 			prefab: "TripleSoundLogicBlockPrefab", // TODO: Custom model (prefab but icon)
 		}),

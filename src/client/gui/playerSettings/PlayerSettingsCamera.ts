@@ -20,9 +20,7 @@ export class PlayerSettingsCamera extends ConfigControlList {
 
 			this.addToggle("Sensitivity follows Field of View") //
 				.initToObjectPart(value, ["graphics", "camera", "fovSensitivity"])
-				.setDescription(
-					"Turning the camera keeps its normal speed at your Field of View, and slows down as you zoom in",
-				);
+				.setDescription("The camera turns slower as you zoom in, so aiming feels the same");
 
 			this.addToggle("Improved") //
 				.initToObjectPart(value, ["graphics", "camera", "improved"]);

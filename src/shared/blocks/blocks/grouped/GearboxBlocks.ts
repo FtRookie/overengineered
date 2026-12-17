@@ -79,7 +79,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	},
 	gearboxstraight: {
 		displayName: "Straight Gearbox",
-		description: "Passes rotation straight through: the two sides turn in opposite directions",
+		description: "Passes rotation straight through. The two sides turn opposite ways",
 		search: {
 			partialAliases: ["gear", "transmission", "shaft", "through"],
 		},
@@ -88,7 +88,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	},
 	gearboxt: {
 		displayName: "T Gearbox",
-		description: "Splits rotation three ways: the two opposite sides turn in opposite directions",
+		description: "Splits rotation three ways. The opposite sides turn opposite ways",
 		search: {
 			partialAliases: ["gear", "transmission", "bevel", "split", "tee"],
 		},
@@ -97,7 +97,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	},
 	gearboxcross: {
 		displayName: "Cross Gearbox",
-		description: "Links rotation on all four sides: opposite sides turn in opposite directions",
+		description: "Links rotation on all four sides. Opposite sides turn opposite ways",
 		search: {
 			partialAliases: ["gear", "transmission", "bevel", "split", "four"],
 		},

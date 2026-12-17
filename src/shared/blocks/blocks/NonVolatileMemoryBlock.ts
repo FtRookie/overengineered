@@ -135,7 +135,7 @@ export const NonVolatileMemoryBlock = {
 	...BlockCreation.defaults,
 	id: "nonvolatilememory",
 	displayName: "Non-Volatile Memory Cell",
-	description: "Saves the given value. This value will be available even in new sessions and after mode switching.",
+	description: "Saves a value, kept between sessions and after switching modes.",
 	page,
 	ponder: memoryCellPonder("nonvolatilememory", "Non-Volatile Memory Cell", (p, show, held) =>
 		p

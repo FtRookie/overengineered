@@ -150,7 +150,7 @@ export const PhosphorBlock = {
 	...BlockCreation.defaults,
 	id: "phosphor",
 	displayName: "Phosphor",
-	description: "Glows when a laser hits it, brighter the longer it is hit, and fades slowly after.",
+	description: "Glows when a laser hits it, brighter the longer it is hit, then fades.",
 	weldRegionsSource: BlockCreation.WeldRegions.fAutomatic("cube"),
 	page,
 	search: { partialAliases: ["glow", "light", "laser"] },

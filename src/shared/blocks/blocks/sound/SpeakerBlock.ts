@@ -61,8 +61,7 @@ const definition = {
 		},
 		falloff: {
 			displayName: "Falloff",
-			tooltip:
-				"Volume over distance, from the speaker on the left to Max Range on the right. A single value keeps the natural fade at that volume",
+			tooltip: "Volume from the speaker (left) to Max Range (right)",
 			types: {
 				number: {
 					config: 1,

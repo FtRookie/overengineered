@@ -64,7 +64,7 @@ const definition = {
 		},
 		relativePositioning: {
 			displayName: "Object-Relative Output",
-			tooltip: "Returns coordinates relative to this block instead of relative to global grid",
+			tooltip: "Coordinates are relative to this block, not to the world",
 			types: { bool: { config: true } },
 		},
 		minimalDistance: {
@@ -485,7 +485,7 @@ export const ThermalSeekerBlock = {
 	...BlockCreation.defaults,
 	id: "thermalseeker",
 	displayName: "Thermal Seeker",
-	description: "TEMPORARY MODEL - Returns the position and heat of the hottest thing it sees",
+	description: "TEMPORARY MODEL - The position and heat of the hottest thing it sees",
 	page,
 	ponder,
 

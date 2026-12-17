@@ -74,7 +74,7 @@ const blocks: BlockBuildersWithoutIdAndDefaults = {
 	gearrack: {
 		limitFamily: "gear",
 		displayName: "Rack (Gear)",
-		description: "It's like a flat gear.. I mean gears are already flat but this one is a different way",
+		description: "It's like a flat gear.. I mean gears are already flat, but differently",
 		physics,
 	},
 	sprocketgear: {

@@ -25,8 +25,7 @@ export const servoDefinition = {
 	input: {
 		speed: {
 			displayName: "Angular Speed",
-			tooltip:
-				"Specifies the speed of the servo motor in radians per second. It feels different when working with the infinite torque version.",
+			tooltip: "Turning speed. Feels different with infinite torque.",
 			unit: "radians/second",
 			types: {
 				number: {
@@ -76,7 +75,7 @@ export const servoDefinition = {
 		},
 		clutch_release: {
 			displayName: "Clutch release",
-			tooltip: "Allows you to disable the speed controller. Not compatible with infinite torque version.",
+			tooltip: "Lets the servo turn freely. Does not work with infinite torque.",
 			types: {
 				bool: {
 					config: false,
@@ -95,7 +94,7 @@ export const servoDefinition = {
 		},
 		cframe: {
 			displayName: "Infinite torque",
-			tooltip: "Not compatible with aircraft control surfaces when using realistic aerodynamics.",
+			tooltip: "Makes no lift on control surfaces with realistic aerodynamics.",
 			types: {
 				bool: {
 					config: false,
@@ -105,8 +104,7 @@ export const servoDefinition = {
 		},
 		stiffness: {
 			displayName: "Responsiveness",
-			tooltip:
-				"Specifies the sharpness of the servo motor in reaching the Target Angle. Does not affect the operation of infinite torque version.",
+			tooltip: "How sharply it reaches Target Angle. No effect on infinite torque.",
 			types: {
 				number: {
 					config: 45,
@@ -122,8 +120,7 @@ export const servoDefinition = {
 		},
 		max_torque: {
 			displayName: "Max Torque",
-			tooltip:
-				"Specifies the maximum torque of the servo motor. Does not affect the operation of infinite torque version.",
+			tooltip: "The most torque the servo can use. No effect on infinite torque.",
 			types: {
 				number: {
 					config: 200,

@@ -11,7 +11,7 @@ const definition = {
 		duty: {
 			displayName: "Duty Cycle",
 			unit: "Percentage",
-			tooltip: "How much of each interval the output is high. 0 is always low, 100 always high.",
+			tooltip: "How much of each interval is high. 0 is always low, 100 always high.",
 			types: {
 				number: {
 					config: 50,
@@ -44,7 +44,7 @@ const definition = {
 		},
 		low: {
 			displayName: "Low Level",
-			tooltip: "The output's value during the low part of each interval, and while disabled.",
+			tooltip: "The output in the low part of each interval, and while disabled.",
 			types: {
 				number: {
 					config: 0,

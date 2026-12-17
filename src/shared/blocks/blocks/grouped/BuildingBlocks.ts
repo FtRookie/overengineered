@@ -99,8 +99,7 @@ const balls: BlockBuildersWithoutIdAndDefaults = {
 	},
 	hollowball8: {
 		displayName: "Hollow 1/8 Ball",
-		description:
-			"I feel like there a way to make a joke about the name, but I can't really figure it out like with the non-hollow version..",
+		description: "There must be a joke about the name, but I can't figure it out..",
 		search: { partialAliases: ["circle", "sphere"] },
 		mirror: { behaviour: "tetra" },
 	},
@@ -168,7 +167,7 @@ const cornerWedges: BlockBuildersWithoutIdAndDefaults = {
 	},
 	innercorner: {
 		displayName: "Inner Corner",
-		description: "An inner corner. Some long time ago it was called an Inner Wedge.. Good times!",
+		description: "An inner corner. Long ago it was called an Inner Wedge.. Good times!",
 
 		mirror: { behaviour: "offset270" },
 	},
@@ -207,7 +206,7 @@ const cornerWedges: BlockBuildersWithoutIdAndDefaults = {
 	},
 	tetrahedron2x1: {
 		displayName: "Tetrahedron 2x1",
-		description: "The simplest polyhedron, whose faces are four triangles, but slightly longer",
+		description: "The simplest polyhedron, with four triangle faces, but slightly longer",
 		hidden: true,
 		mirror: { behaviour: "tetra" },
 	},
@@ -219,7 +218,7 @@ const cornerWedges: BlockBuildersWithoutIdAndDefaults = {
 	},
 	tetrahedron4x1: {
 		displayName: "Tetrahedron 4x1",
-		description: "The simplest polyhedron, whose faces are four triangles, but unfathomably longer",
+		description: "The simplest polyhedron, four triangle faces, but unfathomably longer",
 		hidden: true,
 		mirror: { behaviour: "tetra" },
 	},
@@ -527,29 +526,27 @@ const cylinders: BlockBuildersWithoutIdAndDefaults = {
 
 	cylinderto1x1cubeconnector: {
 		displayName: "Cylinder To 1x1 Cube Connector",
-		description: "A connector to connect your connections between cylinder connection and cube connection",
+		description: "A connector to connect your cylinder and cube connections",
 	},
 	cylinderto2x1cubeconnector: {
 		displayName: "Cylinder To 2x1 Cube Connector",
-		description: "A connector to connect your connections between cylinder connection and cube connection but wide",
+		description: "A connector to connect your cylinder and cube connections but wide",
 	},
 	cylinderto2x2cubeconnector: {
 		displayName: "Cylinder To 2x2 Cube Connector",
-		description: "A connector to connect your connections between cylinder connection and cube connection but big",
+		description: "A connector to connect your cylinder and cube connections but big",
 	},
 	cylinderto2x4cubeconnector: {
 		displayName: "Cylinder To 2x4 Cube Connector",
-		description:
-			"A connector to connect your connections between cylinder connection and cube connection but increased in size",
+		description: "A connector to connect your cylinder and cube connections but bigger",
 	},
 	halfcylinderto1x1cubeconnector: {
 		displayName: "Half Cylinder To 1x1 Cube Connector",
-		description:
-			"A connector to connect your connections between cylinder connection and cube connection but some sizes were halved",
+		description: "A connector to connect your cylinder and cube connections but halved",
 	},
 	halfcylinderto1xhalfcubeconnector: {
 		displayName: "Half Cylinder To 1xHalf Cube Connector",
-		description: "A connector to connect your connections but I'm getting tired of making the descriptions",
+		description: "A connector, but I'm getting tired of making the descriptions",
 	},
 	halfcylinderto2x2cubeconnector: {
 		displayName: "Half Cylinder To 2x2 Cube Connector",
@@ -562,13 +559,11 @@ const cylinders: BlockBuildersWithoutIdAndDefaults = {
 
 	cylinderto2x2cubehollowconnector: {
 		displayName: "Cylinder To 2x2 Cube Hollow Connector",
-		description:
-			"A connector to connect your connections between cylinder connection and cube connection but big and hollow",
+		description: "A connector for cylinder and cube connections but big and hollow",
 	},
 	cylinderto2x4cubehollowconnector: {
 		displayName: "Cylinder To 2x4 Cube Hollow Connector",
-		description:
-			"A connector to connect your connections between cylinder connection and cube connection but increased in size but hollow",
+		description: "A connector for cylinder and cube connections but bigger but hollow",
 	},
 	halfcylinderto2x2cubehollowconnector: {
 		displayName: "Half Cylinder To 2x2 Cube Hollow Connector",
@@ -581,23 +576,19 @@ const cylinders: BlockBuildersWithoutIdAndDefaults = {
 
 	cylinderto1x1cubehollowconnector: {
 		displayName: "Cylinder To 1x1 Cube Hollow Connector",
-		description:
-			"A connector to connect your connections between cylinder connection and cube connection but hollow",
+		description: "A connector to connect your cylinder and cube connections but hollow",
 	},
 	cylinderto2x1cubehollowconnector: {
 		displayName: "Cylinder To 2x1 Cube Hollow Connector",
-		description:
-			"A connector to connect your connections between cylinder connection and cube connection but wide but hollow",
+		description: "A connector for cylinder and cube connections but wide but hollow",
 	},
 	halfcylinderto1x1cubehollowconnector: {
 		displayName: "Half Cylinder To 1x1 Cube Hollow Connector",
-		description:
-			"A connector to connect your connections between cylinder connection and cube connection but some sizes were halved but hollow",
+		description: "A connector for cylinder and cube connections but halved but hollow",
 	},
 	halfcylinderto1xhalfcubehollowconnector: {
 		displayName: "Half Cylinder To 1xHalf Cube Hollow Connector",
-		description:
-			"A connector to connect your connections but I'm getting tired of making the descriptions but hollow",
+		description: "A connector, but I'm getting tired of the descriptions, but hollow",
 	},
 	hollowcylinder1hole: {
 		displayName: "Hollow Cylinder 1 Hole",

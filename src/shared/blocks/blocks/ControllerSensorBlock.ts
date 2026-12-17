@@ -182,7 +182,7 @@ export const ControllerSensorBlock = {
 
 	id: "controllersensor",
 	displayName: "Controller Sensor",
-	description: "Tracks comprehensive controller maps with toggleable square joystick normalization constraints",
+	description: "Reads a controller's sticks and buttons, with optional square sticks",
 	page,
 
 	logic: {

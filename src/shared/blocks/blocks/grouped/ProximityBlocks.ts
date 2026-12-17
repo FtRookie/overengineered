@@ -363,7 +363,7 @@ export const ProximityBlocks = [
 		...BlockCreation.defaults,
 		id: "proximityscanner",
 		displayName: "Proximity Scanner",
-		description: "Looks for Receivers on the same frequency, returns true when connected, false if not",
+		description: "True when a Receiver on the same frequency is connected",
 		page: proximityScannerPage,
 		search: { partialAliases: ["proxy", "gun", "reader"] },
 		logic: { definition: definitionScanner, ctor: ProximityScannerBlock },
@@ -372,7 +372,7 @@ export const ProximityBlocks = [
 		...BlockCreation.defaults,
 		id: "proximityreceiver",
 		displayName: "Proximity Receiver",
-		description: "Returns if it is within proximity of a scanner on the same frequency, and how many of them",
+		description: "Whether scanners on the same frequency are near, and how many",
 		page: proximityReceiverPage,
 		search: {
 			partialAliases: ["proxy", "bullet"],

@@ -38,32 +38,44 @@ const logs: PreProcess[] = [
 	// 	Header: "Unnamed update",
 	// 	Date: "2026-12-13",
 	// 	Content: `
-	// 		- Added the Phosphor: glows when a Laser pointer hits it, brighter the longer it is hit, then slowly fades
-	// 		- Added the X-Ray Panel: look through it to see past your own build, which only you see hidden
-	// 		- Added the Angle of Attack sensor: like the Angle Sensor, but measured against the direction you are moving. X is the angle of attack, Y the sideslip and Z the roll against the horizon
-	// 		- Added the Pulse Rocket: pushes in pulses, up to 4 times as hard as a Rocket Engine at the start of each, with the same push on average. Set how many pulses a second with Pulse Rate
-	// 		- Added the Particle Flipbook: wire it between a Particle Creator and a Particle Emitter to animate a flipbook texture, with Layout, Mode, Framerate and Start Random. Flipbook Layout moved here from the Particle Creator: a saved Particle Creator with a Layout gets a Particle Flipbook hidden inside it, wired in, so it animates as before
-	// 		- The Particle Creator has Light Emission, Light Influence, Z Offset, Wind Affects Drag and Shape Partial. Its preview shows the whole texture; the Particle Flipbook's preview plays the frames, in its Mode and at its Framerate
+	// 		- Added the Phosphor: glows when a Laser pointer hits it, then slowly fades
+	// 		- Added the X-Ray Panel: look through it to see past your own build
+	// 		- Added the Angle of Attack sensor: your angle against the way you move
+	// 		- ^^^^ X is angle of attack, Y sideslip and Z roll against the horizon
+	// 		- Added the Pulse Rocket: a Rocket Engine that pushes in pulses
+	// 		- ^^^^ Pulses start up to 4 times as hard, with the same push on average
+	// 		- ^^^^ Pulse Rate sets how many pulses it makes a second
+	// 		- Added the Particle Flipbook: animates a particle's texture
+	// 		- ^^^^ Wire it between a Particle Creator and a Particle Emitter
+	// 		- ^^^^ Has Layout, Mode, Framerate and Start Random, and a moving preview
+	// 		- ^^^^ Flipbook Layout moved here; your saved particles animate as before
+	// 		- The Particle Creator has Light Emission, Light Influence and Z Offset
+	// 		- ^^^^ Also Wind Affects Drag and Shape Partial
+	// 		- ^^^^ Its preview shows the whole texture
 	// 		- The Gyroscope's Torque goes 10 times higher
-	// 		- Glass is no longer always see-through: its color's transparency decides, like every other material. Glass in your saved builds looks the same as before
-	// 		- Fixed the Suspension car tutorial asking for its first block in mid-air: you now place it on the ground and lift it up
-	// 		- Fixed long block settings not scrolling with the mouse wheel until the block was selected again
-	// 		- Fixed curve settings with several points spilling over the setting below them
-	// 		- Fixed touch buttons ignoring Reversed: a reversed key's button now reads true until you hold it, as the key does
+	// 		- Glass is see-through only if its color is, like every other material
+	// 		- ^^^^ Glass in your saved builds looks the same as before
+	// 		- Fixed the Suspension car tutorial asking for its first block in mid-air
+	// 		- Fixed long block settings sometimes not scrolling with the mouse wheel
+	// 		- Fixed curve settings with several points covering the setting below
+	// 		- Fixed touch buttons ignoring Reversed: now true until you hold them
 	// 		- The Polygon tool is now the Shape tool, and its Polygon mode is now Shape
-	// 		- The Shape tool's Line snaps to the center of a cylinder's end, shown by a ring
-	// 		- Groups in a build you load show in the Groups window when you take out the Group tool
-	// 		- The open group's name sits halfway down the left side while no panel is open there
-	// 		- The Groups window has Hide All and Collapse All buttons in place of Isolate and Close; Hide All keeps the open group shown
-	// 		- Deselect Mode on the Group tool: click blocks in the open group to take them out of it
-	// 		- Space starts 3 times higher: the air runs out at an altitude of 60000 studs instead of 20000, and gravity at 90000 instead of 30000. Asteroids start at 90000
-	// 		- The planet seen from space is its true size at every height, and stays lined up with where you are over it instead of slowly drifting
+	// 		- The Shape tool's Line snaps to the center of a cylinder's end
+	// 		- The Groups window shows the groups in a build you load
+	// 		- With no panel open, the open group's name is halfway down the left side
+	// 		- The Groups window has Hide All and Collapse All buttons
+	// 		- ^^^^ They replace Isolate and Close; Hide All keeps the open group shown
+	// 		- Added Deselect Mode to the Group tool: click blocks to take them out
+	// 		- Space starts 3 times higher: no air at 60000 studs, no gravity at 90000
+	// 		- ^^^^ Asteroids start at 90000 studs
+	// 		- The planet seen from space is its true size and no longer drifts
 	// 		- Surveys can be turned off in Settings, under Interface
-	// 		- Simple Water in Settings, under Environment: flat see-through water you pass through, in place of terrain water, on Classic, Triangle and Water terrain
+	// 		- Added Simple Water in Settings, Environment: flat, see-through water
+	// 		- ^^^^ You pass through it. For Classic, Triangle and Water terrain
 	// 		- Fixed some builds with a Size Block failing to load
-	// 		- Fixed the sound editor erroring when a region starts right at the end of the sound
-	// 		- Fixed moving or resizing a mirrored block erroring when a block it was moving disappeared
-	// 		- Undo and redo no longer get stuck on a step whose blocks were removed: it is skipped with a message
+	// 		- Fixed the sound editor erroring on a region at the very end of a sound
+	// 		- Fixed an error when a block disappears during a mirrored move or resize
+	// 		- Undo and redo skip steps whose blocks were removed, with a message
 	// 		- Block text settings too long to show say so instead of erroring
 	// 		- Fixed inputs that share a type staying unset when you pick it on one
 	// 	`,

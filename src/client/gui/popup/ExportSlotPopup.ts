@@ -307,8 +307,7 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 						"static",
 						{
 							name: "Static",
-							description:
-								"Export as it is now. independent of the save slot. <b>Uses more space as it stores the actual build!!!</b>",
+							description: "Export as it is now, apart from the slot. <b>The code is much longer!</b>",
 						},
 					],
 				]),

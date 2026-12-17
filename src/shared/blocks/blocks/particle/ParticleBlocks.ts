@@ -422,8 +422,7 @@ namespace ParticleCreator {
 			brightness: inpCreate("Brightness", "How bright the particle's texture is", cnum(1)),
 			lightEmission: {
 				displayName: "Light Emission",
-				tooltip:
-					"How much the particles add to the colors behind them: 0 covers them, 1 brightens them, for fire and sparks",
+				tooltip: "0 covers the colors behind, 1 brightens them, for fire and sparks",
 				types: cnumrange(0, 0, 1),
 			},
 			lightInfluence: {
@@ -433,7 +432,7 @@ namespace ParticleCreator {
 			},
 			zOffset: {
 				displayName: "Z Offset",
-				tooltip: "Studs the particles are drawn toward the camera, or away when negative, without moving them",
+				tooltip: "Draws particles this many studs closer to the camera, without moving them",
 				types: defaultNum,
 			},
 			size: inpCreate("Size", "The size of the partice", cseq(1, "curve")),
@@ -504,8 +503,7 @@ namespace ParticleCreator {
 			}),
 			shapePartial: {
 				displayName: "Shape Partial",
-				tooltip:
-					"How much of the shape emits: a cylinder's top width, a disc's hole, or how far round a sphere",
+				tooltip: "How much of the shape emits, like a cylinder's top or a disc's hole",
 				types: cnumrange(1, 0, 1),
 			},
 		} satisfies { [k in keyof CreatorParticle]: BlockLogicFullInputDef },
@@ -807,7 +805,7 @@ namespace ParticleFlipbook {
 		...BlockCreation.defaults,
 		id: flipbookId,
 		displayName: "Particle Flipbook",
-		description: "Plays a particle's texture as an animation: how it is cut into frames and how they play",
+		description: "Plays a particle's texture as an animation, frame by frame",
 		page,
 
 		logic: { definition, ctor: Logic, preview },

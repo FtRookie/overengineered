@@ -675,7 +675,7 @@ export const FlexTubeBlock = {
 	...BlockCreation.defaults,
 	id: "flextube",
 	displayName: "Flex Tube",
-	description: "One fold of fabric tube between two faces, which folds up as they come together",
+	description: "A fabric tube between two faces, which folds up as they come together",
 	search: { partialAliases: ["tube", "pipe", "hose", "bellows", "accordion"] },
 	limitFamily: "rope",
 

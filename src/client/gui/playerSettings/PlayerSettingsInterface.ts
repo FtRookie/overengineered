@@ -27,7 +27,7 @@ export class PlayerSettingsInterface extends ConfigControlList {
 				.setDescription("Asks how you are enjoying the game once per update")
 				.initToObjectPart(value, ["interface", "surveys"]);
 			this.addToggle("Player nametags")
-				.setDescription("Shows the names above other players. A key to switch it can be set in Keybinds")
+				.setDescription("Shows the names above other players. Set a key for it in Keybinds")
 				.initToObjectPart(value, ["interface", "nametags"]);
 			const searchv = this.event.addObservable(
 				Observables.createObservableSwitchFromObject(value, {

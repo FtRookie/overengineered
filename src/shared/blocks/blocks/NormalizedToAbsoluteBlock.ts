@@ -105,7 +105,7 @@ export const NormalizedToAbsoluteBlock = {
 	...BlockCreation.defaults,
 	displayName: "Normalized To Absolute",
 	id: "normalizedtoabsolute",
-	description: "Converts a given normalized vector into a sized vector with offset. Goes well with a Touchscreen.",
+	description: "Scales and offsets a normalized vector. Goes well with a Touchscreen.",
 	page,
 	modelSource: autoModel("DoubleGenericLogicBlockPrefab", "Norm->Abs", BlockCreation.Categories.converterVector),
 	search: { aliases: ["crosshair", "ptss"], partialAliases: ["gui"] },

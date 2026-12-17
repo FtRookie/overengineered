@@ -46,7 +46,7 @@ const definition = {
 
 		shared: {
 			displayName: "Shared",
-			tooltip: "Allows other players to wear your back mount. It doesn't work as it used to.",
+			tooltip: "Lets other players wear your back mount. It doesn't work as it used to.",
 			types: {
 				bool: {
 					config: false,

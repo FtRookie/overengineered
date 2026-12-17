@@ -46,8 +46,7 @@ const definition = {
 		},
 		singleImpulse: {
 			displayName: "Single Impulse",
-			tooltip:
-				"A press makes Pressed true for one logic tick, however long it is held. Off, it stays true while held.",
+			tooltip: "True for one tick per press. Off, it stays true while held.",
 			types: {
 				bool: {
 					config: false,
@@ -368,8 +367,7 @@ const buttonPage = BlockCreation.page(
 const list: BlockBuildersWithoutIdAndDefaults = {
 	button: {
 		displayName: "Button",
-		description:
-			"Returns true while the button is held down, or for one tick per press with Single Impulse. Can be activated by other players if configured.",
+		description: "True while held, or for one tick per press. Can let others press it.",
 		page: buttonPage,
 
 		limitFamily: "button",

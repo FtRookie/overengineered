@@ -314,8 +314,7 @@ export const PhotocellBlock = {
 	...BlockCreation.defaults,
 	id: "photocell",
 	displayName: "Photocell",
-	description:
-		"Outputs the color it sees straight ahead, lit by the sun, the time of day and Lamps and Spotlights, fogged with distance, through glass and optionally in reflections",
+	description: "Outputs the color it sees straight ahead, with light, fog and glass",
 	search: { partialAliases: ["light", "color", "camera", "pixel", "eye"] },
 
 	logic: { definition, ctor: Logic },

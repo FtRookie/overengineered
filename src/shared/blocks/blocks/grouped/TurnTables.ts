@@ -207,7 +207,7 @@ const motorDefinition = {
 		},
 		max_torque: {
 			displayName: "Max Torque",
-			tooltip: "The maximum torque that Motor can apply when trying to reach its desired Angular Speed.",
+			tooltip: "The most torque the motor can use to reach its Angular Speed.",
 			unit: "RMU stud²/s²",
 			types: {
 				number: {
@@ -444,7 +444,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		limitFamily: "hinge",
 		heat: { kind: "rotor", part: "TopPart", generation: 0.03, max: 0.3 },
 		displayName: "Turn Table Motor",
-		description: "Like the 'Turn Table Hinge', but now it spins me right round, baby, right round",
+		description: "Like the Turn Table Hinge, but it spins me right round, baby",
 		page: turnTableMotorPage,
 
 		logic: { definition: motorDefinition, ctor: TurnTableMotorLogic },

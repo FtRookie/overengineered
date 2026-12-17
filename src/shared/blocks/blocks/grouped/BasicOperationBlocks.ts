@@ -318,13 +318,13 @@ const constants = {
 	},
 	pi: {
 		displayName: "Pi",
-		description: `So called "free thinkers" will make a thousand Pie jokes as soon as they'll see the Pi constant..`,
+		description: '"Free thinkers" make a thousand Pie jokes as soon as they see Pi..',
 		modelSource: autoModel("ConstLogicBlockPrefab", "π", BlockCreation.Categories.other),
 		logic: logic(defs.constnum, () => ({ value: { type: "number", value: math.pi } })),
 	},
 	e: {
 		displayName: "Euler's number (e)",
-		description: "Very useful constant you'll probably never use if you doesn't already know what it is",
+		description: "A constant you'll never use if you don't already know what it is",
 		modelSource: autoModel("ConstLogicBlockPrefab", "e", BlockCreation.Categories.other),
 		logic: logic(defs.constnum, () => ({ value: { type: "number", value: MathUtils.e } })),
 	},
@@ -625,7 +625,7 @@ const maths = {
 	},
 	sign: {
 		displayName: "Sign",
-		description: "Returns -1 if the value is under 0, 1 if greater than zero, and 0 if value is zero",
+		description: "Returns -1 if the value is under 0, 1 if it is over 0, and 0 if it is 0",
 		modelSource: autoModel("GenericLogicBlockPrefab", "SIGN", categories.math),
 		logic: logic(defs.numOrVec1_numOrVec, ({ value }) => {
 			if (typeIs(value, "number")) {
@@ -1364,7 +1364,7 @@ const maths = {
 	},
 	loge: {
 		displayName: "Logarithm (Natural)",
-		description: "Returns a natural Logarithm of inputed value. Unlike it's evil artificial counterparts..",
+		description: "Returns the natural logarithm. Unlike its evil artificial counterparts..",
 		page: logFixedBasePage,
 		modelSource: autoModel("GenericLogicBlockPrefab", "LOG(E)", categories.math),
 		logic: logic(defs.numOrVec1_numOrVec, ({ value, valueType }) => {
@@ -1567,7 +1567,7 @@ const trigonometry = {
 	},
 	ilcos: {
 		displayName: "Inverse Law of Cosines",
-		description: "Calculates angle C given triangle abc, AVAILABLELATER if the triangle is invalid",
+		description: "Angle C of triangle abc, AVAILABLELATER if the triangle is invalid",
 		page: inverseLawOfCosinesPage,
 		search: {
 			aliases: ["ik", "arm", "leg", "ilcos"],
@@ -1808,7 +1808,7 @@ const vec3 = {
 
 	vec3objectworldtransformer: {
 		displayName: "Vector3 Object/World Transformer",
-		description: "Converts a vector into the world/object coordinate space of the other vector",
+		description: "Converts a vector to the world or object space of the other vector",
 		page: objectWorldTransformerPage,
 		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "VEC3 OBJ/WLD", categories.converterVector),
 		logic: logic(
@@ -2463,8 +2463,7 @@ const byteRotateLeftPage = BlockCreation.page((article) => {
 const byte = {
 	numbertobyte: {
 		displayName: "Number to Byte",
-		description:
-			"Converts number value to the byte value. Numbers outside 0 to 255 wrap around, so 256 becomes 0 and -1 becomes 255",
+		description: "Converts a number to a byte. Wraps past 0 to 255, so 256 becomes 0",
 		page: numberToBytePage,
 		modelSource: autoModel("ByteLogicBlockPrefab", "NUM TO BYTE", categories.converterByte),
 		logic: logic(
@@ -2674,7 +2673,7 @@ const byte = {
 	},
 	byterotateright: {
 		displayName: "Byte Rotate Right",
-		description: "Moves every bit of the byte right, wrapping the bits that fall off back to the left",
+		description: "Moves every bit right. Bits that fall off come back on the left",
 		page: byteRotateRightPage,
 		modelSource: autoModel("DoubleByteLogicBlockPrefab", "BRR", categories.byte),
 		logic: logic(defs.byteshift, ({ value1: num, value2: shift }) => ({
@@ -2683,7 +2682,7 @@ const byte = {
 	},
 	byterotateleft: {
 		displayName: "Byte Rotate Left",
-		description: "Moves every bit of the byte left, wrapping the bits that fall off back to the right",
+		description: "Moves every bit left. Bits that fall off come back on the right",
 		page: byteRotateLeftPage,
 		modelSource: autoModel("DoubleByteLogicBlockPrefab", "BRL", categories.byte),
 		logic: logic(defs.byteshift, ({ value1: num, value2: shift }) => ({

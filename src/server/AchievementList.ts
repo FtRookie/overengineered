@@ -502,7 +502,7 @@ class AchievementInvisibleBox extends Achievement {
 		super(player, {
 			id: "INVISIBLE_BOX",
 			name: `INVISIBLE... INVISIBLE...`,
-			description: `Will you say my name, has the memory gone? are you feeling numb? Or have I become INVISIBLE?`,
+			description: "Has the memory gone? Are you feeling numb? Or have I become INVISIBLE?",
 			hidden: true,
 			imageID: "134462992139717",
 		});
@@ -1119,7 +1119,7 @@ class AchievementAirRingsHard extends AchievementCheckpointsWithTimeout {
 			{
 				id: `AIR_COURSE_HARD`,
 				name: "No Room for Error",
-				description: `Finish intentionally hard air course in 60 seconds or less.. Designed to test player's skills in engineering and piloting.`,
+				description: "Finish the intentionally hard air course in 60 seconds or less",
 				imageID: "101267722343574",
 			},
 			60,

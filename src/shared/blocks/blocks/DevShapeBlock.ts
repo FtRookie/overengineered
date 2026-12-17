@@ -66,7 +66,7 @@ const definition = {
 		},
 		curvature: {
 			displayName: "Curvature",
-			tooltip: "Wedge only: 1 bulges the slope out to a quarter circle, -1 hollows it in, 0 is flat",
+			tooltip: "Wedge only: 1 bulges the slope out, -1 hollows it in, 0 is flat",
 			types: { number: { config: 0.5, clamp: { showAsSlider: true, min: -1, max: 1, step: 0.01 } } },
 			connectorHidden: true,
 		},
@@ -530,8 +530,7 @@ export const DevShapeBlock = {
 	...BlockCreation.defaults,
 	id: "devshapeblock",
 	displayName: "Shape Block",
-	description:
-		"A loft between two square or round ends, a curved wedge, or the convex solid around a set of points, whose mesh the server builds from its settings, developer use only",
+	description: "A loft, curved wedge or convex solid made from settings. Developers only",
 	search: { partialAliases: ["dev"] },
 	requirements: BlockLimits.developersOnly,
 	weldRegionsOf: (block) =>
