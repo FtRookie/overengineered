@@ -35,6 +35,11 @@ import type { DonationController } from "shared/Donations";
 /** Seconds a game event may wait in the queue; command acknowledgements skip it */
 const FLUSH_INTERVAL = 10;
 const STATS_INTERVAL = 60;
+/** Seconds between counts of the instances under each container, which walk the whole game */
+const INSTANCE_COUNT_INTERVAL = 10 * 60;
+/** Containers with fewer instances than this are left out of the count */
+const MIN_COUNTED_INSTANCES = 100;
+const MAX_COUNTED_CONTAINERS = 30;
 /** Seconds a reported message id is remembered; one send calls the delivery callback for every recipient at once */
 const CHAT_DEDUPE_SECONDS = 10;
 /** Seconds of once-a-second samples a health summary covers */
@@ -157,6 +162,8 @@ export class KafkaController extends HostedService {
 	private readonly linkCodes = new Map<number, { readonly code: string; readonly expiresAt: number }>();
 	private readonly linkCodesSending = new Set<number>();
 	private readonly random = new Random();
+	/** The latest instance count by container, until it is sent */
+	private instancesIn?: { readonly [container in string]: number };
 	/** Each player's latest performance sample, with the `os.clock()` it arrived at */
 	private readonly samples = new Map<
 		Player,
@@ -392,7 +399,8 @@ export class KafkaController extends HostedService {
 		this.event.subscribe(TextChatService.DescendantAdded, watchChannel);
 
 		this.event.loop(FLUSH_INTERVAL, () => Kafka.flush());
-		this.event.loop(STATS_INTERVAL, () =>
+		this.event.loop(INSTANCE_COUNT_INTERVAL, () => (this.instancesIn = this.countInstances()));
+		this.event.loop(STATS_INTERVAL, () => {
 			Kafka.publish("game.server_stats", {
 				players: Players.GetPlayers().size(),
 				maxPlayers: Players.MaxPlayers,
@@ -401,13 +409,16 @@ export class KafkaController extends HostedService {
 				databaseUp: ExternalDatabase.isHealthy(),
 				inRideMode: this.largestInRideMode(),
 				instances: Stats.InstanceCount,
+				instancesIn: this.instancesIn,
+				memoryByTag: this.memoryByTag(),
 				uptimeMinutes: math.floor(Workspace.DistributedGameTime / 60),
 				kafka: Kafka.takeHealth(),
 				tallies: Kafka.takeTallies(),
 				clients: this.clientSummary(),
 				...this.health(),
-			}),
-		);
+			});
+			this.instancesIn = undefined;
+		});
 
 		// one attempt, no retries: shutdown shares its ~30s budget with every save
 		game.BindToClose(() => {
@@ -711,6 +722,46 @@ export class KafkaController extends HostedService {
 			};
 		}
 		return summary;
+	}
+
+	/** Megabytes by Roblox's own categories, those of at least one */
+	private memoryByTag() {
+		if (!Stats.MemoryTrackingEnabled) return undefined;
+
+		const result: { [tag in string]: number } = {};
+		for (const tag of Enum.DeveloperMemoryTag.GetEnumItems()) {
+			const megabytes = Stats.GetMemoryUsageMbForTag(tag);
+			if (megabytes >= 1) result[tag.Name] = math.round(megabytes);
+		}
+		return result;
+	}
+
+	/** Instances under each service, and under each child of Workspace; what is in none of them is in `instances` only */
+	private countInstances() {
+		const counts = new Map<string, number>();
+		const add = (container: string, root: Instance) => {
+			counts.set(container, (counts.get(container) ?? 0) + root.GetDescendants().size() + 1);
+			// one container a frame: the largest took 8 ms
+			task.wait();
+		};
+
+		for (const child of Workspace.GetChildren()) {
+			// characters are named after their players
+			const container = child.FindFirstChildOfClass("Humanoid") ? "characters" : child.Name.sub(1, 40);
+			add(`Workspace/${container}`, child);
+		}
+		for (const service of game.GetChildren()) {
+			if (service === Workspace) continue;
+			// some services refuse to be read
+			pcall(() => add(service.ClassName, service));
+		}
+
+		const result: { [container in string]: number } = {};
+		const largest = [...counts].filter(([, count]) => count >= MIN_COUNTED_INSTANCES).sort((a, b) => a[1] > b[1]);
+		for (const [container, count] of largest.filter((_, i) => i < MAX_COUNTED_CONTAINERS)) {
+			result[container] = count;
+		}
+		return result;
 	}
 
 	/** The biggest builds in ride mode now, by block count, to read the server's load against */
