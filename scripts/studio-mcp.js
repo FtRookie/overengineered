@@ -7,6 +7,11 @@
 //   node scripts/studio-mcp.js console [target]                 the window's console output
 //   node scripts/studio-mcp.js play | stop [target]             solo playtest in the edit window, as the agent's session
 //                                 play waits for the game to load: it fails on block errors or after 90 s, with the console's errors
+//   node scripts/studio-mcp.js servers start [players] ['<settings json>'] [edit target]  a Server & Clients session, no mouse or window
+//                                 focus needed by the script; returns once every player has loaded. The settings are merged over
+//                                 the defaults the test accounts start with; the edit target is edit:place.rbxl unless given
+//   node scripts/studio-mcp.js servers add [players] | leave [PlayerName] | end [edit target]  more players join, one leaves, or the
+//                                 session ends and all its windows close
 //   node scripts/studio-mcp.js pull <target> <Service.Child...> <out.rbxm>  one instance of a window, with its descendants,
 //                                 written as a binary model file; reads the window and changes nothing in it
 //   node scripts/studio-mcp.js agent <command> ['<json arg>']   the game's server half, AgentCommands ('help' lists)
@@ -204,6 +209,170 @@ async function stop(client, target = "server") {
 	// a solo playtest's window is the edit window again once stopped
 	await luau(client, { studio_id: where.studio_id, datamodel_type: "Edit" }, unstamp);
 	return { ok: true, values: [textOf(res)] };
+}
+
+// Server & Clients sessions through StudioTestService. Starting one is for plugin scripts only, which is what the edit
+// window runs execute_luau as; adding players and ending belong to the server, leaving to the client that leaves
+const testService = `local test = game:GetService("StudioTestService")`;
+const serversLoadTimeoutMs = 240_000;
+// `edit` alone matches every open place
+const mainPlace = "edit:place.rbxl";
+const testSettingsFile = path.join(__dirname, "..", ".studiotest.json");
+const loadedPlayers = `
+local names = {}
+for _, p in game:GetService("Players"):GetPlayers() do if p.Character then table.insert(names, p.Name) end end
+return names`;
+
+// the windows of a session connect one by one, each after it has opened, so every look needs a fresh connection
+async function fresh(run) {
+	const client = await open();
+	try {
+		return await run(client);
+	} finally {
+		client.child.kill();
+	}
+}
+
+// waits until the server counts `count` players with a character and each client's half of the game has loaded
+async function waitForPlayers(count) {
+	const started = Date.now();
+	let seen = "no server window yet";
+	while (Date.now() - started < serversLoadTimeoutMs) {
+		await sleep(3000);
+		const names = await fresh(async (client) => {
+			const windows = await describe(client);
+			const server = windows.find((w) => w.roles.some((r) => r.datamodel === "Server"));
+			if (!server) return;
+			const reply = await luau(client, { studio_id: server.id, datamodel_type: "Server" }, loadedPlayers);
+			if (!reply.ok) return;
+			// an empty Luau table is encoded as {}
+			const joined = Array.isArray(reply.values[0]) ? reply.values[0] : [];
+			seen = `${joined.length} of ${count} joined`;
+			if (joined.length !== count) return;
+
+			for (const name of joined) {
+				const window = windows.find((w) => w.roles.some((r) => r.text === `client ${name}`));
+				const ready =
+					window &&
+					(await luau(
+						client,
+						{ studio_id: window.id, datamodel_type: "Client" },
+						`return game:GetService("Players").LocalPlayer:FindFirstChild("AgentClient") ~= nil`,
+					));
+				if (!ready || !ready.ok || ready.values[0] !== true) {
+					seen += `, ${name} still loading`;
+					return;
+				}
+			}
+			return joined;
+		});
+		if (names) {
+			const seconds = Math.round((Date.now() - started) / 1000);
+			return { ok: true, values: [`${names.join(", ")} loaded in ${seconds} s`] };
+		}
+	}
+	return { ok: false, error: `not loaded within ${serversLoadTimeoutMs / 1000} s: ${seen}` };
+}
+
+// the test settings reach the place through Rojo, so a change has to show in the edit window before the session copies it
+async function writeTestSettings(client, where, json) {
+	const settings = JSON.parse(json);
+	if (typeof settings !== "object" || settings === null || Array.isArray(settings))
+		throw new Error("the settings are not a JSON object");
+	const text = JSON.stringify(settings) + "\n";
+	if (JSON.stringify(JSON.parse(fs.readFileSync(testSettingsFile, "utf8"))) + "\n" === text) return;
+
+	const source = `local m = game:GetService("ServerScriptService"):FindFirstChild("studiotest") return m and m.Source or ""`;
+	const before = (await luau(client, where, source)).values?.[0];
+	fs.writeFileSync(testSettingsFile, text, "utf8");
+	for (let attempt = 0; attempt < 20; attempt++) {
+		await sleep(500);
+		const now = await luau(client, where, source);
+		if (now.ok && now.values[0] !== before) return;
+	}
+	throw new Error("the settings did not reach Studio within 10 s; is Rojo connected?");
+}
+
+async function servers(client, [action, first, second, third]) {
+	if (action === "start") {
+		const count = Number(first ?? 2);
+		const where = await resolve(client, third ?? mainPlace);
+		await writeTestSettings(client, where, second ?? "{}");
+		const stamped = await luau(client, where, stamp);
+		if (!stamped.ok) return stamped;
+		const started = await luau(
+			client,
+			where,
+			`${testService}
+if not test.EditModeActive then error("a test is already running") end
+local failure
+task.spawn(function()
+	local ok, reason = pcall(test.ExecuteMultiplayerTestAsync, test, ${count}, "")
+	if not ok then failure = reason end
+end)
+task.wait(2)
+if failure then error(failure) end
+return "started"`,
+		);
+		if (!started.ok) {
+			await luau(client, where, unstamp);
+			return started;
+		}
+		return await waitForPlayers(count);
+	}
+
+	if (action === "add") {
+		const count = Number(first ?? 1);
+		const added = await luau(
+			client,
+			await resolve(client, "server"),
+			`${testService}
+local before = #game:GetService("Players"):GetPlayers()
+test:AddPlayers(${count})
+return before`,
+		);
+		return added.ok ? await waitForPlayers(added.values[0] + count) : added;
+	}
+
+	if (action === "leave") {
+		// after the reply has gone out: the window that would send it closes
+		return await luau(
+			client,
+			await resolve(client, first ? `client:${first}` : "client"),
+			`${testService}
+if not test:CanLeaveTest() then error("this client cannot leave now") end
+task.delay(1, function() test:LeaveTest() end)
+return game:GetService("Players").LocalPlayer.Name .. " is leaving"`,
+		);
+	}
+
+	if (action === "end") {
+		const ended = await luau(
+			client,
+			await resolve(client, "server"),
+			`${testService} test:EndTest("done") return "ended"`,
+		);
+		if (!ended.ok) return ended;
+		// a call to a window that has closed never gets an answer, so only the edit window is asked, on a connection that
+		// has not seen the closed ones
+		for (let attempt = 0; attempt < 20; attempt++) {
+			await sleep(1500);
+			const done = await fresh(async (after) => {
+				const name = (first ?? mainPlace).replace(/^edit:/, "");
+				const editor = after.studios.find((studio) => studio.name === name || studio.id === name);
+				if (!editor) return;
+				const where = { studio_id: editor.id, datamodel_type: "Edit" };
+				const idle = await luau(after, where, `${testService} return test.EditModeActive`);
+				if (idle.ok && idle.values[0] === true) return await luau(after, where, unstamp);
+			});
+			if (done) return done.ok ? { ok: true, values: ["the session has ended"] } : done;
+		}
+		return { ok: false, error: "the session did not end within 30 s" };
+	}
+
+	throw new Error(
+		"servers start [players] ['<settings json>'] [edit target] | add [players] | leave [PlayerName] | end [edit target]",
+	);
 }
 
 // On-screen GUI found by what it shows rather than by path: names repeat (the settings sidebar holds 16 `Wrapper`s), so
@@ -774,6 +943,7 @@ const commands = [
 	"console",
 	"play",
 	"stop",
+	"servers",
 	"pull",
 	"agent",
 	"client",
@@ -813,6 +983,8 @@ async function main() {
 			report(await play(client, rest[0]));
 		} else if (command === "stop") {
 			report(await stop(client, rest[0]));
+		} else if (command === "servers") {
+			report(await servers(client, rest));
 		} else if (command === "pull") {
 			await pull(client, rest);
 		} else if (command === "agent" || command === "client") {

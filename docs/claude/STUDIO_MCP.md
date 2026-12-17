@@ -280,12 +280,13 @@ the slider's `targetPos`) have it enabled by default, with a `startValue` of its
 - **Check `.studioconfig.json`'s `writetoken` is empty** (generated from `.env`'s `WRITETOKEN`). Empty means
   read-only against production; a token makes the playtest write to the live database.
 - A 4xx from the external database (a route not deployed yet) only warns; a 5xx marks it down for the session.
-- **Starting a Server & Clients session:** the test controls are at the top left of the edit window (mode dropdown,
-  player count, play button). `.claude/skills/run-overengineered/studio-servers.ps1 [-Players 2] [-Data '<json>']` picks
-  Server & Clients, enters the count and presses Play (`-Data`: settings the test accounts start with); once the session has ended (the red stop button in the edit window),
-  `-Back` sets the dropdown to Test again, the mode `studio-mcp.js play` starts. It clicks at fixed offsets in the
-  maximised edit window at 100% scaling. The server answers within seconds; the clients take about a minute to load and only
-  then appear in `studios` (the server lists no players until they join).
+- **A Server & Clients session** is started and driven by `studio-mcp.js servers`, with no mouse:
+  `start [players] ['<settings json>'] [edit target]` returns once every player has loaded (the settings are what the
+  test accounts start with, over the defaults), `add [players]`, `leave [PlayerName]`, and `end [edit target]`, which
+  closes every window of the session. The edit target is `edit:place.rbxl` unless given. The server keeps running with
+  no players left. It uses `StudioTestService`; `stop` does not end such a session.
+- **Memory:** each client takes about 2.4 GB and the server about 3 GB (measured 2026-12-17). With little free, keep one client and
+  have it `leave` and `add` again rather than opening two.
 
 ## Closed tests of save code
 
@@ -335,7 +336,7 @@ together. `b_weapon_fire_s2c` (the firing sound) is server-sent and has no `c2s`
 
 - Studio's test accounts are `Player1`, `Player2`, ... with UserIds `-1`, `-2`. In Studio their rows start fresh every
   session and are never loaded from the external database (`SandboxGame`), so settings are the definition
-  defaults (PvP on), plus whatever `studio-servers.ps1 -Data '<settings json>'` put in `.studiotest.json`. A plot may still auto-load a build from the Studio DataStore.
+  defaults (PvP on), plus whatever `studio-mcp.js servers start <players> '<settings json>'` put in `.studiotest.json`. A plot may still auto-load a build from the Studio DataStore.
 - Character limbs are convenient targets: damageable while their owner rides and is mortal. Limb max health is 100;
   a break leaves the `Motor6D` disabled with `Dismembered` set, a detach also disables the `<joint> Socket` in
   `ConstraintsFolder`.
