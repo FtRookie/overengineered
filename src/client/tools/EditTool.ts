@@ -896,7 +896,7 @@ export class EditTool extends ToolBase {
 
 		const center = BB.fromModels(
 			selected,
-			this.mode.editMode.get() === "local" ? undefined : CFrame.identity,
+			this.mode.editMode.get() === "local" ? undefined : this.targetPlot.get().plotDirection,
 		).center;
 		const mirrored = selected.map((s): PlaceBlockRequest => {
 			const mirrored = BuildingManager.getMirroredBlocks(

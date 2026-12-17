@@ -400,7 +400,7 @@ namespace Scene {
 				true,
 			);
 			this.event.subscribeObservable(this.blockSelector.selectedBlock, () => {
-				this.tool.blockRotation.set(CFrame.identity);
+				this.tool.blockRotation.set(this.tool.targetPlot.get().plotDirection);
 				this.tool.blockScale.set(Vector3.one);
 			});
 
@@ -596,7 +596,10 @@ namespace SinglePlaceController {
 
 		protected rotateFineTune(rotation: CFrame | Vector3): void {
 			if (typeIs(rotation, "Vector3")) {
-				rotation = CFrame.fromEulerAnglesXYZ(rotation.X, rotation.Y, rotation.Z);
+				const direction = this.plot.get().plotDirection;
+				rotation = direction
+					.mul(CFrame.fromEulerAnglesXYZ(rotation.X, rotation.Y, rotation.Z))
+					.mul(direction.Inverse());
 			}
 
 			SoundController.getUISounds().Build.BlockRotate.PlaybackSpeed = SoundController.randomSoundSpeed();
@@ -1151,7 +1154,7 @@ export class BuildTool extends ToolBase {
 	 *  navigates to its category (a same-value `selectedBlock` set is deduped and wouldn't). */
 	readonly blockPicked = new ArgsSignal();
 	readonly currentMode = this.parent(new ComponentChild<IController>(true));
-	readonly blockRotation = new ObservableValue<CFrame>(CFrame.identity);
+	readonly blockRotation = new ObservableValue<CFrame>(this.targetPlot.get().plotDirection);
 	readonly blockScale = new ObservableValue<Vector3>(Vector3.one, (v) =>
 		v.Max(new Vector3(1 / 16, 1 / 16, 1 / 16)).Min(new Vector3(8, 8, 8)),
 	);
@@ -1236,7 +1239,7 @@ export class BuildTool extends ToolBase {
 		this.selectedColor.set(BlockManager.manager.color.get(model));
 
 		if (!target.IsDescendantOf(this.targetPlot.get().instance)) {
-			this.blockRotation.set(CFrame.identity);
+			this.blockRotation.set(this.targetPlot.get().plotDirection);
 			this.blockScale.set(Vector3.one);
 		} else {
 			this.blockRotation.set(model.GetPivot().Rotation);

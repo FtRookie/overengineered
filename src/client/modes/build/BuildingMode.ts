@@ -260,7 +260,9 @@ export class BuildingMode extends PlayMode {
 		new Action<[runLogic?: boolean]>((runLogic = true) => {
 			if (Freecam.isFreecaming.get()) Freecam.toggle.execute();
 			RideMode.runWithoutLogicThisTime = !runLogic;
-			requestMode("ride", this.spawnPosition.get());
+			const spawnPosition = this.spawnPosition.get();
+			this.setCameraDirection(spawnPosition === "plot" ? this.targetPlot.get().plotDirection : CFrame.identity);
+			requestMode("ride", spawnPosition);
 		}),
 	);
 	readonly teleportToPlotAction = this.parent(
@@ -512,6 +514,12 @@ export class BuildingMode extends PlayMode {
 		return "build";
 	}
 
+	/** Read by the PlayerModule's VehicleCamera: the Improved camera's starting angle is a world one */
+	private setCameraDirection(direction: CFrame) {
+		const [, yaw] = direction.ToOrientation();
+		Workspace.SetAttribute("camera_direction", yaw);
+	}
+
 	teleportToPlot(centered: boolean) {
 		const rootPart = LocalPlayer.rootPart.get();
 		if (!rootPart) return;
@@ -580,6 +588,7 @@ export class BuildingMode extends PlayMode {
 	onSwitchToNext(mode: PlayModes | undefined) {}
 	onSwitchFromPrev(prev: PlayModes | undefined) {
 		const plot = this.targetPlot.get();
+		this.setCameraDirection(plot.plotDirection);
 
 		for (const block of plot.getBlocks()) {
 			BlockCreation.runImmediateFrom(block, this.blockList);

@@ -630,7 +630,8 @@ namespace Steps {
 					const block = plot.tryGetBlock(uuid);
 					if (!block) return;
 
-					if (!VectorUtils.areCFrameEqual(block.GetPivot().Rotation, toRotation)) {
+					const rotation = plot.plotDirection.ToObjectSpace(block.GetPivot().Rotation);
+					if (!VectorUtils.areCFrameEqual(rotation, toRotation)) {
 						return false;
 					}
 				}

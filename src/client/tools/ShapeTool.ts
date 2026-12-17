@@ -800,9 +800,7 @@ class ShapePoint extends Component {
 
 		const pp = this.dotHandle.PrimaryPart!; // its not that funny... heh
 		this.floatingText.instance.text.Visible = false;
-		this.floatingText.subtext?.set(
-			formatVecForFloatingText(pp.Position.sub(plot.instance.BuildingArea.GetPivot().Position), false),
-		);
+		this.floatingText.subtext?.set(formatVecForFloatingText(plot.origin.PointToObjectSpace(pp.Position), false));
 		const inst = this.floatingText.instance;
 		inst.text.Visible = this.handlesEnabled;
 		if (inst.subtext) inst.subtext.Visible = this.handlesEnabled;

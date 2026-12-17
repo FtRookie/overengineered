@@ -31,6 +31,8 @@ export class SharedPlot extends InstanceComponent<PlotModel> {
 	readonly bounds: BB;
 
 	readonly origin: CFrame;
+	/** Rotation of the plot in the world; anything facing along or across the plot turns with it */
+	readonly plotDirection: CFrame;
 	readonly boundingBox: BB;
 
 	constructor(instance: PlotModel) {
@@ -48,6 +50,7 @@ export class SharedPlot extends InstanceComponent<PlotModel> {
 		this.isolationMode = this.event.observableFromAttribute<boolean>(instance, "isolation");
 		this.bounds = getPlotBuildingRegion(instance);
 		this.origin = this.getCenter();
+		this.plotDirection = this.origin.Rotation;
 		this.boundingBox = this.bounds;
 	}
 
@@ -71,12 +74,10 @@ export class SharedPlot extends InstanceComponent<PlotModel> {
 		return this.instance.WaitForChild("Blocks").FindFirstChild(uuid) as BlockModel | undefined;
 	}
 	getSpawnCFrame() {
-		return new CFrame(this.getSpawnPosition()).mul(CFrame.Angles(0, math.rad(90), 0));
+		return this.plotDirection.mul(CFrame.Angles(0, math.rad(90), 0)).add(this.getSpawnPosition());
 	}
 	getSpawnPosition() {
-		return this.instance.BuildingArea.GetPivot().Position.add(
-			new Vector3(this.instance.BuildingArea.ExtentsSize.X / 2 + 2, 10, 0),
-		);
+		return this.origin.PointToWorldSpace(new Vector3(this.instance.BuildingArea.ExtentsSize.X / 2 + 2, 10, 0));
 	}
 
 	/** Is the provided `Instance` is a plot model */

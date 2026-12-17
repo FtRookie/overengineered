@@ -281,9 +281,10 @@ class MoveComponent extends Component implements EditComponent {
 		const floatingText = this.parent(FloatingText.create(handles));
 		const startbb = bb;
 		const updateFloatingText = () => {
-			floatingText.text.set(formatVecForFloatingText(handles.Position.sub(startbb.center.Position)));
+			const moved = handles.Position.sub(startbb.center.Position);
+			floatingText.text.set(formatVecForFloatingText(plot.plotDirection.VectorToObjectSpace(moved)));
 			floatingText.subtext?.set(
-				formatVecForFloatingText(handles.Position.sub(plot.instance.BuildingArea.GetPivot().Position), false),
+				formatVecForFloatingText(plot.origin.PointToObjectSpace(handles.Position), false),
 			);
 		};
 		updateFloatingText();
@@ -480,6 +481,7 @@ class RotateComponent extends Component implements EditComponent {
 		editing: Editing,
 		originalBB: BB,
 		grid: ReadonlyObservableValue<RotateGrid>,
+		@inject plot: SharedPlot,
 		@inject theme: Theme,
 		@inject mainScreen: MainScreenLayout,
 		@inject mode: BuildingMode,
@@ -555,7 +557,7 @@ class RotateComponent extends Component implements EditComponent {
 			};
 
 			floatingText.text.set(format(handles.CFrame.Rotation.ToObjectSpace(startbb.center.Rotation), true));
-			floatingText.subtext?.set(format(handles.CFrame.Rotation, false));
+			floatingText.subtext?.set(format(plot.plotDirection.ToObjectSpace(handles.CFrame.Rotation), false));
 		};
 		updateFloatingText();
 
@@ -1154,7 +1156,7 @@ export class BlockEditor extends Component {
 			return Enum.ContextActionResult.Sink;
 		};
 
-		const bb = BB.fromModels(blocks, editMode === "global" ? CFrame.identity : undefined);
+		const bb = BB.fromModels(blocks, editMode === "global" ? bounds.center.Rotation : undefined);
 		handles.PivotTo(bb.center);
 		handles.Size = bb.originalSize;
 
