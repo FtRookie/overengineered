@@ -20,6 +20,8 @@ export class BuildingPlot extends ReadonlyPlot {
 	readonly deleteOperation = new Operation(this.delete.bind(this));
 	readonly editOperation = new Operation(this.edit.bind(this));
 
+	private released = false;
+
 	private readonly _blockPlaced = new ArgsSignal<[block: BlockModel]>();
 	readonly blockPlaced = this._blockPlaced.asReadonly();
 
@@ -79,7 +81,9 @@ export class BuildingPlot extends ReadonlyPlot {
 		return this.boundingBox.isBBInside(BB.fromModel(block));
 	}
 
+	/** Takes the plot down; a load still placing blocks stops at its next one */
 	unparent(): void {
+		this.released = true;
 		this.instance.Parent = undefined;
 	}
 	destroy(): void {
@@ -104,6 +108,8 @@ export class BuildingPlot extends ReadonlyPlot {
 	}
 
 	private place(data: PlaceBlockRequest): BuildResponse {
+		if (this.released) return { success: false, message: "The plot's owner has left" };
+
 		const block = this.blockList.blocks[data.id];
 		if (!block) {
 			return { success: false, message: `Unknown block id ${data.id}` };
