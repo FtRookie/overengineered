@@ -75,7 +75,7 @@ export const GPSSensorBlock = {
 	id: "gpssensor",
 	displayName: "GPS",
 	description: "Returns its global position",
-
+	search: { partialAliases: ["gnss", "glonass"] },
 	logic: { definition, ctor: Logic },
 	page,
 	modelSource: {
