@@ -1,5 +1,5 @@
-import { tipGroups } from "client/controller/TipsController";
 import { HelpArticle } from "client/gui/help/HelpArticle";
+import { tipGroups } from "client/IngameTips";
 import type { HelpArticleDefinition } from "client/gui/help/HelpArticle";
 
 export class HelpGettingStarted extends HelpArticle {
