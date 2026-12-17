@@ -246,7 +246,11 @@ export class ServerBlockDamageController extends HostedService {
 		let damageable = this.damageables.get(block);
 		if (!damageable) {
 			damageable = new BlockDamageable(block as BlockModel);
+			// destroyed already: nothing would ever drop the entry
+			if (!block.Parent) return damageable;
+
 			this.damageables.set(block, damageable);
+			block.Destroying.Once(() => this.forget(block));
 		}
 
 		return damageable;
@@ -748,7 +752,6 @@ export class ServerBlockDamageController extends HostedService {
 		const properties = GameMaterials.physicalProperties(material);
 		const stats: BlockStats = { materialProperties: properties };
 		this.stats.set(block, stats);
-		block.Destroying.Once(() => this.forget(block));
 
 		// Smallest axis (floored at 0.7) so giant sheets aren't absurdly tough nor tiny parts fragile.
 		const sizeModifier = math.max(pp.Size.findMin(), 0.7);
