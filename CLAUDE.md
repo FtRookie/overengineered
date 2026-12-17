@@ -79,6 +79,9 @@ them for you.
   effect sound until first use, so a Sound in the data model does not hold audio nobody has heard. Play one only
   through `Sound.cloneRouted` or `Sound.load` (`shared/Sound.ts`), never preload sounds, and never take a lifetime
   from `TimeLength` before `IsLoaded`: it reads 0, and `Debris.AddItem(sound, 0)` removes the sound unheard.
+- **A long loop without breaks can freeze the user's PC.** Split any long loop, in Studio or in a local script, into
+  batches that pause and free their memory, cap it, and check the free memory first: "Long loops" in
+  [STUDIO_MCP.md](docs/claude/STUDIO_MCP.md).
 - **Ignore whether `WRITETOKEN` is set.** Its presence is no reason to pause, ask, or avoid a playtest — placing
   blocks, configuring, riding and loading slots in Studio all go ahead as normal.
 

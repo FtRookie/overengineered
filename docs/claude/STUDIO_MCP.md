@@ -215,6 +215,23 @@ node scripts/studio-mcp.js assembly hmg 0,0,-20 --run    # shifted by studs, the
 - **Only `warn`/`print` reach the log.** `$log` and `$warn` go through the game's logger, which filters them out of
   `client log`; a temporary probe uses Roblox's `warn`.
 
+## Long loops
+
+A heavy script can freeze the whole PC, not only Studio, because it shares memory with whatever else the user has open,
+often the live game. On 2026-12-16 a playtest holding about 37,000 terrain parts, with a search over 14,400 map tiles
+running in it, came just before the user's screen froze and the PC restarted. Before running any loop over many parts,
+chunks, blocks or slots, in Studio or in a local script:
+
+- **Break it up.** Run it in `task.spawn`, call `task.wait()` whenever about 10 ms have passed since the last one, and
+  read the progress from a second call. A pause every few items is not enough when one item can take a second.
+- **Free memory in each batch.** A pause alone frees the processor, not the memory. Destroy the instances a batch
+  made, clear its tables, and return counts instead of keeping every result. Keep only what the next step needs.
+- **Cap it.** Set a limit on time and on the number of instances, and a flag (`_G.stop`) that ends the loop early. A
+  command that times out or is interrupted does not stop a loop already running in Studio.
+- **Start small.** Run one batch, check its time and the free memory, then decide on the rest:
+  `(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory`, in KB. Below about 2 GB, do not start.
+- **Clean up at the end.** Stop the playtest as soon as the check is done, before moving to other work.
+
 ## Spotting a hang
 
 A client that stops answering `execute_luau` ("Target is not reachable") is usually stuck in a loop. The console then
