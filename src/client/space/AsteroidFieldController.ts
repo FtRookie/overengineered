@@ -3,6 +3,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { Element } from "engine/shared/Element";
 import { Instances } from "engine/shared/fixes/Instances";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { AtmosphereService } from "client/AtmosphereService";
 
 const profiling = RunService.IsStudio();
@@ -219,10 +220,9 @@ export class AsteroidFieldController extends HostedService {
 	}
 
 	private step() {
-		const camera = Workspace.CurrentCamera;
-		if (!camera) return;
+		const position = PerspectiveService.cameraPosition();
+		if (!position) return;
 
-		const position = camera.CFrame.Position;
 		const sector = position.div(Patches.sector).apply(math.floor);
 		if (sector !== this.cameraSector) {
 			this.cameraSector = sector;

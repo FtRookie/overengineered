@@ -2,6 +2,7 @@ import { Players, RunService } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 import type { DistanceUnit, RadialUnit } from "shared/data/GameDefinitions";
@@ -76,8 +77,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		this.event.subscribe(RunService.PostSimulation, () => {
 			if (!this.instance.PrimaryPart) return;
 
-			const owner = Players.LocalPlayer;
-			const playerPart = owner.Character?.FindFirstChild("HumanoidRootPart") as Part | undefined;
+			const playerPart = PerspectiveService.rootOf(Players.LocalPlayer);
 			if (!playerPart) return;
 
 			const localPosition = this.instance

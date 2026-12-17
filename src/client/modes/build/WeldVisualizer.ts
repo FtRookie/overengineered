@@ -1,4 +1,4 @@
-import { ReplicatedStorage, Workspace } from "@rbxts/services";
+import { ReplicatedStorage } from "@rbxts/services";
 import { hiddenBlockGroups, isGroupHidden, isInOpenGroup, openBlockGroup } from "client/CursorService";
 import { Action } from "engine/client/Action";
 import { Interface } from "engine/client/gui/Interface";
@@ -12,6 +12,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BlockManager } from "shared/building/BlockManager";
 import { SharedPlot } from "shared/building/SharedPlot";
 import { Colors } from "shared/Colors";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { PartUtils } from "shared/utils/PartUtils";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { ActionController } from "client/modes/build/ActionController";
@@ -48,7 +49,7 @@ export class WeldVisualizer extends Component {
 		this.viewportFrame = Element.create("ViewportFrame", {
 			Name: "Welds",
 			Size: UDim2.fromScale(1, 1),
-			CurrentCamera: Workspace.CurrentCamera,
+			CurrentCamera: PerspectiveService.camera(),
 			Transparency: 1,
 			Ambient: Colors.white,
 			LightColor: Colors.white,

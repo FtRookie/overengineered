@@ -5,6 +5,7 @@ import { Component } from "engine/shared/component/Component";
 import { Instances } from "engine/shared/fixes/Instances";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { GetUnloadables } from "shared/MapLoadingConfigurator";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { Sound } from "shared/Sound";
 import type { AtmosphereService } from "client/AtmosphereService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -474,7 +475,7 @@ export class WeatherController extends Component {
 			let covered = false;
 			let topDownShare = -1;
 			following = RunService.PreRender.Connect((dt) => {
-				const camera = Workspace.CurrentCamera;
+				const camera = PerspectiveService.camera();
 				if (!camera) return;
 
 				const position = camera.CFrame.Position;

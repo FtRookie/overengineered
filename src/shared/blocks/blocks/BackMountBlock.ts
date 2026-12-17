@@ -6,6 +6,7 @@ import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -133,9 +134,7 @@ const moveToMount = ({ block, connectToRootPart }: BackMountState) => {
 			? new CFrame(target.Position).mul(rootPart.CFrame.Rotation)
 			: CFrame.lookAt(target.Position, target.Position.add(forward));
 
-	rootPart.CFrame = upright.mul(back.CFrame.ToObjectSpace(rootPart.CFrame));
-	rootPart.AssemblyLinearVelocity = Vector3.zero;
-	rootPart.AssemblyAngularVelocity = Vector3.zero;
+	PerspectiveService.teleport(rootPart, upright.mul(back.CFrame.ToObjectSpace(rootPart.CFrame)));
 };
 
 const requestWear = (state: BackMountState, wear: boolean) => {
@@ -164,7 +163,7 @@ const toggle = (state: BackMountState) => {
 };
 
 const distanceTo = (block: BackMountModel) =>
-	Players.LocalPlayer.Character?.GetPivot().Position.sub(block.GetPivot().Position).Magnitude ?? math.huge;
+	PerspectiveService.characterPosition()?.sub(block.GetPivot().Position).Magnitude ?? math.huge;
 
 const findKeyTarget = (keyCode: Enum.KeyCode) => {
 	const me = Players.LocalPlayer;

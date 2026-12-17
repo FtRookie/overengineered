@@ -1,7 +1,8 @@
-import { RunService, Workspace } from "@rbxts/services";
+import { RunService } from "@rbxts/services";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { BlockLogicArgs, BlockLogicFullBothDefinitions } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 import type { DistanceUnit } from "shared/data/GameDefinitions";
@@ -55,10 +56,9 @@ class Logic extends BlockLogic<typeof definition> {
 		const applyUnit = (v: number) => v * unitMul;
 
 		this.event.subscribe(RunService.PostSimulation, () => {
-			const camera = Workspace.CurrentCamera;
-			if (!camera) return;
+			const cf = PerspectiveService.cameraCFrame();
+			if (!cf) return;
 
-			const cf = camera.CFrame;
 			const offset = cf.Position.sub(new Vector3(0, GameDefinitions.HEIGHT_OFFSET, 0));
 			this.output.position.set("vector3", offset.apply(applyUnit));
 			this.output.direction.set("vector3", cf.LookVector);

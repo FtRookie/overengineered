@@ -1,7 +1,8 @@
-import { RunService, Workspace } from "@rbxts/services";
+import { RunService } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { Objects } from "engine/shared/fixes/Objects";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { PerspectiveService } from "shared/PerspectiveService";
 
 /** Generates terrain height */
 export interface ChunkGenerator {
@@ -123,11 +124,11 @@ export class ChunkLoader<T = defined> extends Component {
 			task.wait();
 			if (this.isDestroyed()) return;
 			if (!this.isEnabled()) continue;
-			const camera = Workspace.CurrentCamera;
-			if (!camera) continue;
+			const view = PerspectiveService.cameraCFrame();
+			if (!view) continue;
 
 			if (this.forwardLoading) {
-				const look = camera.CFrame.LookVector;
+				const look = view.LookVector;
 				const horiz = math.sqrt(look.X * look.X + look.Z * look.Z);
 				if (horiz > 0.0001) {
 					this.frontX = look.X / horiz;
@@ -153,7 +154,7 @@ export class ChunkLoader<T = defined> extends Component {
 				continue;
 			}
 
-			let pos = Workspace.CurrentCamera?.Focus?.Position ?? Vector3.zero;
+			let pos = PerspectiveService.cameraFocus() ?? Vector3.zero;
 			if (pos.X !== pos.X || pos.Y !== pos.Y || pos.Z !== pos.Z) {
 				// nan
 				pos = Vector3.zero;
@@ -262,7 +263,7 @@ export class ChunkLoader<T = defined> extends Component {
 		return true;
 	}
 	private isTooHigh() {
-		return Workspace.CurrentCamera && Workspace.CurrentCamera.Focus.Position.Y >= this.maxVisibleHeight;
+		return (PerspectiveService.cameraFocus()?.Y ?? -math.huge) >= this.maxVisibleHeight;
 	}
 
 	/** Returns whether the sweep finished; a partial sweep resumes next frame against the current center. */

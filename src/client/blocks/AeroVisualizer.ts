@@ -5,6 +5,7 @@ import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
 import { Element } from "engine/shared/Element";
 import { Strings } from "engine/shared/fixes/String.propmacro";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { ReplicatedAssets } from "shared/ReplicatedAssets";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 
@@ -125,7 +126,7 @@ export class AeroReadout extends Component {
 		const viewport = Element.create("ViewportFrame", {
 			Name: "AeroReadout",
 			Size: UDim2.fromScale(1, 1),
-			CurrentCamera: Workspace.CurrentCamera,
+			CurrentCamera: PerspectiveService.camera(),
 			Transparency: 1,
 			Ambient: Colors.white,
 			LightColor: Colors.white,

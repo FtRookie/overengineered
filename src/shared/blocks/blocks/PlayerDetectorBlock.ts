@@ -2,6 +2,7 @@ import { Players, RunService } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { SharedPlots } from "shared/building/SharedPlots";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -90,7 +91,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			for (const player of Players.GetPlayers()) {
 				if (player === owner ? !detectSelf : plot.isBlacklisted(player)) continue;
 
-				const root = player.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+				const root = PerspectiveService.rootOf(player);
 				if (!root) continue;
 
 				const distance = root.Position.sub(pivot.Position).Magnitude;

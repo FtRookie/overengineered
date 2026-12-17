@@ -1,4 +1,4 @@
-import { ReplicatedStorage, Workspace } from "@rbxts/services";
+import { ReplicatedStorage } from "@rbxts/services";
 import { Action } from "engine/client/Action";
 import { Interface } from "engine/client/gui/Interface";
 import { Keybinds } from "engine/client/Keybinds";
@@ -11,6 +11,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedPlot } from "shared/building/SharedPlot";
 import { Colors } from "shared/Colors";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { PlayerDataStorageRemotes } from "shared/remotes/PlayerDataRemotes";
@@ -108,7 +109,7 @@ export class CenterOfMassVisualizer extends Component {
 		this.viewportFrame = Element.create("ViewportFrame", {
 			Name: "CenterOfMass",
 			Size: UDim2.fromScale(1, 1),
-			CurrentCamera: Workspace.CurrentCamera,
+			CurrentCamera: PerspectiveService.camera(),
 			Transparency: 1,
 			Ambient: Colors.white,
 			LightColor: Colors.white,

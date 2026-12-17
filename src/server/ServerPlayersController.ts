@@ -15,6 +15,7 @@ import { asPlayerId } from "server/PlayerId";
 import { ServerPlayerController } from "server/ServerPlayerController";
 import { ServerPlayerDataRemotesController } from "server/ServerPlayerDataRemotesController";
 import { Smite } from "server/Smite";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { AchievementController } from "server/AchievementController";
@@ -414,7 +415,7 @@ export class ServerPlayersController extends HostedService {
 				const player = Players.GetPlayerByUserId(plrID);
 				if (!player) return { success: false, message: `${plrID} is not on this server` };
 
-				const root = player.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+				const root = PerspectiveService.rootOf(player);
 				if (!root) return { success: false, message: `${player.Name} has no character` };
 
 				fling(player, root, math.clamp(speed, 0, maxFlingSpeed));

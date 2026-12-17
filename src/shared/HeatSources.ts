@@ -1,6 +1,7 @@
 import { Players, RunService } from "@rbxts/services";
 import { BlockManager } from "shared/building/BlockManager";
 import { SharedPlots } from "shared/building/SharedPlots";
+import { PerspectiveService } from "shared/PerspectiveService";
 
 /** Set by the IR Spotlight on its lens on every client while it is lit */
 export const irLitAttribute = "irLit";
@@ -260,7 +261,7 @@ const rescan = () => {
 	const players = new Set<Model>();
 	for (const player of Players.GetPlayers()) {
 		const character = player.Character;
-		const root = character?.FindFirstChild("HumanoidRootPart");
+		const root = PerspectiveService.rootOf(player);
 		if (!character || !root?.IsA("BasePart")) continue;
 
 		players.add(character);

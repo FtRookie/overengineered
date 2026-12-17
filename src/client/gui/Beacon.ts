@@ -1,7 +1,8 @@
-import { Players, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
+import { ReplicatedStorage, RunService } from "@rbxts/services";
 import { Interface } from "engine/client/gui/Interface";
 import { Component } from "engine/shared/component/Component";
 import { InstanceComponent } from "engine/shared/component/InstanceComponent";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { PartUtils } from "shared/utils/PartUtils";
 import { VectorUtils } from "shared/utils/VectorUtils";
 
@@ -13,19 +14,19 @@ const renderAll = () => {
 	let camera: Camera | undefined;
 	let from: Vector3;
 	if (ManualBeacon.measureFromCamera) {
-		camera = Workspace.CurrentCamera!;
+		camera = PerspectiveService.camera()!;
 		from = camera.CFrame.Position;
 	} else {
-		const character = Players.LocalPlayer.Character;
-		if (!character) return;
+		const position = PerspectiveService.characterPosition();
+		if (!position) return;
 
-		from = character.GetPivot().Position;
+		from = position;
 	}
 
 	let screenSize: Vector2 | undefined;
 	// resolved lazily: a frame where every beacon is fully transparent reads no camera at all, as before
 	const view = () => {
-		camera ??= Workspace.CurrentCamera!;
+		camera ??= PerspectiveService.camera()!;
 		screenSize ??= camera.ViewportSize;
 		return $tuple(camera, screenSize);
 	};

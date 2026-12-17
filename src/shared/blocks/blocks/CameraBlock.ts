@@ -7,6 +7,7 @@ import { Objects } from "engine/shared/fixes/Objects";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { Colors } from "shared/Colors";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { PlayerInfo } from "engine/shared/PlayerInfo";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -102,7 +103,7 @@ const definition = {
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
 
-const defaultCamera = Workspace.CurrentCamera;
+const defaultCamera = PerspectiveService.camera();
 if (RunService.IsClient() && defaultCamera) {
 	// Upon setting the Workspace.CurrentCamera, all cameras that are children of Workspace get deleted, so we create a nested folder for the camera
 	defaultCamera.Parent = Element.create("Folder", { Name: "Camera", Parent: Workspace });
@@ -162,7 +163,7 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 
 		const ticker = new Component();
 		ticker.onDisable(() => disable());
-		ticker.event.subscribe(RunService.PreRender, () => (camera.CFrame = target.CFrame));
+		ticker.event.subscribe(RunService.PreRender, () => PerspectiveService.moveCamera(camera, target.CFrame));
 		this.onDisable(() => ticker.disable());
 		this.onDescendantDestroyed(() => ticker.destroy());
 
@@ -188,7 +189,7 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 		});
 		hider.onDisable(() => hideCharacter(false));
 		hider.event.subscribe(RunService.PreRender, () => {
-			const point = Workspace.CurrentCamera?.CFrame.Position;
+			const point = PerspectiveService.cameraPosition();
 			if (!point) return;
 
 			let inside = false;
@@ -232,14 +233,15 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 
 			const humanoid = PlayerInfo.humanoid.get();
 			if (humanoid && defaultCamera.CameraSubject !== humanoid) {
-				defaultCamera.CameraSubject = humanoid;
+				PerspectiveService.follow(defaultCamera, humanoid);
 			}
 
 			if (!controllableCache.tryGet()) {
 				enabledCameras.delete(cameraLogic);
-				Workspace.CurrentCamera =
+				PerspectiveService.lookThrough(
 					(Objects.firstKey(enabledCameras)?.instance.FindFirstChild("Camera") as Camera | undefined) ??
-					defaultCamera;
+						defaultCamera,
+				);
 			}
 			defaultCamera.FieldOfView = playerData.config.get().graphics.camera.fov ?? 70;
 		};
@@ -281,7 +283,7 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 					cameraSub = defaultCamera?.GetPropertyChangedSignal("CameraSubject").Connect(() => {
 						const subject = defaultCamera!.CameraSubject;
 						if (subject?.Name !== "Target") {
-							defaultCamera!.CameraSubject = target;
+							PerspectiveService.follow(defaultCamera!, target);
 						} else if (subject === target) {
 							fadeBlock();
 						}
@@ -290,13 +292,13 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 						isFirstPerson.set(UserInputService.MouseBehavior === Enum.MouseBehavior.LockCenter),
 					);
 					defaultCamera!.FieldOfView = fovCache.tryGet() ?? definition.input.fov.types.number.config;
-					defaultCamera!.CameraSubject = target;
+					PerspectiveService.follow(defaultCamera!, target);
 					controlling = true;
 					fadeBlock();
-					this.viewing.set(Workspace.CurrentCamera === defaultCamera);
+					this.viewing.set(PerspectiveService.camera() === defaultCamera);
 				} else {
 					enabledCameras.add(cameraLogic);
-					Workspace.CurrentCamera = camera;
+					PerspectiveService.lookThrough(camera);
 					camera.FieldOfView = fovCache.tryGet() ?? definition.input.fov.types.number.config;
 				}
 			} else {

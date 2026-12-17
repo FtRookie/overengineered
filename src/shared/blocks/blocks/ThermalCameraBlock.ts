@@ -6,6 +6,7 @@ import { cameraDefinition, CameraLogicBase } from "shared/blocks/blocks/CameraBl
 import { MotorBlock } from "shared/blocks/blocks/MotorBlock";
 import { Colors } from "shared/Colors";
 import { heatAt, heatOf, HeatSources, lagged } from "shared/HeatSources";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { PonderScope } from "client/ponders/Ponder";
 import type { PlayerInfo } from "engine/shared/PlayerInfo";
@@ -258,7 +259,7 @@ class Logic extends CameraLogicBase<typeof definition> {
 				if (cone.seen !== frame) removeCone(part, cone);
 			}
 
-			const camera = Workspace.CurrentCamera;
+			const camera = PerspectiveService.camera();
 			if (!flood || !camera) return;
 
 			const strength = floodStrength(camera, HeatSources.jamming());

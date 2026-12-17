@@ -6,6 +6,7 @@ import { OverlayValueStorage } from "engine/shared/component/OverlayValueStorage
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Instances } from "engine/shared/fixes/Instances";
 import { Objects } from "engine/shared/fixes/Objects";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { KeybindRegistration } from "engine/client/Keybinds";
 
 const pi = math.pi;
@@ -29,9 +30,9 @@ if (!Player) {
 	Player = Players.LocalPlayer;
 }
 
-let Camera = Workspace.CurrentCamera!;
+let Camera = PerspectiveService.camera()!;
 Workspace.GetPropertyChangedSignal("CurrentCamera").Connect(function () {
-	const newCamera = Workspace.CurrentCamera;
+	const newCamera = PerspectiveService.camera();
 	if (newCamera) {
 		Camera = newCamera;
 	}
@@ -582,8 +583,7 @@ function StepFreecam(dt: number) {
 		cameraCFrame = new CFrame(cameraPos).mul(cameraCFrame.Rotation);
 	}
 
-	Camera.CFrame = cameraCFrame;
-	Camera.Focus = cameraCFrame;
+	PerspectiveService.moveCamera(Camera, cameraCFrame, cameraCFrame);
 	Camera.FieldOfView = cameraFov;
 }
 
@@ -662,8 +662,7 @@ namespace PlayerState {
 		appliedLock = undefined;
 
 		Camera.CameraType = current.cameraType;
-		Camera.CFrame = current.cameraCFrame;
-		Camera.Focus = current.cameraFocus;
+		PerspectiveService.moveCamera(Camera, current.cameraCFrame, current.cameraFocus);
 		Camera.FieldOfView = current.fieldOfView;
 		UserInputService.MouseBehavior = current.mouseBehavior;
 		UserInputService.MouseIconEnabled = current.mouseIconEnabled;

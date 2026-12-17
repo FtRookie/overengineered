@@ -31,6 +31,7 @@ import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import { Colors } from "shared/Colors";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 import type { CursorHit } from "client/CursorService";
@@ -797,7 +798,7 @@ namespace MultiPlaceController {
 		}
 		protected updateGhosts(pos?: Vector3) {
 			if (!pos) {
-				const cameraPostion = Workspace.CurrentCamera!.CFrame.Position;
+				const cameraPostion = PerspectiveService.cameraPosition()!;
 				const clickDirection = cameraPostion.sub(getCursorPoint()).Unit;
 				pos = this.getPositionOnBuildingPlane(this.pressPosition, cameraPostion, clickDirection);
 			}
@@ -1034,7 +1035,7 @@ namespace MultiPlaceController {
 
 			this.event.subInput((ih) => {
 				ih.onTouchTap(() => {
-					const cameraPostion = Workspace.CurrentCamera!.CFrame.Position;
+					const cameraPostion = PerspectiveService.cameraPosition()!;
 					const clickDirection = cameraPostion.sub(getCursorPoint()).Unit;
 					this.prevTarget = [cameraPostion, clickDirection];
 

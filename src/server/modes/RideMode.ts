@@ -4,6 +4,7 @@ import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { SpawnBlock } from "shared/blocks/blocks/SpawnBlock";
 import { BlockManager } from "shared/building/BlockManager";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { SlotsMeta } from "shared/SlotsMeta";
 import { spawnPositionsKeyed } from "shared/SpawnPositions";
@@ -35,9 +36,7 @@ export class RideMode implements PlayModeBase {
 
 	// potentially redundant now
 	private alignAndSit(seat: VehicleSeat, hum: Humanoid, hrp: BasePart) {
-		hrp.CFrame = seat.CFrame.mul(new CFrame(0, hrpHeightOffset, 0));
-		hrp.AssemblyAngularVelocity = Vector3.zero;
-		hrp.AssemblyLinearVelocity = Vector3.zero;
+		PerspectiveService.teleport(hrp, seat.CFrame.mul(new CFrame(0, hrpHeightOffset, 0)));
 		seat.Sit(hum);
 	}
 
@@ -163,7 +162,8 @@ export class RideMode implements PlayModeBase {
 
 			try {
 				const humanoid = player.Character?.FindFirstChild("Humanoid") as Humanoid;
-				humanoid.RootPart!.PivotTo(
+				PerspectiveService.moveCharacter(
+					humanoid.RootPart!,
 					spawnPosition.mul(controller.blocks.origin.ToObjectSpace(humanoid.RootPart!.GetPivot())),
 				);
 			} catch {
@@ -179,9 +179,7 @@ export class RideMode implements PlayModeBase {
 			if (humanoid && rootPart && pad) {
 				this.unseat(humanoid);
 
-				rootPart.AssemblyLinearVelocity = Vector3.zero;
-				rootPart.AssemblyAngularVelocity = Vector3.zero;
-				rootPart.PivotTo(pad.CFrame.mul(new CFrame(0, pad.Size.Y / 2 + 3, 0)));
+				PerspectiveService.teleport(rootPart, pad.CFrame.mul(new CFrame(0, pad.Size.Y / 2 + 3, 0)));
 			}
 		}
 

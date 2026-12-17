@@ -17,6 +17,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BB } from "engine/shared/fixes/BB";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { GameEnvironment } from "shared/data/GameEnvironment";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { Sound } from "shared/Sound";
 import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
@@ -570,7 +571,7 @@ export class PonderScope {
 		this.ponder.scene.onDestroy(() => gui.Destroy());
 
 		const view = () => {
-			const camera = Workspace.CurrentCamera!;
+			const camera = PerspectiveService.camera()!;
 			return $tuple(camera, camera.ViewportSize);
 		};
 		this.ponder.onFrame(this.ponder.scene, () => {
@@ -894,7 +895,7 @@ export class Ponder extends Control<PonderDefinition> {
 	private readonly configControl = this.parent(new ComponentChild<MultiBlockConfigControl>(true));
 	private shownConfig?: string;
 	private di?: DIContainer;
-	private readonly camera = Workspace.CurrentCamera!;
+	private readonly camera = PerspectiveService.camera()!;
 	private yaw = math.rad(145);
 	private pitch = math.rad(30);
 	private view?: { readonly cframe: () => CFrame; readonly fieldOfView: number };
@@ -941,7 +942,7 @@ export class Ponder extends Control<PonderDefinition> {
 		this.onDestroy(() => {
 			camera.CameraType = cameraType;
 			camera.FieldOfView = fieldOfView;
-			camera.CameraSubject = LocalPlayer.humanoid.get();
+			PerspectiveService.follow(camera, LocalPlayer.humanoid.get());
 		});
 
 		const configPanel = this.createConfigPanel();
@@ -1424,7 +1425,7 @@ export class Ponder extends Control<PonderDefinition> {
 		const fieldOfView = this.view?.fieldOfView ?? orbitFieldOfView;
 		if (this.camera.FieldOfView !== fieldOfView) this.camera.FieldOfView = fieldOfView;
 		if (this.view) {
-			this.camera.CFrame = this.view.cframe();
+			PerspectiveService.moveCamera(this.camera, this.view.cframe());
 			return;
 		}
 
@@ -1432,10 +1433,13 @@ export class Ponder extends Control<PonderDefinition> {
 		const distance = math.max(size.X, size.Z) * 2.3 + 4;
 		const focus = this.base.Position.add(new Vector3(0, 1, 0));
 
-		this.camera.CFrame = new CFrame(focus)
-			.mul(CFrame.Angles(0, this.yaw, 0))
-			.mul(CFrame.Angles(-this.pitch, 0, 0))
-			.mul(new CFrame(0, 0, distance));
+		PerspectiveService.moveCamera(
+			this.camera,
+			new CFrame(focus)
+				.mul(CFrame.Angles(0, this.yaw, 0))
+				.mul(CFrame.Angles(-this.pitch, 0, 0))
+				.mul(new CFrame(0, 0, distance)),
+		);
 	}
 
 	/** Clones a template into the overlay, hidden until its step shows it */

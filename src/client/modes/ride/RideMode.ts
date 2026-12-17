@@ -11,6 +11,7 @@ import { Interface } from "engine/client/gui/Interface";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Colors } from "engine/shared/Colors";
 import { BlockManager } from "shared/building/BlockManager";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { PartUtils } from "shared/utils/PartUtils";
 import type { PopupController } from "client/gui/PopupController";
@@ -77,9 +78,7 @@ export class RideMode extends PlayMode {
 			const hum = playerInfo.humanoid.get();
 			const hrp = playerInfo.rootPart.get();
 			if (!hum || !hrp) return;
-			hrp.CFrame = vehicleSeat.CFrame.mul(new CFrame(0, 2, 0));
-			hrp.AssemblyAngularVelocity = Vector3.zero;
-			hrp.AssemblyLinearVelocity = Vector3.zero;
+			PerspectiveService.teleport(hrp, vehicleSeat.CFrame.mul(new CFrame(0, 2, 0)));
 			vehicleSeat.Sit(hum);
 		});
 

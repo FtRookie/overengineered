@@ -6,6 +6,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Color3s } from "engine/shared/fixes/Color3.propmacro";
 import { Colors } from "shared/Colors";
 import { GameEnvironment } from "shared/data/GameEnvironment";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 const profiling = RunService.IsStudio();
@@ -161,7 +162,7 @@ const fogKeybind = Keybinds.registerDefinition("environment_fog", ["Environment"
 @injectable
 export class AtmosphereService extends HostedService {
 	private camera() {
-		return Workspace.CurrentCamera!;
+		return PerspectiveService.camera()!;
 	}
 
 	// This service is the only writer of every property passed to write(), so an entry here always matches the

@@ -1,9 +1,10 @@
-import { Players, Workspace } from "@rbxts/services";
+import { Players } from "@rbxts/services";
 import { Interface } from "engine/client/gui/Interface";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Element } from "engine/shared/Element";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { PerspectiveService } from "shared/PerspectiveService";
 
 const font = Element.newFont(Enum.Font.Ubuntu, Enum.FontWeight.Bold);
 
@@ -77,12 +78,12 @@ export class SpectateController extends HostedService {
 		stop.Activated.Connect(() => this.target.set(undefined));
 
 		const follow = () => {
-			const camera = Workspace.CurrentCamera;
+			const camera = PerspectiveService.camera();
 			if (!camera) return;
 
 			const target = this.target.get();
 			const subject = target ? target.Character?.FindFirstChildOfClass("Humanoid") : LocalPlayer.humanoid.get();
-			if (subject) camera.CameraSubject = subject;
+			if (subject) PerspectiveService.follow(camera, subject);
 		};
 
 		let characterAdded: RBXScriptConnection | undefined;

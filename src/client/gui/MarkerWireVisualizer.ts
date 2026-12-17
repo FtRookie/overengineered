@@ -1,4 +1,4 @@
-import { ReplicatedStorage, Workspace } from "@rbxts/services";
+import { ReplicatedStorage } from "@rbxts/services";
 import { LogControl } from "client/gui/static/LogControl";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { Control } from "engine/client/gui/Control";
@@ -10,6 +10,7 @@ import { InstanceComponent } from "engine/shared/component/InstanceComponent";
 import { Element } from "engine/shared/Element";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BlockWireManager } from "shared/blockLogic/BlockWireManager";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { ReplicatedAssets } from "shared/ReplicatedAssets";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
@@ -29,7 +30,7 @@ ServiceIntegrityChecker.whitelistInstance(markerParent);
 const wireParent = Element.create("ViewportFrame", {
 	Name: "WireViewportFrame",
 	Size: UDim2.fromScale(1, 1),
-	CurrentCamera: Workspace.CurrentCamera,
+	CurrentCamera: PerspectiveService.camera(),
 	Transparency: 1,
 	Parent: markerParent,
 	Ambient: Colors.white,

@@ -1,7 +1,8 @@
-import { RunService, Workspace } from "@rbxts/services";
+import { RunService } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { Motion } from "shared/blocks/PonderHelpers";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { CursorService } from "client/CursorService";
 import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -239,7 +240,7 @@ class Logic extends InstanceBlockLogic<typeof definition, GyroBlockModel> {
 
 			if (follows === "followCamera") {
 				//this is where the magic happens
-				cachedCFrame = enabledAxesOnly(Workspace.CurrentCamera!.CFrame.Rotation.mul(magicCFrameOffset));
+				cachedCFrame = enabledAxesOnly(PerspectiveService.cameraCFrame()!.Rotation.mul(magicCFrameOffset));
 				return CFrameToAngle(cachedCFrame);
 			}
 
@@ -381,7 +382,7 @@ const ponder = BlockCreation.ponder((p) => {
 
 			let yaw = 0;
 			s.loop((dt) => {
-				const look = Workspace.CurrentCamera!.CFrame.LookVector;
+				const look = PerspectiveService.cameraCFrame()!.LookVector;
 				const target = math.atan2(-look.X, -look.Z);
 				// the shorter way round, so it never spins the long way past the half turn
 				const delta = ((target - yaw + math.pi) % (2 * math.pi)) - math.pi;

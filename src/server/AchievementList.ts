@@ -14,6 +14,7 @@ import { SharedPlots } from "shared/building/SharedPlots";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { GameEnvironment } from "shared/data/GameEnvironment";
 import { Donations } from "shared/Donations";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { PartUtils } from "shared/utils/PartUtils";
 import type { GameMaterialId } from "engine/shared/data/Materials";
@@ -536,7 +537,7 @@ abstract class AchievementHeightRecord extends Achievement<{ height_record: numb
 		this.onEnable(() => {
 			let height_record = this.getData()?.height_record ?? 0;
 			this.event.subscribe(Achievement.sampled, () => {
-				const character = player.Character?.PrimaryPart;
+				const character = PerspectiveService.rootOf(player);
 				if (!character) return;
 
 				height_record = math.max(character.Position.Y - GameDefinitions.HEIGHT_OFFSET, height_record);
@@ -597,7 +598,7 @@ class AchievementFallenStar extends Achievement {
 					return;
 				}
 
-				const character = player.Character?.PrimaryPart;
+				const character = PerspectiveService.rootOf(player);
 				if (!character) return;
 
 				const height = character.Position.Y - GameDefinitions.HEIGHT_OFFSET;
@@ -624,7 +625,7 @@ abstract class AchievementSpeedRecord extends Achievement<{ time_record: number 
 			let counter = 0;
 			let time_record = this.getData()?.time_record ?? 0;
 			this.event.subscribe(Achievement.sampled, (delta) => {
-				const character = player.Character?.PrimaryPart;
+				const character = PerspectiveService.rootOf(player);
 				if (!character) return (counter = 0);
 
 				//exclude Y axis becuase it can be abused by helium and other things
@@ -691,7 +692,7 @@ abstract class AchievementRotationalSpeedRecord extends Achievement<{ time_recor
 			let counter = 0;
 			let time_record = this.getData()?.time_record ?? 0;
 			this.event.subscribe(Achievement.sampled, (delta) => {
-				const character = player.Character?.PrimaryPart;
+				const character = PerspectiveService.rootOf(player);
 				if (!character) return (counter = 0);
 				const speed = character.AssemblyAngularVelocity.Magnitude;
 
@@ -1139,7 +1140,7 @@ abstract class AchievementFindGetNearObject extends Achievement {
 
 		let counter = 0;
 		this.event.subscribe(Achievement.sampled, (delta) => {
-			const character = player.Character?.PrimaryPart;
+			const character = PerspectiveService.rootOf(player);
 
 			if (!character || !targetObject) {
 				counter = 0;
@@ -1266,7 +1267,7 @@ class AchievementBreakSomething extends Achievement {
 		const activationDistance = 15;
 		for (const obj of hydrants()) {
 			this.event.subscribe(obj.Main.TriggeredSound.Played, () => {
-				const character = player.Character?.PrimaryPart;
+				const character = PerspectiveService.rootOf(player);
 				if (!character) return;
 				this.set({ completed: character.Position.sub(obj.Main.Position).Magnitude < activationDistance });
 			});

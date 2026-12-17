@@ -14,6 +14,7 @@ import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { BuildingPlot } from "shared/building/BuildingPlot";
 import { AutoPlotWelder } from "shared/building/PlotWelder";
 import { gameInfo } from "shared/GameInfo";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { TagUtils } from "shared/utils/TagUtils";
 import { BulletProjectile } from "shared/weaponProjectiles/BulletProjectileLogic";
@@ -58,7 +59,7 @@ const initSpawnVehicle = () => {
 	// stays anchored, with no logic running, until a player walks up to it
 	const wakeDistance = 120; // studs; the nearest plot's spawn point is 169 away
 	const isNear = (player: Player) => {
-		const root = player.Character?.PrimaryPart;
+		const root = PerspectiveService.rootOf(player);
 		return root !== undefined && root.Position.sub(plotInstance.Position).Magnitude < wakeDistance;
 	};
 	let awake = false;

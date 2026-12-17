@@ -2,6 +2,7 @@ import { Players, RunService, Workspace } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockManager } from "shared/building/BlockManager";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -401,7 +402,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		};
 
 		this.onTicc(({ dt }) => {
-			const camera = Workspace.CurrentCamera;
+			const view = PerspectiveService.cameraCFrame();
 			const pivot = this.instance.GetPivot();
 			const velocity = this.instance.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
 			const spin = this.instance.PrimaryPart?.AssemblyAngularVelocity ?? Vector3.zero;
@@ -435,8 +436,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const flying = onGround === 0;
 			if (flying) takeoffSpeed ??= speed;
 
-			const aim = camera
-				? camera.CFrame.Position.add(camera.CFrame.LookVector.mul(aimDistance)).sub(pivot.Position).Unit
+			const aim = view
+				? view.Position.add(view.LookVector.mul(aimDistance)).sub(pivot.Position).Unit
 				: pivot.LookVector;
 
 			const forward = aim.Dot(pivot.LookVector);

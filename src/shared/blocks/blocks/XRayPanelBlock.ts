@@ -2,6 +2,7 @@ import { RunService, Workspace } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -128,10 +129,9 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			for (const [target] of hidden) show(target);
 		});
 		ticker.event.subscribe(RunService.PreRender, () => {
-			const camera = Workspace.CurrentCamera;
-			if (!camera || !box.Parent) return;
+			const view = PerspectiveService.cameraCFrame();
+			if (!view || !box.Parent) return;
 
-			const view = camera.CFrame;
 			const panel = new ScreenBounds();
 			panel.add(view.ToObjectSpace(box.CFrame), box.Size);
 			if (!panel.valid) return;

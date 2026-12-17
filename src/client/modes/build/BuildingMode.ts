@@ -42,9 +42,9 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { SharedPlot } from "shared/building/SharedPlot";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { SharedRagdoll } from "shared/SharedRagdoll";
 import { spawnPositions } from "shared/SpawnPositions";
-import { PartUtils } from "shared/utils/PartUtils";
 import type { MirrorEditorControlDefinition } from "client/gui/buildmode/MirrorEditorControl";
 import type { SwitchControlDefinition } from "client/gui/controls/SwitchControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -553,22 +553,11 @@ export class BuildingMode extends PlayMode {
 			const pos = new CFrame(hit?.Position ?? center.Position)
 				.add(new Vector3(0, hrpHeightOffset, 0))
 				.mul(center.Rotation);
-			rootPart.CFrame = pos;
+			PerspectiveService.moveCharacter(rootPart, pos);
 		} else {
-			rootPart.CFrame = tplot.getSpawnCFrame();
+			PerspectiveService.moveCharacter(rootPart, tplot.getSpawnCFrame());
 		}
-		BuildingMode.stopCharacter(rootPart);
-	}
-
-	private static stopCharacter(rootPart: BasePart) {
-		const character = rootPart.Parent;
-		if (!character) return;
-
-		// every part: a ragdolled character's limbs are assemblies of their own and pull the root back to their speed
-		PartUtils.applyToAllDescendantsOfType("BasePart", character, (part) => {
-			part.AssemblyLinearVelocity = Vector3.zero;
-			part.AssemblyAngularVelocity = Vector3.zero;
-		});
+		PerspectiveService.stopCharacter(rootPart);
 	}
 
 	switchTutorialMode(tutorialMode: boolean): void {
@@ -607,7 +596,7 @@ export class BuildingMode extends PlayMode {
 				!this.playerData.config.get().plot.autoPlotTeleport ||
 				rootPart.Position.sub(pos).Magnitude < plot.instance.BuildingArea.ExtentsSize.X
 			) {
-				BuildingMode.stopCharacter(rootPart);
+				PerspectiveService.stopCharacter(rootPart);
 				return;
 			}
 

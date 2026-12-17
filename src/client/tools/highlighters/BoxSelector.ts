@@ -1,9 +1,10 @@
-import { Players, Workspace } from "@rbxts/services";
+import { Players } from "@rbxts/services";
 import { isOutOfReach } from "client/CursorService";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
 import { Component } from "engine/shared/component/Component";
 import { ArgsSignal } from "engine/shared/event/Signal";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { BlockSelector } from "client/tools/highlighters/MultiBlockSelector";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
@@ -14,7 +15,7 @@ export class BoxSelector extends Component implements BlockSelector {
 	constructor(plot: SharedPlot, filter?: (blocks: readonly BlockModel[]) => readonly BlockModel[]) {
 		super();
 
-		const camera = Workspace.CurrentCamera!;
+		const camera = PerspectiveService.camera()!;
 		const mouse = Players.LocalPlayer.GetMouse();
 		const template = this.asTemplate(Interface.getTemplates<{ Selection: GuiObject }>().Selection, false);
 

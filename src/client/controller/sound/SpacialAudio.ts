@@ -1,5 +1,6 @@
-import { RunService, Workspace } from "@rbxts/services";
+import { RunService } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
+import { PerspectiveService } from "shared/PerspectiveService";
 
 @injectable
 export class SpacialAudio extends HostedService {
@@ -9,7 +10,7 @@ export class SpacialAudio extends HostedService {
 		if (!RunService.IsClient()) return;
 
 		// Create an AudioListener for the local user (needed for spacial audio with AudioEmitter's)
-		const camera = Workspace.CurrentCamera;
+		const camera = PerspectiveService.camera();
 		if (camera && !camera.FindFirstChildOfClass("AudioListener")) {
 			const listener = new Instance("AudioListener");
 			listener.Parent = camera;

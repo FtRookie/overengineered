@@ -34,6 +34,7 @@ import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import { Colors } from "shared/Colors";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { PartGeometry } from "shared/utils/PartGeometry";
 import { PolygonGeometry } from "shared/utils/PolygonGeometry";
 import { VectorUtils } from "shared/utils/VectorUtils";
@@ -97,7 +98,7 @@ const isWithinSnapDistance = (camera: Camera, point: Vector3, pos: Vector3): boo
 };
 
 const snapToCorner = (target: BasePart, hitPos: Vector3): Vector3 | undefined => {
-	const camera = Workspace.CurrentCamera;
+	const camera = PerspectiveService.camera();
 	if (!camera) return;
 
 	const best = PartGeometry.nearestSnapPoint(target, hitPos);
@@ -115,7 +116,7 @@ const snapToCenterline = (
 	gridPos: Vector3,
 	midpoints: readonly Vector3[],
 ): CenterlineSnap | undefined => {
-	const camera = Workspace.CurrentCamera;
+	const camera = PerspectiveService.camera();
 	if (!camera) return;
 
 	const near = (point: Vector3) => isWithinSnapDistance(camera, point, hit.position);
@@ -720,25 +721,15 @@ class ShapePoint extends Component {
 
 		this.event.subscribeObservable(grid, updateFromCurrentMovement);
 
-		let prevCameraState: Enum.CameraType | undefined;
+		let letGo: (() => void) | undefined;
 		const grabCamera = () => {
 			LocalPlayer.getPlayerModule().GetControls().Disable();
-
-			const camera = Workspace.CurrentCamera;
-			if (!camera) return;
-
-			prevCameraState = camera.CameraType;
-			camera.CameraType = Enum.CameraType.Scriptable;
+			letGo ??= PerspectiveService.holdCamera();
 		};
 		const releaseCamera = () => {
 			LocalPlayer.getPlayerModule().GetControls().Enable();
-			if (!prevCameraState) return;
-
-			const camera = Workspace.CurrentCamera;
-			if (!camera) return;
-
-			camera.CameraType = prevCameraState;
-			prevCameraState = undefined;
+			letGo?.();
+			letGo = undefined;
 		};
 		this.onDisable(releaseCamera);
 
@@ -1475,7 +1466,7 @@ export class ShapeTool extends ToolBase {
 		this.updateView();
 	}
 	private isNearPoint(pos: Vector3, point: Vector3): boolean {
-		const camera = Workspace.CurrentCamera;
+		const camera = PerspectiveService.camera();
 		if (!camera) return pos.FuzzyEq(point, epsilon);
 
 		return isWithinSnapDistance(camera, point, pos);
@@ -1537,7 +1528,7 @@ export class ShapeTool extends ToolBase {
 			this.shapeThickness.get(),
 			this.alignment.get(),
 			this.manualWinding.get(),
-			Workspace.CurrentCamera!.CFrame.Position,
+			PerspectiveService.cameraPosition()!,
 			this.flippedNormal.get(),
 		);
 		let chosen: TriangleDetails | undefined;
@@ -1570,7 +1561,7 @@ export class ShapeTool extends ToolBase {
 
 		let facing = Vector3.yAxis.sub(dir.mul(dir.Y));
 		if (facing.Magnitude < epsilon) {
-			const toCamera = Workspace.CurrentCamera!.CFrame.Position.sub(center);
+			const toCamera = PerspectiveService.cameraPosition()!.sub(center);
 			facing = toCamera.sub(dir.mul(toCamera.Dot(dir)));
 			if (facing.Magnitude < epsilon) facing = Vector3.xAxis.sub(dir.mul(dir.X));
 		}

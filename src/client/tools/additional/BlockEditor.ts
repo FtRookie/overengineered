@@ -26,6 +26,7 @@ import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import { Colors } from "shared/Colors";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { MainScreenBottomLayer, MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuildingTypes } from "client/modes/build/ClientBuilding";
@@ -1089,25 +1090,15 @@ export class BlockEditor extends Component {
 			);
 		});
 
-		let prevCameraState: Enum.CameraType | undefined;
+		let letGo: (() => void) | undefined;
 		const grabCamera = () => {
 			LocalPlayer.getPlayerModule().GetControls().Disable();
-
-			const camera = Workspace.CurrentCamera;
-			if (!camera) return;
-
-			prevCameraState = camera.CameraType;
-			camera.CameraType = Enum.CameraType.Scriptable;
+			letGo ??= PerspectiveService.holdCamera();
 		};
 		const releaseCamera = () => {
 			LocalPlayer.getPlayerModule().GetControls().Enable();
-			if (!prevCameraState) return;
-
-			const camera = Workspace.CurrentCamera;
-			if (!camera) return;
-
-			camera.CameraType = prevCameraState;
-			prevCameraState = undefined;
+			letGo?.();
+			letGo = undefined;
 		};
 		this.onDisable(releaseCamera);
 

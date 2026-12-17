@@ -1,7 +1,8 @@
-import { ContextActionService, RunService, UserInputService, Workspace } from "@rbxts/services";
+import { ContextActionService, RunService, UserInputService } from "@rbxts/services";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { PartUtils } from "shared/utils/PartUtils";
 
 const BASE_SPEED = 60; // studs/s at 1x speed
@@ -145,9 +146,8 @@ export class FlyController extends HostedService {
 
 	private step(dt: number, root: BasePart, velocity: LinearVelocity, orientation: AlignOrientation) {
 		if (root.Parent === undefined) return;
-		const camera = Workspace.CurrentCamera;
-		if (!camera) return;
-		const camcf = camera.CFrame;
+		const camcf = PerspectiveService.cameraCFrame();
+		if (!camcf) return;
 
 		orientation.CFrame = camcf.Rotation;
 

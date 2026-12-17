@@ -1,8 +1,9 @@
-import { RunService, UserInputService, Workspace } from "@rbxts/services";
+import { RunService, UserInputService } from "@rbxts/services";
 import { PerFrame } from "engine/shared/PerFrame";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { CursorService } from "client/CursorService";
 import type { BlockLogicArgs, BlockLogicFullBothDefinitions } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -99,7 +100,7 @@ class Logic extends BlockLogic<typeof definition> {
 
 		// everything but the wheel and the unit is the same for every sensor, so it is read once per frame
 		const shared = (pointer ??= new PerFrame(() => {
-			const camera = Workspace.CurrentCamera;
+			const camera = PerspectiveService.camera();
 			const relaPos = UserInputService.GetMouseLocation().div(camera!.ViewportSize);
 
 			let world: { direction: Vector3; angle3d: Vector3; position3d: Vector3 } | undefined;

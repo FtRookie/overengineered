@@ -5,6 +5,7 @@ import { Interface } from "engine/client/gui/Interface";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { Sound } from "shared/Sound";
 import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import { PartUtils } from "shared/utils/PartUtils";
@@ -51,7 +52,7 @@ class UnderwaterSoundEffect extends HostedService {
 				return;
 			}
 
-			const isUnderwaterCheck = Workspace.CurrentCamera!.CFrame.Y <= TerrainDataInfo.waterLevel + 5;
+			const isUnderwaterCheck = PerspectiveService.cameraPosition()!.Y <= TerrainDataInfo.waterLevel + 5;
 			if (isUnderwaterCheck !== isUnderwater) {
 				isUnderwater = isUnderwaterCheck;
 
@@ -317,9 +318,8 @@ class SupersonicSoundEffect extends HostedService {
 			}
 			enabled = true;
 
-			const camera = Workspace.CurrentCamera;
-			if (!camera) return;
-			const listener = camera.CFrame.Position;
+			const listener = PerspectiveService.cameraPosition();
+			if (!listener) return;
 
 			const booms = config.supersonicBooms;
 			const now = time();

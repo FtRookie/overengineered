@@ -1,8 +1,9 @@
-import { GuiService, Workspace } from "@rbxts/services";
+import { GuiService } from "@rbxts/services";
 import { Element } from "engine/shared/Element";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { dataToString } from "shared/blocks/blocks/ScreenBlock";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { BlockLogicArgs, BlockLogicFullBothDefinitions } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder, BlockCategoryPath, BlockModelSource } from "shared/blocks/Block";
 import type { ScreenBlockModel } from "shared/blocks/blocks/ScreenBlock";
@@ -139,7 +140,7 @@ class Logic extends BlockLogic<typeof definition> {
 					cameraDir,
 					upDir,
 					fov,
-					Workspace.CurrentCamera!.ViewportSize,
+					PerspectiveService.camera()!.ViewportSize,
 					guiInset,
 				);
 				if (!result) {

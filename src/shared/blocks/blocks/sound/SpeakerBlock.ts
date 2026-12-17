@@ -1,4 +1,4 @@
-import { RunService, SoundService, Workspace } from "@rbxts/services";
+import { RunService, SoundService } from "@rbxts/services";
 import { Objects } from "engine/shared/fixes/Objects";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
@@ -7,6 +7,7 @@ import { ConfigSequences } from "shared/blockLogic/ConfigSequences";
 import { SoundLogic } from "shared/blockLogic/SoundLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { PublicEffects } from "shared/blocks/PublicEffects";
+import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { AssetUtils } from "shared/utils/AssetUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -250,10 +251,9 @@ const followCurves = () => {
 	}
 
 	following ??= RunService.PreRender.Connect(() => {
-		const camera = Workspace.CurrentCamera;
-		if (!camera) return;
+		const listener = PerspectiveService.cameraPosition();
+		if (!listener) return;
 
-		const listener = camera.CFrame.Position;
 		for (const sound of curved) {
 			// a screenspace sound has no position to fade from
 			const parent = sound.Parent;

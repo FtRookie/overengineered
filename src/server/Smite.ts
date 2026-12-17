@@ -1,5 +1,6 @@
 import { Debris, Workspace } from "@rbxts/services";
 import { Element } from "engine/shared/Element";
+import { PerspectiveService } from "shared/PerspectiveService";
 
 // "Thunder Constant Huge Hissing Strikes Cracking 2" by ProSoundEffects, free on the Creator Store
 const thunderSoundId = "rbxassetid://9126099928";
@@ -43,7 +44,7 @@ export namespace Smite {
 	/** Strikes the player's character with lightning, strips its accessories and clothing, chars its body black and kills it; seen by everyone */
 	export function smite(player: Player): boolean {
 		const character = player.Character;
-		const root = character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+		const root = PerspectiveService.rootOf(player);
 		if (!character || !root) return false;
 
 		strikeBolt(root.Position);
