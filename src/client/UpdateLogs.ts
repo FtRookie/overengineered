@@ -80,6 +80,7 @@ const logs: PreProcess[] = [
 	// 		- Fixed inputs that share a type staying unset when you pick it on one
 	// 		- Fixed build codes failing with a space or line break pasted in them
 	// 		- Importing a build can leave out blocks you haven't unlocked
+	// 		- Particle Creator settings picked from a list no longer have wire nodes
 	// 	`,
 	// },
 	{
