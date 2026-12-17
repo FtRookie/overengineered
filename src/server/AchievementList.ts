@@ -1224,10 +1224,11 @@ class BonkBonkByeBye extends Achievement {
 		if (!maxtag) {
 			// create it
 			maxtag = new Instance("IntValue");
+			maxtag.Name = "MaxwellPlayerTag";
 			maxtag.Parent = maxwell;
 		}
 
-		maxwell.Touched.Connect((hitPart) => {
+		this.event.subscribe(maxwell.Touched, (hitPart) => {
 			const character = hitPart.FindFirstAncestorWhichIsA("Model");
 			if (!character) return;
 			const plr = Players.GetPlayerFromCharacter(character);
