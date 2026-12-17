@@ -263,6 +263,10 @@ export class RideMode implements PlayModeBase {
 
 		slotRequests.startReplacing();
 		controller.plot.instance.FindFirstChild(ServerPartUtils.mechanismRopesName)?.Destroy();
+		// a block taken out of a moving assembly makes the physics engine rebuild what is left of it
+		for (const block of controller.blocks.getBlocks()) {
+			ServerPartUtils.switchDescendantsAnchor(block, true);
+		}
 		controller.blocks.deleteOperation.execute("all");
 		BlocksSerializer.deserializeFromObject(blocksToLoad, controller.blocks, this.blockList);
 		this.damage.releasePvp(player.UserId);

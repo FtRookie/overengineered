@@ -28,6 +28,8 @@ export class RideMode extends PlayMode {
 	static runWithoutLogicThisTime = false;
 
 	private currentMachine?: ClientMachine;
+	/** Stopped, until the server has deleted its blocks: destroying it removes every block with logic in one frame */
+	private leavingMachine?: ClientMachine;
 	readonly rideModeScene;
 
 	static readonly buildModeScheduler = new RideToBuildModeSlotScheduler();
@@ -61,8 +63,8 @@ export class RideMode extends PlayMode {
 			if (mode.mode === "ride") return;
 			if (!this.currentMachine) return;
 
-			this.currentMachine.getImpactController()?.disable();
-			this.currentMachine?.destroy();
+			this.currentMachine.stop();
+			this.leavingMachine = this.currentMachine;
 			this.currentMachine = undefined;
 		});
 
@@ -149,11 +151,19 @@ export class RideMode extends PlayMode {
 		return this.currentMachine;
 	}
 
-	onSwitchToNext(mode: PlayModes | undefined) {}
+	private destroyLeavingMachine() {
+		this.leavingMachine?.destroy();
+		this.leavingMachine = undefined;
+	}
+
+	onSwitchToNext(mode: PlayModes | undefined) {
+		this.destroyLeavingMachine();
+	}
 	onSwitchFromPrev(prev: PlayModes | undefined) {
 		if (prev === undefined) {
 			//
 		} else if (prev === "build") {
+			this.destroyLeavingMachine();
 			this.currentMachine?.destroy();
 			this.currentMachine = undefined;
 

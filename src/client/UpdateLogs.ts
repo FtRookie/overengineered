@@ -82,8 +82,9 @@ const logs: PreProcess[] = [
 	// 		- Importing a build can leave out blocks you haven't unlocked
 	// 		- Particle Creator settings picked from a list no longer have wire nodes
 	// 		- Fixed seats moving away if you press Run while seated, at a spawn point
-	// 		- Fixed missing or leftover wire nodes when you take out the Wire tool quickly
+	// 		- Fixed missing or leftover wire nodes when quickly taking the Wire tool
 	// 		- Less lag when a build breaks apart
+	// 		- Less freezing when you leave ride mode with a big build
 	// 	`,
 	// },
 	{

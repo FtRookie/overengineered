@@ -63,6 +63,13 @@ export class SharedMachine extends Component {
 		return this.di.resolveForeignClass(ImpactController, [blocks]);
 	}
 
+	/** Stops everything for good, as destroying would, but leaves the blocks in place. Destroy it afterwards */
+	stop() {
+		// blocks skip their own switching off, such as an engine telling everyone its flame is out
+		this.selfDestroying = true;
+		this.disable();
+	}
+
 	getImpactController(): ImpactController | undefined {
 		return this.impactController;
 	}
