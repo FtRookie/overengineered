@@ -85,6 +85,7 @@ const logs: PreProcess[] = [
 	// 		- Fixed missing or leftover wire nodes when quickly taking the Wire tool
 	// 		- Less lag when a build breaks apart
 	// 		- Less freezing when you leave ride mode with a big build
+	// 		- Added the Flare: burns hot for a while, to draw heat seekers away
 	// 	`,
 	// },
 	{

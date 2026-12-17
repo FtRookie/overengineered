@@ -30,6 +30,7 @@ import { DynamometerBlock } from "shared/blocks/blocks/DynamometerBlock";
 import { ExtinguisherBombBlock } from "shared/blocks/blocks/ExtinguisherBombBlock";
 import { FallbackBlock } from "shared/blocks/blocks/FallbackBlock";
 import { FireSensorBlock } from "shared/blocks/blocks/FireSensorBlock";
+import { FlareBlock } from "shared/blocks/blocks/FlareBlock";
 import { FlexTubeBlock } from "shared/blocks/blocks/FlexTubeBlock";
 import { FlightControllerBlock } from "shared/blocks/blocks/FlightControllerBlocks";
 import { FunctionBlock } from "shared/blocks/blocks/FunctionBlock";
@@ -207,6 +208,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		...RopeBlocks,
 		ExtinguisherBombBlock,
 		IgniterBlock,
+		FlareBlock,
 		...PropellantBlocks,
 		...HingeBlocks,
 		...StringOperationBlocks,
