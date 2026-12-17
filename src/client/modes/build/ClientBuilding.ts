@@ -1,5 +1,6 @@
 import { LoadingController } from "client/controller/LoadingController";
 import { openBlockGroup } from "client/CursorService";
+import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { JSON } from "engine/shared/fixes/Json";
 import { Operation } from "engine/shared/Operation";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
@@ -112,8 +113,16 @@ export namespace ClientBuildingTypes {
 /** Methods to send building requests to the server, with undo/redo support. No validation is performed. */
 @injectable
 export class ClientBuilding {
-	readonly placeOperation = new Operation(this.placeBlocks.bind(this));
-	readonly deleteOperation = new Operation(this.deleteBlocks.bind(this));
+	private readonly _pendingBlocks = new ObservableValue(0);
+	/** Placements and deletions the server has not finished, until which the plot's blocks and configs do not match */
+	readonly pendingBlocks = this._pendingBlocks.asReadonly();
+
+	readonly placeOperation = new Operation((args: ClientBuildingTypes.PlaceBlocksArgs) =>
+		this.whilePending(() => this.placeBlocks(args)),
+	);
+	readonly deleteOperation = new Operation((args: ClientBuildingTypes.DeleteBlocksArgs) =>
+		this.whilePending(() => this.deleteBlocks(args)),
+	);
 	readonly editOperation = new Operation(this.editBlocks.bind(this));
 	readonly paintOperation = new Operation(this.paintBlocks.bind(this));
 	readonly updateConfigOperation = new Operation(this.updateConfig.bind(this));
@@ -131,6 +140,15 @@ export class ClientBuilding {
 		@inject remotes: PlayerDataStorageRemotes,
 	) {
 		this.building = remotes.building;
+	}
+
+	private whilePending<T>(func: () => T): T {
+		this._pendingBlocks.set(this._pendingBlocks.get() + 1);
+		try {
+			return func();
+		} finally {
+			this._pendingBlocks.set(this._pendingBlocks.get() - 1);
+		}
 	}
 
 	placeBlocks({ plot, blocks: requested }: ClientBuildingTypes.PlaceBlocksArgs) {
@@ -181,7 +199,7 @@ export class ClientBuilding {
 
 		if (result.success) {
 			for (const model of result.models) {
-				while (!model.PrimaryPart) {
+				while (!model.PrimaryPart && model.Parent) {
 					task.wait();
 				}
 			}

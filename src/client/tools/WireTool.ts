@@ -546,6 +546,7 @@ export class WireTool extends ToolBase {
 		@inject mode: BuildingMode,
 		@inject actionController: ActionController,
 		@inject private readonly blockList: BlockList,
+		@inject private readonly clientBuilding: ClientBuilding,
 		@inject di: DIContainer,
 	) {
 		super(mode);
@@ -582,6 +583,12 @@ export class WireTool extends ToolBase {
 			controller.selectedMarker.subscribe((m) => this.selectedMarker.set(m), true);
 		};
 		this.event.onPrepare(setController);
+		this.event.subscribe(clientBuilding.pendingBlocks.changed, (pending) => {
+			if (pending !== 0) return;
+
+			this.createEverything();
+			setController();
+		});
 		this.event.subscribeRegistration(() => {
 			const hide = di.resolve<Keybinds>().fromDefinition(wireKeybinds.hideConnected);
 			return [
@@ -628,6 +635,13 @@ export class WireTool extends ToolBase {
 	}
 
 	private createEverything() {
+		// created once they finish
+		if (this.clientBuilding.pendingBlocks.get() !== 0) {
+			this.guideVisuals.clear();
+			this.markers.clear();
+			return;
+		}
+
 		this.createEverythingOnPlot(this.targetPlot.get());
 	}
 	private createEverythingOnPlot(plot: SharedPlot) {
