@@ -165,7 +165,10 @@ declare global {
 	type PlayerImportSlotValidateResponse = Response<{
 		readonly reqId: string;
 		readonly issues: {
+			/** Counts by id of the blocks the importer may not place: unknown, hidden or locked */
 			readonly invalidBlocks: Record<string, number>;
+			/** Why, by id, for the locked ones */
+			readonly lockedBlocks: Record<string, string>;
 			readonly wouldOverwrite: boolean;
 		};
 	}>;

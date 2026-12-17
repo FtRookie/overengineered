@@ -35,6 +35,7 @@ export class InvalidBlocksPopup extends PartialControl<InvalidBlocksParts> {
 	constructor(
 		readonly blocks: BlockList,
 		blockList: Record<string, number>,
+		lockedBlocks: Record<string, string>,
 		onCancel: () => void,
 		onConfirm: () => void,
 	) {
@@ -63,12 +64,12 @@ export class InvalidBlocksPopup extends PartialControl<InvalidBlocksParts> {
 			}),
 		);
 
-		this.populate(blockList);
+		this.populate(blockList, lockedBlocks);
 
 		this.event.focusOnGamepad(this.parts.CancelButton);
 	}
 
-	private populate(items: Record<string, number>) {
+	private populate(items: Record<string, number>, locked: Record<string, string>) {
 		const container = this.parts.BlockContainer;
 
 		for (const c of container.GetChildren()) {
@@ -79,6 +80,13 @@ export class InvalidBlocksPopup extends PartialControl<InvalidBlocksParts> {
 			const copy = this.blockItemTemplate.Clone();
 			copy.Name = "BlockItem";
 			copy.TextButton.Texts.BlockId.Text = tostring(blockid);
+			const reason = locked[blockid];
+			if (reason !== undefined) {
+				copy.TextButton.Texts.BlockId.Text = this.blocks.blocks[blockid]?.displayName ?? tostring(blockid);
+				copy.TextButton.Texts.Description.Text = reason;
+				// the template's 18 cuts a reason off after one line
+				copy.TextButton.Texts.Description.TextSize = 14;
+			}
 			copy.TextButton.BlockCount.Text = `x${count}`;
 			copy.Visible = true;
 			copy.Parent = container;

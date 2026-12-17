@@ -79,6 +79,7 @@ const logs: PreProcess[] = [
 	// 		- Block text settings too long to show say so instead of erroring
 	// 		- Fixed inputs that share a type staying unset when you pick it on one
 	// 		- Fixed build codes failing with a space or line break pasted in them
+	// 		- Importing a build can leave out blocks you haven't unlocked
 	// 	`,
 	// },
 	{

@@ -127,7 +127,7 @@ export class SaveImportController extends HostedService {
 
 		// Phase 2: Show prompts if needed
 		if (getKeyCount(issues.invalidBlocks) > 0) {
-			skipInvalidBlocks = await this.showInvalidBlocks(issues.invalidBlocks);
+			skipInvalidBlocks = await this.showInvalidBlocks(issues.invalidBlocks, issues.lockedBlocks);
 			if (!skipInvalidBlocks) {
 				return { success: false, message: "Must confirm skipping invalid blocks", errorLevel: "warn" };
 			}
@@ -169,12 +169,13 @@ export class SaveImportController extends HostedService {
 		});
 	}
 
-	private showInvalidBlocks(blocks: Record<string, number>): Promise<boolean> {
+	private showInvalidBlocks(blocks: Record<string, number>, locked: Record<string, string>): Promise<boolean> {
 		return new Promise((resolve) => {
 			this.popupController.showPopup(
 				new InvalidBlocksPopup(
 					this.blockList,
 					blocks,
+					locked,
 					() => resolve(false),
 					() => resolve(true),
 				),

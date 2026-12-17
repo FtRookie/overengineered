@@ -8,6 +8,7 @@ import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { Kafka } from "server/kafka/Kafka";
 import { SaveShareEvents } from "server/kafka/SaveShareEvents";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { SharedBuilding } from "shared/building/SharedBuilding";
@@ -32,6 +33,7 @@ interface ImportRequest {
 	blocks: LatestSerializedBlock[];
 	issues: {
 		invalidBlocks: Record<string, number>;
+		lockedBlocks: Record<string, string>;
 		wouldOverwrite: boolean;
 	};
 	expiresAt: number;
@@ -390,6 +392,35 @@ export class ServerSlotRequestController extends Component {
 		}
 	}
 
+	/** The blocks the player could not place themselves whatever their number, by id: how many, and why for a locked one */
+	private unplaceable(blocks: readonly { readonly id: string }[]) {
+		const limits = this.players.get(this.playerId).blocks;
+		const player: BlockLimits.Player = {
+			isDev: PlayerRank.isDevById(this.playerId),
+			achieved: (id) => this.achievements.completed(this.playerId, id),
+		};
+
+		const counts = new Map<string, number>();
+		for (const { id } of blocks) counts.set(id, (counts.get(id) ?? 0) + 1);
+
+		const invalidBlocks: Record<string, number> = {};
+		const lockedBlocks: Record<string, string> = {};
+		for (const [id, count] of counts) {
+			const block = this.blockList.blocks[id];
+			if (!block || !BlockLimits.isVisible(block, player, limits)) {
+				invalidBlocks[id] = count;
+				continue;
+			}
+
+			const reason = BlockLimits.refusalOf(block, player, limits);
+			if (reason === undefined) continue;
+			invalidBlocks[id] = count;
+			lockedBlocks[id] = reason;
+		}
+
+		return { invalidBlocks, lockedBlocks };
+	}
+
 	private importSlotValidate(
 		player: Player,
 		args: PlayerImportSlotValidateRequest,
@@ -447,13 +478,7 @@ export class ServerSlotRequestController extends Component {
 
 			// Compute issues
 			const wouldOverwrite = playerPlot.getBlocks().size() > 0;
-			const invalidBlocks: Record<string, number> = {};
-
-			for (const block of blockResult.blocks) {
-				if (this.blockList.blocks[block.id] === undefined) {
-					invalidBlocks[block.id] = (invalidBlocks[block.id] ?? 0) + 1;
-				}
-			}
+			const { invalidBlocks, lockedBlocks } = this.unplaceable(blockResult.blocks);
 
 			// Generate reqId and store request
 			// the server only stores the most recent ID, so an outdated one is detected
@@ -463,6 +488,7 @@ export class ServerSlotRequestController extends Component {
 				blocks: blockResult.blocks as LatestSerializedBlock[],
 				issues: {
 					invalidBlocks,
+					lockedBlocks,
 					wouldOverwrite,
 				},
 				expiresAt: os.clock() + 120, // 120 second TTL
@@ -477,6 +503,7 @@ export class ServerSlotRequestController extends Component {
 				reqId,
 				issues: {
 					invalidBlocks,
+					lockedBlocks,
 					wouldOverwrite,
 				},
 			};
@@ -508,7 +535,8 @@ export class ServerSlotRequestController extends Component {
 			// Filter blocks per options
 			let blocks = req.blocks;
 			if (args.options.skipInvalidBlocks) {
-				blocks = blocks.filter((b) => this.blockList.blocks[b.id] !== undefined);
+				const { invalidBlocks } = this.unplaceable(blocks);
+				blocks = blocks.filter((b) => invalidBlocks[b.id] === undefined);
 			}
 
 			// Disconnect wires to missing blocks
