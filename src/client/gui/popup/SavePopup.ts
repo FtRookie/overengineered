@@ -471,14 +471,15 @@ class ImportSaveItem extends Control<GuiButton> {
 					// shows which part was pasted as soon as its header is in the box
 					const box = input.instance.Content.Frame.ScrollingFrame.TextBox;
 					input.event.subscribe(box.GetPropertyChangedSignal("Text"), () => {
-						const part = ExportCodeParts.header(box.Text);
+						const part = ExportCodeParts.header(ExportCodeParts.trimStart(box.Text));
 						input.instance.Heading.TitleLabel.Text = part ? `PART ${part.index}/${part.total}` : title;
 					});
 
 					return this.parent(popupController.showPopup(input));
 				};
 				const receive = (text: string) => {
-					if (ExportCodeParts.isSpliced(text)) {
+					const code = ExportCodeParts.trimStart(text);
+					if (ExportCodeParts.isSpliced(code)) {
 						collector.reset();
 						popupController.showPopup(
 							new AlertPopup(
@@ -488,9 +489,10 @@ class ImportSaveItem extends Control<GuiButton> {
 						return;
 					}
 
-					const part = ExportCodeParts.parse(text);
+					const part = ExportCodeParts.parse(code);
 					if (!part) {
 						collector.reset();
+						// as pasted: the server takes out what is not part of a code and reports it
 						handleImportString(text);
 						return;
 					}
@@ -506,7 +508,7 @@ class ImportSaveItem extends Control<GuiButton> {
 				};
 
 				this.addButtonAction(() =>
-					ask("Insert code", "Paste the code. A code in parts: paste part 1, you'll be asked for the rest"),
+					ask("Paste a build code", "Paste a code made with Export. A code in parts: paste part 1 first"),
 				);
 			},
 		);

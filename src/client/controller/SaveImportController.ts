@@ -35,6 +35,11 @@ export namespace ExportCodeParts {
 		return parts;
 	}
 
+	/** `text` without what was copied along in front of a code, like the ``` of a Discord message, so a header is found */
+	export function trimStart(text: string): string {
+		return text.gsub("^[^%w#]+", "")[0];
+	}
+
 	/** Parts pasted together into one box: a part header after the start. Such text can never fit, as a box holds one */
 	export function isSpliced(text: string): boolean {
 		return text.find("#%d+/%d+#", 2)[0] !== undefined;

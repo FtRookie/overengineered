@@ -7,6 +7,7 @@ import { BlocksSerializer, Filter } from "shared/building/BlocksSerializer";
 import Base85 from "shared/utils/Base85";
 import Cryptography from "shared/utils/rbx-cryptography";
 import type { ExportError, ExportRead, SlotDatabase } from "server/database/SlotDatabase";
+import type { PastedText } from "server/kafka/SaveShareEvents";
 import type { LatestSerializedBlock, LatestSerializedBlocks } from "shared/building/BlocksSerializer";
 import type { BuildingPlot } from "shared/building/BuildingPlot";
 
@@ -48,6 +49,9 @@ const forcePublicFetch = false;
 // The max number of people allowed in the whitelist/blacklist (separately)
 // should be the same as in `ExportSlotPopup.ts`
 const MAX_LISTALLOW = 100;
+
+/** Distinct characters listed at most; the topic schema in oe-bun-kafka-client allows 200 bytes */
+const MAX_ILLEGAL_LISTED = 50;
 
 function canonicalize(val: unknown): string {
 	if (val === undefined) return "n";
@@ -673,6 +677,34 @@ export class DatabaseLoader {
 	static packet2string(packet: GeneralSaveConfirmationPayload): string {
 		return buffer.tostring(Cryptography.Utilities.Base64.Encode(buffer.fromstring(JSON.serialize(packet))));
 	}
+	/** What was pasted without the characters no code holds, like line breaks or Discord's ```, and which those were */
+	static cleanCode(text: string): { readonly code: string; readonly pasted: PastedText } {
+		const [code] = text.gsub("[^%w+/=]+", "");
+
+		const illegal: string[] = [];
+		let [rest] = text.gsub("[%w+/=]+", "");
+		while (rest !== "" && illegal.size() < MAX_ILLEGAL_LISTED) {
+			const char = (rest.match(`^${utf8.charpattern}`)[0] as string | undefined) ?? rest.sub(1, 1);
+			// the report is sent as JSON, which takes no invalid UTF-8
+			const valid = typeIs(utf8.len(char)[0], "number");
+			illegal.push(valid ? char : string.format("\\x%02X", char.byte()[0]));
+
+			[rest] = rest.gsub(char.size() === 1 ? `%${char}` : char, "");
+		}
+
+		return {
+			code,
+			pasted: {
+				textLength: text.size(),
+				// every code starts with the Base64 of `{"`; a long text without it can be a later piece of one
+				codeLike: code.sub(1, 3) === "eyJ" || code.size() > 200,
+				// sorted, so a message typed in another alphabet cannot be read back from it
+				illegal: illegal.isEmpty() ? undefined : illegal.sort().join(""),
+				illegalCount: text.size() - code.size(),
+			},
+		};
+	}
+
 	static string2packet(str: string): { success: true; data: GeneralSaveConfirmationPayload } | { success: false } {
 		// a code missing part of itself is no longer valid Base64 or JSON, and both decoders throw rather than fail
 		const [ok, result] = pcall(() =>

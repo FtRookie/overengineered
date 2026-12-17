@@ -78,6 +78,7 @@ const logs: PreProcess[] = [
 	// 		- Undo and redo skip steps whose blocks were removed, with a message
 	// 		- Block text settings too long to show say so instead of erroring
 	// 		- Fixed inputs that share a type staying unset when you pick it on one
+	// 		- Fixed build codes failing with a space or line break pasted in them
 	// 	`,
 	// },
 	{

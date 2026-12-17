@@ -397,8 +397,9 @@ export class ServerSlotRequestController extends Component {
 		const validation = (importValidations.get(player) ?? 0) + 1;
 		importValidations.set(player, validation);
 
+		const { code: payloadString, pasted } = DatabaseLoader.cleanCode(args.payloadString);
 		// the code's own fields only once its signature checks out: before that they are whatever the sender wrote
-		let code: ImportedCode | undefined;
+		let code: ImportedCode = pasted;
 		const refuse = (message: string) => {
 			SaveShareEvents.imported(player, { stage: "validate", outcome: "refused", reason: message, ...code });
 			return { success: false as const, message };
@@ -406,9 +407,10 @@ export class ServerSlotRequestController extends Component {
 
 		try {
 			$log("Server validating import slot..");
-			const decodeResult = DatabaseLoader.string2packet(args.payloadString);
+			const decodeResult = DatabaseLoader.string2packet(payloadString);
 			if (!decodeResult.success) {
 				$warn("String is not valid packet");
+				if (!pasted.codeLike) return refuse("That isn't a build code. Copy one from the Export window.");
 				return refuse(
 					"That code isn't complete. Copy the whole code again: tapping or clicking it selects all of it.",
 				);
@@ -420,7 +422,10 @@ export class ServerSlotRequestController extends Component {
 				return refuse(checkResult.error);
 			}
 			const payload = checkResult.payload;
-			code = SaveShareEvents.readCode(payload.creatorId, payload.body.mode, payload.body.contentHash);
+			code = {
+				...pasted,
+				...SaveShareEvents.readCode(payload.creatorId, payload.body.mode, payload.body.contentHash),
+			};
 
 			const accessResult = DatabaseLoader.packetCheckAccess(player, payload);
 			if (!accessResult.success) {

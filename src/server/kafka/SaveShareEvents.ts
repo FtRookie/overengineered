@@ -4,8 +4,18 @@ import { Kafka } from "server/kafka/Kafka";
 /** Matches the topic schema in oe-bun-kafka-client */
 const MAX_LISTED = 100;
 
+/** The shape of the text an import was given, never the text itself */
+export type PastedText = {
+	/** In bytes, like `illegalCount` */
+	readonly textLength: number;
+	readonly codeLike: boolean;
+	/** The distinct characters taken out of it, sorted */
+	readonly illegal?: string;
+	readonly illegalCount: number;
+};
+
 /** What an import is known to carry once its code has been read */
-export type ImportedCode = {
+export type ImportedCode = Partial<PastedText> & {
 	readonly creatorId?: number;
 	readonly mode?: "reference" | "static";
 	readonly contentHash?: string;
