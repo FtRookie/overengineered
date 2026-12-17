@@ -1,5 +1,6 @@
 import { Workspace } from "@rbxts/services";
 import { TerrainBiome } from "client/terrain/TerrainBiome";
+import { createTriangle } from "client/terrain/TriangleChunkRenderer";
 import { GameMaterials, Materials } from "engine/shared/data/Materials";
 import { Element } from "engine/shared/Element";
 import { GameDefinitions } from "shared/data/GameDefinitions";
@@ -42,14 +43,15 @@ const ICE = {
 	TOP_Y: GameDefinitions.HEIGHT_OFFSET + WATER_LEVEL - SURFACE_SINK,
 } as const;
 
-// Wedge leg dirs per wet corner (0=-x-z, 1=+x-z, 2=+x+z, 3=-x+z), ordered [vY, vZ] so fromMatrix puts the right angle on the wet corner.
-const UP = new Vector3(0, 1, 0);
-const WEDGE_LEGS: readonly (readonly [Vector3, Vector3])[] = [
-	[new Vector3(1, 0, 0), new Vector3(0, 0, -1)],
-	[new Vector3(0, 0, 1), new Vector3(1, 0, 0)],
-	[new Vector3(-1, 0, 0), new Vector3(0, 0, 1)],
-	[new Vector3(0, 0, -1), new Vector3(-1, 0, 0)],
+/** Corners of a cell in order around it, as column and row offsets */
+const CORNERS: readonly (readonly [number, number])[] = [
+	[0, 0],
+	[1, 0],
+	[1, 1],
+	[0, 1],
 ];
+/** Refinements of where the ground crosses the water level along a cell edge */
+const SHORE_STEPS = 3;
 
 // Ice conductivity relative to the default material, read once; retuning Ice in the table thickens every sheet.
 const defaultThermal = Materials.Properties.Default.thermalProperties!;
@@ -60,8 +62,29 @@ const CONDUCTIVITY_FACTOR =
 export const IceChunkRenderer = (generator: ChunkGenerator): ChunkRenderer<Folder> => {
 	const parent = Element.create("Folder", { Name: "Iceterra", Parent: obstaclesFolder });
 
-	const isWater = (voxelX: number, voxelZ: number) => generator.getHeight(voxelX, voxelZ) < WATER_LEVEL;
-	const isWaterCell = (cellX: number, cellZ: number) => isWater((cellX * CELL) / VOXEL, (cellZ * CELL) / VOXEL);
+	const cellHeight = (cellX: number, cellZ: number) =>
+		generator.getHeight((cellX * CELL) / VOXEL, (cellZ * CELL) / VOXEL);
+	const isWaterCell = (cellX: number, cellZ: number) => cellHeight(cellX, cellZ) < WATER_LEVEL;
+
+	/** How far along the edge from a vertex to the next one on X or Z the ground crosses the water level, 0 to 1 */
+	const shoreAlong = (cellX: number, cellZ: number, alongX: boolean, from: number, to: number) => {
+		let [low, high] = [0, 1];
+		let at = 0.5;
+		for (let i = 0; i <= SHORE_STEPS; i++) {
+			at = low + (high - low) * math.clamp((WATER_LEVEL - from) / (to - from), 0.05, 0.95);
+			if (i === SHORE_STEPS) break;
+
+			const height = alongX ? cellHeight(cellX + at, cellZ) : cellHeight(cellX, cellZ + at);
+			if (height < WATER_LEVEL === from < WATER_LEVEL) {
+				low = at;
+				from = height;
+			} else {
+				high = at;
+				to = height;
+			}
+		}
+		return at;
+	};
 
 	// Verdict per lattice cell, kept for the renderer's life: a body is flooded once, then every cell it covers is answered from here.
 	const verdicts = new Map<number, boolean>();
@@ -145,12 +168,15 @@ export const IceChunkRenderer = (generator: ChunkGenerator): ChunkRenderer<Folde
 			const baseCellX = originX / CELL;
 			const baseCellZ = originZ / CELL;
 			const lakeV: boolean[] = [];
+			const heights: number[] = [];
 			let anyLake = false;
 			for (let vr = 0; vr < V; vr++) {
 				for (let vc = 0; vc < V; vc++) {
 					const cellX = baseCellX + vc;
 					const cellZ = baseCellZ + vr;
-					const lake = isWaterCell(cellX, cellZ) && isIceableCell(cellX, cellZ);
+					const height = cellHeight(cellX, cellZ);
+					const lake = height < WATER_LEVEL && isIceableCell(cellX, cellZ);
+					heights[vr * V + vc] = height;
 					lakeV[vr * V + vc] = lake;
 					if (lake) anyLake = true;
 				}
@@ -166,6 +192,7 @@ export const IceChunkRenderer = (generator: ChunkGenerator): ChunkRenderer<Folde
 				part.Anchored = true;
 				part.CanCollide = true;
 				part.CastShadow = false;
+				part.Locked = true;
 				part.Material = Enum.Material.Ice;
 				part.Color = ICE.COLOR;
 				part.Transparency = ICE.TRANSPARENCY;
@@ -173,33 +200,46 @@ export const IceChunkRenderer = (generator: ChunkGenerator): ChunkRenderer<Folde
 				part.Position = new Vector3(cx, ICE.TOP_Y - th / 2, cz);
 				part.Parent = folder;
 			};
-			// Flat right-triangle over one corner (0=-x-z, 1=+x-z, 2=+x+z, 3=-x+z) so a step becomes a 45° bevel.
-			const makeWedge = (cx: number, cz: number, corner: number) => {
-				const th = iceThickness(cx / VOXEL, cz / VOXEL);
-				const wedge = new Instance("WedgePart");
-				wedge.Anchored = true;
-				wedge.CanCollide = true;
-				wedge.CastShadow = false;
-				wedge.Material = Enum.Material.Ice;
-				wedge.Color = ICE.COLOR;
-				wedge.Transparency = ICE.TRANSPARENCY;
-				wedge.Size = new Vector3(th, CELL, CELL);
-				const [vY, vZ] = WEDGE_LEGS[corner];
-				wedge.CFrame = CFrame.fromMatrix(new Vector3(cx, ICE.TOP_Y - th / 2, cz), UP, vY, vZ);
-				wedge.Parent = folder;
+			const makeTriangle = (a: Vector3, b: Vector3, c: Vector3) => {
+				const thickness = iceThickness((a.X + b.X + c.X) / 3 / VOXEL, (a.Z + b.Z + c.Z) / 3 / VOXEL);
+				const [w1, w2] = createTriangle(a, b, c, thickness);
+				for (const wedge of [w1, w2]) {
+					wedge.Material = Enum.Material.Ice;
+					wedge.Color = ICE.COLOR;
+					wedge.Transparency = ICE.TRANSPARENCY;
+					wedge.Parent = folder;
+				}
+			};
+			const makePolygon = (points: readonly Vector3[]) => {
+				for (let i = 2; i < points.size(); i++) makeTriangle(points[0], points[i - 1], points[i]);
 			};
 
-			// Full cells (≥3 corners or the diagonal saddle) merge into rectangles; two-corner edges → half box, lone corners → wedge.
+			const vertex = (c: number, r: number) => new Vector3(originX + c * CELL, ICE.TOP_Y, originZ + r * CELL);
+			const shoreX: number[] = [];
+			const shoreZ: number[] = [];
+			/** Where the shore crosses the edge between two neighbouring vertices, found once for both cells beside it */
+			const shorePoint = (c1: number, r1: number, c2: number, r2: number) => {
+				const [c, r] = [math.min(c1, c2), math.min(r1, r2)];
+				const alongX = r1 === r2;
+				const at = ((alongX ? shoreX : shoreZ)[r * V + c] ??= shoreAlong(
+					baseCellX + c,
+					baseCellZ + r,
+					alongX,
+					heights[r * V + c],
+					alongX ? heights[r * V + c + 1] : heights[(r + 1) * V + c],
+				));
+				return alongX ? vertex(c + at, r) : vertex(c, r + at);
+			};
+
+			// Cells frozen at all four corners merge into rectangles, the flat middle of the sheet
 			const full: boolean[] = [];
 			for (let r = 0; r < GRID; r++) {
 				for (let c = 0; c < GRID; c++) {
-					// cell's 4 corner water flags — c<x><z> (0 = this cell, 1 = next): 00 -x-z, 10 +x-z, 01 -x+z, 11 +x+z
-					const c00 = lakeV[r * V + c];
-					const c10 = lakeV[r * V + c + 1];
-					const c01 = lakeV[(r + 1) * V + c];
-					const c11 = lakeV[(r + 1) * V + c + 1];
-					const count = (c00 ? 1 : 0) + (c10 ? 1 : 0) + (c01 ? 1 : 0) + (c11 ? 1 : 0);
-					full[r * GRID + c] = count >= 3 || (count === 2 && ((c00 && c11) || (c10 && c01)));
+					full[r * GRID + c] =
+						lakeV[r * V + c] &&
+						lakeV[r * V + c + 1] &&
+						lakeV[(r + 1) * V + c] &&
+						lakeV[(r + 1) * V + c + 1];
 				}
 			}
 
@@ -233,29 +273,36 @@ export const IceChunkRenderer = (generator: ChunkGenerator): ChunkRenderer<Folde
 				}
 			}
 
+			// Cells the shore runs through: the outline of their frozen part, cut into triangles
 			for (let r = 0; r < GRID; r++) {
 				for (let c = 0; c < GRID; c++) {
 					if (full[r * GRID + c]) continue;
-					const c00 = lakeV[r * V + c];
-					const c10 = lakeV[r * V + c + 1];
-					const c01 = lakeV[(r + 1) * V + c];
-					const c11 = lakeV[(r + 1) * V + c + 1];
-					const count = (c00 ? 1 : 0) + (c10 ? 1 : 0) + (c01 ? 1 : 0) + (c11 ? 1 : 0);
-					const cx = originX + (c + 0.5) * CELL;
-					const cz = originZ + (r + 0.5) * CELL;
 
-					if (count === 2) {
-						if (c00 && c10) makeBox(CELL, CELL / 2, cx, cz - CELL / 4);
-						else if (c01 && c11) makeBox(CELL, CELL / 2, cx, cz + CELL / 4);
-						else if (c00 && c01) makeBox(CELL / 2, CELL, cx - CELL / 4, cz);
-						else if (c10 && c11) makeBox(CELL / 2, CELL, cx + CELL / 4, cz);
-					} else if (count === 1) {
-						let corner = 3;
-						if (c00) corner = 0;
-						else if (c10) corner = 1;
-						else if (c11) corner = 2;
-						makeWedge(cx, cz, corner);
+					const outline: Vector3[] = [];
+					let frozen = 0;
+					for (let i = 0; i < 4; i++) {
+						const [dc, dr] = CORNERS[i];
+						const [nextDc, nextDr] = CORNERS[(i + 1) % 4];
+						const lake = lakeV[(r + dr) * V + c + dc];
+						if (lake) {
+							frozen++;
+							outline.push(vertex(c + dc, r + dr));
+						}
+						if (lake !== lakeV[(r + nextDr) * V + c + nextDc]) {
+							outline.push(shorePoint(c + dc, r + dr, c + nextDc, r + nextDr));
+						}
 					}
+					if (frozen === 0) continue;
+
+					// opposite corners: one sheet when the middle is water, otherwise a triangle in each corner
+					if (outline.size() === 6 && !isWaterCell(baseCellX + c + 0.5, baseCellZ + r + 0.5)) {
+						const first = lakeV[r * V + c] ? 0 : 1;
+						makeTriangle(outline[first], outline[first + 1], outline[(first + 5) % 6]);
+						makeTriangle(outline[first + 3], outline[first + 4], outline[first + 2]);
+						continue;
+					}
+
+					makePolygon(outline);
 				}
 			}
 

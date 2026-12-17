@@ -86,6 +86,7 @@ const logs: PreProcess[] = [
 	// 		- Less lag when a build breaks apart
 	// 		- Less freezing when you leave ride mode with a big build
 	// 		- Added the Flare: burns hot for a while, to draw heat seekers away
+	// 		- The edge of frozen lakes follows the shore instead of square steps
 	// 	`,
 	// },
 	{

@@ -11,6 +11,54 @@ type config = {
 	readonly generator: TerrainConfiguration["generator"];
 };
 const obstaclesFolder = Workspace.WaitForChild("Obstacles");
+
+const newWedge = (size: Vector3, cframe: CFrame) => {
+	const wedge = new Instance("WedgePart");
+	wedge.Size = size;
+	wedge.CFrame = cframe;
+	wedge.Anchored = true;
+	wedge.CastShadow = false;
+	wedge.Locked = true;
+
+	return wedge;
+};
+
+/** Two wedges `thickness` thick whose top faces together are the triangle */
+export const createTriangle = (a: Vector3, b: Vector3, c: Vector3, thickness: number) => {
+	let [ab, ac, bc] = [b.sub(a), c.sub(a), c.sub(b)];
+	const [abd, acd, bcd] = [ab.Dot(ab), ac.Dot(ac), bc.Dot(bc)];
+
+	// Put the longest edge on bc, so the split runs down the altitude from a.
+	if (abd > acd && abd > bcd) {
+		[c, a] = [a, c];
+	} else if (acd > bcd && acd > abd) {
+		[a, b] = [b, a];
+	}
+
+	[ab, ac, bc] = [b.sub(a), c.sub(a), c.sub(b)];
+
+	const right = ac.Cross(ab).Unit;
+	const up = bc.Cross(right).Unit;
+	const back = bc.Unit;
+
+	// These wedges are thick, unlike the flat ones the classic two-wedge trick assumes, so each
+	// has to be pushed half its thickness along the normal to sit UNDER the surface rather than centred
+	// on it. Which way that is depends on where `right` ended up pointing, and that flips with the
+	// vertex order — reordering above chose it, and the caller's winding chose it again. Read from the normal,
+	// not the CFrame's Euler angles, which are degenerate at 90 degrees of yaw.
+	const sink = right.Y > 0 ? -thickness / 2 : thickness / 2;
+
+	const height = math.abs(ab.Dot(up));
+
+	const w1CFrame = CFrame.fromMatrix(a.add(b).div(2), right, up, back);
+	const w1 = newWedge(new Vector3(thickness, height, math.abs(ab.Dot(back))), w1CFrame.add(right.mul(sink)));
+
+	const w2CFrame = CFrame.fromMatrix(a.add(c).div(2), right.mul(-1), up, back.mul(-1));
+	const w2 = newWedge(new Vector3(thickness, height, math.abs(ac.Dot(back))), w2CFrame.add(right.mul(sink)));
+
+	return $tuple(w1, w2);
+};
+
 export const TriangleChunkRenderer = (
 	generator: ChunkGenerator,
 	chunkResolution: number = 8,
@@ -21,51 +69,6 @@ export const TriangleChunkRenderer = (
 	const squareSize = chunkSize / chunkResolution;
 	const squareHalfSize = squareSize / 2;
 	const thickness = 10;
-	const half_thickness = thickness / 2;
-	const newWedge = (size: Vector3, cframe: CFrame) => {
-		const wedge = new Instance("WedgePart");
-		wedge.Size = size;
-		wedge.CFrame = cframe;
-		wedge.Anchored = true;
-		wedge.CastShadow = false;
-		wedge.Locked = true;
-
-		return wedge;
-	};
-	const createTriangle = (a: Vector3, b: Vector3, c: Vector3) => {
-		let [ab, ac, bc] = [b.sub(a), c.sub(a), c.sub(b)];
-		const [abd, acd, bcd] = [ab.Dot(ab), ac.Dot(ac), bc.Dot(bc)];
-
-		// Put the longest edge on bc, so the split runs down the altitude from a.
-		if (abd > acd && abd > bcd) {
-			[c, a] = [a, c];
-		} else if (acd > bcd && acd > abd) {
-			[a, b] = [b, a];
-		}
-
-		[ab, ac, bc] = [b.sub(a), c.sub(a), c.sub(b)];
-
-		const right = ac.Cross(ab).Unit;
-		const up = bc.Cross(right).Unit;
-		const back = bc.Unit;
-
-		// These wedges are 10 studs thick, unlike the flat ones the classic two-wedge trick assumes, so each
-		// has to be pushed half its thickness along the normal to sit UNDER the surface rather than centred
-		// on it. Which way that is depends on where `right` ended up pointing, and that flips with the
-		// vertex order — reordering above chose it, and the caller's winding chose it again. Read from the normal,
-		// not the CFrame's Euler angles, which are degenerate at 90 degrees of yaw.
-		const sink = right.Y > 0 ? -half_thickness : half_thickness;
-
-		const height = math.abs(ab.Dot(up));
-
-		const w1CFrame = CFrame.fromMatrix(a.add(b).div(2), right, up, back);
-		const w1 = newWedge(new Vector3(thickness, height, math.abs(ab.Dot(back))), w1CFrame.add(right.mul(sink)));
-
-		const w2CFrame = CFrame.fromMatrix(a.add(c).div(2), right.mul(-1), up, back.mul(-1));
-		const w2 = newWedge(new Vector3(thickness, height, math.abs(ac.Dot(back))), w2CFrame.add(right.mul(sink)));
-
-		return $tuple(w1, w2);
-	};
 	const generateSquare = (x: number, z: number, xpzp: number, xpzn: number, xnzp: number, xnzn: number) => {
 		const vpp = new Vector3(x + squareHalfSize, xpzp, z + squareHalfSize);
 		const vpn = new Vector3(x + squareHalfSize, xpzn, z - squareHalfSize);
@@ -74,8 +77,8 @@ export const TriangleChunkRenderer = (
 
 		// Both halves must be wound the same way round. They were not: the second ran the opposite
 		// direction, so its normal pointed the other way and its wedges built inside out.
-		const [w11, w12] = createTriangle(vpp, vpn, vnp);
-		const [w21, w22] = createTriangle(vnp, vpn, vnn);
+		const [w11, w12] = createTriangle(vpp, vpn, vnp, thickness);
+		const [w21, w22] = createTriangle(vnp, vpn, vnn, thickness);
 
 		const minHeight = math.min(xpzp, xpzn, xnzp, xnzn) - GameDefinitions.HEIGHT_OFFSET;
 		const maxHeight = math.max(xpzp, xpzn, xnzp, xnzn) - GameDefinitions.HEIGHT_OFFSET;
