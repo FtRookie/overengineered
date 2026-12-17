@@ -65,6 +65,7 @@ const logs: PreProcess[] = [
 	// 		- Fixed moving or resizing a mirrored block erroring when a block it was moving disappeared
 	// 		- Undo and redo no longer get stuck on a step whose blocks were removed: it is skipped with a message
 	// 		- Block text settings too long to show say so instead of erroring
+	// 		- Fixed inputs that share a type staying unset when you pick it on one
 	// 	`,
 	// },
 	{

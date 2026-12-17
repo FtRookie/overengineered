@@ -1794,6 +1794,7 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 
 				wrapper.submitted.Connect((v) => {
 					let needsClearing = false;
+					const previous = this.configs;
 
 					try {
 						this.configs = map(this.configs, (c, uuid) => ({ ...c, [k]: v[uuid] }));
@@ -1805,12 +1806,14 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 						const grouped = grouped2.get(definition.group) ?? [];
 						if (grouped.size() === 1) return;
 
-						this.configs = map(this.configs, (c) => {
+						this.configs = map(this.configs, (c, uuid) => {
 							const ret = { ...c };
+							// a value edit submits too, and must not fill an input that was set back to unset
+							const typePicked = previous[uuid][k].type !== setType;
 
 							for (const { key } of grouped) {
 								const t = c[key];
-								if (t.type === "unset") continue;
+								if (t.type === "unset" && !typePicked) continue;
 								if (t.type === "wire") continue;
 								if (t.type === setType) continue;
 
