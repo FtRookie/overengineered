@@ -121,6 +121,15 @@ export class RideMode implements PlayModeBase {
 		return spawns[spawns.size() - 1];
 	}
 
+	/** A character still sitting from build mode is welded to its seat, so moving either moves both; yields if it was */
+	private unseat(humanoid: Humanoid) {
+		if (!humanoid.SeatPart) return;
+
+		humanoid.SeatPart.FindFirstChild("SeatWeld")?.Destroy();
+		humanoid.Sit = false;
+		task.wait(0.2);
+	}
+
 	private rideStart(player: Player, pos: SpawnPosition): Response {
 		$log(`[ride] spawning at ${pos}`);
 		const spawnPosition = spawnPositionsKeyed[pos];
@@ -128,6 +137,11 @@ export class RideMode implements PlayModeBase {
 		const playerController = this.serverControllers.controllers.get(player.UserId);
 		const controller = playerController?.plotController;
 		if (!playerController || !controller) throw "what";
+
+		// before the checks and the snapshot below, as it yields
+		const seated = player.Character?.FindFirstChildOfClass("Humanoid");
+		if (spawnPosition && seated) this.unseat(seated);
+
 		if (playerController.slotRequests.isRebuilding()) {
 			return { success: false, message: "Still loading a build, ride once it finishes" };
 		}
@@ -163,12 +177,7 @@ export class RideMode implements PlayModeBase {
 			const rootPart = humanoid?.RootPart;
 			const pad = spawn.block.PrimaryPart;
 			if (humanoid && rootPart && pad) {
-				// a character still sitting from build mode stays in the seat through the teleport otherwise
-				if (humanoid.SeatPart) {
-					humanoid.SeatPart.FindFirstChild("SeatWeld")?.Destroy();
-					humanoid.Sit = false;
-					task.wait(0.2);
-				}
+				this.unseat(humanoid);
 
 				rootPart.AssemblyLinearVelocity = Vector3.zero;
 				rootPart.AssemblyAngularVelocity = Vector3.zero;

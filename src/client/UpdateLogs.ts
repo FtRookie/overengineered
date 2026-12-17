@@ -81,6 +81,7 @@ const logs: PreProcess[] = [
 	// 		- Fixed build codes failing with a space or line break pasted in them
 	// 		- Importing a build can leave out blocks you haven't unlocked
 	// 		- Particle Creator settings picked from a list no longer have wire nodes
+	// 		- Fixed seats moving away if you press Run while seated, at a spawn point
 	// 	`,
 	// },
 	{
