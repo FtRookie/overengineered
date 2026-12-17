@@ -59,7 +59,13 @@ export namespace ServerPartUtils {
 	 * such as a launched missile, is not left on a rope that yanks the rest when it runs out.
 	 */
 	export const mechanismRopesName = "MechanismRopes";
-	export function tieMechanisms(blocks: readonly BlockModel[], folder: Instance) {
+	/**
+	 * Seconds; a crash breaks joints over many frames, and tying walks the whole mechanism, so they share one. Doubles
+	 * up to the maximum while the mechanism keeps breaking
+	 */
+	const RETIE_DELAY = 0.5;
+	const MAX_RETIE_DELAY = 4;
+	export function tieMechanisms(blocks: readonly BlockModel[], folder: Instance, retieDelay = RETIE_DELAY) {
 		const rigid = new Map<BasePart, BasePart>();
 		const pinned = new Set<BasePart>();
 		const joints: Instance[] = [];
@@ -182,7 +188,7 @@ export namespace ServerPartUtils {
 		}
 
 		for (const [mechanism, made] of tied) {
-			retieOnBreak(made, watched.get(mechanism) ?? [], [...tiedBlocks.get(mechanism)!], folder);
+			retieOnBreak(made, watched.get(mechanism) ?? [], [...tiedBlocks.get(mechanism)!], folder, retieDelay);
 		}
 	}
 
@@ -191,7 +197,9 @@ export namespace ServerPartUtils {
 		joints: readonly Instance[],
 		blocks: BlockModel[],
 		folder: Instance,
+		retieDelay: number,
 	) {
+		const tiedAt = os.clock();
 		const connections: RBXScriptConnection[] = [];
 		let broken = false;
 		const retie = () => {
@@ -201,11 +209,13 @@ export namespace ServerPartUtils {
 			for (const connection of connections) connection.Disconnect();
 			for (const instance of made) instance.Destroy();
 
-			task.defer(() => {
+			task.delay(retieDelay, () => {
 				if (!folder.Parent) return;
+				const settled = os.clock() - tiedAt > MAX_RETIE_DELAY * 2;
 				tieMechanisms(
 					blocks.filter((block) => block.Parent !== undefined),
 					folder,
+					settled ? RETIE_DELAY : math.min(retieDelay * 2, MAX_RETIE_DELAY),
 				);
 			});
 		};

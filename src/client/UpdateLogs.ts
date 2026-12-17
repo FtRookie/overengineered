@@ -83,6 +83,7 @@ const logs: PreProcess[] = [
 	// 		- Particle Creator settings picked from a list no longer have wire nodes
 	// 		- Fixed seats moving away if you press Run while seated, at a spawn point
 	// 		- Fixed missing or leftover wire nodes when you take out the Wire tool quickly
+	// 		- Less lag when a build breaks apart
 	// 	`,
 	// },
 	{
