@@ -16,7 +16,7 @@ const definition = {
 					clamp: {
 						showAsSlider: true,
 						min: 0,
-						max: 50,
+						max: 200,
 					},
 				},
 			},
