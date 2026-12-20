@@ -34,6 +34,12 @@ type Template = {
 	readonly boxOffset: Vector3;
 	readonly boxSize: Vector3;
 	readonly standInColor: Color3;
+	/**
+	 * The model's `GrowsOn` attribute: it is only grown where the island's visible surface is of this material, the last
+	 * part of the surface's name; elsewhere the model named by `Substitution` grows there at the same height, if set
+	 */
+	readonly growsOn?: string;
+	readonly substitution?: string;
 	readonly trunk?: { readonly offset: Vector3; readonly size: Vector3; readonly color: Color3 };
 };
 const defaultStandInColor = Color3.fromRGB(58, 84, 46);
@@ -84,6 +90,8 @@ const template = (name: string): Template | undefined => {
 	const [box, size] = model.GetBoundingBox();
 	const pivot = model.GetPivot();
 	const color = model.GetAttribute("StandInColor");
+	const growsOn = model.GetAttribute("GrowsOn");
+	const substitution = model.GetAttribute("Substitution");
 	const boxOffset = pivot.PointToObjectSpace(box.Position);
 	const made: Template = {
 		model,
@@ -93,6 +101,8 @@ const template = (name: string): Template | undefined => {
 		boxOffset,
 		boxSize: size,
 		standInColor: typeIs(color, "Color3") ? color : defaultStandInColor,
+		growsOn: typeIs(growsOn, "string") ? growsOn : undefined,
+		substitution: typeIs(substitution, "string") ? substitution : undefined,
 		...splitStandIn(model, pivot, boxOffset, size),
 	};
 	templates.set(name, made);
@@ -219,6 +229,7 @@ export namespace FoliageGrove {
 		ground: Instance[],
 		solid: Instance[],
 		corridors: Instance[],
+		surfaces: Instance[],
 		taken: Spacing = spacing(),
 		blend = 0,
 	): GroveTree[] {
@@ -231,6 +242,16 @@ export namespace FoliageGrove {
 		solidParams.IncludeInstances = solid;
 		const corridorParams = new OverlapParams();
 		corridorParams.IncludeInstances = corridors;
+		const surfaceParams = new RaycastParams();
+		surfaceParams.IncludeInstances = surfaces;
+		const surfaceAt = (position: Vector3) => {
+			const top = Workspace.Raycast(
+				position.add(new Vector3(0, Grow.rayUp, 0)),
+				new Vector3(0, -Grow.rayLength, 0),
+				surfaceParams,
+			);
+			return top && string.match(top.Instance.Name, "_(%a+)$")[0];
+		};
 		const groundParts = new Set(ground);
 		const containers = ground.filter((g) => !g.IsA("BasePart"));
 		const isGround = (hit: Instance) => groundParts.has(hit) || containers.some((c) => hit.IsDescendantOf(c));
@@ -284,6 +305,15 @@ export namespace FoliageGrove {
 					);
 					// standing on a road, a rail or any other map part is not ground
 					if (!hit || !isGround(hit.Instance)) continue;
+					let grown = species.name;
+					let grownHeight = t.height;
+					if (t.growsOn !== undefined && surfaceAt(hit.Position) !== t.growsOn) {
+						const instead = t.substitution !== undefined ? template(t.substitution) : undefined;
+						if (!instead) continue;
+
+						grown = t.substitution!;
+						grownHeight = instead.height;
+					}
 
 					const trunk = math.max(Grow.trunkMin, crown * Grow.trunkShare);
 					const nearby = Workspace.GetPartBoundsInRadius(
@@ -307,7 +337,7 @@ export namespace FoliageGrove {
 					cell.push({ x: at.X, z: at.Z, crown });
 					taken.cells.set(key, cell);
 					taken.maxCrown = math.max(taken.maxCrown, crown);
-					trees.push({ model: species.name, position: hit.Position, yaw, scale: height / t.height });
+					trees.push({ model: grown, position: hit.Position, yaw, scale: height / grownHeight });
 					break;
 				}
 			}
@@ -470,7 +500,16 @@ export namespace FoliageGrove {
 			solid.push(roads);
 			corridors.push(roads);
 		}
-		return { ground: groundOf(), solid, corridors };
+		return { ground: groundOf(), solid, corridors, surfaces: surfacesOf() };
+	}
+
+	/** The baked island's visible surface pieces, named for their material */
+	function surfacesOf(): Instance[] {
+		const surfaces: Instance[] = [];
+		for (const part of Workspace.FindFirstChild("IslandMesh")?.GetDescendants() ?? []) {
+			if (part.IsA("MeshPart") && part.Name.find("TerrainCollider")[0] !== 1) surfaces.push(part);
+		}
+		return surfaces;
 	}
 
 	/** The triangle island when it is in the workspace, otherwise the baked island's collision pieces (its surface pieces collide roughly) */
@@ -558,7 +597,7 @@ export namespace FoliageGrove {
 
 		const worldSeed = regions.GetAttribute("WorldSeed");
 		const blend = regions.GetAttribute("BlendRadius");
-		const { ground, solid, corridors } = worldFilters();
+		const { ground, solid, corridors, surfaces } = worldFilters();
 		prepare(regions);
 		const species: string[] = [];
 		const taken = spacing();
@@ -569,7 +608,7 @@ export namespace FoliageGrove {
 
 			const seed = typeIs(worldSeed, "number") ? worldSeed : 0;
 			const spread = typeIs(blend, "number") ? blend : defaultBlend;
-			const trees = grow(region, seed, ground, solid, corridors, taken, spread);
+			const trees = grow(region, seed, ground, solid, corridors, surfaces, taken, spread);
 			region.SetAttribute("Trees", encode(trees, species));
 			count += trees.size();
 			task.wait();
