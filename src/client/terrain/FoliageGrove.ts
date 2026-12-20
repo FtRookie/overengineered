@@ -163,6 +163,9 @@ const meshPart = (mesh: EditableMesh) => {
 	return part;
 };
 
+/** Studs of Gaussian spread round each region when baking, unless the regions' `BlendRadius` says otherwise */
+const defaultBlend = 120;
+
 const maxLean = math.rad(12);
 
 /** The tree's pivot frame, leaning towards its yaw; the lean comes from the position, so the stored format holds no lean */
@@ -199,13 +202,25 @@ export namespace FoliageGrove {
 		}
 	}
 
-	/** Where a region's trees stand on this map; the same region, seed and map always give the same trees */
+	/** Trees already grown, by 64-stud cell, so trees of neighbouring regions keep their spacing from each other */
+	export type Spacing = { readonly cells: Map<string, { x: number; z: number; crown: number }[]>; maxCrown: number };
+	export function spacing(): Spacing {
+		return { cells: new Map(), maxCrown: 0 };
+	}
+
+	/**
+	 * Where a region's trees stand on this map; the same region, seed and map always give the same trees. With `blend`,
+	 * each tree is shifted from its spot in the region by a Gaussian offset of that many studs, so the regions' trees
+	 * thin out past their edges and neighbouring regions fade into each other
+	 */
 	export function grow(
 		region: BasePart,
 		worldSeed: number,
 		ground: Instance[],
 		solid: Instance[],
 		corridors: Instance[],
+		taken: Spacing = spacing(),
+		blend = 0,
 	): GroveTree[] {
 		const seed = region.GetAttribute("Seed");
 		const random = new Random(worldSeed * 100003 + (typeIs(seed, "number") ? seed : 0));
@@ -221,8 +236,24 @@ export namespace FoliageGrove {
 		const isGround = (hit: Instance) => groundParts.has(hit) || containers.some((c) => hit.IsDescendantOf(c));
 
 		const half = region.Size.div(2);
-		const placed: { x: number; z: number; crown: number }[] = [];
 		const trees: GroveTree[] = [];
+		const cellSize = 64;
+		const cellOf = (x: number, z: number) => `${math.floor(x / cellSize)},${math.floor(z / cellSize)}`;
+		const clearOf = (x: number, z: number, crown: number) => {
+			const reach = math.ceil((crown + taken.maxCrown) / cellSize);
+			const cx = math.floor(x / cellSize);
+			const cz = math.floor(z / cellSize);
+			for (let dx = -reach; dx <= reach; dx++) {
+				for (let dz = -reach; dz <= reach; dz++) {
+					for (const p of taken.cells.get(`${cx + dx},${cz + dz}`) ?? []) {
+						const ox = p.x - x;
+						const oz = p.z - z;
+						if (ox * ox + oz * oz < (p.crown + crown) * (p.crown + crown)) return false;
+					}
+				}
+			}
+			return true;
+		};
 
 		for (const species of speciesOf(region)) {
 			const t = template(species.name);
@@ -234,23 +265,17 @@ export namespace FoliageGrove {
 				const yaw = random.NextNumber(0, math.pi * 2);
 
 				for (let attempt = 0; attempt < Grow.tries; attempt++) {
-					const offset = new Vector3(
-						random.NextNumber(-half.X, half.X),
-						0,
-						random.NextNumber(-half.Z, half.Z),
-					);
-					const at = region.CFrame.PointToWorldSpace(offset);
-
-					let clear = true;
-					for (const p of placed) {
-						const dx = p.x - at.X;
-						const dz = p.z - at.Z;
-						if (dx * dx + dz * dz < (p.crown + crown) * (p.crown + crown)) {
-							clear = false;
-							break;
-						}
+					let ox = random.NextNumber(-half.X, half.X);
+					let oz = random.NextNumber(-half.Z, half.Z);
+					if (blend > 0) {
+						// Box-Muller: a normally distributed distance in a uniform direction
+						const r = blend * math.sqrt(-2 * math.log(math.max(random.NextNumber(), 1e-9)));
+						const angle = random.NextNumber(0, math.pi * 2);
+						ox += r * math.cos(angle);
+						oz += r * math.sin(angle);
 					}
-					if (!clear) continue;
+					const at = region.CFrame.PointToWorldSpace(new Vector3(ox, 0, oz));
+					if (!clearOf(at.X, at.Z, crown)) continue;
 
 					const hit = Workspace.Raycast(
 						at.add(new Vector3(0, Grow.rayUp, 0)),
@@ -277,7 +302,11 @@ export namespace FoliageGrove {
 					);
 					if (!overhang.isEmpty()) continue;
 
-					placed.push({ x: at.X, z: at.Z, crown });
+					const key = cellOf(at.X, at.Z);
+					const cell = taken.cells.get(key) ?? [];
+					cell.push({ x: at.X, z: at.Z, crown });
+					taken.cells.set(key, cell);
+					taken.maxCrown = math.max(taken.maxCrown, crown);
 					trees.push({ model: species.name, position: hit.Position, yaw, scale: height / t.height });
 					break;
 				}
@@ -528,15 +557,19 @@ export namespace FoliageGrove {
 		if (!regions) return 0;
 
 		const worldSeed = regions.GetAttribute("WorldSeed");
+		const blend = regions.GetAttribute("BlendRadius");
 		const { ground, solid, corridors } = worldFilters();
 		prepare(regions);
 		const species: string[] = [];
+		const taken = spacing();
 
 		let count = 0;
 		for (const region of regions.GetChildren()) {
 			if (!region.IsA("BasePart")) continue;
 
-			const trees = grow(region, typeIs(worldSeed, "number") ? worldSeed : 0, ground, solid, corridors);
+			const seed = typeIs(worldSeed, "number") ? worldSeed : 0;
+			const spread = typeIs(blend, "number") ? blend : defaultBlend;
+			const trees = grow(region, seed, ground, solid, corridors, taken, spread);
 			region.SetAttribute("Trees", encode(trees, species));
 			count += trees.size();
 			task.wait();
