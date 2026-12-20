@@ -152,6 +152,8 @@ Input subscriptions on `ComponentEvents` that are set up on enable and again whe
 
 Press-and-hold on any GUI object: a callback once held long enough, per-frame progress only while pressed, cancelled when the press ends, the pointer leaves or the object scrolls away; `held()` lets the owner skip the click that ends a hold.
 
+- `const holdSeconds: 0.4`
+- `const holdSlop: 8`
 - `class HoldPress extends Component`
 - `new HoldPress(gui: GuiObject, duration: number, onHold: () => void, onProgress?: (fraction: number | undefined) => void)`
 - `HoldPress#held(): boolean`

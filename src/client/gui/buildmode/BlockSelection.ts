@@ -8,7 +8,7 @@ import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecke
 import { Ponder } from "client/ponders/Ponder";
 import { TextButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
-import { HoldPress } from "engine/client/gui/HoldPress";
+import { HoldPress, holdSeconds } from "engine/client/gui/HoldPress";
 import { Interface } from "engine/client/gui/Interface";
 import { PartialControl } from "engine/client/gui/PartialControl";
 import { Keybinds } from "engine/client/Keybinds";
@@ -150,9 +150,6 @@ class BlockControl extends PartialControl<BlockControlParts, GuiButton> {
 		this.parent(new BlockPreviewControl(this.parts.ViewportFrame, block.model));
 	}
 }
-
-/** Seconds a block button is held before its ponder opens */
-const ponderHoldTime = 0.6;
 
 /** Not a category any block has: the menu fills it from `interface.favoriteBlocks` instead */
 const favoritesName = "Favorited";
@@ -445,7 +442,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			const hold = control.parent(
 				new HoldPress(
 					gui,
-					ponderHoldTime,
+					holdSeconds,
 					() => {
 						ClientTelemetry.featureUsed("ponder");
 						Ponder.open(block, this.blockList, this.popupController);

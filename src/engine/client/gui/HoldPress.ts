@@ -1,8 +1,10 @@
 import { RunService } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 
-/** Pixels the held object may move (a list scrolling under the finger) before the hold is dropped */
-const slop = 8;
+/** Seconds every press-and-hold in the game takes: picking up a row or a tool button, opening a ponder */
+export const holdSeconds = 0.4;
+/** Pixels a press may move, or its object move under it (a list scrolling), before the hold is dropped */
+export const holdSlop = 8;
 
 const isPress = (input: InputObject) =>
 	input.UserInputType === Enum.UserInputType.MouseButton1 || input.UserInputType === Enum.UserInputType.Touch;
@@ -43,7 +45,7 @@ export class HoldPress extends Component {
 			const start = gui.AbsolutePosition;
 			onProgress?.(0);
 			stepping = RunService.RenderStepped.Connect((dt) => {
-				if (gui.AbsolutePosition.sub(start).Magnitude > slop) return stop();
+				if (gui.AbsolutePosition.sub(start).Magnitude > holdSlop) return stop();
 
 				held += dt;
 				onProgress?.(math.min(held / duration, 1));

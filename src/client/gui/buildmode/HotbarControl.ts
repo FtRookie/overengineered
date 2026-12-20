@@ -3,7 +3,7 @@ import { LoadingController } from "client/controller/LoadingController";
 import { SoundController } from "client/controller/SoundController";
 import { toolKeybinds } from "client/tools/ToolController";
 import { Control } from "engine/client/gui/Control";
-import { HoldPress } from "engine/client/gui/HoldPress";
+import { HoldPress, holdSeconds } from "engine/client/gui/HoldPress";
 import { InputController } from "engine/client/InputController";
 import { ComponentKeyedChildren } from "engine/shared/component/ComponentKeyedChildren";
 import { InstanceComponent } from "engine/shared/component/InstanceComponent";
@@ -13,9 +13,6 @@ import type { Theme } from "client/Theme";
 import type { ToolBase } from "client/tools/ToolBase";
 import type { ToolController } from "client/tools/ToolController";
 import type { KeyCombination, Keybinds } from "engine/client/Keybinds";
-
-/** Seconds a tool button is held before it can be dragged; a quicker release is a click */
-const hotbarHoldTime = 0.3;
 
 export type HotbarToolButtonControlDefinition = TextButton & {
 	readonly ImageLabel: ImageLabel;
@@ -264,7 +261,7 @@ export class HotbarControl extends InstanceComponent<HotbarControlDefinition> {
 		this.event.subscribeObservable(toolController.tools, cancel);
 
 		return (tool, button) => {
-			button.hold = button.parent(new HoldPress(button.instance, hotbarHoldTime, () => start(tool, button)));
+			button.hold = button.parent(new HoldPress(button.instance, holdSeconds, () => start(tool, button)));
 		};
 	}
 }

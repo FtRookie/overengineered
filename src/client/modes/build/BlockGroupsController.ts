@@ -11,6 +11,7 @@ import { LogControl } from "client/gui/static/LogControl";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
+import { HoldPress, holdSeconds, holdSlop } from "engine/client/gui/HoldPress";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
 import { Keybinds } from "engine/client/Keybinds";
@@ -58,8 +59,6 @@ const HIDDEN_TEXT_TRANSPARENCY = 0.5;
 // tree lines, and dragging a row
 const BRANCH_WIDTH = 2;
 const BRANCH_TRANSPARENCY = 0.6;
-const DRAG_DISTANCE = 8;
-const TOUCH_HOLD = 0.4;
 const DOUBLE_CLICK = 0.4;
 // how much of a row's height at its top and bottom edge drops beside it rather than inside it
 const DROP_EDGE = 0.25;
@@ -594,10 +593,8 @@ export class BlockGroupsController extends Component {
 			readonly path: string;
 			readonly row: TreeRowDefinition;
 			readonly from: Vector2;
-			readonly at: number;
-			readonly touch: boolean;
 		};
-		/** A press on a row's name: a click selects the group's blocks, a second click renames it, a drag moves it */
+		/** A press on a row's name: a click selects the group's blocks, a second click renames it, a held press drags it */
 		let press: Press | undefined;
 		let dragging = false;
 		let lastClick: { readonly path: string; readonly at: number } | undefined;
@@ -680,20 +677,22 @@ export class BlockGroupsController extends Component {
 
 			const at = positionOf(input);
 			if (!dragging) {
-				if (at.sub(p.from).Magnitude < DRAG_DISTANCE) return;
-				// a finger that moves at once is scrolling the list; one held first picks the row up
-				if (p.touch && os.clock() - p.at < TOUCH_HOLD) {
-					press = undefined;
-					return;
-				}
-
-				dragging = true;
-				p.row.BackgroundTransparency = DRAGGED_TRANSPARENCY;
-				list.ScrollingEnabled = false;
+				// moving before the hold is a finger scrolling the list or a slip, neither a drag nor a click
+				if (at.sub(p.from).Magnitude > holdSlop) endPress();
+				return;
 			}
 
 			mark(dropTarget(p.path, at));
 		});
+		const pickUp = (path: string) => {
+			const p = press;
+			if (!p || p.path !== path || dragging) return;
+
+			dragging = true;
+			p.row.BackgroundTransparency = DRAGGED_TRANSPARENCY;
+			list.ScrollingEnabled = false;
+			mark(dropTarget(p.path, p.from));
+		};
 		this.event.subscribe(UserInputService.InputEnded, (input) => {
 			const p = press;
 			if (!p || !isPress(input)) return;
@@ -880,10 +879,9 @@ export class BlockGroupsController extends Component {
 							path,
 							row: row.instance,
 							from: positionOf(input),
-							at: os.clock(),
-							touch: input.UserInputType === Enum.UserInputType.Touch,
 						};
 					});
+					row.parent(new HoldPress(grab, holdSeconds, () => pickUp(path)));
 					row.event.subscribe(box.FocusLost, () => {
 						const typed = box.Text.trim();
 						if (typed === "" || typed === name) {
