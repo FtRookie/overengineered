@@ -91,5 +91,27 @@ export class PlayerSettingsPhysics extends ConfigControlList {
 				.setDescription("A bad wind simulation. Only X and Z are used. Maximum is 10000")
 				.initToObjectPart(value, ["environment", "physics", "windVelocity"]);
 		}
+
+		this.addCategory("Gusts");
+		{
+			this.addToggle("Sync") //
+				.setDescription("The same gusts as other players")
+				.initToObjectPart(value, ["environment", "physics", "gust", "sync"]);
+			const strength = this.addSlider("Strength", { min: 0, max: 200, inputStep: 1 }) //
+				.setDescription("Peak gust speed in studs per second. 0 is none")
+				.initToObjectPart(value, ["environment", "physics", "gust", "strength"], "value");
+			const frequency = this.addSlider("Frequency", { min: 1, max: 60, inputStep: 1 }) //
+				.setDescription("About how many gusts a minute")
+				.initToObjectPart(value, ["environment", "physics", "gust", "frequency"], "value");
+
+			this.event.subscribeObservable(
+				value,
+				({ environment }) => {
+					strength.setVisibleAndEnabled(!environment.physics.gust.sync);
+					frequency.setVisibleAndEnabled(!environment.physics.gust.sync);
+				},
+				true,
+			);
+		}
 	}
 }

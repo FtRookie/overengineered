@@ -336,7 +336,9 @@ export class C2S2CRemoteFunction<TArg = undefined, TResp extends Response = Resp
 				}
 			};
 			// Destroy keeps the callback, which holds this object and so the instance: neither is ever collected
-			this.event.Destroying.Once(() => (this.event.OnServerInvoke = undefined));
+			this.event.Destroying.Once(() => {
+				this.event.OnServerInvoke = undefined;
+			});
 		}
 	}
 

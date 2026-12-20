@@ -104,7 +104,7 @@ export const IRSpotlightBlock = {
 	limitFamily: "lamp",
 	heat: { kind: "infrared", generation: 1, max: 1 },
 	page,
-	search: { partialAliases: ["infrared", "flare", "countermeasure", "ircm"] },
+	search: { partialAliases: ["infrared", "ircm"] },
 
 	logic: { definition, ctor: Logic, events },
 } as const satisfies BlockBuilder;

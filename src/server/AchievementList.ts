@@ -122,7 +122,7 @@ class AchievementTheIssue extends Achievement {
 		super(player, {
 			id: "THE_ISSUE",
 			name: "DMCA abuse",
-			description: "Now go to our community server and read #the-issue channel",
+			description: "A long winded tale of legal troubles",
 			hidden: true,
 			imageID: "76517691012059",
 		});

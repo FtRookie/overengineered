@@ -515,6 +515,9 @@ class RotateComponent extends Component implements EditComponent {
 			const around = new CFrame(pivot).mul(frame.Rotation);
 			return around.mul(rotation).mul(around.ToObjectSpace(frame));
 		};
+		const centerGizmo = (rotation: CFrame, pivot: Vector3) =>
+			handles.Rotate.Center.PivotTo(rotation.Rotation.add(pivot));
+		let currentRotation: { readonly axis: Enum.Axis; relativeAngle: number; readonly pivot: Vector3 } | undefined;
 
 		const marker = Element.create(
 			"Part",
@@ -539,6 +542,7 @@ class RotateComponent extends Component implements EditComponent {
 			marker.Transparency = mode.rotatePivot.get() === "rect" ? 1 : 0;
 			marker.highlight.Enabled = mode.rotatePivot.get() !== "rect";
 			marker.Position = pivotPoint();
+			if (!currentRotation) centerGizmo(handles.CFrame, pivotPoint());
 		};
 		this.event.subscribeObservable(mode.rotatePivot, updateMarker, true);
 		this.event.subscribeObservable(mode.customPivot, updateMarker);
@@ -567,15 +571,12 @@ class RotateComponent extends Component implements EditComponent {
 			handles.PivotTo(
 				turned(bb.center, pivot, CFrame.fromAxisAngle(Vector3.FromAxis(axis), roundedRelativeAngle)),
 			);
-			handles.Rotate.Center.PivotTo(
-				turned(bb.center, pivot, CFrame.fromAxisAngle(Vector3.FromAxis(axis), relativeAngle)),
-			);
+			centerGizmo(turned(bb.center, pivot, CFrame.fromAxisAngle(Vector3.FromAxis(axis), relativeAngle)), pivot);
 
 			reposition(editing, originalBB, BB.fromPart(handles));
 			updateFloatingText();
 		};
 
-		let currentRotation: { readonly axis: Enum.Axis; relativeAngle: number; readonly pivot: Vector3 } | undefined;
 		const updateFromCurrentRotation = (): void => {
 			if (!currentRotation) return;
 			update(currentRotation.axis, currentRotation.relativeAngle, currentRotation.pivot);
@@ -596,7 +597,7 @@ class RotateComponent extends Component implements EditComponent {
 					grid.get().constrain(z),
 				);
 				handles.PivotTo(turned(bb.center, pivotPoint(), bb.center.Rotation.Inverse().mul(snapped)));
-				handles.Rotate.Center.PivotTo(handles.GetPivot());
+				centerGizmo(handles.CFrame, pivotPoint());
 
 				reposition(editing, originalBB, (bb = BB.fromPart(handles)));
 				updateFloatingText();
@@ -613,7 +614,7 @@ class RotateComponent extends Component implements EditComponent {
 
 			this.event.subscribe(handle.MouseButton1Up, () => {
 				currentRotation = undefined;
-				handles.Rotate.Center.PivotTo(handles.GetPivot());
+				centerGizmo(handles.CFrame, pivotPoint());
 
 				bb = BB.fromPart(handles);
 				reposition(editing, originalBB, bb);

@@ -33,6 +33,7 @@ const definition = {
 		"relativePositioning",
 		"minimalDistance",
 		"holdLostTarget",
+		"visibility",
 	],
 	input: {
 		maxDistance: {
@@ -84,6 +85,11 @@ const definition = {
 			types: { bool: { config: true } },
 			connectorHidden: true,
 		},
+		visibility: {
+			displayName: "Cone Visibility",
+			tooltip: "Shows the cone it looks in, to you only",
+			types: { bool: { config: false } },
+		},
 	},
 	output: {
 		position: {
@@ -121,6 +127,31 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		const fieldOfViewCache = this.initializeInputCache("fieldOfView");
 		const minimalDistanceCache = this.initializeInputCache("minimalDistance");
 		const relativeCache = this.initializeInputCache("relativePositioning");
+		const visibilityCache = this.initializeInputCache("visibility");
+
+		const primary = this.instance.PrimaryPart!;
+		const lens = primary.CFrame.ToObjectSpace(this.instance.GetPivot());
+		const coneStart = Element.create("Attachment", { Parent: primary });
+		const coneEnd = Element.create("Attachment", { Parent: primary });
+		const cone = Element.create("Beam", {
+			Attachment0: coneStart,
+			Attachment1: coneEnd,
+			FaceCamera: true,
+			LightEmission: 0.5,
+			Color: new ColorSequence(Color3.fromRGB(255, 170, 60)),
+			Transparency: new NumberSequence(0.75),
+			Segments: 1,
+			Enabled: false,
+			Parent: primary,
+		});
+		let drawnVisible = false;
+		let drawnFrom = -1;
+		let drawnTo = -1;
+		let drawnFieldOfView = -1;
+		this.onDisable(() => {
+			drawnVisible = false;
+			cone.Enabled = false;
+		});
 
 		let target: Sighting | undefined;
 		let lockedAt = 0;
@@ -143,6 +174,23 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const fieldOfView = fieldOfViewCache.tryGet() ?? definition.input.fieldOfView.types.number.config;
 			const minDistance = minimalDistanceCache.tryGet() ?? definition.input.minimalDistance.types.number.config;
 			const minDot = math.cos(math.rad(fieldOfView / 2));
+
+			const visible = visibilityCache.tryGet() ?? false;
+			if (visible !== drawnVisible) {
+				drawnVisible = visible;
+				cone.Enabled = visible;
+			}
+			if (visible && (minDistance !== drawnFrom || maxDistance !== drawnTo || fieldOfView !== drawnFieldOfView)) {
+				drawnFrom = minDistance;
+				drawnTo = maxDistance;
+				drawnFieldOfView = fieldOfView;
+				const from = math.min(minDistance, maxDistance);
+				const spread = 2 * math.tan(math.rad(fieldOfView / 2));
+				coneStart.Position = lens.PointToWorldSpace(Vector3.xAxis.mul(-from));
+				coneEnd.Position = lens.PointToWorldSpace(Vector3.xAxis.mul(-maxDistance));
+				cone.Width0 = from * spread;
+				cone.Width1 = maxDistance * spread;
+			}
 
 			const pivot = this.instance.GetPivot();
 			const origin = pivot.Position;
@@ -433,6 +481,7 @@ const page = BlockCreation.page(
 			article.addBody(
 				"<b>Max Distance</b> is how far it sees. <b>Field Of View</b> is how wide the cone is, in degrees. Heat closer than <b>Minimal Detection Distance</b> (5 studs by default) is ignored.",
 			);
+			article.addBody("<b>Cone Visibility</b> shows the cone, to you only.");
 			article.addHeader("Distance and the sun");
 			article.addBody(
 				"Heat reaching the seeker falls with the square of the distance. Something twice as far away counts for a quarter as much. So a player close by can count for more than a rocket engine far away.",

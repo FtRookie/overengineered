@@ -8,6 +8,15 @@ let cache: Instance[] | undefined = undefined;
 
 const path = Instances.waitForChild(Workspace, "Map", "Unloadables");
 
+// with streaming on, the unloadables are persistent models that arrive after the game has loaded
+const count = path.GetAttribute("count");
+if (typeIs(count, "number") && path.GetChildren().size() < count) {
+	$warn(`[unloadables] Waiting for ${count} unloadables, ${path.GetChildren().size()} loaded`);
+	while (path.GetChildren().size() < count) {
+		task.wait();
+	}
+}
+
 export const GetUnloadables = (): Instance[] => {
 	const get = cache ?? path.GetChildren();
 	table.sort(get, (a: Instance, b: Instance) => a.Name.lower() < b.Name.lower());

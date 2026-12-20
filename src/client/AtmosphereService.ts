@@ -185,12 +185,14 @@ export class AtmosphereService extends HostedService {
 	weatherCloudCover = 0;
 	/** 0 to 1, how much a rainstorm darkens the clouds and the light; set by WeatherController */
 	storm = 0;
+	/** The farthest the fog may end, so far land fades toward the sky's colour; set by SkyEffectsController */
+	hazeEnd = math.huge;
 
-	/** A fog distance, drawn in by falling snow or rain and capped by the player's visibility setting */
+	/** A fog distance, drawn in by haze and by falling snow or rain, and capped by the player's visibility setting */
 	private writeFogDistance(key: "FogStart" | "FogEnd", distance: number) {
 		const fog = this.fogConfig;
-		const weather =
-			distance + (math.min(distance, key === "FogEnd" ? this.weatherFogEnd : 0) - distance) * this.weatherFog;
+		const hazed = key === "FogEnd" ? math.min(distance, this.hazeEnd) : distance;
+		const weather = hazed + (math.min(hazed, key === "FogEnd" ? this.weatherFogEnd : 0) - hazed) * this.weatherFog;
 		this.write(Lighting, key, fog.limit ? math.min(weather, fog.visibility) : weather);
 	}
 	/** The fog color, turned to the weather's by falling snow or rain (darkened with `daylight`, 0 to 1), or the player's own in its place */

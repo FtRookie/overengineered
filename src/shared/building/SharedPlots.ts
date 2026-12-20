@@ -23,7 +23,8 @@ export class SharedPlots {
 	static initialize() {
 		const plots: readonly SharedPlot[] = (plotsFolder.GetChildren() as unknown as PlotModel[])
 			.map((p) => new SharedPlot(p).with((c) => c.enable()))
-			.sort((left, right) => left.instance.Name < right.instance.Name);
+			//fixme: CHANGE BACK WHEN DONE
+			.sort((left, right) => left.instance.Name > right.instance.Name);
 		const plotComponents: ReadonlyMap<PlotModel, SharedPlot> = new Map(plots.map((p) => [p.instance, p]));
 
 		return (this.instance = new SharedPlots(plots, plotComponents));

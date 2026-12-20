@@ -190,6 +190,14 @@ declare global {
 		readonly simplified_aerodynamics: boolean;
 		readonly advanced_aerodynamics: boolean;
 		readonly windVelocity: Vector3;
+		readonly gust: {
+			/** The same drifting gusts as everyone else, instead of the two values below */
+			readonly sync: boolean;
+			/** Peak gust speed in studs per second; 0 for none */
+			readonly strength: number;
+			/** About how many gusts a minute */
+			readonly frequency: number;
+		};
 		readonly impactFire: boolean;
 		readonly impactDestruction: ImpactDestructionConfiguration;
 	};
@@ -512,6 +520,11 @@ export const PlayerConfigDefinition = {
 				advanced_aerodynamics: false as boolean,
 				simplified_aerodynamics: true as boolean,
 				windVelocity: Vector3.zero,
+				gust: {
+					sync: false as boolean,
+					strength: 0 as number,
+					frequency: 6 as number,
+				},
 				impactFire: true as boolean,
 				impactDestruction: {
 					enabled: true as boolean,
@@ -522,11 +535,11 @@ export const PlayerConfigDefinition = {
 			destructibles: asObject(destructibleSpecs.mapToMap((s) => $tuple(s.id, true))),
 			mapUnload: asObject(GetUnloadables().mapToMap((e) => $tuple(e.Name, true))), // i3ym
 			terrain: {
-				kind: "Triangle" as TerrainConfiguration["kind"],
+				kind: "Classic" as TerrainConfiguration["kind"],
 				generator: "Default" as TerrainConfiguration["generator"],
 				resolution: 8 as number,
 				foliage: true as boolean,
-				loadDistance: 24 as number,
+				loadDistance: 16 as number,
 				forwardLoading: false as boolean,
 				culling: true as boolean,
 				snowOnly: true as boolean,

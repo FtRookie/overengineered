@@ -2,6 +2,7 @@ import { Lighting, Players, RunService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Element } from "engine/shared/Element";
 import { PlayerRank } from "engine/shared/PlayerRank";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { AtmosphereService } from "client/AtmosphereService";
 
 const Sky = {
@@ -383,11 +384,11 @@ export class AuroraController extends HostedService {
 	}
 
 	private step() {
-		const camera = Workspace.CurrentCamera;
+		const position = PerspectiveService.cameraPosition();
 		const anchor = this.anchor;
-		if (!camera || !anchor) return;
+		if (!position || !anchor) return;
 
-		anchor.CFrame = new CFrame(camera.CFrame.Position);
+		anchor.CFrame = new CFrame(position);
 
 		const t = time();
 		// the whole display brightens and dims over minutes

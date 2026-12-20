@@ -33,62 +33,75 @@ const logs: PreProcess[] = [
 	// 	- Bullets and shells bounce off when they hit at a shallow angle
 	// 	`,
 	// },
-	// Held back from the minor update; goes out with the next big one
-	// {
-	// 	Header: "Unnamed update",
-	// 	Date: "2026-12-13",
-	// 	Content: `
-	// 		- Added the Phosphor: glows when a Laser pointer hits it, then slowly fades
-	// 		- Added the X-Ray Panel: look through it to see past your own build
-	// 		- Added the Angle of Attack sensor: your angle against the way you move
-	// 		- ^^^^ X is angle of attack, Y sideslip and Z roll against the horizon
-	// 		- Added the Pulse Rocket: a Rocket Engine that pushes in pulses
-	// 		- ^^^^ Pulses start up to 4 times as hard, with the same push on average
-	// 		- ^^^^ Pulse Rate sets how many pulses it makes a second
-	// 		- Added the Particle Flipbook: animates a particle's texture
-	// 		- ^^^^ Wire it between a Particle Creator and a Particle Emitter
-	// 		- ^^^^ Has Layout, Mode, Framerate and Start Random, and a moving preview
-	// 		- ^^^^ Flipbook Layout moved here; your saved particles animate as before
-	// 		- The Particle Creator has Light Emission, Light Influence and Z Offset
-	// 		- ^^^^ Also Wind Affects Drag and Shape Partial
-	// 		- ^^^^ Its preview shows the whole texture
-	// 		- The Gyroscope's Torque goes 10 times higher
-	// 		- Glass is see-through only if its color is, like every other material
-	// 		- ^^^^ Glass in your saved builds looks the same as before
-	// 		- Fixed the Suspension car tutorial asking for its first block in mid-air
-	// 		- Fixed long block settings sometimes not scrolling with the mouse wheel
-	// 		- Fixed curve settings with several points covering the setting below
-	// 		- Fixed touch buttons ignoring Reversed: now true until you hold them
-	// 		- The Polygon tool is now the Shape tool, and its Polygon mode is now Shape
-	// 		- The Shape tool's Line snaps to the center of a cylinder's end
-	// 		- The Groups window shows the groups in a build you load
-	// 		- With no panel open, the open group's name is halfway down the left side
-	// 		- The Groups window has Hide All and Collapse All buttons
-	// 		- ^^^^ They replace Isolate and Close; Hide All keeps the open group shown
-	// 		- Added Deselect Mode to the Group tool: click blocks to take them out
-	// 		- Space starts 3 times higher: no air at 60000 studs, no gravity at 90000
-	// 		- ^^^^ Asteroids start at 90000 studs
-	// 		- The planet seen from space is its true size and no longer drifts
-	// 		- Surveys can be turned off in Settings, under Interface
-	// 		- Added Simple Water in Settings, Environment: flat, see-through water
-	// 		- ^^^^ You pass through it. For Classic, Triangle and Water terrain
-	// 		- Fixed some builds with a Size Block failing to load
-	// 		- Fixed the sound editor erroring on a region at the very end of a sound
-	// 		- Fixed an error when a block disappears during a mirrored move or resize
-	// 		- Undo and redo skip steps whose blocks were removed, with a message
-	// 		- Block text settings too long to show say so instead of erroring
-	// 		- Fixed inputs that share a type staying unset when you pick it on one
-	// 		- Fixed build codes failing with a space or line break pasted in them
-	// 		- Importing a build can leave out blocks you haven't unlocked
-	// 		- Particle Creator settings picked from a list no longer have wire nodes
-	// 		- Fixed seats moving away if you press Run while seated, at a spawn point
-	// 		- Fixed missing or leftover wire nodes when quickly taking the Wire tool
-	// 		- Less lag when a build breaks apart
-	// 		- Less freezing when you leave ride mode with a big build
-	// 		- Added the Flare: burns hot for a while, to draw heat seekers away
-	// 		- The edge of frozen lakes follows the shore instead of square steps
-	// 	`,
-	// },
+	{
+		Header: "",
+		Date: "2026-12-25",
+		Content: `
+			- Added the Phosphor: glows when a Laser pointer hits it, then slowly fades
+			- Added the X-Ray Panel: look through it to see past your own build
+			- Added the Angle of Attack sensor: your angle against the way you move
+			- ^^^^ X is angle of attack, Y sideslip and Z roll against the horizon
+			- Added the Pulse Rocket: a Rocket Engine that pushes in pulses
+			- ^^^^ Pulses start up to 4 times as hard, with the same push on average
+			- ^^^^ Pulse Rate sets how many pulses it makes a second
+			- Added the Particle Flipbook: animates a particle's texture
+			- ^^^^ Wire it between a Particle Creator and a Particle Emitter
+			- ^^^^ Has Layout, Mode, Framerate and Start Random, and a moving preview
+			- ^^^^ Flipbook Layout moved here; your saved particles animate as before
+			- The Particle Creator has Light Emission, Light Influence and Z Offset
+			- ^^^^ Also Wind Affects Drag and Shape Partial
+			- ^^^^ Its preview shows the whole texture
+			- The Gyroscope's Torque goes 10 times higher
+			- Glass is see-through only if its color is, like every other material
+			- ^^^^ Glass in your saved builds looks the same as before
+			- Fixed the Suspension car tutorial asking for its first block in mid-air
+			- Fixed long block settings sometimes not scrolling with the mouse wheel
+			- Fixed curve settings with several points covering the setting below
+			- Fixed touch buttons ignoring Reversed: now true until you hold them
+			- The Polygon tool is now the Shape tool, and its Polygon mode is now Shape
+			- The Shape tool's Line snaps to the center of a cylinder's end
+			- The Groups window shows the groups in a build you load
+			- With no panel open, the open group's name is halfway down the left side
+			- The Groups window has Hide All and Collapse All buttons
+			- ^^^^ They replace Isolate and Close; Hide All keeps the open group shown
+			- Added Deselect Mode to the Group tool: click blocks to take them out
+			- Space starts 3 times higher: no air at 60000 studs, no gravity at 90000
+			- ^^^^ Asteroids start at 90000 studs
+			- The planet seen from space is its true size and no longer drifts
+			- Surveys can be turned off in Settings, under Interface
+			- Added Simple Water in Settings, Environment: flat, see-through water
+			- ^^^^ You pass through it. For Classic, Triangle and Water terrain
+			- Fixed some builds with a Size Block failing to load
+			- Fixed the sound editor erroring on a region at the very end of a sound
+			- Drag a graph onto another in the Graphs window to show both in one window
+			- ^^^^ Drag it away to give it its own window again
+			- ^^^^ Hold a graph's name and drag it to move it; a click still renames
+			- Keybinds warns when you pick a key Roblox uses to move or zoom
+			- Your limbs slowly heal while they are still attached
+			- Fixed an error when a block disappears during a mirrored move or resize
+			- Undo and redo skip steps whose blocks were removed, with a message
+			- Block text settings too long to show say so instead of erroring
+			- Fixed inputs that share a type staying unset when you pick it on one
+			- Fixed build codes failing with a space or line break pasted in them
+			- Importing a build can leave out blocks you haven't unlocked
+			- Particle Creator settings picked from a list no longer have wire nodes
+			- Fixed seats moving away if you press Run while seated, at a spawn point
+			- Fixed missing or leftover wire nodes when quickly taking the Wire tool
+			- Less lag when a build breaks apart
+			- Less freezing when you leave ride mode with a big build
+			- Added the Flare: burns hot for a while, to draw heat seekers away
+			- The Thermal Seeker can show its cone with Cone Visibility
+			- Added the Work Light: a lamp that shines one way, tilted by its Angle
+			- Added Gusts in Settings, Physics: wind gusts that push your build
+			- ^^^^ Set Strength and Frequency, or turn on Sync for everyone's gusts
+			- The edge of frozen lakes follows the shore instead of square steps
+			- Joining is faster: the map loads in around you as you move
+			- Trees grow across the map, shown near you
+			- ^^^^ Turn them off with Trees in Settings, Environment
+			- Sunlight shines through trees and clouds in rays
+			- Clouds drift over the sky on Automatic
+		`,
+	},
 	{
 		Header: "ptp",
 		Effect: "ptp",

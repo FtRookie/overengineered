@@ -159,3 +159,7 @@ type RotateHandles = Part & {
 	readonly SelectionBox: SelectionBox;
 	readonly Center: BasePart;
 };
+
+interface StarterPlayer {
+	readonly StarterCharacterScripts: StarterCharacterScripts;
+}

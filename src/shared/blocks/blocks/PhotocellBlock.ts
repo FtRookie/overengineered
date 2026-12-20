@@ -140,13 +140,15 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			let g = 0;
 			let b = 0;
 			for (const light of litLamps) {
-				const part = light.Parent;
-				if (!part?.IsA("BasePart") || !part.IsDescendantOf(Workspace)) {
+				const holder = light.Parent;
+				const part = holder?.IsA("Attachment") ? holder.Parent : holder;
+				if (!holder || !part?.IsA("BasePart") || !part.IsDescendantOf(Workspace)) {
 					litLamps.delete(light);
 					continue;
 				}
 
-				const toLight = part.Position.sub(hit.Position);
+				const frame = holder.IsA("Attachment") ? holder.WorldCFrame : part.CFrame;
+				const toLight = frame.Position.sub(hit.Position);
 				const distance = toLight.Magnitude;
 				if (!(distance > 0) || distance >= light.Range) continue;
 
@@ -155,7 +157,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				if (facing <= 0) continue;
 
 				if (light.IsA("SpotLight")) {
-					const axis = part.CFrame.VectorToWorldSpace(Vector3.FromNormalId(light.Face));
+					const axis = frame.VectorToWorldSpace(Vector3.FromNormalId(light.Face));
 					// Angle is the whole cone's: its maximum, 180, lights a hemisphere (Creator Docs, SpotLight)
 					if (axis.Dot(towardLight.mul(-1)) < math.cos(math.rad(light.Angle / 2))) continue;
 				}

@@ -7,6 +7,28 @@ import type { PlayModeController } from "client/modes/PlayModeController";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
+/** Peak speed and gusts a minute of the synced gusts, which every client works out from the server's clock */
+const syncedGustMax = 40;
+const syncedGustRate = 6;
+
+/** This moment's gust, flat; zero between gusts */
+const gustAt = (config: PhysicsConfiguration["gust"]): Vector3 => {
+	// math.noise returned 0 for every input near the raw server time (about 1.8e9), so the time is kept within a day
+	const now = Workspace.GetServerTimeNow() % 86400;
+	const strength = config.sync
+		? math.clamp(math.noise(now / 300, 300.5) + 0.5, 0, 1) * syncedGustMax
+		: config.strength;
+	if (strength <= 0) return Vector3.zero;
+
+	const rate = config.sync ? syncedGustRate : config.frequency;
+	// scaled so `rate` is the measured number of gusts a minute
+	const burst = math.clamp(math.noise((now * rate) / 8, 0.5) * 4, 0, 1);
+	if (burst <= 0) return Vector3.zero;
+
+	const angle = math.noise(now / 120, 700.5) * 4 * math.pi;
+	return new Vector3(math.cos(angle), 0, math.sin(angle)).mul(strength * burst * burst);
+};
+
 @injectable
 export class GameEnvironmentController extends Component {
 	constructor(@inject playerData: PlayerDataStorage, @inject plot: SharedPlot, @inject mode: PlayModeController) {
@@ -44,13 +66,18 @@ export class GameEnvironmentController extends Component {
 			}
 
 			let wind = playerData.config.get().environment.physics.windVelocity;
-			if ((wind.X !== 0 || wind.Z !== 0) && mode.get() === "ride") {
+			const steady = wind.X !== 0 || wind.Z !== 0;
+			const gust =
+				mode.get() === "ride" ? gustAt(playerData.config.get().environment.physics.gust) : Vector3.zero;
+			if ((steady || gust !== Vector3.zero) && mode.get() === "ride") {
 				wind = wind.apply((c) => math.clamp(c, -10000, 10000));
-				const max = wind.div(10);
-				if (max !== lastGlobalWind) {
-					lastGlobalWind = max;
-					Workspace.GlobalWind = max;
+				if (steady && wind.div(10) !== lastGlobalWind) {
+					lastGlobalWind = wind.div(10);
+					Workspace.GlobalWind = lastGlobalWind;
 				}
+
+				wind = new Vector3(wind.X, 0, wind.Z).add(gust);
+				const max = wind.div(10);
 
 				const apply = (part: BasePart, wind: Vector3) => {
 					let delta = wind.sub(part.AssemblyLinearVelocity);

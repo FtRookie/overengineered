@@ -37,6 +37,7 @@ import { CustomRemotes } from "shared/Remotes";
 import { TestFramework } from "shared/test/TestFramework";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { SaveImportController } from "client/controller/SaveImportController";
+import type { SkyEffectsController, SkyEffectsForce } from "client/controller/SkyEffectsController";
 import type { CursorFilter } from "client/CursorService";
 import type { GraphController } from "client/gui/graph/GraphController";
 import type { HelpArticle } from "client/gui/help/HelpArticle";
@@ -74,6 +75,7 @@ export class AgentClientCommands extends HostedService {
 		@inject rideMode: RideMode,
 		@inject toolController: ToolController,
 		@inject keybinds: Keybinds,
+		@inject skyEffects: SkyEffectsController,
 		@inject di: DIContainer,
 	) {
 		super();
@@ -1069,12 +1071,14 @@ export class AgentClientCommands extends HostedService {
 					];
 				});
 
-				// deduplicated by position, as BuildTool.place does
+				// deduplicated by position as BuildTool.place does, the last request at a position winning, in the order given
+				const lastAt = new Map<Vector3, number>();
+				requests.forEach((b, i) => lastAt.set(VectorUtils.roundVector3To(b.location.Position, 0.001), i));
 				const response = buildingMode.building.placeOperation.execute({
 					plot: target,
-					blocks: new Map(
-						requests.map((b) => [VectorUtils.roundVector3To(b.location.Position, 0.001), b] as const),
-					).map((_, b) => b),
+					blocks: requests.filter(
+						(b, i) => lastAt.get(VectorUtils.roundVector3To(b.location.Position, 0.001)) === i,
+					),
 				});
 				if (!response.success) throw response.message;
 
@@ -1474,6 +1478,11 @@ export class AgentClientCommands extends HostedService {
 
 				press();
 				return true;
+			},
+			// holds sky effects at the given strengths (0 to 1) whatever the sky shows; an empty table hands them back
+			sky: (force: SkyEffectsForce) => {
+				skyEffects.force = force;
+				return force;
 			},
 			// every live keybind: its action id, where the settings list it, and its keys
 			keybinds: () =>
