@@ -27,7 +27,19 @@ const Dusk = {
 	fade: 4,
 } as const;
 
+const Festive = {
+	/** Seconds before the colours move one lamp along */
+	period: 1,
+	colors: [
+		Color3.fromRGB(255, 40, 35),
+		Color3.fromRGB(40, 220, 90),
+		Color3.fromRGB(255, 190, 60),
+		Color3.fromRGB(235, 240, 255),
+	],
+} as const;
+
 const white = new Color3(1, 1, 1);
+const today = DateTime.now().ToLocalTime();
 
 export type AirportLight = {
 	readonly position: Vector3;
@@ -224,12 +236,23 @@ const check = () => {
  * has not been measured itself.
  */
 export namespace AirportLights {
+	/** Lamps with this tag and a FestiveIndex attribute, their place along their row, show Christmas colours */
+	export const festiveTag = "FestiveLight";
+	/** 1 December to 6 January, in the player's own time zone */
+	export const festive = today.Month === 12 || (today.Month === 1 && today.Day <= 6);
+	export const festivePeriod = Festive.period;
+
+	export function festiveColor(index: number, t: number): Color3 {
+		return Festive.colors[(index + math.floor(t / Festive.period)) % Festive.colors.size()];
+	}
+
 	/** Reads a tagged lamp: attributes LightColor, BackColor (Color3), Facing (Vector3, the part's own space) and GlowSize (studs) */
 	export function fromPart(part: BasePart): AirportLight {
 		const color = part.GetAttribute("LightColor");
 		const backColor = part.GetAttribute("BackColor");
 		const facing = part.GetAttribute("Facing");
 		const size = part.GetAttribute("GlowSize");
+		const festiveIndex = part.GetAttribute("FestiveIndex");
 
 		return {
 			position: part.Position,
@@ -238,6 +261,11 @@ export namespace AirportLights {
 			color: typeIs(color, "Color3") ? color : white,
 			backColor: typeIs(backColor, "Color3") ? backColor : undefined,
 			brightness: 1,
+			step:
+				festive && typeIs(festiveIndex, "number")
+					? (light: AirportLight, _camera: Vector3, t: number) =>
+							(light.color = festiveColor(festiveIndex, t))
+					: undefined,
 		};
 	}
 

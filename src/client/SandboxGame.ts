@@ -3,6 +3,7 @@ import { AtmosphereService } from "client/AtmosphereService";
 import { ClientEffectCreator } from "client/ClientEffectCreator";
 import { ClientTelemetry } from "client/ClientTelemetry";
 import { AchievementController } from "client/controller/AchievementController";
+import { FestiveLightController } from "client/controller/airport/FestiveLightController";
 import { ILSLightController } from "client/controller/airport/ILSLightController";
 import { PAPIController } from "client/controller/airport/PAPIController";
 import { RunwayLightController } from "client/controller/airport/RunwayLightController";
@@ -198,6 +199,7 @@ export namespace SandboxGame {
 		builder.services.registerService(RunwayLightController);
 		builder.services.registerService(PAPIController);
 		builder.services.registerService(SequencedFlasherController);
+		builder.services.registerService(FestiveLightController);
 		builder.services.registerService(TrackSwitchController);
 		builder.services.registerService(FoliageController);
 		builder.services.registerService(MusicController);

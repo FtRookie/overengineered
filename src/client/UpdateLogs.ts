@@ -102,6 +102,7 @@ const logs: PreProcess[] = [
 			- ^^^^ Turn them off with Trees in Settings, Environment
 			- Sunlight shines through trees and clouds in rays
 			- Clouds drift over the sky on Automatic
+			- The airport's runway edge and approach lights glow in Christmas colours from 1 December to 6 January
 		`,
 	},
 	{
