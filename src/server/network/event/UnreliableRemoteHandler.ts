@@ -99,6 +99,9 @@ const vaporConeEffectType = t.strictInterface({ part: t.instance("BasePart"), in
 
 const MAX_EXTINGUISH_RADIUS = ExtinguisherBombBlock.logic.definition.input.radius.types.number.clamp.max;
 
+// fixme: unmeasured; parts per impact sound message, chosen to stay under the unreliable payload limit
+const IMPACT_SOUND_CHUNK = 16;
+
 type ShellSpawnArgs = Parameters<ShellProjectileSpawner["justRun"]>[0];
 
 @injectable
@@ -137,7 +140,12 @@ export class UnreliableRemoteController extends HostedService {
 			}
 
 			task.spawn(() => {
-				const owned = parts.filter((part) => BlockManager.isActiveBlockPart(part) && isOwnPart(part, player));
+				const owned = parts.filter(
+					(part) =>
+						part.IsDescendantOf(Workspace) &&
+						BlockManager.isActiveBlockPart(part) &&
+						isOwnPart(part, player),
+				);
 				if (owned.isEmpty()) return;
 
 				const players = this.playersController.getPlayers().filter((p) => p !== player);
@@ -147,7 +155,10 @@ export class UnreliableRemoteController extends HostedService {
 					ServerPartUtils.BreakJoints(part);
 				}
 
-				impactSoundEffect.send(owned[0], { blocks: owned, index: undefined });
+				for (let start = 0; start < owned.size(); start += IMPACT_SOUND_CHUNK) {
+					const blocks = owned.filter((_, i) => i >= start && i < start + IMPACT_SOUND_CHUNK);
+					impactSoundEffect.send(blocks[0], { blocks, index: undefined });
+				}
 			});
 		};
 
@@ -162,6 +173,8 @@ export class UnreliableRemoteController extends HostedService {
 
 				if (profiling) debug.profilebegin("Break queue drain");
 				for (const block of copy) {
+					if (!block.IsDescendantOf(Workspace)) continue;
+
 					impactSoundEffect.send(block, { blocks: [block], index: undefined });
 					ServerPartUtils.BreakJoints(block);
 

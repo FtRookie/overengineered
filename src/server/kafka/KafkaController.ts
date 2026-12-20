@@ -405,6 +405,7 @@ export class KafkaController extends HostedService {
 				players: Players.GetPlayers().size(),
 				maxPlayers: Players.MaxPlayers,
 				memoryMb: Stats.GetTotalMemoryUsageMb(),
+				luauHeapMb: math.round(gcinfo() / 1024),
 				region: serverRegion(),
 				databaseUp: ExternalDatabase.isHealthy(),
 				inRideMode: this.largestInRideMode(),

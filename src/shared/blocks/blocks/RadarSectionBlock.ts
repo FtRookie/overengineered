@@ -291,11 +291,8 @@ class Logic extends InstanceBlockLogic<typeof definition, RadarBlock> {
 
 		// For rendering (so people don't think it lags)
 		this.onk(["visibility"], ({ visibility }) => {
-			if (visibility) {
-				RunService.BindToRenderStep(renderBindName, Enum.RenderPriority.Camera.Value, setView);
-			} else {
-				RunService.UnbindFromRenderStep(renderBindName);
-			}
+			RunService.UnbindFromRenderStep(renderBindName);
+			if (visibility) RunService.BindToRenderStep(renderBindName, Enum.RenderPriority.Camera.Value, setView);
 		});
 
 		this.onDisable(() => {
