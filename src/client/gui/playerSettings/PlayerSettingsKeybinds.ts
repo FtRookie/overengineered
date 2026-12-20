@@ -17,6 +17,8 @@ const UNGROUPED = "General";
 /** Held on both keys of a swap, long enough to notice which two moved. */
 const SWAP_COLOR = Color3.fromRGB(224, 178, 62);
 const SWAP_SECONDS = 4;
+/** Roblox's default character and camera controls: movement, jump and zoom. */
+const ROBLOX_KEYS: ReadonlySet<KeyCode> = new Set<KeyCode>(["W", "A", "S", "D", "Space", "I", "O"]);
 
 type Combos = readonly (readonly KeyCode[])[];
 /** Which of an action's alternatives the page edits; only two actions have a gamepad one today. */
@@ -67,6 +69,22 @@ export class PlayerSettingsKeybinds extends ConfigControlList {
 
 		const show = (action: string, combos: Combos) =>
 			rows.get(action)?.setValues({ _: comboOf(combos, device.get()) });
+
+		/** Warns only on a binding the player chose: a default on one of these keys was placed there on purpose. */
+		const describe = (definition: KeybindDefinition) => {
+			const dev = device.get();
+			const combo = comboOf(boundKeys(definition), dev);
+			const defaultCombo = comboOf(definition.keys, dev);
+			const clashes = !sameCombo(combo, defaultCombo) && combo.any((k) => ROBLOX_KEYS.has(k));
+
+			rows.get(definition.action)?.setDescription(
+				`Default: ${readable(forDevice(definition.keys, dev))}` +
+					(clashes ? ". Roblox also uses this key for movement or the camera" : ""),
+			);
+		};
+		const describeAll = () => {
+			for (const [, definition] of definitions) describe(definition);
+		};
 
 		const flash = (action: string) => {
 			const key = rows.get(action)?.parts.Control;
@@ -193,7 +211,10 @@ export class PlayerSettingsKeybinds extends ConfigControlList {
 
 			for (const definition of groups.get(name)!.sort((l, r) => labelOf(l) < labelOf(r))) {
 				const row = this.addKeyCombination(labelOf(definition), comboOf(definition.keys, device.get())) //
-					.submittedMulti((combo) => rebind(definition, combo ?? []));
+					.submittedMulti((combo) => {
+						rebind(definition, combo ?? []);
+						describeAll();
+					});
 
 				rows.set(definition.action, row);
 				entries.push(definition);
@@ -220,7 +241,7 @@ export class PlayerSettingsKeybinds extends ConfigControlList {
 					const combos = boundKeys(definition);
 
 					row.setValues({ _: comboOf(combos, dev) });
-					row.setDescription(`Default: ${readable(forDevice(definition.keys, dev))}`);
+					describe(definition);
 
 					// searched by key too, so "what is on G" is answerable
 					const text = `${groupOf(definition)} ${labelOf(definition)} ${readable(combos)}`.fullLower();

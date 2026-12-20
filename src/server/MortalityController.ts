@@ -1,4 +1,4 @@
-import { RunService } from "@rbxts/services";
+import { RunService, StarterPlayer } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
 import { CharacterJoints } from "shared/SharedRagdoll";
@@ -11,6 +11,8 @@ const FLESH_MATERIAL = GameMaterials.plastic;
 const LIMB_HEALTH = 100;
 /** Overkill past this tears the limb off outright rather than leaving it dangling on its socket. */
 const DETACH_OVERKILL = LIMB_HEALTH * 5;
+/** Roblox's own regen rate, 1% of MaxHealth a second, which the empty Health script below switches off. */
+const LIMB_REGEN_PER_SECOND = LIMB_HEALTH * 0.01;
 
 /** A character limb as a Damageable: damage pipeline treats it exactly like a block. */
 class LimbDamageable implements Damageable {
@@ -85,8 +87,14 @@ function reattachLimbs(character: Model) {
 
 type MortalEntry = {
 	readonly humanoid: Humanoid;
-	readonly limbs: readonly { readonly part: BasePart; readonly vital: boolean }[];
+	readonly limbs: readonly {
+		readonly part: BasePart;
+		readonly vital: boolean;
+		readonly joint?: CharacterJoints.LimbJoint;
+	}[];
 	dead: boolean;
+	/** The value last written, since Health reads back as a float and would never equal the sum it was set from */
+	health: number;
 };
 
 @injectable
@@ -99,7 +107,14 @@ export class MortalityController extends HostedService {
 	) {
 		super();
 
-		this.event.subscribe(RunService.PostSimulation, () => this.bridge());
+		// an empty Script named Health in StarterCharacterScripts replaces Roblox's default regeneration
+		if (!StarterPlayer.StarterCharacterScripts.FindFirstChild("Health")) {
+			const health = new Instance("Script");
+			health.Name = "Health";
+			health.Parent = StarterPlayer.StarterCharacterScripts;
+		}
+
+		this.event.subscribe(RunService.PostSimulation, (dt) => this.bridge(dt));
 	}
 
 	private isMortal(userId: number): boolean {
@@ -116,7 +131,8 @@ export class MortalityController extends HostedService {
 		const humanoid = character.FindFirstChildOfClass("Humanoid");
 		if (!humanoid) return;
 
-		const limbs: { part: BasePart; vital: boolean }[] = [];
+		const joints = CharacterJoints.all(character);
+		const limbs: { part: BasePart; vital: boolean; joint?: CharacterJoints.LimbJoint }[] = [];
 		for (const child of character.GetChildren()) {
 			if (!child.IsA("BasePart")) continue;
 			const vital = child.Name === "Head" || child === character.PrimaryPart;
@@ -125,13 +141,13 @@ export class MortalityController extends HostedService {
 				new LimbDamageable(child, vital, player.UserId, this.damage),
 				LIMB_HEALTH,
 			);
-			limbs.push({ part: child, vital });
+			limbs.push({ part: child, vital, joint: joints.find((joint) => CharacterJoints.limbOf(joint) === child) });
 		}
 		if (limbs.size() === 0) return;
 
 		humanoid.MaxHealth = limbs.size() * LIMB_HEALTH;
 		humanoid.Health = humanoid.MaxHealth;
-		const entry: MortalEntry = { humanoid, limbs, dead: false };
+		const entry: MortalEntry = { humanoid, limbs, dead: false, health: humanoid.Health };
 		this.mortals.set(character, entry);
 		// a write above 0 after death brings the character back, so a death from outside limb damage, like a smite, would not stick
 		humanoid.Died.Once(() => (entry.dead = true));
@@ -184,21 +200,28 @@ export class MortalityController extends HostedService {
 		reattachLimbs(character);
 	}
 
-	private bridge() {
+	private bridge(dt: number) {
 		for (const [, entry] of this.mortals) {
 			if (entry.dead) continue;
 
 			let sum = 0;
 			let vitalDead = false;
-			for (const { part, vital } of entry.limbs) {
+			for (const { part, vital, joint } of entry.limbs) {
+				// a shake-break can leave a dismembered limb above zero, so only an attached one heals
+				if (joint?.GetAttribute("Dismembered") !== true && (this.damage.getHealth(part) ?? 0) > 0) {
+					this.damage.heal(part, LIMB_REGEN_PER_SECOND * dt);
+				}
+
 				const hp = this.damage.getHealth(part) ?? 0;
 				sum += hp;
 				if (vital && hp <= 0) vitalDead = true;
 			}
 
-			// fixme: writes every frame to override Roblox's default Health regen; replace with a per-limb heal
-			// and gate the write on change once the default regen script is disabled.
-			entry.humanoid.Health = vitalDead ? 0 : sum;
+			const health = vitalDead ? 0 : sum;
+			if (health === entry.health) continue;
+
+			entry.health = health;
+			entry.humanoid.Health = health;
 		}
 	}
 }
