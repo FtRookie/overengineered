@@ -1,13 +1,18 @@
+import { UserInputService } from "@rbxts/services";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { initDragging } from "engine/client/gui/Draggable";
+import { HoldPress, holdSeconds, holdSlop } from "engine/client/gui/HoldPress";
 import { Interface } from "engine/client/gui/Interface";
 import { initResizing } from "engine/client/gui/Resizable";
 import { Component } from "engine/shared/component/Component";
+import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
+import { Colors } from "shared/Colors";
 import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
 import type { GraphGroup, GraphSessionStore } from "client/gui/graph/GraphSessionStore";
+import type { Theme } from "client/Theme";
 import type { ObservableValue } from "engine/shared/event/ObservableValue";
 
 const VISIBLE_ICON = "rbxassetid://13321848320";
@@ -24,6 +29,12 @@ const HINT_TEXT_SIZE = 14;
 const HINT_SIDE_PADDING = 0.15;
 // how much of a square button its icon fills, leaving a margin around it as the bottom bar's buttons do
 const SQUARE_ICON_SCALE = 0.6;
+
+// dragging a row onto another, as the Groups panel drags its rows
+const DROP_STROKE = 2;
+const DRAGGED_TRANSPARENCY = 0.5;
+/** How far a merged group's row sits in under the group whose window shows it */
+const GUEST_INDENT = 16;
 
 /** Width is fixed by the template; only the height is grabbable, and only from the bottom edge. */
 const MIN_SIZE = new Vector2(0, 120);
@@ -181,15 +192,34 @@ export function createEmptyHint(
 }
 
 class GraphManagerRow extends Control<TreeRowDefinition> {
-	constructor(gui: TreeRowDefinition, group: GraphGroup, remove: () => void) {
+	constructor(
+		gui: TreeRowDefinition,
+		group: GraphGroup,
+		remove: () => void,
+		indent: number,
+		pressed: (input: InputObject) => void,
+		held: () => void,
+	) {
 		super(gui);
 
 		styleTreeRow(gui, {
 			height: gui.Size.Y.Offset,
 			textSize: gui.GraphName.TextSize,
 			background: gui.GraphName.BackgroundColor3,
-			indent: 0,
+			indent,
 		});
+
+		// over the name, so a held press picks the row up to drag it and a quick click renames it
+		const grab = new Instance("TextButton");
+		grab.Name = "Grab";
+		grab.Text = "";
+		grab.BackgroundTransparency = 1;
+		grab.AutoButtonColor = false;
+		grab.Selectable = false;
+		grab.Size = UDim2.fromScale(1, 1);
+		grab.Parent = gui.GraphName;
+		this.event.subscribe(grab.InputBegan, pressed);
+		this.parent(new HoldPress(grab, holdSeconds, held));
 		// the eye goes before the name on the row's background, as in the Groups panel
 		gui.Visibility.LayoutOrder = -1;
 		gui.Visibility.BackgroundTransparency = 1;
@@ -256,19 +286,171 @@ export class GraphManagerWindow extends Component {
 			}),
 		);
 
-		// The list is short and only changes on an explicit add or delete, so a full rebuild is cheaper to reason
-		// about than diffing, and costs nothing between edits.
-		this.event.subscribeCollection(
-			store.groups,
-			() => {
-				rows.clear();
-				hint.Visible = store.groups.get().isEmpty();
-				for (const group of store.groups.get()) {
-					rows.add(new GraphManagerRow(rowTemplate(), group, () => store.removeGroup(group)));
-				}
-			},
-			true,
-			true,
-		);
+		const list = gui.Content.List;
+		let strokeColor = Colors.white;
+		this.$onInjectAuto((theme: Theme) => (strokeColor = theme.get("buttonActive").get()));
+
+		/** The rows as laid out, top to bottom */
+		let shownRows: { readonly group: GraphGroup; readonly instance: TreeRowDefinition }[] = [];
+		type Press = {
+			readonly group: GraphGroup;
+			readonly row: TreeRowDefinition;
+			readonly from: Vector2;
+		};
+		let press: Press | undefined;
+		let dragging = false;
+		let marked: { readonly into: GraphGroup | undefined; readonly stroke: UIStroke } | undefined;
+
+		const isPress = (input: InputObject) =>
+			input.UserInputType === Enum.UserInputType.MouseButton1 || input.UserInputType === Enum.UserInputType.Touch;
+		// an InputObject's position is in the same space as AbsolutePosition, as TouchButtonController notes
+		const positionOf = (input: InputObject) => new Vector2(input.Position.X, input.Position.Y);
+
+		/**
+		 * Where a dragged group lands: onto another row shows it in that row's window, anywhere else back in its own.
+		 * Undefined where the drop would change nothing
+		 */
+		const dropTarget = (
+			dragged: GraphGroup,
+			at: Vector2,
+		): { readonly into: GraphGroup | undefined } | undefined => {
+			let into: GraphGroup | undefined;
+			for (const row of shownRows) {
+				const min = row.instance.AbsolutePosition;
+				const max = min.add(row.instance.AbsoluteSize);
+				if (at.X >= min.X && at.X <= max.X && at.Y >= min.Y && at.Y <= max.Y) into = row.group;
+			}
+
+			const host = into?.mergedInto.get() ?? into;
+			if (host === dragged || host === dragged.mergedInto.get()) return;
+
+			return { into: host };
+		};
+		const unmark = () => {
+			marked?.stroke.Destroy();
+			marked = undefined;
+		};
+		/** Outlines the row a drop would merge into, or the whole list for a split */
+		const mark = (target: { readonly into: GraphGroup | undefined } | undefined) => {
+			if (marked && target && marked.into === target.into) return;
+			unmark();
+			if (!target) return;
+
+			const holder = target.into ? shownRows.find((row) => row.group === target.into)?.instance : list;
+			if (!holder) return;
+
+			const stroke = new Instance("UIStroke");
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+			stroke.Thickness = DROP_STROKE;
+			stroke.Color = strokeColor;
+			stroke.Parent = holder;
+			marked = { into: target.into, stroke };
+		};
+		/** Listens to the pointer only from a press on a row to its release, not for the whole session */
+		const pressListener = this.parent(new ComponentChild<Component>(true));
+		const endPress = () => {
+			unmark();
+			if (press) press.row.BackgroundTransparency = 0;
+			list.ScrollingEnabled = true;
+			press = undefined;
+			dragging = false;
+
+			// deferred: this runs inside the listener's own InputEnded, and destroying it there unwinds that signal
+			const listener = pressListener.get();
+			if (listener) task.defer(() => pressListener.get() === listener && pressListener.clear());
+		};
+		this.onDisable(endPress);
+
+		const moved = (input: InputObject) => {
+			const p = press;
+			if (!p) return;
+			if (
+				input.UserInputType !== Enum.UserInputType.MouseMovement &&
+				input.UserInputType !== Enum.UserInputType.Touch
+			) {
+				return;
+			}
+
+			const at = positionOf(input);
+			if (!dragging) {
+				// moving before the hold is a finger scrolling the list or a slip, neither a drag nor a click
+				if (at.sub(p.from).Magnitude > holdSlop) endPress();
+				return;
+			}
+
+			mark(dropTarget(p.group, at));
+		};
+		const pickUp = (group: GraphGroup) => {
+			const p = press;
+			if (!p || p.group !== group || dragging) return;
+
+			dragging = true;
+			p.row.BackgroundTransparency = DRAGGED_TRANSPARENCY;
+			list.ScrollingEnabled = false;
+			mark(dropTarget(p.group, p.from));
+		};
+		const released = (input: InputObject) => {
+			const p = press;
+			if (!p || !isPress(input)) return;
+
+			const dragged = dragging;
+			const target = dragged ? dropTarget(p.group, positionOf(input)) : undefined;
+			endPress();
+
+			if (dragged) {
+				// deferred: merging rebuilds the rows, and the row that started this press is one of them
+				if (target) task.defer(() => store.merge(p.group, target.into));
+				return;
+			}
+
+			p.row.GraphName.CaptureFocus();
+		};
+
+		// The list is short and only changes on an explicit add, delete, merge or split, so a full rebuild is cheaper
+		// to reason about than diffing, and costs nothing between edits.
+		const rebuild = () => {
+			endPress();
+			rows.clear();
+			shownRows = [];
+			hint.Visible = store.groups.get().isEmpty();
+
+			const addRow = (group: GraphGroup, indent: number) => {
+				const instance = rowTemplate();
+				const pressed = (input: InputObject) => {
+					if (!isPress(input)) return;
+					press = {
+						group,
+						row: instance,
+						from: positionOf(input),
+					};
+
+					const listener = pressListener.set(new Component());
+					listener.event.subscribe(UserInputService.InputChanged, moved);
+					listener.event.subscribe(UserInputService.InputEnded, released);
+				};
+
+				rows.add(
+					new GraphManagerRow(
+						instance,
+						group,
+						() => store.removeGroup(group),
+						indent,
+						pressed,
+						() => pickUp(group),
+					),
+				);
+				instance.LayoutOrder = shownRows.size();
+				shownRows.push({ group, instance });
+			};
+
+			for (const group of store.groups.get()) {
+				if (group.mergedInto.get()) continue;
+
+				addRow(group, 0);
+				for (const guest of store.guestsOf(group)) addRow(guest, GUEST_INDENT);
+			}
+		};
+		this.event.subscribeCollection(store.groups, rebuild, true, true);
+		this.event.subscribe(store.mergesChanged, rebuild);
 	}
 }

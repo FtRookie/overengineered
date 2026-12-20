@@ -1,5 +1,6 @@
 import { ObservableCollectionArr } from "engine/shared/event/ObservableCollection";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { ArgsSignal } from "engine/shared/event/Signal";
 import type { DebugInfo } from "shared/blockLogic/BlockLogic";
 
 /** Samples kept per recorded output. At 60 ticks/s this is a little over two minutes of history. */
@@ -82,6 +83,11 @@ export type GraphGroup = {
 	readonly cursors: number[];
 	/** Observable so the manager row and the window's own eye stay in step whichever one is clicked. */
 	readonly visible: ObservableValue<boolean>;
+	/**
+	 * The group whose window draws this one's series, on that window's axes. Only the drawing moves: X, the clock, the
+	 * rolling window and every sample stay this group's own. Set through {@link GraphSessionStore.merge}.
+	 */
+	readonly mergedInto: ObservableValue<GraphGroup | undefined>;
 	/** Monotonic, so each new window cascades instead of landing exactly on the last one. */
 	readonly spawnIndex: number;
 	/** Elapsed logic time, accumulated from tick dt while recording. */
@@ -258,6 +264,8 @@ export namespace GraphData {
  */
 export class GraphSessionStore {
 	readonly groups = new ObservableCollectionArr<GraphGroup>();
+	/** Fires after any group is merged or split, so the manager can regroup its rows. */
+	readonly mergesChanged = new ArgsSignal<[]>();
 	private nextId = 0;
 	private spawned = 0;
 
@@ -279,6 +287,7 @@ export class GraphSessionStore {
 			grid: true,
 			cursors: [],
 			visible: new ObservableValue(true),
+			mergedInto: new ObservableValue<GraphGroup | undefined>(undefined),
 			spawnIndex: this.spawned++,
 			elapsed: 0,
 		};
@@ -288,7 +297,32 @@ export class GraphSessionStore {
 	}
 
 	removeGroup(group: GraphGroup) {
+		const guests = this.guestsOf(group);
 		this.groups.remove(group);
+		if (guests.isEmpty()) return;
+
+		for (const guest of guests) guest.mergedInto.set(undefined);
+		this.mergesChanged.Fire();
+	}
+
+	/**
+	 * Show `group` in `into`'s window, or back in its own with `undefined`. Merges stay one level deep: a merge onto a
+	 * guest goes to its host, and a host merged elsewhere takes its guests along.
+	 */
+	merge(group: GraphGroup, into: GraphGroup | undefined) {
+		const host = into?.mergedInto.get() ?? into;
+		if (host === group || host === group.mergedInto.get()) return;
+
+		if (host) {
+			for (const guest of this.guestsOf(group)) guest.mergedInto.set(host);
+		}
+		group.mergedInto.set(host);
+		this.mergesChanged.Fire();
+	}
+
+	/** The groups drawn in `host`'s window besides its own, in list order. */
+	guestsOf(host: GraphGroup): GraphGroup[] {
+		return this.groups.get().filter((g) => g.mergedInto.get() === host);
 	}
 
 	getGroup(id: string): GraphGroup | undefined {

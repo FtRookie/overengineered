@@ -537,6 +537,16 @@ export class GraphSeriesRenderer extends Component {
 		return GraphSeriesRenderer.hasValues(xSource, first) ? "No overlapping samples" : "X source has no values";
 	}
 
+	/** A guest's X output, undefined for time, or false when its X output is gone and the guest cannot be placed. */
+	private static xSourceOf(group: GraphGroup): RecordedOutput | undefined | false {
+		if (group.x.kind !== "output") return undefined;
+		return GraphSeriesRenderer.outputById(group, group.x.outputId) ?? false;
+	}
+
+	private static cutoffOf(group: GraphGroup): number {
+		return group.window !== undefined ? group.elapsed - group.window : -math.huge;
+	}
+
 	/** Plain loop rather than find(): a predicate closure would allocate per series per redraw. */
 	private static outputById(group: GraphGroup, id: string): RecordedOutput | undefined {
 		for (const output of group.outputs) {
@@ -682,7 +692,11 @@ export class GraphSeriesRenderer extends Component {
 		);
 	}
 
-	render(group: GraphGroup) {
+	/**
+	 * Draws `group` and the groups merged into it, all on `group`'s axes. Each guest keeps its own X source, rolling
+	 * window and line setting; the cursors, the history note and the status speak for `group` alone.
+	 */
+	render(group: GraphGroup, guests: readonly GraphGroup[] = []) {
 		for (const kind of poolKinds) this.used[kind] = 0;
 
 		// AbsoluteSize is screen pixels, with every ancestor UIScale already applied, while the offsets written to
@@ -739,42 +753,49 @@ export class GraphSeriesRenderer extends Component {
 		let dataYMax = -math.huge;
 		let any = false;
 
-		for (const id of group.y) {
-			const output = GraphSeriesRenderer.outputById(group, id);
-			if (!output) continue;
+		for (let l = 0; l <= guests.size(); l++) {
+			const layer = l === 0 ? group : guests[l - 1];
+			const layerX = l === 0 ? xSource : GraphSeriesRenderer.xSourceOf(layer);
+			if (layerX === false) continue;
+			const layerCutoff = l === 0 ? cutoff : GraphSeriesRenderer.cutoffOf(layer);
 
-			const first = GraphSeriesRenderer.firstVisible(output, cutoff);
-			const channels = GraphSeriesRenderer.channelsOf(output, xSource);
-			for (let channel = 0; channel < channels; channel++) {
-				// Hidden channels are excluded from the fit too, or the axis would still scale to a series
-				// nothing is drawing.
-				if (output.hidden[channel]) continue;
+			for (const id of layer.y) {
+				const output = GraphSeriesRenderer.outputById(layer, id);
+				if (!output) continue;
 
-				const ys = GraphData.channel(output, channel as 0 | 1 | 2);
-				for (let i = first; i < output.count; i++) {
-					const slot = GraphData.slotOf(output, i);
-					if (output.gaps[slot]) continue;
+				const first = GraphSeriesRenderer.firstVisible(output, layerCutoff);
+				const channels = GraphSeriesRenderer.channelsOf(output, layerX);
+				for (let channel = 0; channel < channels; channel++) {
+					// Hidden channels are excluded from the fit too, or the axis would still scale to a series
+					// nothing is drawing.
+					if (output.hidden[channel]) continue;
 
-					let x: number | undefined;
-					if (xSource) {
-						const xslot = GraphSeriesRenderer.slotAtTime(xSource, output.times[slot]);
-						if (xslot === undefined || xSource.gaps[xslot]) continue;
+					const ys = GraphData.channel(output, channel as 0 | 1 | 2);
+					for (let i = first; i < output.count; i++) {
+						const slot = GraphData.slotOf(output, i);
+						if (output.gaps[slot]) continue;
 
-						x = GraphData.channel(xSource, channel as 0 | 1 | 2)[xslot];
-					} else {
-						x = output.times[slot];
+						let x: number | undefined;
+						if (layerX) {
+							const xslot = GraphSeriesRenderer.slotAtTime(layerX, output.times[slot]);
+							if (xslot === undefined || layerX.gaps[xslot]) continue;
+
+							x = GraphData.channel(layerX, channel as 0 | 1 | 2)[xslot];
+						} else {
+							x = output.times[slot];
+						}
+
+						const y = ys[slot] as number | undefined;
+						// A hole in the ring reads back as nil, which the self-comparison cannot catch: nil ~= nil is false.
+						if (x === undefined || y === undefined) continue;
+						if (x !== x || y !== y) continue; //nan check
+
+						dataXMin = math.min(dataXMin, x);
+						dataXMax = math.max(dataXMax, x);
+						dataYMin = math.min(dataYMin, y);
+						dataYMax = math.max(dataYMax, y);
+						any = true;
 					}
-
-					const y = ys[slot] as number | undefined;
-					// A hole in the ring reads back as nil, which the self-comparison cannot catch: nil ~= nil is false.
-					if (x === undefined || y === undefined) continue;
-					if (x !== x || y !== y) continue; //nan check
-
-					dataXMin = math.min(dataXMin, x);
-					dataXMax = math.max(dataXMax, x);
-					dataYMin = math.min(dataYMin, y);
-					dataYMax = math.max(dataYMax, y);
-					any = true;
 				}
 			}
 		}
@@ -826,137 +847,144 @@ export class GraphSeriesRenderer extends Component {
 
 		// Pass two: draw, one point per screen pixel. Every sample is walked and only the ones that would repeat a
 		// pixel are dropped, which costs the same order as pass one and keeps the drawn set from moving under itself.
-		for (const id of group.y) {
-			const output = GraphSeriesRenderer.outputById(group, id);
-			if (!output || output.count === 0) continue;
+		for (let l = 0; l <= guests.size(); l++) {
+			const layer = l === 0 ? group : guests[l - 1];
+			const layerX = l === 0 ? xSource : GraphSeriesRenderer.xSourceOf(layer);
+			if (layerX === false) continue;
+			const layerCutoff = l === 0 ? cutoff : GraphSeriesRenderer.cutoffOf(layer);
 
-			const first = GraphSeriesRenderer.firstVisible(output, cutoff);
+			for (const id of layer.y) {
+				const output = GraphSeriesRenderer.outputById(layer, id);
+				if (!output || output.count === 0) continue;
 
-			// Burned spans belong to the output, not to a channel, and every sample is walked rather than stepped
-			// so a band's edges land on the real transition. Time only: against an output X there is no coordinate
-			// to place the band at, since the source producing the X is itself producing nothing.
-			if (!xSource) {
-				let runStart: number | undefined;
-				for (let i = first; i < output.count; i++) {
-					const slot = GraphData.slotOf(output, i);
-					if (output.garbage[slot]) {
-						runStart ??= output.times[slot];
-						continue;
+				const first = GraphSeriesRenderer.firstVisible(output, layerCutoff);
+
+				// Burned spans belong to the output, not to a channel, and every sample is walked rather than stepped
+				// so a band's edges land on the real transition. Time only: against an output X there is no coordinate
+				// to place the band at, since the source producing the X is itself producing nothing.
+				if (!layerX) {
+					let runStart: number | undefined;
+					for (let i = first; i < output.count; i++) {
+						const slot = GraphData.slotOf(output, i);
+						if (output.garbage[slot]) {
+							runStart ??= output.times[slot];
+							continue;
+						}
+
+						if (runStart !== undefined) {
+							this.drawSentinelBand(runStart, output.times[slot], xLo, xScale, plotX);
+							runStart = undefined;
+						}
 					}
 
 					if (runStart !== undefined) {
-						this.drawSentinelBand(runStart, output.times[slot], xLo, xScale, plotX);
-						runStart = undefined;
+						const last = GraphData.slotOf(output, output.count - 1);
+						this.drawSentinelBand(runStart, output.times[last], xLo, xScale, plotX);
 					}
 				}
 
-				if (runStart !== undefined) {
-					const last = GraphData.slotOf(output, output.count - 1);
-					this.drawSentinelBand(runStart, output.times[last], xLo, xScale, plotX);
-				}
-			}
+				const channels = GraphSeriesRenderer.channelsOf(output, layerX);
+				for (let channel = 0; channel < channels; channel++) {
+					if (output.hidden[channel]) continue;
 
-			const channels = GraphSeriesRenderer.channelsOf(output, xSource);
-			for (let channel = 0; channel < channels; channel++) {
-				if (output.hidden[channel]) continue;
+					const paint = output.colors[channel];
+					const color = paint?.color ?? CHANNEL_COLORS[channel];
+					const transparency = 1 - (paint?.alpha ?? 1);
+					const ys = GraphData.channel(output, channel as 0 | 1 | 2);
+					this.strokeColor = color;
+					this.strokeTransparency = transparency;
 
-				const paint = output.colors[channel];
-				const color = paint?.color ?? CHANNEL_COLORS[channel];
-				const transparency = 1 - (paint?.alpha ?? 1);
-				const ys = GraphData.channel(output, channel as 0 | 1 | 2);
-				this.strokeColor = color;
-				this.strokeTransparency = transparency;
+					let prevX: number | undefined;
+					let prevY: number | undefined;
+					/**
+					 * A sample is dropped only where it would land on the pixel the last drawn one occupies, so nothing
+					 * tellable apart on screen is discarded. Both axes must be in the key: against an output X the trace
+					 * can dwell in one column while Y moves across the plot, and keying on the column alone threw that away.
+					 *
+					 * Keyed off where the sample lands, not its buffer index: every-nth spaces evenly through the buffer
+					 * but not the plot, and the set reshuffles when a sample is appended, reading as the trace flashing.
+					 * So it scales with what is on screen — a smooth run collapses to a few pixels however long, and only
+					 * a genuinely pixel-to-pixel trace costs one point per sample.
+					 */
+					let lastColumn: number | undefined;
+					let lastRow: number | undefined;
 
-				let prevX: number | undefined;
-				let prevY: number | undefined;
-				/**
-				 * A sample is dropped only where it would land on the pixel the last drawn one occupies, so nothing
-				 * tellable apart on screen is discarded. Both axes must be in the key: against an output X the trace
-				 * can dwell in one column while Y moves across the plot, and keying on the column alone threw that away.
-				 *
-				 * Keyed off where the sample lands, not its buffer index: every-nth spaces evenly through the buffer
-				 * but not the plot, and the set reshuffles when a sample is appended, reading as the trace flashing.
-				 * So it scales with what is on screen — a smooth run collapses to a few pixels however long, and only
-				 * a genuinely pixel-to-pixel trace costs one point per sample.
-				 */
-				let lastColumn: number | undefined;
-				let lastRow: number | undefined;
+					for (let i = first; i < output.count; i++) {
+						const slot = GraphData.slotOf(output, i);
+						const value = ys[slot] as number | undefined;
 
-				for (let i = first; i < output.count; i++) {
-					const slot = GraphData.slotOf(output, i);
-					const value = ys[slot] as number | undefined;
-
-					let at: number | undefined;
-					if (!output.gaps[slot]) {
-						if (xSource) {
-							const xslot = GraphSeriesRenderer.slotAtTime(xSource, output.times[slot]);
-							if (xslot !== undefined && !xSource.gaps[xslot]) {
-								at = GraphData.channel(xSource, channel as 0 | 1 | 2)[xslot];
+						let at: number | undefined;
+						if (!output.gaps[slot]) {
+							if (layerX) {
+								const xslot = GraphSeriesRenderer.slotAtTime(layerX, output.times[slot]);
+								if (xslot !== undefined && !layerX.gaps[xslot]) {
+									at = GraphData.channel(layerX, channel as 0 | 1 | 2)[xslot];
+								}
+							} else {
+								at = output.times[slot];
 							}
-						} else {
-							at = output.times[slot];
 						}
-					}
 
-					if (at === undefined || value === undefined || at !== at || value !== value) {
-						// Break the line rather than bridging missing data. The pixel goes with it, so the sample
-						// that resumes the trace is drawn even where the one before the break already sat.
-						this.flushStroke();
-						prevX = undefined;
-						prevY = undefined;
-						lastColumn = undefined;
-						lastRow = undefined;
-						continue;
-					}
-
-					const px = INSET + (at - xLo) * xScale;
-					const py = INSET + height - (value - yLo) * yScale;
-
-					// Screen pixels, not local units: that is the resolution the trace is resolved at, so two
-					// samples sharing a pixel there would be written to the same rounded position anyway.
-					const column = math.floor(px * uiScale);
-					const row = math.floor(py * uiScale);
-					if (column === lastColumn && row === lastRow) continue;
-
-					lastColumn = column;
-					lastRow = row;
-
-					// A point outside the plot is simply not drawn. Only reachable with a pinned bound.
-					if (px >= 0 && px <= plotX && py >= 0 && py <= plotY) {
-						const point = this.takePoint();
-						// Scale rather than offset: an offset may quantize to whole units, which would shift a
-						// segment sideways from the two dots it joins.
-						point.Position = UDim2.fromScale(px / plotX, py / plotY);
-						point.BackgroundColor3 = color;
-						point.BackgroundTransparency = transparency;
-					}
-
-					if (group.lines && prevX !== undefined && prevY !== undefined) {
-						const dx = px - prevX;
-						const dy = py - prevY;
-						// Shortened to the edge rather than skipped, so a trace running off-scale reads as
-						// leaving the plot instead of as missing data.
-						const [t0, t1] = GraphSeriesRenderer.clip(prevX, prevY, dx, dy, plotX, plotY);
-						if (t0 <= t1) {
-							// coming back in from outside the plot starts a new stroke at the edge
-							if (t0 > 0) this.flushStroke();
-							if (this.strokePoints.isEmpty()) {
-								this.strokeTo(prevX + dx * t0, prevY + dy * t0, plotX, plotY);
-							}
-							this.strokeTo(prevX + dx * t1, prevY + dy * t1, plotX, plotY);
-							if (t1 < 1) this.flushStroke();
-						} else {
+						if (at === undefined || value === undefined || at !== at || value !== value) {
+							// Break the line rather than bridging missing data. The pixel goes with it, so the sample
+							// that resumes the trace is drawn even where the one before the break already sat.
 							this.flushStroke();
+							prevX = undefined;
+							prevY = undefined;
+							lastColumn = undefined;
+							lastRow = undefined;
+							continue;
 						}
+
+						const px = INSET + (at - xLo) * xScale;
+						const py = INSET + height - (value - yLo) * yScale;
+
+						// Screen pixels, not local units: that is the resolution the trace is resolved at, so two
+						// samples sharing a pixel there would be written to the same rounded position anyway.
+						const column = math.floor(px * uiScale);
+						const row = math.floor(py * uiScale);
+						if (column === lastColumn && row === lastRow) continue;
+
+						lastColumn = column;
+						lastRow = row;
+
+						// A point outside the plot is simply not drawn. Only reachable with a pinned bound.
+						if (px >= 0 && px <= plotX && py >= 0 && py <= plotY) {
+							const point = this.takePoint();
+							// Scale rather than offset: an offset may quantize to whole units, which would shift a
+							// segment sideways from the two dots it joins.
+							point.Position = UDim2.fromScale(px / plotX, py / plotY);
+							point.BackgroundColor3 = color;
+							point.BackgroundTransparency = transparency;
+						}
+
+						if (layer.lines && prevX !== undefined && prevY !== undefined) {
+							const dx = px - prevX;
+							const dy = py - prevY;
+							// Shortened to the edge rather than skipped, so a trace running off-scale reads as
+							// leaving the plot instead of as missing data.
+							const [t0, t1] = GraphSeriesRenderer.clip(prevX, prevY, dx, dy, plotX, plotY);
+							if (t0 <= t1) {
+								// coming back in from outside the plot starts a new stroke at the edge
+								if (t0 > 0) this.flushStroke();
+								if (this.strokePoints.isEmpty()) {
+									this.strokeTo(prevX + dx * t0, prevY + dy * t0, plotX, plotY);
+								}
+								this.strokeTo(prevX + dx * t1, prevY + dy * t1, plotX, plotY);
+								if (t1 < 1) this.flushStroke();
+							} else {
+								this.flushStroke();
+							}
+						}
+
+						// Raw rather than clipped, so a trace that leaves the plot and returns is clipped correctly
+						// on the way back in.
+						prevX = px;
+						prevY = py;
 					}
 
-					// Raw rather than clipped, so a trace that leaves the plot and returns is clipped correctly
-					// on the way back in.
-					prevX = px;
-					prevY = py;
+					this.flushStroke();
 				}
-
-				this.flushStroke();
 			}
 		}
 

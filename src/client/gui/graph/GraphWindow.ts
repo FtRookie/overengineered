@@ -253,13 +253,14 @@ export class GraphWindow extends Component {
 		 * every subscription, leaving the window deaf to the manager row that has to bring it back.
 		 *
 		 * Closing the manager hides every graph without touching each group's own flag, so reopening it restores
-		 * exactly the ones that were on screen.
+		 * exactly the ones that were on screen. A merged group is drawn in its host's window instead of its own.
 		 */
 		const refreshVisibility = () => {
 			gui.Title.Visibility.Image = group.visible.get() ? VISIBLE_ICON : HIDDEN_ICON;
-			gui.Visible = group.visible.get() && managerVisible.get();
+			gui.Visible = group.visible.get() && managerVisible.get() && !group.mergedInto.get();
 		};
 		this.event.subscribeObservable(group.visible, refreshVisibility, true, true);
+		this.event.subscribeObservable(group.mergedInto, refreshVisibility, true, true);
 		this.event.subscribeObservable(managerVisible, refreshVisibility, true, true);
 
 		this.parent(new ButtonControl(gui.Title.Visibility, () => group.visible.set(false)));
@@ -578,14 +579,20 @@ export class GraphWindow extends Component {
 		let lastShape = -1;
 		// Undefined rather than "" so the first pass always writes, whatever the template authored.
 		let lastStatus: string | undefined;
+		// refilled each redraw rather than built: the loop runs at the redraw rate and a fresh array would be garbage
+		const guests: GraphGroup[] = [];
 		this.event.loop(REDRAW, () => {
 			// Ahead of the visibility guard: a hidden window still records, and both halves of the title move while
 			// it is away, so it has to be right the moment it comes back rather than a redraw later.
 			refreshTitle();
 
-			if (!group.visible.get()) return;
+			if (!group.visible.get() || group.mergedInto.get()) return;
 
-			renderer.render(group);
+			table.clear(guests);
+			for (const other of store.groups.get()) {
+				if (other.mergedInto.get() === group && other.visible.get()) guests.push(other);
+			}
+			renderer.render(group, guests);
 
 			// The bound actually drawn with, not the data extent: a pin on one side moves the other, and a
 			// placeholder still reading the extent would disagree with the axis in front of it.
