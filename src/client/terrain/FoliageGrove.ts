@@ -475,27 +475,36 @@ export namespace FoliageGrove {
 		return buffer.tostring(data);
 	}
 
+	/** The raw trees `bake` stored on a region, `treeBytes` per tree */
+	export function storedData(region: BasePart): buffer | undefined {
+		const encoded = region.GetAttribute("Trees");
+		return typeIs(encoded, "string") ? buffer.fromstring(encoded) : undefined;
+	}
+
+	export const storedTreeBytes = treeBytes;
+
+	/** The stored tree at byte offset `at` of `storedData`; undefined if its species is not in the list */
+	export function storedAt(data: buffer, at: number, species: readonly string[]): GroveTree | undefined {
+		const model = species[buffer.readu8(data, at + 13)];
+		if (model === undefined) return;
+
+		return {
+			model,
+			position: new Vector3(buffer.readf32(data, at), buffer.readf32(data, at + 4), buffer.readf32(data, at + 8)),
+			yaw: (buffer.readu8(data, at + 12) / 256) * math.pi * 2,
+			scale: buffer.readu16(data, at + 14) / 1000,
+		};
+	}
+
 	/** The trees `bake` stored on a region */
 	export function stored(region: BasePart, species: readonly string[]): GroveTree[] {
-		const encoded = region.GetAttribute("Trees");
-		if (!typeIs(encoded, "string")) return [];
+		const data = storedData(region);
+		if (!data) return [];
 
-		const data = buffer.fromstring(encoded);
 		const trees: GroveTree[] = [];
 		for (let at = 0; at + treeBytes <= buffer.len(data); at += treeBytes) {
-			const model = species[buffer.readu8(data, at + 13)];
-			if (model === undefined) continue;
-
-			trees.push({
-				model,
-				position: new Vector3(
-					buffer.readf32(data, at),
-					buffer.readf32(data, at + 4),
-					buffer.readf32(data, at + 8),
-				),
-				yaw: (buffer.readu8(data, at + 12) / 256) * math.pi * 2,
-				scale: buffer.readu16(data, at + 14) / 1000,
-			});
+			const tree = storedAt(data, at, species);
+			if (tree) trees.push(tree);
 		}
 		return trees;
 	}

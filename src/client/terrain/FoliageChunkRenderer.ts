@@ -18,14 +18,27 @@ export const FoliageChunkRenderer = (
 	FoliageGrove.prepare(regions);
 	const species = FoliageGrove.speciesList(regions);
 
-	const byChunk = new Map<string, BasePart[]>();
+	// each tree goes to the chunk it stands in, whatever the size of its region
+	const byChunk = new Map<string, { readonly datas: buffer[]; readonly ats: number[] }>();
+	const bytes = FoliageGrove.storedTreeBytes;
 	for (const region of regions.GetChildren()) {
 		if (!region.IsA("BasePart")) continue;
 
-		const key = `${math.floor(region.Position.X / chunkSize)},${math.floor(region.Position.Z / chunkSize)}`;
-		const list = byChunk.get(key) ?? [];
-		list.push(region);
-		byChunk.set(key, list);
+		const data = FoliageGrove.storedData(region);
+		if (!data) continue;
+
+		for (let at = 0; at + bytes <= buffer.len(data); at += bytes) {
+			const x = buffer.readf32(data, at);
+			const z = buffer.readf32(data, at + 8);
+			const key = `${math.floor(x / chunkSize)},${math.floor(z / chunkSize)}`;
+			let list = byChunk.get(key);
+			if (!list) {
+				list = { datas: [], ats: [] };
+				byChunk.set(key, list);
+			}
+			list.datas.push(data);
+			list.ats.push(at);
+		}
 	}
 
 	const treeRoot = Element.create("Folder", { Name: "FoliageTrees", Parent: Workspace });
@@ -41,16 +54,20 @@ export const FoliageChunkRenderer = (
 
 	/** Calls `each` for every stored tree in the chunk within the frame budget; false if `alive` turned false while it waited */
 	const forEachTree = (key: string, alive: () => boolean, each: (trees: readonly GroveTree[]) => void) => {
+		const list = byChunk.get(key);
+		if (!list) return true;
+
 		let deadline = os.clock() + frameBudget;
-		for (const region of byChunk.get(key) ?? []) {
-			for (const tree of FoliageGrove.stored(region, species)) {
-				if (os.clock() > deadline) {
-					task.wait();
-					if (!alive()) return false;
-					deadline = os.clock() + frameBudget;
-				}
-				each([tree]);
+		for (let i = 0; i < list.ats.size(); i++) {
+			const tree = FoliageGrove.storedAt(list.datas[i], list.ats[i], species);
+			if (!tree) continue;
+
+			if (os.clock() > deadline) {
+				task.wait();
+				if (!alive()) return false;
+				deadline = os.clock() + frameBudget;
 			}
+			each([tree]);
 		}
 		return true;
 	};
