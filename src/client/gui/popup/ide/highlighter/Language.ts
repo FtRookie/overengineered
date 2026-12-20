@@ -166,6 +166,7 @@ export const Language: LanguageData = {
 		["getInput"]: "function",
 		["setOutput"]: "function",
 		["onTick"]: "function",
+		["parallel"]: "table",
 	},
 
 	libraries: {
