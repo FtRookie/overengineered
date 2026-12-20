@@ -42,63 +42,21 @@ const logs: PreProcess[] = [
 			- Added the Angle of Attack sensor: angle of attack, sideslip and roll
 			- Added the Pulse Rocket: a Rocket Engine that pushes in pulses
 			- ^^^^ Pulse Rate sets how many it makes a second
-			- ^^^^ Pulses push up to 4 times as hard, with the same push on average
 			- Added the Particle Flipbook: animates a particle's texture
 			- ^^^^ Wire it between a Particle Creator and a Particle Emitter
-			- ^^^^ Flipbook Layout moved here; your saved particles animate as before
-			- The Particle Creator has Light Emission, Light Influence and Z Offset
-			- ^^^^ Also Wind Affects Drag and Shape Partial
-			- ^^^^ Its preview shows the whole texture
-			- The Gyroscope's Torque goes 10 times higher
-			- Glass is see-through only if its color is; saved builds look the same
 			- The Polygon tool is now the Shape tool
-			- ^^^^ Its Line snaps to the center of a cylinder's end
-			- The Groups window shows the groups in a build you load
-			- ^^^^ Hide All and Collapse All replace Isolate and Close
-			- Added Deselect Mode to the Group tool: click blocks to take them out
-			- Space starts 3 times higher: no air at 60000 studs
-			- ^^^^ No gravity, and asteroids, from 90000 studs
-			- The planet seen from space is its true size and no longer drifts
-			- Surveys can be turned off in Settings, Interface
+			- Space starts 3 times higher
 			- Added Simple Water in Settings, Environment
-			- ^^^^ Flat, see-through water you pass through
-			- Drag a graph onto another to share a window, or away to split it
-			- ^^^^ Drag a graph's name to move it
-			- Keybinds warns when you pick a key Roblox uses to move or zoom
 			- Your limbs slowly heal while they are still attached
-			- Undo and redo skip steps whose blocks were removed
-			- Importing a build can leave out blocks you haven't unlocked
-			- Searching an old block like Wedge 1x2 finds the block that replaced it
-			- Less lag when a build breaks apart
-			- Less freezing when you leave ride mode with a big build
-			- Added the Flare: burns hot for a while to draw heat seekers away
-			- The Thermal Seeker can show its cone with Cone Visibility
-			- Added the Work Light: a lamp that shines one way, tilted by its Angle
-			- Added Gusts in Settings, Physics: wind gusts that push your build
+			- Added the Flare: burns hot for a while to redirect thermal seekers
+			- Added the Work Light: a light active in build mode
+			- Added Wind Gusts in Settings, Physics
 			- ^^^^ Set Strength and Frequency, or turn on Sync for everyone's gusts
-			- Frozen lakes follow the shore instead of square steps
 			- Joining is faster: the map loads in around you
-			- Trees grow across the map
+			- Added dynamically loading trees
 			- ^^^^ Turn them off with Trees in Settings, Environment
-			- ^^^^ Forests blend into each other at their edges
-			- ^^^^ On graphics 6 and above, far-off trees show as simple shapes
 			- Sunlight shines through trees and clouds in rays
-			- Clouds drift over the sky on Automatic
 			- The airport's runway and approach lights glow in Christmas colours
-			- ^^^^ From 1 December to 6 January
-			- Fixed the Suspension car tutorial asking for its first block in mid-air
-			- Fixed long block settings sometimes not scrolling with the mouse wheel
-			- Fixed curve settings covering the setting below
-			- Fixed touch buttons ignoring Reversed
-			- Fixed some builds with a Size Block failing to load
-			- Fixed the sound editor erroring on a region at the very end of a sound
-			- Fixed an error when a block disappears during a mirrored move or resize
-			- Fixed block text settings too long to show erroring
-			- Fixed inputs that share a type staying unset when you pick it on one
-			- Fixed build codes failing with a space or line break pasted in
-			- Fixed Particle Creator list settings having wire nodes
-			- Fixed seats moving away if you press Run while seated at a spawn point
-			- Fixed missing or leftover wire nodes when quickly taking the Wire tool
 		`,
 	},
 	{

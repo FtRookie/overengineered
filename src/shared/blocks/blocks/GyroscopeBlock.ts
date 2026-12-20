@@ -395,6 +395,13 @@ const ponder = BlockCreation.ponder((p) => {
 });
 
 const page = BlockCreation.page((article) => {
+	article.addPage("Colors");
+	article.addHeader("Reading the gyroscope");
+	article.addBody(
+		"Each color is one axis: <b>red</b> is X, <b>green</b> is Y and <b>blue</b> is Z. The ring of a color turns around its axis.",
+	);
+	article.addBody("On each axis, the bright side faces forward and the pale side faces aft.");
+
 	article.addPage("Modes");
 	article.addHeader("What it turns toward");
 	article.addBody(
