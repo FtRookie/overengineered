@@ -112,8 +112,41 @@ const maxMeshBoxes = 1900;
 /** A part is at most 2,048 studs across */
 const maxMeshSpan = 2000;
 
-type StandInMesh = { readonly mesh: EditableMesh; readonly origin: Vector3; lo: Vector3; hi: Vector3; boxes: number };
 type StandInBox = { readonly frame: CFrame; readonly size: Vector3; readonly color: Color3 };
+type StandInMesh = {
+	readonly mesh: EditableMesh;
+	readonly origin: Vector3;
+	readonly boxes: StandInBox[];
+	lo: Vector3;
+	hi: Vector3;
+};
+
+/** `points` are the box's `corners`, relative to the mesh's origin */
+const addBoxFaces = (mesh: EditableMesh, frame: CFrame, points: readonly Vector3[], color: Color3) => {
+	const vertices = points.map((p) => mesh.AddVertex(p));
+	const colorId = mesh.AddColor(color, 1);
+	for (const { quad, normal } of boxFaces) {
+		const normalId = mesh.AddNormal(frame.VectorToWorldSpace(normal));
+		const [a, b, c, d] = [vertices[quad[0]], vertices[quad[1]], vertices[quad[2]], vertices[quad[3]]];
+		for (const face of [mesh.AddTriangle(a, b, c), mesh.AddTriangle(a, c, d)]) {
+			mesh.SetFaceNormals(face, [normalId, normalId, normalId]);
+			mesh.SetFaceColors(face, [colorId, colorId, colorId]);
+		}
+	}
+};
+
+const boxPart = (box: StandInBox, parent: Instance) =>
+	Element.create("Part", {
+		Size: box.size,
+		CFrame: box.frame,
+		Color: box.color,
+		Anchored: true,
+		CanCollide: false,
+		CanQuery: false,
+		CanTouch: false,
+		CastShadow: false,
+		Parent: parent,
+	});
 
 const meshPart = (mesh: EditableMesh) => {
 	// fixed content frees the client's editable-mesh memory; without it the part keeps the mesh alive until it goes
@@ -284,6 +317,7 @@ export namespace FoliageGrove {
 		let current: StandInMesh | undefined;
 
 		const addBox = (frame: CFrame, size: Vector3, color: Color3) => {
+			const box: StandInBox = { frame, size, color };
 			const half = size.div(2);
 			const points = corners.map((c) => frame.PointToWorldSpace(c.mul(half)));
 			let lo = points[0];
@@ -295,34 +329,42 @@ export namespace FoliageGrove {
 
 			if (current) {
 				const span = hi.Max(current.hi).sub(lo.Min(current.lo));
-				if (current.boxes >= maxMeshBoxes || math.max(span.X, span.Y, span.Z) > maxMeshSpan)
+				if (current.boxes.size() >= maxMeshBoxes || math.max(span.X, span.Y, span.Z) > maxMeshSpan)
 					current = undefined;
 			}
 			if (!current) {
-				const mesh = AssetService.CreateEditableMesh() as EditableMesh | undefined;
-				if (!mesh) {
-					loose.push({ frame, size, color });
+				const [created, mesh] = pcall(() => AssetService.CreateEditableMesh() as EditableMesh | undefined);
+				if (!created || !mesh) {
+					loose.push(box);
 					return;
 				}
 
-				current = { mesh, origin: frame.Position, lo, hi, boxes: 0 };
+				current = { mesh, origin: frame.Position, boxes: [], lo, hi };
 				meshes.push(current);
 			}
 
-			const { mesh, origin } = current;
-			const vertices = points.map((p) => mesh.AddVertex(p.sub(origin)));
-			const colorId = mesh.AddColor(color, 1);
-			for (const { quad, normal } of boxFaces) {
-				const normalId = mesh.AddNormal(frame.VectorToWorldSpace(normal));
-				const [a, b, c, d] = [vertices[quad[0]], vertices[quad[1]], vertices[quad[2]], vertices[quad[3]]];
-				for (const face of [mesh.AddTriangle(a, b, c), mesh.AddTriangle(a, c, d)]) {
-					mesh.SetFaceNormals(face, [normalId, normalId, normalId]);
-					mesh.SetFaceColors(face, [colorId, colorId, colorId]);
-				}
+			const target = current;
+			const [added] = pcall(() =>
+				addBoxFaces(
+					target.mesh,
+					frame,
+					points.map((p) => p.sub(target.origin)),
+					color,
+				),
+			);
+			if (!added) {
+				// out of editable-mesh memory partway through a box: the whole mesh goes back to parts
+				target.mesh.Destroy();
+				meshes.remove(meshes.indexOf(target));
+				for (const b of target.boxes) loose.push(b);
+				loose.push(box);
+				current = undefined;
+				return;
 			}
-			current.lo = current.lo.Min(lo);
-			current.hi = current.hi.Max(hi);
-			current.boxes++;
+
+			target.boxes.push(box);
+			target.lo = target.lo.Min(lo);
+			target.hi = target.hi.Max(hi);
 		};
 
 		return {
@@ -341,21 +383,9 @@ export namespace FoliageGrove {
 			},
 			/** Yields; parts are made into `parent` only while `alive` holds */
 			finish(parent: Instance, alive: () => boolean) {
-				for (const box of loose) {
-					Element.create("Part", {
-						Size: box.size,
-						CFrame: box.frame,
-						Color: box.color,
-						Anchored: true,
-						CanCollide: false,
-						CanQuery: false,
-						CanTouch: false,
-						CastShadow: false,
-						Parent: parent,
-					});
-				}
+				for (const box of loose) boxPart(box, parent);
 
-				for (const { mesh, origin } of meshes) {
+				for (const { mesh, origin, boxes } of meshes) {
 					if (!alive()) {
 						mesh.Destroy();
 						continue;
@@ -366,6 +396,7 @@ export namespace FoliageGrove {
 					if (!ok) {
 						mesh.Destroy();
 						$warn(`Stand-in mesh failed: ${part}`);
+						for (const box of boxes) boxPart(box, parent);
 						continue;
 					}
 					if (!alive()) {
@@ -373,6 +404,8 @@ export namespace FoliageGrove {
 						continue;
 					}
 
+					// the part's colour multiplies the vertex colours, and a new part is grey
+					part.Color = Color3.fromRGB(255, 255, 255);
 					part.Anchored = true;
 					part.CanCollide = false;
 					part.CanQuery = false;
