@@ -287,22 +287,26 @@ export namespace FoliageGrove {
 	}
 
 	/** Builds the trees serially; each model's pivot sits where its trunk meets the ground */
-	export function place(trees: readonly GroveTree[], parent: Instance) {
+	export function place(trees: readonly GroveTree[], parent: Instance, reuse?: (model: string) => Model | undefined) {
 		for (const tree of trees) {
 			const t = template(tree.model);
 			if (!t) continue;
 
-			const clone = t.model.Clone();
-			clone.ScaleTo(t.model.GetScale() * tree.scale);
-			clone.PivotTo(treeFrame(tree, t));
-			for (const part of clone.GetDescendants()) {
-				if (!part.IsA("BasePart")) continue;
-				part.Anchored = true;
-				part.CanCollide = false;
-				part.CanQuery = false;
-				part.CanTouch = false;
+			// a reused model was placed by this function before, so its parts are already set up
+			let model = reuse?.(tree.model);
+			if (!model) {
+				model = t.model.Clone();
+				for (const part of model.GetDescendants()) {
+					if (!part.IsA("BasePart")) continue;
+					part.Anchored = true;
+					part.CanCollide = false;
+					part.CanQuery = false;
+					part.CanTouch = false;
+				}
 			}
-			clone.Parent = parent;
+			model.ScaleTo(t.model.GetScale() * tree.scale);
+			model.PivotTo(treeFrame(tree, t));
+			model.Parent = parent;
 		}
 	}
 

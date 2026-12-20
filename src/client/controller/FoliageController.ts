@@ -6,6 +6,8 @@ import { GetUnloadables } from "shared/MapLoadingConfigurator";
 
 const defaultRadius = 1500; // studs
 const defaultStandInRadius = 8000; // studs
+/** Trees are built ahead out to this multiple of their load radius, so coming into range only parents them */
+const preloadReach = 2;
 /** Below this graphics level nothing past about 1,600 studs is drawn, and the trees themselves load out to 1,500 */
 const standInQuality = Enum.SavedQualitySetting.QualityLevel6.Value;
 
@@ -39,18 +41,20 @@ export class FoliageController extends HostedService {
 			const radius = regions.GetAttribute("LoadRadius");
 			const standInRadius = regions.GetAttribute("StandInRadius");
 			const renderers = FoliageChunkRenderer(regions);
+			const treeRadius = typeIs(radius, "number") ? radius : defaultRadius;
 			// ChunkLoader loads distance / chunkSize * 64 rings, so radius / 64 gives radius / chunkSize rings
-			const trees = new ChunkLoader(renderers.trees, (typeIs(radius, "number") ? radius : defaultRadius) / 64);
+			const trees = new ChunkLoader(renderers.trees, treeRadius / 64);
+			const preload = new ChunkLoader(renderers.preload, (treeRadius * preloadReach) / 64);
 			loadedStandIns = withStandIns;
 			if (withStandIns) {
 				const standInLoader = new ChunkLoader(
 					renderers.standIns,
 					(typeIs(standInRadius, "number") ? standInRadius : defaultStandInRadius) / 64,
 				);
-				loaders = [trees, standInLoader];
+				loaders = [trees, preload, standInLoader];
 			} else {
 				renderers.standIns.destroy();
-				loaders = [trees];
+				loaders = [trees, preload];
 			}
 			for (const loader of loaders) {
 				this.parent(loader);
