@@ -8,6 +8,7 @@ const blocks: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Block",
 		description: "Makes you question why every engineering game has it",
 		weldRegionsSource: BlockCreation.WeldRegions.fAutomatic("cube"),
+		search: { aliases: ["beam2x1", "beam 2x1", "beam3x1", "beam 3x1", "beam4x1", "beam 4x1"] },
 	},
 	truss: {
 		displayName: "Truss",
@@ -143,6 +144,16 @@ const cornerWedges: BlockBuildersWithoutIdAndDefaults = {
 		description: "A simple corner wedge",
 
 		mirror: { behaviour: "cornerwedge" },
+		search: {
+			aliases: [
+				"cornerwedge2x1",
+				"corner wedge 2x1",
+				"cornerwedge3x1",
+				"corner wedge 3x1",
+				"cornerwedge4x1",
+				"corner wedge 4x1",
+			],
+		},
 	},
 	cornerwedge2x1: {
 		displayName: "Corner Wedge 2x1",
@@ -176,6 +187,16 @@ const cornerWedges: BlockBuildersWithoutIdAndDefaults = {
 		description: "This name was chosen just to make the searching more inconvenient",
 
 		mirror: { behaviour: "innertetra" },
+		search: {
+			aliases: [
+				"innertetra2x1",
+				"inner tetra 2x1",
+				"innertetra3x1",
+				"inner tetra 3x1",
+				"innertetra4x1",
+				"inner tetra 4x1",
+			],
+		},
 	},
 	innertetra2x1: {
 		displayName: "Inner Tetra 2x1",
@@ -201,7 +222,17 @@ const cornerWedges: BlockBuildersWithoutIdAndDefaults = {
 	tetrahedron: {
 		displayName: "Tetrahedron",
 		description: "The simplest polyhedron, the faces of which are four triangles",
-		search: { partialAliases: ["triangle wedge"] },
+		search: {
+			aliases: [
+				"tetrahedron2x1",
+				"tetrahedron 2x1",
+				"tetrahedron3x1",
+				"tetrahedron 3x1",
+				"tetrahedron4x1",
+				"tetrahedron 4x1",
+			],
+			partialAliases: ["triangle wedge"],
+		},
 		mirror: { behaviour: "tetra" },
 	},
 	tetrahedron2x1: {
@@ -243,6 +274,16 @@ const cornerWedges: BlockBuildersWithoutIdAndDefaults = {
 		description: "A corner wedge, but it's.. half.. the size?",
 
 		mirror: { behaviour: "normal", replacementId: "halfcornerwedge1x1mirrored" },
+		search: {
+			aliases: [
+				"halfcornerwedge2x1",
+				"half corner wedge 2x1",
+				"halfcornerwedge3x1",
+				"half corner wedge 3x1",
+				"halfcornerwedge4x1",
+				"half corner wedge 4x1",
+			],
+		},
 	},
 	halfcornerwedge2x1: {
 		displayName: "Half Corner Wedge 2x1",
@@ -270,6 +311,16 @@ const cornerWedges: BlockBuildersWithoutIdAndDefaults = {
 		description: "Same halved corner wedge, but mirrored!",
 
 		mirror: { behaviour: "normal", replacementId: "halfcornerwedge1x1" },
+		search: {
+			aliases: [
+				"halfcornerwedge2x1mirrored",
+				"half corner wedge 2x1 (mirrored)",
+				"halfcornerwedge3x1mirrored",
+				"half corner wedge 3x1 (mirrored)",
+				"halfcornerwedge4x1mirrored",
+				"half corner wedge 4x1 (mirrored)",
+			],
+		},
 	},
 	halfcornerwedge2x1mirrored: {
 		displayName: "Half Corner Wedge 2x1 (Mirrored)",
@@ -389,6 +440,9 @@ const cylinders: BlockBuildersWithoutIdAndDefaults = {
 		displayName: "Cylinder",
 		description: "A simple cylinder",
 		rims: { part: "cy", sides: 24 },
+		search: {
+			aliases: ["cylinder1x2", "cylinder 1x2", "cylinder2x1", "cylinder 2x1", "cylinder2x2", "cylinder 2x2"],
+		},
 	},
 	cylinder1x2: {
 		displayName: "Cylinder 1x2",
@@ -411,6 +465,16 @@ const cylinders: BlockBuildersWithoutIdAndDefaults = {
 	halfcylinder1x1: {
 		displayName: "Half Cylinder",
 		description: "A half of a sibling of 1x1 cylinder",
+		search: {
+			aliases: [
+				"halfcylinder1x2",
+				"half cylinder 1x2",
+				"halfcylinder2x1",
+				"half cylinder 2x1",
+				"halfcylinder2x2",
+				"half cylinder 2x2",
+			],
+		},
 	},
 	halfcylinder1x2: {
 		displayName: "Half Cylinder 1x2",
@@ -664,6 +728,7 @@ const wedges: BlockBuildersWithoutIdAndDefaults = {
 		limitFamily: "basic",
 		displayName: "Wedge",
 		description: "A simple wedge",
+		search: { aliases: ["wedge1x2", "wedge 1x2", "wedge1x3", "wedge 1x3", "wedge1x4", "wedge 1x4"] },
 	},
 	wedge1x2: {
 		limitFamily: "basic",
@@ -686,6 +751,16 @@ const wedges: BlockBuildersWithoutIdAndDefaults = {
 	halfwedge1x1: {
 		displayName: "Half Wedge",
 		description: "A wedge 1x1, but it's.. half.. the size?",
+		search: {
+			aliases: [
+				"halfwedge1x2",
+				"half wedge 1x2",
+				"halfwedge1x3",
+				"half wedge 1x3",
+				"halfwedge1x4",
+				"half wedge 1x4",
+			],
+		},
 	},
 	halfwedge1x2: {
 		displayName: "Half Wedge 1x2",

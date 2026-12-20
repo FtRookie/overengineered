@@ -256,6 +256,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		logic,
 		page,
 		mirror: { behaviour: "wedgeWing" },
+		search: { aliases: ["wing1x2", "wing 1x2", "wing1x3", "wing 1x3", "wing1x4", "wing 1x4"] },
 	},
 	wing1x2: {
 		displayName: "Wing 1x2",
@@ -291,6 +292,16 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		logic,
 		page,
 		mirror: { behaviour: "wedgeWing" },
+		search: {
+			aliases: [
+				"wedgewing1x2",
+				"wedge wing 1x2",
+				"wedgewing1x3",
+				"wedge wing 1x3",
+				"wedgewing1x4",
+				"wedge wing 1x4",
+			],
+		},
 	},
 	wedgewing1x2: {
 		displayName: "Wedge Wing 1x2",
