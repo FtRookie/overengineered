@@ -391,7 +391,9 @@ export namespace FoliageGrove {
 						continue;
 					}
 
+					// a part made from a mesh that is not centred on its bounding box is drawn shifted from where GetCenter puts it
 					const center = mesh.GetCenter();
+					for (const v of mesh.GetVertices()) mesh.SetPosition(v, mesh.GetPosition(v).sub(center));
 					const [ok, part] = pcall(meshPart, mesh);
 					if (!ok) {
 						mesh.Destroy();
