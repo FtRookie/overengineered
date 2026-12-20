@@ -10,6 +10,7 @@ import { Transforms } from "engine/shared/component/Transforms";
 import { Element } from "engine/shared/Element";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { BlockManager } from "shared/building/BlockManager";
+import { PlotWelder } from "shared/building/PlotWelder";
 import { SharedPlot } from "shared/building/SharedPlot";
 import { Colors } from "shared/Colors";
 import { PerspectiveService } from "shared/PerspectiveService";
@@ -24,12 +25,14 @@ export class WeldVisualizer extends Component {
 
 	private readonly free: Part[] = [];
 	private readonly rendered: Part[] = [];
+	private readonly regions: BasePart[] = [];
 	private machineCOM: Model | undefined;
 
 	constructor(
 		parent: Instance,
 		@inject actionController: ActionController,
 		@inject playerRemotes: PlayerDataStorageRemotes,
+		@inject blockList: BlockList,
 	) {
 		super();
 
@@ -65,6 +68,9 @@ export class WeldVisualizer extends Component {
 			}
 
 			this.rendered.clear();
+
+			for (const region of this.regions) region.Destroy();
+			this.regions.clear();
 		};
 		const nextWeldInstance = (): Part => {
 			const item = this.free.pop() ?? prefab.Clone();
@@ -105,8 +111,34 @@ export class WeldVisualizer extends Component {
 					.mul(CFrame.Angles(0, math.rad(90), 0));
 			};
 
+			// each block's weld regions, sized as the welder sizes them
+			const drawRegions = (block: BlockModel) => {
+				if (isGroupHidden(block) || !isInOpenGroup(block)) return;
+
+				const model = PlotWelder.buildRegions(block, blockList);
+				if (!model) return;
+
+				for (const part of model.GetDescendants()) {
+					if (!part.IsA("BasePart")) continue;
+
+					part.Material = Enum.Material.SmoothPlastic;
+					part.Color = Colors.green;
+					part.Transparency = 0;
+					part.CanCollide = false;
+					part.CanQuery = false;
+					part.CanTouch = false;
+					part.CastShadow = false;
+					part.Parent = this.viewportFrame;
+					this.regions.push(part);
+				}
+				model.Destroy();
+			};
+
 			const blocks = parent.GetChildren() as BlockModel[];
-			for (const block of blocks) PartUtils.applyToAllDescendantsOfType("WeldConstraint", block, drawWeld);
+			for (const block of blocks) {
+				PartUtils.applyToAllDescendantsOfType("WeldConstraint", block, drawWeld);
+				drawRegions(block);
+			}
 		};
 
 		const clear = () => {
@@ -115,6 +147,9 @@ export class WeldVisualizer extends Component {
 			}
 
 			this.rendered.clear();
+
+			for (const region of this.regions) region.Destroy();
+			this.regions.clear();
 		};
 
 		this.event.subscribe(actionController.onRedo, update);
@@ -142,12 +177,13 @@ export class WeldVisualizerController extends Component {
 		@inject actionController: ActionController,
 		@inject playerRemotes: PlayerDataStorageRemotes,
 		@inject keybinds: Keybinds,
+		@inject blockList: BlockList,
 	) {
 		super();
 
 		const visualizerState = ComponentStateContainer.create(
 			this,
-			new WeldVisualizer(plot.instance.WaitForChild("Blocks"), actionController, playerRemotes),
+			new WeldVisualizer(plot.instance.WaitForChild("Blocks"), actionController, playerRemotes, blockList),
 		);
 
 		const enabledByButton = new ObservableValue(false);

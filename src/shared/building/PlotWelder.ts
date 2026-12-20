@@ -136,12 +136,15 @@ export class PlotWelder extends Component {
 	 * its scale by: its regions are the ones the block was built with, which the 1x1 base's, scaled, do not match (a
 	 * cylinder1x2 is welded along its length, a cylinder1x1 only at its ends)
 	 */
-	private convertedFrom(block: BlockModel): { readonly info: Block; readonly ratio: Vector3 } | undefined {
+	private static convertedFrom(
+		block: BlockModel,
+		blockList: BlockList,
+	): { readonly info: Block; readonly ratio: Vector3 } | undefined {
 		const oldId = BlockManager.manager.customData.get(block)?.[convertedFromKey];
 		if (!typeIs(oldId, "string")) return;
 
-		const old = this.blockList.blocks[oldId];
-		const base = this.blockList.blocks[BlockManager.manager.id.get(block)];
+		const old = blockList.blocks[oldId];
+		const base = blockList.blocks[BlockManager.manager.id.get(block)];
 		if (!old || !base) return;
 
 		const ratio = conversionRatios.getOrSet(oldId, () =>
@@ -151,8 +154,8 @@ export class PlotWelder extends Component {
 	}
 
 	/** The regions the block was built with: its deprecated variant's (v36), its asset's from before v47, or the current ones */
-	private originalRegions(block: BlockModel, info: Block): Model {
-		const converted = this.convertedFrom(block);
+	private static originalRegions(block: BlockModel, info: Block, blockList: BlockList): Model {
+		const converted = PlotWelder.convertedFrom(block, blockList);
 		if (converted) return converted.info.weldRegions;
 
 		const v46 = info.weldRegionsV46;
@@ -165,8 +168,14 @@ export class PlotWelder extends Component {
 	 * `colliders` is the block's copy of its regions; `placed` the block itself, whose saved data can ask for the
 	 * proportional regions it was built with (BlocksSerializer v40)
 	 */
-	private scaleWeldColliders(colliders: Model, originalModel: Model, placed: BlockModel, info: Block) {
-		const converted = this.convertedFrom(placed);
+	private static scaleWeldColliders(
+		colliders: Model,
+		originalModel: Model,
+		placed: BlockModel,
+		info: Block,
+		blockList: BlockList,
+	) {
+		const converted = PlotWelder.convertedFrom(placed, blockList);
 		const placedScale = BlockManager.manager.scale.get(placed) ?? Vector3.one;
 		const scale = converted ? placedScale.div(converted.ratio) : placedScale;
 
@@ -245,11 +254,15 @@ export class PlotWelder extends Component {
 		update(colliders, originalModel);
 	}
 
-	weldOnPlot(block: BlockModel) {
+	/**
+	 * The placed block's weld regions where it stands, sized as they are welded: from its settings, from the regions it
+	 * was built with, or from its definition's, scaled with the block. Unparented, named after the block's uuid
+	 */
+	static buildRegions(block: BlockModel, blockList: BlockList): Model | undefined {
 		const id = BlockManager.manager.id.get(block);
 		if (!id) return;
 
-		const info = this.blockList.blocks[id];
+		const info = blockList.blocks[id];
 		if (!info) return;
 
 		const computed = info.weldRegionsOf?.(block);
@@ -265,23 +278,25 @@ export class PlotWelder extends Component {
 				BlockWeldInitializer.setColliderProperties(part);
 				part.Parent = collider;
 			});
-
-			collider.Parent = this.collidersParent;
-			this.weld(collider, block);
-			return;
+			return collider;
 		}
 
-		const originalCollider = this.originalRegions(block, info);
+		const originalCollider = PlotWelder.originalRegions(block, info, blockList);
 		if (!originalCollider) return;
 
 		const collider = originalCollider.Clone();
 
 		collider.Name = BlockManager.manager.uuid.get(block);
 		collider.PivotTo(block.GetPivot());
-		this.scaleWeldColliders(collider, originalCollider, block, info);
+		PlotWelder.scaleWeldColliders(collider, originalCollider, block, info, blockList);
+		return collider;
+	}
+
+	weldOnPlot(block: BlockModel) {
+		const collider = PlotWelder.buildRegions(block, this.blockList);
+		if (!collider) return;
 
 		collider.Parent = this.collidersParent;
-
 		this.weld(collider, block);
 	}
 
@@ -356,7 +371,13 @@ export class PlotWelder extends Component {
 
 		this.unweldFromOtherBlocks(block);
 		child.PivotTo(newpivot);
-		this.scaleWeldColliders(child, this.originalRegions(block, info), block, info);
+		PlotWelder.scaleWeldColliders(
+			child,
+			PlotWelder.originalRegions(block, info, this.blockList),
+			block,
+			info,
+			this.blockList,
+		);
 
 		this.weld(child, block);
 	}
