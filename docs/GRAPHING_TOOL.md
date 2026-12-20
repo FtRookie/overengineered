@@ -10,7 +10,8 @@ outside it that are called out in [Changes outside the module](#changes-outside-
 ## What it does
 
 - **Graphs** button, top right, available in build *and* ride — the first window with that lifetime.
-- A manager window lists graph *groups*; each group gets its own draggable, resizable floating window.
+- A manager window lists graph *groups*; each group gets its own draggable, resizable floating window,
+  unless it is dragged onto another group in the manager, which draws it in that group's window.
 - Pick a block, then pick one of its output connectors. Y takes any number of series; X is either elapsed logic
   time or another output (making it output-vs-output rather than a time series).
 - Samples survive the machine. Leaving ride mode freezes the trace rather than clearing it, so a run stays
@@ -154,11 +155,6 @@ It now emits a sentinel entry, mirroring `forInput`. Two details:
 - It only trusts stored output **while the block is enabled**. Storage retains the last value forever, so a dead
   block otherwise reports it as live — which showed up as a trace flatlining after its block was destroyed.
 
-There is a `// fixme:` at `getOutputValue`'s garbage early-return: it returns without clearing
-`calculatingRightNow`, so a burned block reports AVAILABLELATER instead of GARBAGE to *downstream blocks* from the
-second tick on. The grapher is unaffected (it reads `isGarbage` directly). Not fixed — it is core logic and out of
-scope.
-
 **`client/gui/ColorChooserPopup.ts` — new.** The `Color4Chooser` popup (cursor positioning, `fitToScreen`, the
 `"everything"` input sink, click/tap-outside dismissal) was ~60 lines inline in `ConfigControlColor`. Extracted
 verbatim so the graph's per-channel colour swatch could reuse it. **One behaviour change:** the helper resolves the
@@ -190,12 +186,8 @@ is pre-existing and consistent.
 
 ## Known gaps
 
-- **Per-series eye is cosmetic** — swaps its icon but does not suppress the channel. Needs a per-channel flag on
-  `RecordedOutput`.
-- **No UI for "keep sampling while hidden"** — the `ObservableValue` exists and defaults on; nothing surfaces it.
-- **Group merging is not implemented** — one window per group.
-- **Auto-fit vs Expanding undecided** — both work; collapsing them into one control was under consideration.
-- **Reference grid** — needs a `GridLine` Frame template inside `Plot`.
+- **Merging is untested in Studio** — dragging a group onto another in the manager draws it in that window on
+  the host's axes (`GraphGroup.mergedInto`, `GraphSessionStore.merge`); the guest keeps its own X, clock and window.
 - **Cursor asset ids** — resize-cursor plumbing is in and inert pending uploads.
 - **Floating windows do not follow the GUI scale setting** — pre-existing, affects Grid and LogicDebug equally.
 - **An all-garbage graph** draws its band on the last-used bounds, or `[-1, 1]` if nothing was ever drawn. There is

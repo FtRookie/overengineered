@@ -1,11 +1,11 @@
 # Player Mortality — Unifying Characters into the Block Damage/Fire System
 
-> Plan to make player characters "made of blocks": each rig limb becomes a pseudo-block
-> in the existing server damage/fire pipeline, `Humanoid.Health` is driven by collective
-> limb HP, and the bespoke player-fire code is deleted.
+> Player characters are "made of blocks": each rig limb is a pseudo-block in the server damage/fire
+> pipeline and `Humanoid.Health` follows the limbs. Built in phases 0–5 (commits 7bae27c38 to ccf251d28); the
+> open items are at the bottom.
 >
-> Core files: `src/server/ServerBlockDamageController.ts`, `src/server/SpreadingFireController.ts`.
-> Owner/lifecycle: `engine/shared/PlayerWatcher.ts`, `Players.GetPlayerFromCharacter`.
+> Core files: `src/server/ServerBlockDamageController.ts` (`Damageable`), `src/server/MortalityController.ts`,
+> `src/server/SpreadingFireController.ts`. The toggle is `character.mortality` in `PlayerConfig`.
 
 ---
 
@@ -40,14 +40,6 @@ as a gameplay feature.
 | Regen | Replace Roblox's default `Health` regen (a single value) with a **per-limb** heal applied to each limb's part-HP. |
 | Toggle | A player is mortal iff `mortality || pvp`, read from **PlayerConfig** (already sent to the server). PvP forces mortality so a PvP attacker can't be immortal; a non-PvP player opts into survival explicitly. |
 
-## Concern audit (resolved)
-
-- **`Humanoid:TakeDamage` — zero uses** in the codebase. Nothing bypasses the part-HP model via TakeDamage.
-- **Direct `Humanoid.Health` writers that must be handled:**
-  - `KillPlane.ts:15` (`human.Health -= human.MaxHealth * 0.1`) — the KillPlane **already damages blocks in its area**, which will now include limbs, so the direct Humanoid line is redundant → **delete the line**.
-  - `BuildMode.ts:12` (`humanoid.Health = humanoid.MaxHealth`) — full heal on entering build → **redirect to restore every limb's HP**.
-- **Death handlers** (`PlayModeController`, `RagdollController` on `Humanoid.Died`) are read-only and preserved — driving `Humanoid.Health → 0` still fires `Died`.
-
 ## The seam (soundness)
 
 No `character as BlockModel` cast. The fire/damage core operates on a small **`Damageable`**
@@ -68,53 +60,13 @@ Blocks get an adapter reproducing today's behavior exactly; character limbs get 
 This contains what would otherwise be ~15 scattered `if (isCharacter)` branches, and is where the
 **toggle gate**, **Handle exclusion**, and **vital-part rule** all live.
 
-## Phased plan
+## Open items
 
-Ordering is strict: **Phase 0 must land and be verified behavior-neutral for blocks before any
-character work**, so a character bug can never surface as a block-damage regression.
-
-**Phase 0 — the seam (no behavior change).** Introduce the `Damageable` descriptor and route
-`ServerBlockDamageController`'s block-specific lookups (`material`/`scale`/`PrimaryPart`/`ownerIdOf`/
-`forceBreakBlock`) through it. Ship the block adapter alone; confirm blocks burn/break/spread
-identically.
-
-**Phase 1 — character adapter (server, toggle-gated).** A server controller near
-`ServerPlayersController`, driven by `PlayerWatcher`, registers each rig limb (excluding
-Handles/accessories/tools) as a `Damageable`: owner via `GetPlayerFromCharacter`, flesh thermal
-profile, `size = limb.Size`, `isVital = Head || HumanoidRootPart`. `forget` on
-`PlayerWatcher` character-removing/died. Registration only when `mortality || pvp`.
-
-**Phase 2 — health bridge.** `Humanoid.MaxHealth = Σ limb maxHP`; drive `Humanoid.Health = Σ current`
-on change. Limb HP→0: vital → `Health = 0` (death); non-vital → dismember via ragdoll. Delete the
-KillPlane Humanoid line, redirect BuildMode heal to limbs, replace default regen with per-limb heal.
-
-**Phase 3 — fire on limbs.** Limbs ignite through the unified radiate/ignite path. Limb fire visual =
-particle + char-black, skipping the anchor/"release". Verify the extinguisher area-sweep still puts
-limbs out through the unified extinguish.
-
-**Phase 4 — delete the patchwork.** Remove `SpreadingFireController`'s player-specific code
-(`burningPlayers`, `ignitePlayer`, `extinguishPlayer`, the ignite loop, the burn-out loop). The
-unified path replaces it. Retires the interim `blockBurnedOut`-adjacent player reasoning and the
-per-character timer.
-
-**Phase 5 — client reaction.** Update `RagdollController` to prioritize server-driven
-ragdoll/dismember/death state; `OtherPlayersController`-class controllers apply char/fire visuals.
-
-## New config field
-
-`mortality: boolean` in `PlayerConfig` (likely alongside `replication.pvp`). **No save version bump**
-— `Config.addDefaults` backfills new fields on load (see CLAUDE.md "Adding a field needs no version").
-
-## Risks / open items
-
-- **Regen replacement** — confirm the default `Health` script is a single-value regen and replace it
-  cleanly with per-limb healing; don't leave both writing health.
-- **Network ownership on dismember** — character limbs are client-network-owned; server-authoritative
-  unweld/ragdoll must win. `RagdollController` needs the "prioritize server" update (Phase 5).
+- **Regen replacement** — written, untested in Studio: `MortalityController` adds an empty `Health` Script to
+  `StarterCharacterScripts` (Roblox's documented way to turn its regen off), heals each living limb 1% a second and
+  writes `Humanoid.Health` only on change.
 - **Vital-part edge cases** — Roblox also kills a Humanoid on neck/`RequiresNeck` loss; confirm the
   `isVital` set (Head, HumanoidRootPart) matches Roblox's hardcoded death triggers so the HP model and
   Roblox never disagree on "is this player dead".
-- **Extinguisher parity** — the extinguisher's player branch in `extinguishArea` must keep working
-  through the unified extinguish once the player patchwork is gone.
-- **Toggle read timing** — read `mortality || pvp` from PlayerConfig at character spawn AND on config
-  change (a player toggling PvP mid-session should gain/lose mortality without respawning).
+- **Toggle read timing** — limbs are armed at ride start and on respawn in ride, so a mid-ride toggle of
+  `mortality` or PvP takes effect only on the next ride. Unconfirmed whether that is intended.

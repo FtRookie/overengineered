@@ -38,7 +38,7 @@ without one the game publishes nothing and takes commands by push alone, as befo
 - **Game events** queue and go out every 10s in batches (`KafkaController`); the shutdown event and a last
   flush get one attempt inside `BindToClose`, which they share with the saves. Identical errors merge into
   one `game.error` event with a count.
-- **Save sharing** (`SaveShareEvents`, see `docs/SAVE_EXPORT.md`) — never the code itself: it can carry a whole
+- **Save sharing** (`SaveShareEvents`) — never the code itself: it can carry a whole
   build, and anyone holding a public one can import it. `game.save_export` carries the slot (for "Export Build",
   the slot the plot was loaded from, with `currentBuild`), the access lists and the `contentHash`.
   `game.save_import` reports every attempt, refused at validation or carried out, with the same `contentHash`,

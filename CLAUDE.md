@@ -79,6 +79,12 @@ them for you.
   effect sound until first use, so a Sound in the data model does not hold audio nobody has heard. Play one only
   through `Sound.cloneRouted` or `Sound.load` (`shared/Sound.ts`), never preload sounds, and never take a lifetime
   from `TimeLength` before `IsLoaded`: it reads 0, and `Debris.AddItem(sound, 0)` removes the sound unheard.
+- **A destroyed instance keeps a callback assigned to it.** `Destroy` disconnects `Connect`ed signals but leaves
+  `OnServerInvoke` set, so the closure and everything it reaches stay in memory for the life of the server — measured
+  in Studio: still held after 20 s of forced GC, freed in 0.15 s once cleared. `OnInvoke` and `OnClientInvoke` are
+  callback properties of the same kind and assumed to behave alike (not measured). Clear it on `Destroying`, as
+  `C2S2CRemoteFunction` does. Leaving this out held every departed player's controllers, plot and welder on live
+  servers (362 `Player` objects on a 7-player server) until they crashed at ~6 GB.
 - **A long loop without breaks can freeze the user's PC.** Split any long loop, in Studio or in a local script, into
   batches that pause and free their memory, cap it, and check the free memory first: "Long loops" in
   [STUDIO_MCP.md](docs/claude/STUDIO_MCP.md).
@@ -119,8 +125,8 @@ costs a silent bug, so err toward opening it.
 | [SUBAGENTS.md](docs/claude/SUBAGENTS.md) | **delegating any review, audit or wide search to a subagent** — briefing it without your conclusions, scoping it, and confirming what comes back before acting on it |
 | [STUDIO_MCP.md](docs/claude/STUDIO_MCP.md) | **anything run in a live Studio** — playtests, Server & Clients tests, `scripts/studio-mcp.js`, computer use, and what to check before pressing Play |
 
-Per-system notes also live in `docs/` — `GRAPHING_TOOL.md`, `BLOCK_1XN_DEPRECATION.md`, `MATERIALS.md`,
-`KEYBINDING.md`, `TERRAIN_OPTIMIZATION.md`, `BLOCK_LOGIC_PERFORMANCE.md` and others. They are documentation only; nothing there is read by the
+Per-system notes also live in `docs/` — `GRAPHING_TOOL.md`, `BLOCK_1XN_DEPRECATION.md`, `CUSTOM_MATERIALS_PLAN.md`,
+`TERRAIN_OPTIMIZATION.md`, `BLOCK_LOGIC_PERFORMANCE.md` and others. They are documentation only; nothing there is read by the
 build. Read the relevant one before working on that system.
 
 ## Commands

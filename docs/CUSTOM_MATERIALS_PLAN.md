@@ -2,7 +2,7 @@
 
 > Status: steps 1 to 4 done (uncommitted). Carbon Fiber is id 100001. A placeholder look is drawn client-side by
 > `MaterialLookRenderer` (colour image only: scripts cannot set a Texture's normal or roughness map, which needs the
-> PluginOrOpenCloud capability; a PBR look needs Studio-made Texture templates cloned at runtime). Background on today's system: [MATERIALS.md](MATERIALS.md).
+> PluginOrOpenCloud capability; a PBR look needs Studio-made Texture templates cloned at runtime).
 > First custom material: **Carbon Fiber**.
 
 ## Goal

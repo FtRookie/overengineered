@@ -174,18 +174,11 @@ off it with no new state:
 Note `PlayerRank.isMod` short-circuits `isBlacklisted`, so moderators stay collidable and visible — the
 collision path inherits that for free by reading the same predicate.
 
-### "Cannot interact in any way" is not what the blacklist does today
+### Damage already honours the blacklist
 
-The blacklist currently gates **effects only**. `ServerEffectCreator.ts:46` drops effects whose owner is
-blacklisted, and each block's server logic repeats the two-way check for its own channel. **Damage is not
-gated at all** — `ServerBlockDamageController` contains no blacklist check anywhere;
-`canDamage` (`ServerBlockDamageController.ts:566`) tests ride mode and mutual PvP and stops there.
-
-So a blacklisted player's TNT, lasers and projectiles still damage you right now; you just do not see them do
-it. If blacklist is to mean "cannot interact in any way", `canDamage` needs the same predicate the collision
-path will read, and it should sit above the PvP test for the same reason isolation maps to `Ghost` rather than
-`GhostPvp`. That is a behaviour change to an existing feature, not part of the collision work, but the two
-share the predicate and should not be allowed to disagree about what blacklist means.
+`ServerBlockDamageController.mayHarm` checks the blacklist in both directions above the PvP test, and `canDamage`
+calls it (blacklist check added in d7cb4210d, `mayHarm` in 60c437f5d). The collision predicate should read the same check so the two never disagree about
+what blacklist means.
 
 **Invisibility cannot be server-side, and that is not a compromise — it is the only way it can work.** It is
 per-observer: a server-side transparency write hides the player from everyone, including people who have not
@@ -216,7 +209,7 @@ server-side here is a symmetric, non-abusable *legitimate* path, not a new anti-
 ## Recommended shape
 
 1. **One server-side predicate first**, implementing the four-step ladder. Everything else reads it — the
-   group assignment, the constraint layer, the client's invisibility pass, and `canDamage`. It is the only way
+   group assignment, the constraint layer, the client's invisibility pass, and `mayHarm`. It is the only way
    blacklist keeps meaning the same thing in all four places.
 2. **The four flag groups, registered in code**, driven by `isolationMode`, by `replication.pvp`, and by a
    blanket no-collide toggle added alongside them in `PlayerConfigDefinition.replication` (which already holds
@@ -226,8 +219,7 @@ server-side here is a symmetric, non-abusable *legitimate* path, not a new anti-
 4. **Blocks blanket-only, or deferred.** Per-target machine pass-through is not affordable, and phasing
    through anchored build-mode geometry is noclip through the walls the blacklist exists to enforce.
 5. **Invisibility client-side**, off the same predicate, extended to beacons and nametags.
-6. **Gate `canDamage` on blacklist**, above its PvP test, so "no interaction" is true rather than nearly true.
-7. **Verify in Studio** the two things the docs will not settle: whether `Touched` is affected by
+6. **Verify in Studio** the two things the docs will not settle: whether `Touched` is affected by
    `NoCollisionConstraint` at all, and what the constraint count actually costs at realistic blacklist sizes.
 
 ## One-line summary

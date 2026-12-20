@@ -12,6 +12,8 @@ the pattern is already clearly established.
 
 **On-screen touch buttons are part of the same registration.** Pass a `TouchButtonInfo { description, image, position }` as the fifth argument; `KeybindRegistration` creates the ContextActionService button itself and binds `Enum.UserInputType.None` alongside the keys, so the button still works when the action has no key bound. `TouchButtonController` then lets the player drag it, persisting the position in `interface.touchButtonPositions`. A button made with a raw `BindAction` sits outside all of that — not arrangeable, not resettable, and destroyed the moment the action rebinds. The system originally had no mobile support at all, so treat any older guidance to reach for `createTouchButton` directly as superseded.
 
+**Player rebinding** stores only overrides, in `keybinds.overrides` of `PlayerConfig`; `Keybinds.setOverrides` applies them and `register()` reads them, so a registration created later still gets the player's keys. A present but empty list means deliberately unbound. `Keybinds.definitions` fills as each keybind-defining module loads, so it is complete only after startup. `priority` is code-owned (ContextActionService ordering) and is never stored or shown in the settings page.
+
 Raw `ContextActionService` is still correct for input that isn't a rebindable action: capturing an arbitrary key (`KeyChooserControl`), a key the player configures per block (`KeyboardBlock`), and blanket sinks that swallow whole input types while something is open (`ConfigControlColor`'s `"everything"`, `TutorialController.disableInput`).
 
 ## Settings rows
