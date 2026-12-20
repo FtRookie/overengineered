@@ -98,9 +98,14 @@ export const FoliageChunkRenderer = (
 			const folder = Element.create("Folder", { Name: key });
 			standInChunks.set(key, folder);
 			const alive = () => standInChunks.get(key) === folder;
-			if (!forEachTree(key, alive, (tree) => FoliageGrove.placeStandIns(tree, folder))) return folder;
+			const boxes = FoliageGrove.standIns();
+			if (!forEachTree(key, alive, (tree) => boxes.add(tree))) {
+				boxes.discard();
+				return folder;
+			}
 
-			if (!treeChunks.has(key)) folder.Parent = standInRoot;
+			boxes.finish(folder, alive);
+			if (alive() && !treeChunks.has(key)) folder.Parent = standInRoot;
 			return folder;
 		},
 		destroyChunk(chunkX: number, chunkZ: number, folder: Folder): void {

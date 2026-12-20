@@ -1,4 +1,4 @@
-import { ReplicatedStorage, Workspace } from "@rbxts/services";
+import { AssetService, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { Element } from "engine/shared/Element";
 
 export type GroveTree = {
@@ -34,8 +34,45 @@ type Template = {
 	readonly boxOffset: Vector3;
 	readonly boxSize: Vector3;
 	readonly standInColor: Color3;
+	readonly trunk?: { readonly offset: Vector3; readonly size: Vector3; readonly color: Color3 };
 };
 const defaultStandInColor = Color3.fromRGB(58, 84, 46);
+const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(
+	(i) => new Vector3(i % 2 === 0 ? -1 : 1, i % 4 < 2 ? -1 : 1, i < 4 ? -1 : 1),
+);
+
+/** With `StandInTrunkColor` and `StandInTrunkWidth` on the model, the crown box spans only the parts without a `StandInPart` attribute ("Trunk" or "Skip"), and a trunk box rises at the pivot from the model's bottom to the crown's middle */
+const splitStandIn = (model: Model, pivot: CFrame, boxOffset: Vector3, size: Vector3) => {
+	const color = model.GetAttribute("StandInTrunkColor");
+	const width = model.GetAttribute("StandInTrunkWidth");
+	if (!typeIs(color, "Color3") || !typeIs(width, "number")) return;
+
+	let lo = Vector3.one.mul(math.huge);
+	let hi = Vector3.one.mul(-math.huge);
+	for (const part of model.GetDescendants()) {
+		if (!part.IsA("BasePart") || part.GetAttribute("StandInPart") !== undefined) continue;
+
+		const half = part.Size.div(2);
+		for (const corner of corners) {
+			const p = pivot.PointToObjectSpace(part.CFrame.PointToWorldSpace(half.mul(corner)));
+			lo = lo.Min(p);
+			hi = hi.Max(p);
+		}
+	}
+	if (lo.X > hi.X) return;
+
+	const crownOffset = lo.add(hi).div(2);
+	const bottom = boxOffset.Y - size.Y / 2;
+	return {
+		boxOffset: crownOffset,
+		boxSize: hi.sub(lo),
+		trunk: {
+			offset: new Vector3(0, (bottom + crownOffset.Y) / 2, 0),
+			size: new Vector3(width, crownOffset.Y - bottom, width),
+			color,
+		},
+	};
+};
 const templates = new Map<string, Template>();
 const template = (name: string): Template | undefined => {
 	const cached = templates.get(name);
@@ -47,17 +84,50 @@ const template = (name: string): Template | undefined => {
 	const [box, size] = model.GetBoundingBox();
 	const pivot = model.GetPivot();
 	const color = model.GetAttribute("StandInColor");
-	const made = {
+	const boxOffset = pivot.PointToObjectSpace(box.Position);
+	const made: Template = {
 		model,
 		height: size.Y,
 		crownRatio: math.max(size.X, size.Z) / size.Y / 2,
 		pivotRotation: pivot.sub(pivot.Position),
-		boxOffset: pivot.PointToObjectSpace(box.Position),
+		boxOffset,
 		boxSize: size,
 		standInColor: typeIs(color, "Color3") ? color : defaultStandInColor,
+		...splitStandIn(model, pivot, boxOffset, size),
 	};
 	templates.set(name, made);
 	return made;
+};
+
+/** Each box face as `corners` indexes, counter-clockwise seen from outside, and its normal; a stand-in has no bottom */
+const boxFaces = [
+	{ quad: [4, 5, 7, 6], normal: Vector3.zAxis },
+	{ quad: [0, 2, 3, 1], normal: Vector3.zAxis.mul(-1) },
+	{ quad: [0, 4, 6, 2], normal: Vector3.xAxis.mul(-1) },
+	{ quad: [1, 3, 7, 5], normal: Vector3.xAxis },
+	{ quad: [2, 6, 7, 3], normal: Vector3.yAxis },
+] as const;
+/** An EditableMesh holds at most 20,000 triangles, and a box is 10 */
+const maxMeshBoxes = 1900;
+/** A part is at most 2,048 studs across */
+const maxMeshSpan = 2000;
+
+type StandInMesh = { readonly mesh: EditableMesh; readonly origin: Vector3; lo: Vector3; hi: Vector3; boxes: number };
+type StandInBox = { readonly frame: CFrame; readonly size: Vector3; readonly color: Color3 };
+
+const meshPart = (mesh: EditableMesh) => {
+	// fixed content frees the client's editable-mesh memory; without it the part keeps the mesh alive until it goes
+	const [result, content] = AssetService.CreateDataModelContentAsync(Content.fromObject(mesh)) as unknown as LuaTuple<
+		[Enum.CreateContentResult, Content]
+	>;
+	const fixed = result === Enum.CreateContentResult.Success;
+	const part = AssetService.CreateMeshPartAsync(fixed ? content : Content.fromObject(mesh), {
+		CollisionFidelity: Enum.CollisionFidelity.Box,
+		RenderFidelity: Enum.RenderFidelity.Precise,
+	});
+	if (fixed) mesh.Destroy();
+	else part.Destroying.Once(() => mesh.Destroy());
+	return part;
 };
 
 const maxLean = math.rad(12);
@@ -203,26 +273,120 @@ export namespace FoliageGrove {
 		}
 	}
 
-	/** One box per tree, filling the box the placed model would; the model's `StandInColor` attribute colours it */
-	export function placeStandIns(trees: readonly GroveTree[], parent: Instance) {
-		for (const tree of trees) {
-			const t = template(tree.model);
-			if (!t) continue;
+	/**
+	 * A box per tree filling the box the placed model would, coloured by the model's `StandInColor`, and a trunk box
+	 * when the model has one; the boxes are merged into as few meshes as the EditableMesh limits allow, and made into
+	 * parts by `finish`. Boxes the client has no mesh memory for become plain parts
+	 */
+	export function standIns() {
+		const meshes: StandInMesh[] = [];
+		const loose: StandInBox[] = [];
+		let current: StandInMesh | undefined;
 
-			// the box is oriented like the pivot, and ScaleTo scales about the pivot
-			const pivot = treeFrame(tree, t);
-			Element.create("Part", {
-				Size: t.boxSize.mul(tree.scale),
-				CFrame: pivot.mul(new CFrame(t.boxOffset.mul(tree.scale))),
-				Color: t.standInColor,
-				Anchored: true,
-				CanCollide: false,
-				CanQuery: false,
-				CanTouch: false,
-				CastShadow: false,
-				Parent: parent,
-			});
-		}
+		const addBox = (frame: CFrame, size: Vector3, color: Color3) => {
+			const half = size.div(2);
+			const points = corners.map((c) => frame.PointToWorldSpace(c.mul(half)));
+			let lo = points[0];
+			let hi = points[0];
+			for (const p of points) {
+				lo = lo.Min(p);
+				hi = hi.Max(p);
+			}
+
+			if (current) {
+				const span = hi.Max(current.hi).sub(lo.Min(current.lo));
+				if (current.boxes >= maxMeshBoxes || math.max(span.X, span.Y, span.Z) > maxMeshSpan)
+					current = undefined;
+			}
+			if (!current) {
+				const mesh = AssetService.CreateEditableMesh() as EditableMesh | undefined;
+				if (!mesh) {
+					loose.push({ frame, size, color });
+					return;
+				}
+
+				current = { mesh, origin: frame.Position, lo, hi, boxes: 0 };
+				meshes.push(current);
+			}
+
+			const { mesh, origin } = current;
+			const vertices = points.map((p) => mesh.AddVertex(p.sub(origin)));
+			const colorId = mesh.AddColor(color, 1);
+			for (const { quad, normal } of boxFaces) {
+				const normalId = mesh.AddNormal(frame.VectorToWorldSpace(normal));
+				const [a, b, c, d] = [vertices[quad[0]], vertices[quad[1]], vertices[quad[2]], vertices[quad[3]]];
+				for (const face of [mesh.AddTriangle(a, b, c), mesh.AddTriangle(a, c, d)]) {
+					mesh.SetFaceNormals(face, [normalId, normalId, normalId]);
+					mesh.SetFaceColors(face, [colorId, colorId, colorId]);
+				}
+			}
+			current.lo = current.lo.Min(lo);
+			current.hi = current.hi.Max(hi);
+			current.boxes++;
+		};
+
+		return {
+			add(trees: readonly GroveTree[]) {
+				for (const tree of trees) {
+					const t = template(tree.model);
+					if (!t) continue;
+
+					// the boxes are oriented like the pivot, and ScaleTo scales about the pivot
+					const pivot = treeFrame(tree, t);
+					const s = tree.scale;
+					addBox(pivot.mul(new CFrame(t.boxOffset.mul(s))), t.boxSize.mul(s), t.standInColor);
+					if (t.trunk)
+						addBox(pivot.mul(new CFrame(t.trunk.offset.mul(s))), t.trunk.size.mul(s), t.trunk.color);
+				}
+			},
+			/** Yields; parts are made into `parent` only while `alive` holds */
+			finish(parent: Instance, alive: () => boolean) {
+				for (const box of loose) {
+					Element.create("Part", {
+						Size: box.size,
+						CFrame: box.frame,
+						Color: box.color,
+						Anchored: true,
+						CanCollide: false,
+						CanQuery: false,
+						CanTouch: false,
+						CastShadow: false,
+						Parent: parent,
+					});
+				}
+
+				for (const { mesh, origin } of meshes) {
+					if (!alive()) {
+						mesh.Destroy();
+						continue;
+					}
+
+					const center = mesh.GetCenter();
+					const [ok, part] = pcall(meshPart, mesh);
+					if (!ok) {
+						mesh.Destroy();
+						$warn(`Stand-in mesh failed: ${part}`);
+						continue;
+					}
+					if (!alive()) {
+						part.Destroy();
+						continue;
+					}
+
+					part.Anchored = true;
+					part.CanCollide = false;
+					part.CanQuery = false;
+					part.CanTouch = false;
+					part.CastShadow = false;
+					part.CFrame = new CFrame(origin.add(center));
+					part.Parent = parent;
+				}
+			},
+			/** Frees the meshes of a chunk unloaded before `finish` */
+			discard() {
+				for (const { mesh } of meshes) mesh.Destroy();
+			},
+		};
 	}
 
 	/** What counts as ground, what a trunk may not touch, and what a crown may not overhang, in this map */

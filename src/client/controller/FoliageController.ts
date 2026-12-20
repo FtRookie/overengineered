@@ -6,11 +6,13 @@ import { GetUnloadables } from "shared/MapLoadingConfigurator";
 
 const defaultRadius = 1500; // studs
 const defaultStandInRadius = 8000; // studs
+/** Below this graphics level nothing past about 1,600 studs is drawn, and the trees themselves load out to 1,500 */
+const standInQuality = Enum.SavedQualitySetting.QualityLevel6.Value;
 
 /**
  * Loads trees round the camera from the regions in the map's unloadable that carries a `WorldSeed`, within its
- * `LoadRadius`, and boxes of their size beyond it out to its `StandInRadius`. With no regions in the world, unloaded
- * by the player or absent, there is no loader and no trees
+ * `LoadRadius`, and boxes of their size beyond it out to its `StandInRadius` at graphics levels that draw that far.
+ * With no regions in the world, unloaded by the player or absent, there is no loader and no trees
  */
 export class FoliageController extends HostedService {
 	constructor() {
@@ -20,34 +22,43 @@ export class FoliageController extends HostedService {
 		const regions = GetUnloadables().find((u) => u.GetAttribute("WorldSeed") !== undefined);
 		if (!regions) return;
 
+		const gameSettings = UserSettings().GetService("UserGameSettings");
 		let loaders: readonly ChunkLoader[] | undefined;
+		let loadedStandIns = false;
 		const update = () => {
 			const live = regions.IsDescendantOf(Workspace) && regions.GetChildren().some((c) => c.IsA("BasePart"));
-			if (live === (loaders !== undefined)) return;
+			const withStandIns = gameSettings.SavedQualityLevel.Value >= standInQuality;
+			if (live === (loaders !== undefined) && (!live || withStandIns === loadedStandIns)) return;
 
-			if (!live) {
-				for (const loader of loaders!) loader.destroy();
+			if (loaders) {
+				for (const loader of loaders) loader.destroy();
 				loaders = undefined;
-				return;
 			}
+			if (!live) return;
 
 			const radius = regions.GetAttribute("LoadRadius");
 			const standInRadius = regions.GetAttribute("StandInRadius");
 			const renderers = FoliageChunkRenderer(regions);
 			// ChunkLoader loads distance / chunkSize * 64 rings, so radius / 64 gives radius / chunkSize rings
-			loaders = [
-				new ChunkLoader(renderers.trees, (typeIs(radius, "number") ? radius : defaultRadius) / 64),
-				new ChunkLoader(
+			const trees = new ChunkLoader(renderers.trees, (typeIs(radius, "number") ? radius : defaultRadius) / 64);
+			loadedStandIns = withStandIns;
+			if (withStandIns) {
+				const standInLoader = new ChunkLoader(
 					renderers.standIns,
 					(typeIs(standInRadius, "number") ? standInRadius : defaultStandInRadius) / 64,
-				),
-			];
+				);
+				loaders = [trees, standInLoader];
+			} else {
+				renderers.standIns.destroy();
+				loaders = [trees];
+			}
 			for (const loader of loaders) {
 				this.parent(loader);
 				loader.setForwardLoading(false);
 			}
 		};
 
+		this.event.subscribe(gameSettings.GetPropertyChangedSignal("SavedQualityLevel"), update);
 		this.event.subscribe(regions.AncestryChanged, update);
 		this.event.subscribe(regions.ChildAdded, update);
 		this.event.subscribe(regions.ChildRemoved, update);

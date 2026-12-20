@@ -97,6 +97,7 @@ const logs: PreProcess[] = [
 			- The edge of frozen lakes follows the shore instead of square steps
 			- Joining is faster: the map loads in around you as you move
 			- Trees grow across the map, shown near you
+			- ^^^^ On graphics 6 and above, far-off trees show as simple shapes with a trunk, so forests stay in view across the island
 			- ^^^^ Turn them off with Trees in Settings, Environment
 			- Sunlight shines through trees and clouds in rays
 			- Clouds drift over the sky on Automatic
