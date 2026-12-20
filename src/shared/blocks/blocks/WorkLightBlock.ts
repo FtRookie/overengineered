@@ -243,7 +243,7 @@ export const WorkLightBlock = {
 	...BlockCreation.defaults,
 	id: "worklight",
 	displayName: "Work Light",
-	description: "A lamp that shines one way, tilted by Angle.",
+	description: "TEMPORARY MODEL - A lamp that shines one way, tilted by Angle.",
 	weldRegionsSource: BlockCreation.WeldRegions.fAutomatic("cube"),
 	limitFamily: "lamp",
 	page,
