@@ -29,7 +29,7 @@
         <Y>0</Y>
         <Z>0</Z>
       </Vector3>
-      <token name="ModelStreamingMode">2</token>
+      <token name="ModelStreamingMode">3</token>
       <bool name="NeedsPivotMigration">false</bool>
       <Ref name="PrimaryPart">1</Ref>
       <bool name="DefinesCapabilities">false</bool>
@@ -182,7 +182,7 @@
               <B>1</B>
             </Color3>
             <bool name="Enabled">true</bool>
-            <token name="Face">5</token>
+            <token name="Face">2</token>
             <float name="Range">60</float>
             <bool name="DefinesCapabilities">false</bool>
             <BinaryString name="SerializedOverrides">
