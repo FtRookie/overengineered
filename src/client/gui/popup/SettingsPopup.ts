@@ -155,7 +155,8 @@ export class SettingsPopup extends Control<SettingsPopup2Definition> {
 			sidebar.addButton("keybinds", 97467579902110, () => content.set(PlayerSettingsKeybinds));
 			sidebar
 				.addButton("physics", 18626685039, () => content.set(PlayerSettingsPhysics))
-				.setButtonInteractable(mode === "build");
+				.setButtonInteractable(mode === "build") //
+				.setTooltipText("You cannot change these settings in Ride mode.");
 			sidebar.addButton("blacklist", 18626826844, () => content.set(PlayerSettingsBlacklist));
 			sidebar
 				.addButton("tutorial", 98943721557973, () => content.set(PlayerSettingsTutorial))
