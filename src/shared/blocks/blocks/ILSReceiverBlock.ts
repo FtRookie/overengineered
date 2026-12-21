@@ -1,6 +1,7 @@
 import { RunService, Workspace } from "@rbxts/services";
 import { Instances } from "engine/shared/fixes/Instances";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
+import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -30,12 +31,11 @@ type Beams = {
 	readonly localizer: Vector3;
 	readonly touchdown: Vector3;
 };
-/** A runway end's ILS is the model named after it in Map.Airport.ILS: its Threshold, its Touchdown point beside the PAPI, and its Localizer beyond the far end */
-const beamsOf = (runway: string): Beams | undefined => {
-	const markers = Instances.findChild<Model>(Workspace, "Map", "Airport", "ILS", runway);
-	const threshold = markers?.FindFirstChild("Threshold");
-	const touchdown = markers?.FindFirstChild("Touchdown");
-	const localizer = markers?.FindFirstChild("Localizer");
+/** A runway end's ILS markers: Threshold, the Touchdown point beside the PAPI, and the Localizer beyond the far end */
+const beamsOf = (markers: Instance): Beams | undefined => {
+	const threshold = markers.FindFirstChild("Threshold");
+	const touchdown = markers.FindFirstChild("Touchdown");
+	const localizer = markers.FindFirstChild("Localizer");
 	if (!threshold?.IsA("BasePart") || !touchdown?.IsA("BasePart") || !localizer?.IsA("BasePart")) return;
 
 	const landing = touchdown.Position.sub(threshold.Position).mul(new Vector3(1, 0, 1)).Unit;
@@ -48,32 +48,44 @@ const beamsOf = (runway: string): Beams | undefined => {
 	};
 };
 
+type RunwayEnd = { readonly name: string; readonly beams: Beams };
+/** Every runway end with ILS markers (Map.Airport.Runways.<runway>.ILS.<end>), by number and then side, as 9L, 9R, 20 */
+const runwayEnds = (): RunwayEnd[] => {
+	const ends: RunwayEnd[] = [];
+	for (const runway of Instances.findChild<Folder>(Workspace, "Map", "Airport", "Runways")?.GetChildren() ?? []) {
+		for (const markers of runway.FindFirstChild("ILS")?.GetChildren() ?? []) {
+			const beams = beamsOf(markers);
+			if (beams) ends.push({ name: markers.Name, beams });
+		}
+	}
+	const sortKey = (name: string) => {
+		const [num, side] = string.match(name, "^(%d+)(.*)$");
+		return [tonumber(num) ?? math.huge, (side as string | undefined) ?? name] as const;
+	};
+	ends.sort((a, b) => {
+		const [an, as] = sortKey(a.name);
+		const [bn, bs] = sortKey(b.name);
+		return an !== bn ? an < bn : as < bs;
+	});
+	return ends;
+};
+
 const definition = {
-	inputOrder: ["runway"],
+	inputOrder: ["index"],
 	input: {
-		runway: {
-			displayName: "Runway",
-			types: {
-				enum: {
-					config: "27L",
-					elementOrder: ["20", "9R", "27L", "9L", "27R"],
-					elements: {
-						"20": {
-							displayName: "20",
-							tooltip: "Landing south-southwest on the airport's diagonal runway",
-						},
-						"9R": { displayName: "9R", tooltip: "Landing east on the south runway" },
-						"27L": { displayName: "27L", tooltip: "Landing west on the south runway" },
-						"9L": { displayName: "9L", tooltip: "Landing east on the north runway" },
-						"27R": { displayName: "27R", tooltip: "Landing west on the north runway" },
-					},
-				},
-			},
-			connectorHidden: true,
+		index: {
+			displayName: "Index",
+			tooltip: "Which runway, from 0; it wraps round, so it keeps working when runways are added",
+			types: BlockConfigDefinitions.number,
 		},
 	},
-	outputOrder: ["localizer", "glideslope", "distance", "localizerValid", "glideslopeValid"],
+	outputOrder: ["runway", "localizer", "glideslope", "distance", "localizerValid", "glideslopeValid"],
 	output: {
+		runway: {
+			displayName: "Runway",
+			tooltip: "The runway the Index picks, such as 27L",
+			types: ["string"],
+		},
 		localizer: {
 			displayName: "Localizer",
 			tooltip: "Degrees off the centreline; positive when the runway is to the right",
@@ -108,10 +120,13 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
-		let beams: Beams | undefined;
-		this.onkFirstInputs(["runway"], ({ runway }) => (beams = beamsOf(runway)));
+		const ends = runwayEnds();
+		const index = this.initializeInputCache("index");
 
 		this.event.subscribe(RunService.PostSimulation, () => {
+			const selected = ends.isEmpty() ? undefined : ends[math.floor(index.tryGet() ?? 0) % ends.size()];
+			this.output.runway.set("string", selected?.name ?? "");
+			const beams = selected?.beams;
 			if (!beams) {
 				this.output.localizer.set("number", 0);
 				this.output.glideslope.set("number", 0);
@@ -159,7 +174,7 @@ const page = BlockCreation.page(
 		article.addPage("ILS Receiver");
 		article.addHeader("Landing on instruments");
 		article.addBody(
-			"Pick the runway to land on. Localizer is how far off the runway's centreline the block is, in degrees: positive means the runway is to the right, so steer right. Glideslope is how far off the 3° glide path down to the touchdown point it is: positive means the path is above, so climb.",
+			"Index picks the runway to land on, counting from 0 through the airport's runways in order of their number, and Runway says which one it is. An Index past the last runway wraps round to the first. Localizer is how far off the runway's centreline the block is, in degrees: positive means the runway is to the right, so steer right. Glideslope is how far off the 3° glide path down to the touchdown point it is: positive means the path is above, so climb.",
 		);
 		article.addBody(
 			`The localizer reaches 18 nautical miles out and ${ILS.localizerWidth}° either side of the centreline; the glideslope reaches 10 nautical miles, ${ILS.glideslopeWidth}° either side, between ${ILS.glidePath * ILS.glideslopeLow}° and ${ILS.glidePath * ILS.glideslopeHigh}° up. Outside that, the deviation reads 0 and its Signal is false.`,
