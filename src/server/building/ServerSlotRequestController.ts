@@ -363,6 +363,25 @@ export class ServerSlotRequestController extends Component {
 			return { success: false, message: "This slot was saved by a newer version of the game" };
 		}
 
+		// A private server lifts the family limits, so a build saved there would otherwise load over them here
+		if (game.PrivateServerOwnerId === 0) {
+			const plot = SharedPlots.instance.tryGetPlotByOwnerID(this.playerId);
+			if (!plot) return { success: false, message: "No plot to load the slot onto" };
+
+			const refused = PlacementValidation.validatePlaceBatch(
+				blocks.blocks.map((b) => BlocksSerializer.serializedBlockToPlaceRequest(b, plot.origin)),
+				{
+					blockList: this.blockList,
+					playerId: this.playerId,
+					limits: this.players.get(this.playerId).blocks,
+					achieved: (id) => this.achievements.completed(this.playerId, id),
+					plot,
+					joining: undefined,
+				},
+			);
+			if (refused !== undefined) return { success: false, message: `This slot can't be loaded here: ${refused}` };
+		}
+
 		$log(`Loading ${userid}'s slot ${index}`);
 
 		this.startReplacing();

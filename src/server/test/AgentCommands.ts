@@ -157,8 +157,9 @@ export class AgentCommands extends HostedService {
 				}
 				return stats;
 			},
-			// places as a slot load does, without the place remote's checks: a stand-in for a grandfathered save over
-			// today's limits; `at` is in studs from the plot's origin, `rotation` in degrees as the client's `place` takes it
+			// places without the place remote's checks, as a slot load on a private server does: a stand-in for a
+			// grandfathered save over today's limits; `at` is in studs from the plot's origin, `rotation` in degrees as the
+			// client's `place` takes it
 			placeUnchecked: (arg: {
 				readonly id: string;
 				readonly at: readonly (readonly [number, number, number])[];
