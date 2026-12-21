@@ -1,0 +1,319 @@
+import { ContentProvider, Lighting, Players, RunService, Workspace } from "@rbxts/services";
+import { SceneRunner, SceneStep } from "client/scene/SceneRunner";
+import { Interface } from "engine/client/gui/Interface";
+import { LocalPlayer } from "engine/client/LocalPlayer";
+import { Component } from "engine/shared/component/Component";
+import { Element } from "engine/shared/Element";
+import { PerspectiveService } from "shared/PerspectiveService";
+import { CustomRemotes } from "shared/Remotes";
+
+export type CutsceneShot = {
+	readonly position: Vector3;
+	/** Degrees, as Studio shows a camera's rotation: pitch, yaw, roll */
+	readonly rotation: Vector3;
+	readonly fieldOfView: number;
+	/** Hours, 0 to 24 */
+	readonly timeOfDay: number;
+	/** Seconds the camera takes to move here from the previous shot */
+	readonly travel?: number;
+	/** How the move here from the previous shot speeds up and slows down; Sine by default */
+	readonly easing?: Enum.EasingStyle;
+	/** Jumps straight here instead of moving from the previous shot; the first shot always does */
+	readonly cut?: boolean;
+	/** Seconds of a fade through black into this shot, half out and half in; jumps here as {@link cut} does */
+	readonly transition?: number;
+	/** Seconds the camera stays here */
+	readonly hold?: number;
+};
+
+const defaults = { travel: 6, hold: 0.5 } as const;
+
+const Loading = {
+	/** Seconds to wait at most for the island's meshes to load, and for the first shot's surroundings to stream in */
+	limit: 20,
+	/** Seconds the shots' views are given to stream in at least, under black, before the first shot */
+	firstShot: 3,
+	/** Seconds of the fade in from black to the first shot */
+	fadeIn: 0.5,
+	/** What a shot looks at is streamed in round points this far ahead, along these directions in degrees either side */
+	distances: [2500, 5000, 7500],
+	spread: [-25, 0, 25],
+	/** Points closer together than this are streamed in once */
+	spacing: 2000,
+	/** At most this many points; the server refuses more */
+	points: 64,
+} as const;
+
+/**
+ * Streaming follows the player's character, so the character rides along this far behind the camera, out of sight, and
+ * goes on ahead to the next shot before a cut
+ */
+const behindCamera = new CFrame(0, 0, 30);
+
+/** The PlayerModule's own camera and movement handlers; its CameraModule moves the camera on this render step every frame */
+type PlayerModule = {
+	GetCameras(this: PlayerModule): { Update(this: unknown, dt: number): void };
+	GetControls(this: PlayerModule): { Enable(this: unknown): void; Disable(this: unknown): void };
+};
+const cameraRenderStep = "cameraRenderUpdate";
+
+const frameOf = (shot: CutsceneShot) =>
+	new CFrame(shot.position).mul(
+		CFrame.fromOrientation(math.rad(shot.rotation.X), math.rad(shot.rotation.Y), math.rad(shot.rotation.Z)),
+	);
+
+/** Points covering what the shots look at, at most one per {@link Loading.spacing} studs and {@link Loading.points} in all */
+const viewPoints = (shots: readonly CutsceneShot[]): Vector3[] => {
+	const cells = new Set<string>();
+	const points: Vector3[] = [];
+	for (const shot of shots) {
+		const look = frameOf(shot).LookVector;
+		for (const degrees of Loading.spread) {
+			const direction = CFrame.Angles(0, math.rad(degrees), 0).VectorToWorldSpace(look);
+			for (const distance of Loading.distances) {
+				const point = shot.position.add(direction.mul(distance));
+				const cell = point.div(Loading.spacing);
+				const key = `${math.round(cell.X)},${math.round(cell.Y)},${math.round(cell.Z)}`;
+				if (cells.has(key) || points.size() >= Loading.points) continue;
+
+				cells.add(key);
+				points.push(point);
+			}
+		}
+	}
+	return points;
+};
+
+/** Whether the camera moves into `shot` rather than jumping there */
+const movedInto = (shot: CutsceneShot, isFirst: boolean) => !isFirst && !shot.cut && shot.transition === undefined;
+
+/** The Catmull-Rom curve from `p1` to `p2` at `t`, shaped by the points either side; an end repeats its own point */
+const catmullRom = (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: number) =>
+	p1
+		.mul(2)
+		.add(p2.sub(p0).mul(t))
+		.add(
+			p0
+				.mul(2)
+				.sub(p1.mul(5))
+				.add(p2.mul(4))
+				.sub(p3)
+				.mul(t * t),
+		)
+		.add(
+			p1
+				.mul(3)
+				.sub(p0)
+				.sub(p2.mul(3))
+				.add(p3)
+				.mul(t * t * t),
+		)
+		.mul(0.5);
+
+/** The time of day `alpha` of the way from `from` to `to`, going forward round the clock */
+const timeBetween = (from: number, to: number, alpha: number) => (from + ((to - from) % 24) * alpha) % 24;
+
+/**
+ * Flies the camera through its shots, one runner step each, with the interface hidden, and gives the camera, interface,
+ * clock and character back when it ends. Nothing else may move the camera or set the clock meanwhile: it plays before
+ * the game's services start
+ */
+export class Cutscene extends Component {
+	readonly runner = this.parent(new SceneRunner());
+
+	/** Loads the island's surface meshes, which every shot shows, for at most {@link Loading.limit} seconds */
+	static prepare(): void {
+		const deadline = os.clock() + Loading.limit;
+		const surfaces: Instance[] = [];
+		for (const part of Workspace.FindFirstChild("IslandMesh")?.GetDescendants() ?? []) {
+			if (part.IsA("MeshPart") && part.Transparency < 1) surfaces.push(part);
+		}
+
+		let loaded = false;
+		task.spawn(() => {
+			pcall(() => ContentProvider.PreloadAsync(surfaces));
+			loaded = true;
+		});
+		while (!loaded && os.clock() < deadline) task.wait();
+	}
+
+	/** Plays `shots` and returns once they have ended */
+	static play(shots: readonly CutsceneShot[]): void {
+		Cutscene.prepare();
+		const cutscene = new Cutscene(shots);
+		cutscene.enable();
+		while (!cutscene.isDestroyed()) task.wait();
+	}
+
+	constructor(shots: readonly CutsceneShot[]) {
+		super();
+
+		const camera = PerspectiveService.camera()!;
+		const cameraType = camera.CameraType;
+		const fieldOfView = camera.FieldOfView;
+		const clockTime = Lighting.ClockTime;
+		camera.CameraType = Enum.CameraType.Scriptable;
+
+		const playerModule = require(
+			Players.LocalPlayer.FindFirstChildOfClass("PlayerScripts")!.WaitForChild("PlayerModule") as ModuleScript,
+		) as PlayerModule;
+		const cameras = playerModule.GetCameras();
+		const controls = playerModule.GetControls();
+		RunService.UnbindFromRenderStep(cameraRenderStep);
+		controls.Disable();
+
+		CustomRemotes.cutsceneFocus.send(viewPoints(shots));
+		this.onDestroy(() => CustomRemotes.cutsceneFocus.send([]));
+
+		const guis = [Interface.getInterface(), Interface.getUnscaled()];
+		const shown = guis.map((gui) => gui.Enabled);
+		for (const gui of guis) gui.Enabled = false;
+
+		// the character is moved, not anchored: an anchored part moved on the client is not replicated
+		const root = () => Players.LocalPlayer.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
+		let home: CFrame | undefined;
+		let focus: CFrame | undefined;
+		let ahead: CFrame | undefined;
+		this.event.subscribe(RunService.Heartbeat, () => {
+			const part = root();
+			const target = ahead ?? focus;
+			if (!part || !target) return;
+
+			home ??= part.CFrame;
+			part.CFrame = target.mul(behindCamera);
+			part.AssemblyLinearVelocity = Vector3.zero;
+			part.AssemblyAngularVelocity = Vector3.zero;
+		});
+
+		this.onDestroy(() => {
+			RunService.BindToRenderStep(cameraRenderStep, Enum.RenderPriority.Camera.Value, (dt) => cameras.Update(dt));
+			controls.Enable();
+			camera.CameraType = cameraType;
+			camera.FieldOfView = fieldOfView;
+			PerspectiveService.follow(camera, LocalPlayer.humanoid.get());
+			Lighting.ClockTime = clockTime;
+			guis.forEach((gui, i) => (gui.Enabled = shown[i]));
+
+			const part = root();
+			if (part && home) {
+				part.CFrame = home;
+				part.AssemblyLinearVelocity = Vector3.zero;
+			}
+		});
+
+		const black = Element.create("Frame", {
+			BackgroundColor3: new Color3(0, 0, 0),
+			BackgroundTransparency: 0,
+			BorderSizePixel: 0,
+			Size: UDim2.fromScale(1, 1),
+		});
+		const screen = Element.create("ScreenGui", {
+			Name: "Cutscene",
+			DisplayOrder: 1000,
+			IgnoreGuiInset: true,
+			ResetOnSpawn: false,
+			Parent: Players.LocalPlayer.WaitForChild("PlayerGui"),
+		});
+		black.Parent = screen;
+		this.onDestroy(() => screen.Destroy());
+		const fade = (scope: Component, seconds: number, toBlack: boolean) =>
+			this.runner.tween(
+				scope,
+				seconds,
+				(alpha) => (black.BackgroundTransparency = toBlack ? 1 - alpha : alpha),
+				Enum.EasingStyle.Linear,
+			);
+
+		const show = (frame: CFrame, fov: number, time: number) => {
+			PerspectiveService.moveCamera(camera, frame, frame);
+			camera.FieldOfView = fov;
+			Lighting.ClockTime = time;
+			focus = frame;
+			ahead = undefined;
+		};
+
+		// under black, the character waits at the first shot while its surroundings stream in
+		const first = shots[0];
+		if (first) {
+			this.runner.add({
+				begin: () => (ahead = frameOf(first)),
+				done: (elapsed) =>
+					elapsed >= Loading.limit ||
+					(elapsed >= Loading.firstShot && ContentProvider.RequestQueueSize === 0),
+			});
+		}
+
+		let previous: CutsceneShot | undefined;
+		for (const [i, shot] of ipairs(shots)) {
+			const from = previous;
+			const to = frameOf(shot);
+			if (!from) {
+				this.runner.add(
+					SceneStep.once(() => {
+						show(to, shot.fieldOfView, shot.timeOfDay);
+						fade(this, Loading.fadeIn, false);
+					}),
+				);
+			} else if (shot.transition !== undefined) {
+				const half = shot.transition / 2;
+				this.runner.add({ begin: (scope) => fade(scope, half, true), done: (elapsed) => elapsed >= half });
+				// the fade back in runs alongside the shot's hold and the move after it, so a move starts at the cut
+				this.runner.add(
+					SceneStep.once(() => {
+						show(to, shot.fieldOfView, shot.timeOfDay);
+						fade(this, half, false);
+					}),
+				);
+			} else if (!shot.cut) {
+				const start = frameOf(from);
+				const travel = shot.travel ?? defaults.travel;
+				// moves that run on into each other with no hold between follow one smooth curve through their points
+				const before = shots[i - 3];
+				const after = shots[i];
+				const p0 =
+					before && movedInto(from, i === 2) && (from.hold ?? defaults.hold) === 0
+						? before.position
+						: from.position;
+				const p3 =
+					after && movedInto(after, false) && (shot.hold ?? defaults.hold) === 0
+						? after.position
+						: shot.position;
+				this.runner.add({
+					begin: (scope) =>
+						this.runner.tween(
+							scope,
+							travel,
+							(alpha) =>
+								show(
+									new CFrame(catmullRom(p0, from.position, shot.position, p3, alpha)).mul(
+										start.Lerp(to, alpha).Rotation,
+									),
+									from.fieldOfView + (shot.fieldOfView - from.fieldOfView) * alpha,
+									timeBetween(from.timeOfDay, shot.timeOfDay, alpha),
+								),
+							shot.easing ?? Enum.EasingStyle.Sine,
+							Enum.EasingDirection.InOut,
+						),
+					done: (elapsed) => elapsed >= travel,
+				});
+			} else {
+				this.runner.add(SceneStep.once(() => show(to, shot.fieldOfView, shot.timeOfDay)));
+			}
+
+			// ipairs counts from 1, so shots[i] is the shot after this one; before a jump there, the character goes ahead
+			const upcoming = shots[i];
+			const jumpsNext = upcoming !== undefined && (upcoming.cut || upcoming.transition !== undefined);
+			const hold = shot.hold ?? defaults.hold;
+			this.runner.add({
+				begin: () => {
+					if (jumpsNext) ahead = frameOf(upcoming);
+				},
+				done: (elapsed) => elapsed >= hold,
+			});
+			previous = shot;
+		}
+
+		this.event.subscribe(this.runner.finished, () => this.destroy());
+		this.onEnable(() => this.runner.start());
+	}
+}

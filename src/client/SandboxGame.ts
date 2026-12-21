@@ -1,4 +1,4 @@
-import { Players, Workspace } from "@rbxts/services";
+import { Players, RunService, Workspace } from "@rbxts/services";
 import { AtmosphereService } from "client/AtmosphereService";
 import { ClientEffectCreator } from "client/ClientEffectCreator";
 import { ClientTelemetry } from "client/ClientTelemetry";
@@ -59,7 +59,10 @@ import { WindowPositionController } from "client/gui/WindowPositions";
 import { LuaCircuitWorkers } from "client/luaCircuit/LuaCircuitWorkers";
 import { PlayModeController } from "client/modes/PlayModeController";
 import { PlayerDataStorage } from "client/PlayerDataStorage";
+import { Cutscene } from "client/scene/Cutscene";
+import { updateCutscene, updateCutsceneId } from "client/scene/UpdateCutscene";
 import { AsteroidFieldController } from "client/space/AsteroidFieldController";
+import { CollisionDetailController } from "client/terrain/CollisionDetailController";
 import { TerrainController } from "client/terrain/TerrainController";
 import { AgentClientCommands } from "client/test/AgentClientCommands";
 import { Theme } from "client/Theme";
@@ -120,13 +123,22 @@ export namespace SandboxGame {
 			}
 
 			const remotes = PlayerDataRemotes.fromFolder(result.remotes);
+			const data = PlayerDataStorage.convertData(result.data);
 			builder.services.registerSingletonValue(remotes);
 			builder.services.registerSingletonValue(remotes.building);
 			builder.services.registerSingletonValue(remotes.player);
 			builder.services.registerSingletonValue(remotes.slots);
 			builder.services
 				.registerSingletonClass(PlayerDataStorage) //
-				.withArgs([PlayerDataStorage.convertData(result.data)]);
+				.withArgs([data]);
+
+			// marked first, so leaving partway through does not show it again; Studio plays it only when previewing
+			if (RunService.IsStudio()) {
+				if (Workspace.GetAttribute("CutscenePreview") === true) Cutscene.play(updateCutscene);
+			} else if (data.data.lastSeenCutscene !== updateCutsceneId) {
+				remotes.player.updateData.send({ key: "lastSeenCutscene", value: updateCutsceneId });
+				Cutscene.play(updateCutscene);
+			}
 		});
 
 		LoadingController.run("Pre-init", () => {
@@ -192,6 +204,7 @@ export namespace SandboxGame {
 		builder.services.registerService(CameraController);
 		builder.services.registerService(MapLoadingConfigurator);
 		builder.services.registerService(TerrainController);
+		builder.services.registerService(CollisionDetailController);
 		builder.services.registerService(AsteroidFieldController);
 		builder.services.registerService(AuroraController);
 		builder.services.registerService(SkyEffectsController);

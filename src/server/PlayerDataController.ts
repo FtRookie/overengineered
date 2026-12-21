@@ -16,9 +16,10 @@ const isFinite = (value: unknown) => typeIs(value, "number") && value === value 
 const clientDataTypes: { readonly [k in string]?: t.Type<unknown> } = {
 	lastJoin: t.custom((value): value is number => isFinite(value)),
 	lastSeenLog: t.string,
+	lastSeenCutscene: t.string,
 	survey: t.string,
 };
-/** lastSeenLog and survey hold an update log header, far shorter than this */
+/** lastSeenLog and survey hold an update log header and lastSeenCutscene a cutscene id, far shorter than this */
 const MAX_DATA_STRING_LENGTH = 200;
 
 /** Limits on a player's merged settings row, so a client cannot grow it until saves fail */

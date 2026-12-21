@@ -14,6 +14,8 @@ import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { Ponder } from "client/ponders/Ponder";
+import { Cutscene } from "client/scene/Cutscene";
+import { updateCutscene } from "client/scene/UpdateCutscene";
 import { ShapeTool } from "client/tools/ShapeTool";
 import { BuildingDiffer } from "client/tutorial2/BuildingDiffer";
 import { studioButtonPresses } from "engine/client/gui/ButtonComponent";
@@ -36,6 +38,7 @@ import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
 import { TestFramework } from "shared/test/TestFramework";
 import { VectorUtils } from "shared/utils/VectorUtils";
+import type { DayCycleController } from "client/controller/DayCycleController";
 import type { SaveImportController } from "client/controller/SaveImportController";
 import type { SkyEffectsController, SkyEffectsForce } from "client/controller/SkyEffectsController";
 import type { CursorFilter } from "client/CursorService";
@@ -1297,6 +1300,16 @@ export class AgentClientCommands extends HostedService {
 				}
 				if (!Ponder.open(block, blockList, popupController)) throw `block '${id}' has no ponder`;
 				return "opened";
+			},
+			// the update's cutscene, as it plays once for each player
+			cutscene: () => {
+				const dayCycle = di.resolve<DayCycleController>();
+				dayCycle.disable();
+				task.spawn(() => {
+					Cutscene.play(updateCutscene);
+					dayCycle.enable();
+				});
+				return "playing";
 			},
 			// what the pause button does, on every open ponder
 			ponderPaused: (paused: boolean) => {

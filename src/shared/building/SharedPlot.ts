@@ -15,7 +15,7 @@ const getPlotBuildingRegion = (plot: PlotModel): BB => {
 };
 
 export class SharedPlot extends InstanceComponent<PlotModel> {
-	static readonly heightLimit = 400;
+	static readonly heightLimit = 512;
 	/** @client */
 	private static readonly _anyChanged = new Signal<(plot: SharedPlot) => void>();
 	/** @client */

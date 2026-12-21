@@ -9,7 +9,9 @@ import { AnnouncementController } from "server/AnnouncementController";
 import { AvatarReskinController } from "server/AvatarReskinController";
 import { BadgeController } from "server/BadgeController";
 import { ServerBlockLogicController } from "server/blocks/ServerBlockLogicController";
+import { BuildStreamingController } from "server/BuildStreamingController";
 import { CommandController } from "server/CommandController";
+import { CutsceneStreamingController } from "server/CutsceneStreamingController";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { PlayerDatabase } from "server/database/PlayerDatabase";
@@ -142,6 +144,8 @@ export namespace SandboxGame {
 		builder.services.registerService(CommandController);
 		builder.services.registerService(KafkaController);
 		builder.services.registerService(BadgeController);
+		builder.services.registerService(CutsceneStreamingController);
+		builder.services.registerService(BuildStreamingController);
 
 		// the client half is `AgentClientCommands`
 		if (AgentMode) builder.services.registerService(AgentCommands);
