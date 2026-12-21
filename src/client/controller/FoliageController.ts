@@ -24,6 +24,13 @@ export class FoliageController extends HostedService {
 		const regions = GetUnloadables().find((u) => u.GetAttribute("WorldSeed") !== undefined);
 		if (!regions) return;
 
+		// the regions are drawn in the edit place so they can be seen while editing
+		const hide = (region: Instance) => {
+			if (region.IsA("BasePart")) region.Transparency = 1;
+		};
+		for (const region of regions.GetChildren()) hide(region);
+		this.event.subscribe(regions.ChildAdded, hide);
+
 		const gameSettings = UserSettings().GetService("UserGameSettings");
 		let loaders: readonly ChunkLoader[] | undefined;
 		let loadedStandIns = false;
