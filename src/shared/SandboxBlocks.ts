@@ -66,6 +66,7 @@ import { HandleBlock } from "shared/blocks/blocks/HandleBlock";
 import { HeliumBlock } from "shared/blocks/blocks/HeliumBlock";
 import { HitchBlock } from "shared/blocks/blocks/HitchBlock";
 import { IgniterBlock } from "shared/blocks/blocks/IgniterBlock";
+import { ILSReceiverBlock } from "shared/blocks/blocks/ILSReceiverBlock";
 import { ImpulseExtenderBlock } from "shared/blocks/blocks/ImpulseExtenderBlock";
 import { ImpulseGeneratorBlock } from "shared/blocks/blocks/ImpulseGeneratorBlock";
 import { IRSpotlightBlock } from "shared/blocks/blocks/IRSpotlightBlock";
@@ -301,6 +302,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		AngleSensorBlock,
 		AngleOfAttackSensorBlock,
 		GPSSensorBlock,
+		ILSReceiverBlock,
 		FireSensorBlock,
 		BreakDetectorBlock,
 		OwnerLocatorBlock,

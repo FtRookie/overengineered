@@ -57,6 +57,7 @@ const logs: PreProcess[] = [
 			- ^^^^ Turn them off with Trees in Settings, Environment
 			- Sunlight shines through trees and clouds in rays
 			- The airport's runway and approach lights glow in Christmas colours
+			- Added the ILS Receiver: guides a plane down to a runway
 		`,
 	},
 	{
