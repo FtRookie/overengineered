@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
-        <Y>0</Y>
+        <Y>48</Y>
         <Z>0</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -60,7 +60,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>86.65</X>
-          <Y>-16379.426</Y>
+          <Y>-16331.426</Y>
           <Z>40.05</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -204,7 +204,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>86.65</X>
-          <Y>-16379.226</Y>
+          <Y>-16331.226</Y>
           <Z>40.05</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -530,7 +530,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>86.65</X>
-          <Y>-16379.5</Y>
+          <Y>-16331.5</Y>
           <Z>40.05</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -680,7 +680,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>86.175</X>
-            <Y>-16379.751</Y>
+            <Y>-16331.751</Y>
             <Z>40.051</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -781,7 +781,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>86.65</X>
-            <Y>-16379.751</Y>
+            <Y>-16331.751</Y>
             <Z>37.074997</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -882,7 +882,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>86.175</X>
-            <Y>-16379.226</Y>
+            <Y>-16331.226</Y>
             <Z>40.0505</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -983,7 +983,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>87.125</X>
-            <Y>-16379.226</Y>
+            <Y>-16331.226</Y>
             <Z>40.0505</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1084,7 +1084,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>87.125</X>
-            <Y>-16379.751</Y>
+            <Y>-16331.751</Y>
             <Z>40.051</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1185,7 +1185,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>86.65</X>
-            <Y>-16379.226</Y>
+            <Y>-16331.226</Y>
             <Z>37.074997</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1286,7 +1286,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>86.65</X>
-            <Y>-16379.976</Y>
+            <Y>-16331.976</Y>
             <Z>40.0505</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1387,7 +1387,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>86.65</X>
-            <Y>-16379.226</Y>
+            <Y>-16331.226</Y>
             <Z>43.024998</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1488,7 +1488,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>86.65</X>
-            <Y>-16379.025</Y>
+            <Y>-16331.025</Y>
             <Z>40.0505</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1589,7 +1589,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>86.65</X>
-            <Y>-16379.751</Y>
+            <Y>-16331.751</Y>
             <Z>43.024998</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1692,7 +1692,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>86.65</X>
-          <Y>-16379.751</Y>
+          <Y>-16331.751</Y>
           <Z>40.05</Z>
           <R00>1</R00>
           <R01>0</R01>

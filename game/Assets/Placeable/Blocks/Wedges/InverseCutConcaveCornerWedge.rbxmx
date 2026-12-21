@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>-0.99836093</X>
-        <Y>1.0112305</Y>
+        <Y>49.01123</Y>
         <Z>-3.9971895</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -60,7 +60,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>109</X>
-          <Y>-16379.115</Y>
+          <Y>-16331.115</Y>
           <Z>53</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -222,7 +222,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>108.5</X>
-            <Y>-16379.615</Y>
+            <Y>-16331.615</Y>
             <Z>53.950012</Z>
             <R00>0</R00>
             <R01>0</R01>
@@ -323,7 +323,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>108.00382</X>
-            <Y>-16379.016</Y>
+            <Y>-16331.016</Y>
             <Z>53.1</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -425,7 +425,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>109</X>
-          <Y>-16379.115</Y>
+          <Y>-16331.115</Y>
           <Z>53</Z>
           <R00>1</R00>
           <R01>0</R01>

@@ -10,7 +10,7 @@
         </null>
       </Content>
       <float name="ColorLutIntensity">1</float>
-      <float name="Contrast">0</float>
+      <float name="Contrast">0.09</float>
       <bool name="Enabled">true</bool>
       <bool name="DefinesCapabilities">false</bool>
       <float name="Saturation">0</float>

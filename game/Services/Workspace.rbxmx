@@ -5,6 +5,7 @@
       <float name="AirDensity">0.1</float>
       <float name="AirTurbulenceIntensity">0</float>
       <bool name="AllowThirdPartySales">false</bool>
+      <BinaryString name="AttributesSerialize"></BinaryString>
       <token name="AuthorityMode">1</token>
       <bool name="AutoSimulate">true</bool>
       <token name="AvatarUnificationMode">0</token>

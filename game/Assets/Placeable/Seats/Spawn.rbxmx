@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>117.19881</X>
-        <Y>-16379.609</Y>
+        <Y>-16331.609</Y>
         <Z>43.000538</Z>
         <R00>0.9999993</R00>
         <R01>-0.000000029802266</R01>
@@ -59,7 +59,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>117.2</X>
-          <Y>-16379.615</Y>
+          <Y>-16331.615</Y>
           <Z>43</Z>
           <R00>1</R00>
           <R01>0</R01>

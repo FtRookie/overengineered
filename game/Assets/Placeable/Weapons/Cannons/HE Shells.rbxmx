@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
-        <Y>0</Y>
+        <Y>48</Y>
         <Z>0</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -43,7 +43,7 @@
       <OptionalCoordinateFrame name="WorldPivotData">
         <CFrame>
           <X>113.56354</X>
-          <Y>-16379.579</Y>
+          <Y>-16331.579</Y>
           <Z>138.69156</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -74,7 +74,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>113.56354</X>
-          <Y>-16379.579</Y>
+          <Y>-16331.579</Y>
           <Z>138.69156</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -246,7 +246,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>113.56354</X>
-          <Y>-16379.579</Y>
+          <Y>-16331.579</Y>
           <Z>138.74158</Z>
           <R00>-1</R00>
           <R01>0</R01>

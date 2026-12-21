@@ -27,6 +27,18 @@
 				},
 				"Atmosphere": {
 					"path": "./game/Workspace/Atmosphere.rbxmx"
+				},
+				"IslandMesh": {
+					"path": "./game/Workspace/IslandMesh.rbxm"
+				},
+				"IslandRail": {
+					"path": "./game/Workspace/IslandRail.rbxm"
+				},
+				"Roads": {
+					"path": "./game/Workspace/Roads.rbxm"
+				},
+				"TerrainDetail": {
+					"path": "./game/Workspace/TerrainDetail.rbxm"
 				}
 			}
 		},

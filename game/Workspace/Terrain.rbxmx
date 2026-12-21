@@ -40,7 +40,7 @@
         <CustomPhysics>false</CustomPhysics>
       </PhysicalProperties>
       <bool name="Decoration">true</bool>
-      <bool name="EnableFluidForces">false</bool>
+      <bool name="EnableFluidForces">true</bool>
       <float name="FrontParamA">-0.5</float>
       <float name="FrontParamB">0.5</float>
       <token name="FrontSurface">0</token>
@@ -53,9 +53,9 @@
       <bool name="Locked">true</bool>
       <bool name="Massless">false</bool>
       <token name="Material">256</token>
-      <BinaryString name="MaterialColors">AAAAAAAAb34+SE5YmJiYimFJ9tewrJRsSkpO1ujw6/3/lHxfSjsuS0pKjIJo/xhDUFRUhoZ2xtzoaoZA///+k4l3j5CH</BinaryString>
+      <BinaryString name="MaterialColors">AAAAAAAAb34+WFlWmJiYimFJz8unrJRsY2Rm3eTl6/3/lHxfeXBiS0pKjIJo/xhDUFRUhoZ2zNLfaoZA///+//PAj5CH</BinaryString>
       <string name="MaterialVariantSerialized"></string>
-      <SharedString name="Materials">v0Ay+Gd/Zprg754kdY6RTA==</SharedString>
+      <SharedString name="Materials">koD8ZJ3rS5Wu9spwt5QYWQ==</SharedString>
       <BinaryString name="PhysicsGrid"><![CDATA[AgMAAAAAAAAAAAAAAAA=]]></BinaryString>
       <CoordinateFrame name="PivotOffset">
         <X>0</X>
@@ -105,36 +105,16 @@
         <Z>0</Z>
       </Vector3>
       <Color3 name="WaterColor">
-        <R>0.078431375</R>
-        <G>0.54901963</G>
-        <B>0.6</B>
+        <R>0.04705883</R>
+        <G>0.32941177</G>
+        <B>0.36078432</B>
       </Color3>
-      <float name="WaterReflectance">0.5</float>
-      <float name="WaterTransparency">0.9</float>
+      <float name="WaterReflectance">1</float>
+      <float name="WaterTransparency">0.3</float>
       <float name="WaterWaveSize">0.15</float>
-      <float name="WaterWaveSpeed">20</float>
+      <float name="WaterWaveSpeed">10</float>
     </Properties>
-    <Item class="Clouds" referent="1">
-      <Properties>
-        <string name="Name">Clouds</string>
-        <BinaryString name="AttributesSerialize"></BinaryString>
-        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-        <Color3 name="Color">
-          <R>1</R>
-          <G>1</G>
-          <B>1</B>
-        </Color3>
-        <float name="Cover">0.688</float>
-        <float name="Density">0.301</float>
-        <bool name="Enabled">true</bool>
-        <bool name="DefinesCapabilities">false</bool>
-        <BinaryString name="SerializedOverrides">
-        </BinaryString>
-        <int64 name="SourceAssetId">-1</int64>
-        <BinaryString name="Tags"></BinaryString>
-      </Properties>
-    </Item>
-    <Item class="Folder" referent="2">
+    <Item class="Folder" referent="1">
       <Properties>
         <string name="Name">Foliage</string>
         <BinaryString name="AttributesSerialize"></BinaryString>
@@ -155,8 +135,28 @@
         <BinaryString name="Tags"></BinaryString>
       </Properties>
     </Item>
+    <Item class="Clouds" referent="2">
+      <Properties>
+        <string name="Name">Clouds</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <Color3 name="Color">
+          <R>1</R>
+          <G>1</G>
+          <B>1</B>
+        </Color3>
+        <float name="Cover">0.64</float>
+        <float name="Density">0.2</float>
+        <bool name="Enabled">true</bool>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+      </Properties>
+    </Item>
   </Item>
   <SharedStrings>
-    <SharedString md5="v0Ay+Gd/Zprg754kdY6RTA==">AQAAABUAAAACAAAAb34+AAUAAAAAAAADAAAASE5YIAMAAAAAAAAEAAAAmJiYMAMAAAAAAAAFAAAAimFJUAMAAAAAAAAGAAAA9tewEAUAAAAAAAAHAAAArJRsEAIAAAAAAAAIAAAASkpOgAMAAAAAAAAJAAAA1ujwEAYAAAAAAAAKAAAA6/3/MAUAAAAAAAALAAAAlHxfkAMAAAAAAAAMAAAASjsuQAUAAAAAAAANAAAAS0pKFAMAAAAAAAAOAAAAjIJoUAUAAAAAAAAPAAAA/xhDJAMAAAAAAAAQAAAAUFRUYAUAAAAAAAARAAAAhoZ2cAMAAAAAAAASAAAAxtzoAAYAAAAAAAATAAAAaoZABAUAAAAAAAAUAAAA///+cAUAAAAAAAAVAAAAk4l3NAMAAAAAAAAWAAAAj5CHRAMAAAAAAAA=</SharedString>
+    <SharedString md5="koD8ZJ3rS5Wu9spwt5QYWQ==">AQAAABUAAAACAAAAb34+AAUAAAAAAAADAAAAWFlWIAMAAAAAAAAEAAAAmJiYMAMAAAAAAAAFAAAAimFJUAMAAAAAAAAGAAAAz8unEAUAAAAAAAAHAAAArJRsEAIAAAAAAAAIAAAAY2RmgAMAAAAAAAAJAAAA3eTlEAYAAAAAAAAKAAAA6/3/MAUAAAAAAAALAAAAlHxfkAMAAAAAAAAMAAAAeXBiQAUAAAAAAAANAAAAS0pKFAMAAAAAAAAOAAAAjIJoUAUAAAAAAAAPAAAA/xhDJAMAAAAAAAAQAAAAUFRUYAUAAAAAAAARAAAAhoZ2cAMAAAAAAAASAAAAzNLfAAYAAAAAAAATAAAAaoZABAUAAAAAAAAUAAAA///+cAUAAAAAAAAVAAAA//PANAMAAAAAAAAWAAAAj5CHRAMAAAAAAAA=</SharedString>
   </SharedStrings>
 </roblox>

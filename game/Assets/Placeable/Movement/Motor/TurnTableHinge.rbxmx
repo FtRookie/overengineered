@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
-        <Y>0</Y>
+        <Y>48</Y>
         <Z>0</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -60,7 +60,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>79</X>
-          <Y>-16379.75</Y>
+          <Y>-16331.75</Y>
           <Z>41</Z>
           <R00>0</R00>
           <R01>0</R01>
@@ -251,7 +251,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>79</X>
-            <Y>-16379.05</Y>
+            <Y>-16331.05</Y>
             <Z>41</Z>
             <R00>0</R00>
             <R01>-1</R01>
@@ -395,7 +395,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>79</X>
-            <Y>-16379.9</Y>
+            <Y>-16331.9</Y>
             <Z>41</Z>
             <R00>0</R00>
             <R01>-1</R01>
@@ -540,7 +540,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>79</X>
-          <Y>-16379.476</Y>
+          <Y>-16331.476</Y>
           <Z>41</Z>
           <R00>0</R00>
           <R01>0</R01>
@@ -759,7 +759,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>79</X>
-          <Y>-16379.2</Y>
+          <Y>-16331.2</Y>
           <Z>41</Z>
           <R00>0</R00>
           <R01>0</R01>
@@ -931,7 +931,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>79</X>
-            <Y>-16379.75</Y>
+            <Y>-16331.75</Y>
             <Z>41</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1102,7 +1102,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>79</X>
-          <Y>-16379.475</Y>
+          <Y>-16331.475</Y>
           <Z>41</Z>
           <R00>1</R00>
           <R01>0</R01>

@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
-        <Y>0</Y>
+        <Y>48</Y>
         <Z>0</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -59,7 +59,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>93.116974</X>
-          <Y>-16379.633</Y>
+          <Y>-16331.633</Y>
           <Z>174.86945</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -210,7 +210,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>92.86725</X>
-            <Y>-16379.798</Y>
+            <Y>-16331.798</Y>
             <Z>175.06941</Z>
             <R00>0.93301296</R00>
             <R01>-0.25000003</R01>
@@ -353,7 +353,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>92.86749</X>
-            <Y>-16379.898</Y>
+            <Y>-16331.898</Y>
             <Z>174.86945</Z>
             <R00>0.9659258</R00>
             <R01>-0.25881904</R01>
@@ -496,7 +496,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>92.867004</X>
-            <Y>-16379.344</Y>
+            <Y>-16331.344</Y>
             <Z>174.86945</Z>
             <R00>0.9659258</R00>
             <R01>0.25881904</R01>
@@ -639,7 +639,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>92.867065</X>
-            <Y>-16379.633</Y>
+            <Y>-16331.633</Y>
             <Z>175.16945</Z>
             <R00>0.9659258</R00>
             <R01>0</R01>
@@ -782,7 +782,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>94.61655</X>
-            <Y>-16379.633</Y>
+            <Y>-16331.633</Y>
             <Z>174.86945</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -925,7 +925,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>92.86749</X>
-            <Y>-16379.799</Y>
+            <Y>-16331.799</Y>
             <Z>174.66963</Z>
             <R00>0.93301296</R00>
             <R01>-0.25000003</R01>
@@ -1068,7 +1068,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>92.867065</X>
-            <Y>-16379.633</Y>
+            <Y>-16331.633</Y>
             <Z>174.56943</Z>
             <R00>0.9659258</R00>
             <R01>0</R01>
@@ -1211,7 +1211,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>92.86713</X>
-            <Y>-16379.442</Y>
+            <Y>-16331.442</Y>
             <Z>174.66957</Z>
             <R00>0.93301296</R00>
             <R01>0.25881913</R01>
@@ -1354,7 +1354,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>92.8667</X>
-            <Y>-16379.442</Y>
+            <Y>-16331.442</Y>
             <Z>175.06941</Z>
             <R00>0.9330126</R00>
             <R01>0.25881904</R01>
@@ -1497,7 +1497,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>92.867065</X>
-            <Y>-16379.633</Y>
+            <Y>-16331.633</Y>
             <Z>174.86945</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1660,7 +1660,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>94.14081</X>
-            <Y>-16379.633</Y>
+            <Y>-16331.633</Y>
             <Z>174.86107</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1763,7 +1763,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>93.617035</X>
-          <Y>-16379.633</Y>
+          <Y>-16331.633</Y>
           <Z>174.86969</Z>
           <R00>1</R00>
           <R01>0</R01>

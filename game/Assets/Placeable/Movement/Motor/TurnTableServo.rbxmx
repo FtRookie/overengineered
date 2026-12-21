@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
-        <Y>0</Y>
+        <Y>48</Y>
         <Z>0</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -80,7 +80,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>79</X>
-            <Y>-16373.801</Y>
+            <Y>-16325.801</Y>
             <Z>41</Z>
             <R00>0</R00>
             <R01>-1</R01>
@@ -224,7 +224,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>79</X>
-            <Y>-16372.95</Y>
+            <Y>-16324.95</Y>
             <Z>41</Z>
             <R00>0</R00>
             <R01>-1</R01>
@@ -369,7 +369,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>79</X>
-          <Y>-16373.376</Y>
+          <Y>-16325.376</Y>
           <Z>41</Z>
           <R00>0</R00>
           <R01>0</R01>
@@ -588,7 +588,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>79</X>
-          <Y>-16373.101</Y>
+          <Y>-16325.101</Y>
           <Z>41</Z>
           <R00>0</R00>
           <R01>0</R01>
@@ -731,7 +731,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>79</X>
-            <Y>-16373.65</Y>
+            <Y>-16325.65</Y>
             <Z>41</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -931,7 +931,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>79</X>
-          <Y>-16373.375</Y>
+          <Y>-16325.375</Y>
           <Z>41</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -1062,7 +1062,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>79</X>
-          <Y>-16373.65</Y>
+          <Y>-16325.65</Y>
           <Z>41</Z>
           <R00>0</R00>
           <R01>0</R01>

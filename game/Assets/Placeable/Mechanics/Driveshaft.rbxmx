@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
-        <Y>0</Y>
+        <Y>48</Y>
         <Z>0</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -79,7 +79,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>122.75</X>
-            <Y>-16379.8</Y>
+            <Y>-16331.8</Y>
             <Z>74</Z>
             <R00>0</R00>
             <R01>0</R01>
@@ -180,7 +180,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>122.75</X>
-            <Y>-16379.8</Y>
+            <Y>-16331.8</Y>
             <Z>76</Z>
             <R00>0</R00>
             <R01>0</R01>
@@ -283,7 +283,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>122.75</X>
-          <Y>-16379.797</Y>
+          <Y>-16331.797</Y>
           <Z>75</Z>
           <R00>0</R00>
           <R01>0</R01>
@@ -503,7 +503,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>122.75</X>
-          <Y>-16379.8</Y>
+          <Y>-16331.8</Y>
           <Z>74.575</Z>
           <R00>0</R00>
           <R01>-1</R01>
@@ -674,7 +674,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>122.75</X>
-          <Y>-16379.8</Y>
+          <Y>-16331.8</Y>
           <Z>75</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -805,7 +805,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>122.75</X>
-          <Y>-16379.8</Y>
+          <Y>-16331.8</Y>
           <Z>75.425</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -948,7 +948,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>122.75</X>
-          <Y>-16379.797</Y>
+          <Y>-16331.797</Y>
           <Z>75.00007</Z>
           <R00>-1</R00>
           <R01>0</R01>

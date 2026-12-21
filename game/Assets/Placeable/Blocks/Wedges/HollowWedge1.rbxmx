@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
-        <Y>0</Y>
+        <Y>48</Y>
         <Z>0</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -60,7 +60,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>139.50002</X>
-          <Y>-16379.758</Y>
+          <Y>-16331.758</Y>
           <Z>69.585976</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -222,7 +222,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>139.5</X>
-            <Y>-16380.758</Y>
+            <Y>-16332.758</Y>
             <Z>69.086</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -323,7 +323,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>139.5</X>
-            <Y>-16379.258</Y>
+            <Y>-16331.258</Y>
             <Z>70.58594</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -424,7 +424,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>140.5</X>
-            <Y>-16380.001</Y>
+            <Y>-16332.001</Y>
             <Z>69.83169</Z>
             <R00>0</R00>
             <R01>-1</R01>
@@ -525,7 +525,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>138.50002</X>
-            <Y>-16380.001</Y>
+            <Y>-16332.001</Y>
             <Z>69.83169</Z>
             <R00>0</R00>
             <R01>1</R01>
@@ -626,7 +626,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>138.49951</X>
-            <Y>-16380.686</Y>
+            <Y>-16332.686</Y>
             <Z>69.14503</Z>
             <R00>-1</R00>
             <R01>0</R01>
@@ -727,7 +727,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>138.49951</X>
-            <Y>-16379.315</Y>
+            <Y>-16331.315</Y>
             <Z>70.51367</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -828,7 +828,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>140.49988</X>
-            <Y>-16379.315</Y>
+            <Y>-16331.315</Y>
             <Z>70.51367</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -929,7 +929,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>140.49988</X>
-            <Y>-16380.686</Y>
+            <Y>-16332.686</Y>
             <Z>69.14503</Z>
             <R00>-1</R00>
             <R01>0</R01>
@@ -1031,7 +1031,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>139.5</X>
-          <Y>-16379.758</Y>
+          <Y>-16331.758</Y>
           <Z>69.586</Z>
           <R00>1</R00>
           <R01>0</R01>
