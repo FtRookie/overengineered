@@ -196,7 +196,7 @@ local function insertFromPath(path: string, instance: roblox.Instance, level: nu
 		if fs.isFile(full) then
 			if file:match("%.lua[u]?$") and file ~= "init.lua" and file ~= "init.luau" then
 				local script = roblox.Instance.new(getScriptType(file))
-				script.Name = file:gsub("%.lua[u]?$", "")
+				script.Name = (file:gsub("%.lua[u]?$", ""):gsub("%.server$", ""):gsub("%.client$", ""))
 				script.Source = fs.readFile(full)
 				script.Parent = instance
 				print(string.rep("  ", levelNum) .. "├── " .. BLUE .. script.ClassName .. RESET .. ": " .. LIME .. script:GetFullName() .. RESET)
