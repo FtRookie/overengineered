@@ -1,4 +1,5 @@
-import { RunService } from "@rbxts/services";
+import { RunService, Workspace } from "@rbxts/services";
+import { Instances } from "engine/shared/fixes/Instances";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { GameDefinitions } from "shared/data/GameDefinitions";
@@ -20,52 +21,6 @@ const ILS = {
 	glideslopeHigh: 1.75,
 } as const;
 
-type RunwayKey = "20" | "9R" | "27L" | "9L" | "27R";
-type RunwayEnd = {
-	readonly threshold: Vector3;
-	readonly far: Vector3;
-	/** Studs past the threshold where the glide path meets the runway */
-	readonly touchdown: number;
-	/** Studs the localizer stands beyond the far end */
-	readonly localizerBeyond: number;
-};
-
-// Measured in place.rbxl on 2026-12-21: the ends of each runway's surface (Y -16347), the touchdown point abeam the
-// runway's PAPI set, the localizer at the end of the 1071-stud blast pad. Runway 02 has no approach lights or PAPI
-const surface = -16347;
-const runwayEnds: { readonly [k in RunwayKey]: RunwayEnd } = {
-	"20": {
-		threshold: new Vector3(3776, surface, -12446),
-		far: new Vector3(1126, surface, -2555),
-		touchdown: 4290,
-		localizerBeyond: 0,
-	},
-	"9R": {
-		threshold: new Vector3(-11545, surface, -3292),
-		far: new Vector3(2791, surface, -3292),
-		touchdown: 4338,
-		localizerBeyond: 1071,
-	},
-	"27L": {
-		threshold: new Vector3(2791, surface, -3292),
-		far: new Vector3(-11545, surface, -3292),
-		touchdown: 4292,
-		localizerBeyond: 1071,
-	},
-	"9L": {
-		threshold: new Vector3(-11545, surface, -4572),
-		far: new Vector3(2791, surface, -4572),
-		touchdown: 4338,
-		localizerBeyond: 1071,
-	},
-	"27R": {
-		threshold: new Vector3(2791, surface, -4572),
-		far: new Vector3(-11545, surface, -4572),
-		touchdown: 4292,
-		localizerBeyond: 1071,
-	},
-};
-
 type Beams = {
 	readonly threshold: Vector3;
 	/** Unit, the direction of landing */
@@ -75,14 +30,21 @@ type Beams = {
 	readonly localizer: Vector3;
 	readonly touchdown: Vector3;
 };
-const beamsOf = (runway: RunwayEnd): Beams => {
-	const landing = runway.far.sub(runway.threshold).mul(new Vector3(1, 0, 1)).Unit;
+/** A runway end's ILS is the model named after it in Map.Airport.ILS: its Threshold, its Touchdown point beside the PAPI, and its Localizer beyond the far end */
+const beamsOf = (runway: string): Beams | undefined => {
+	const markers = Instances.findChild<Model>(Workspace, "Map", "Airport", "ILS", runway);
+	const threshold = markers?.FindFirstChild("Threshold");
+	const touchdown = markers?.FindFirstChild("Touchdown");
+	const localizer = markers?.FindFirstChild("Localizer");
+	if (!threshold?.IsA("BasePart") || !touchdown?.IsA("BasePart") || !localizer?.IsA("BasePart")) return;
+
+	const landing = touchdown.Position.sub(threshold.Position).mul(new Vector3(1, 0, 1)).Unit;
 	return {
-		threshold: runway.threshold,
+		threshold: threshold.Position,
 		landing,
 		left: new Vector3(landing.Z, 0, -landing.X),
-		localizer: runway.far.add(landing.mul(runway.localizerBeyond)),
-		touchdown: runway.threshold.add(landing.mul(runway.touchdown)),
+		localizer: localizer.Position,
+		touchdown: touchdown.Position,
 	};
 };
 
@@ -146,10 +108,19 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
-		let beams = beamsOf(runwayEnds["27L"]);
-		this.onkFirstInputs(["runway"], ({ runway }) => (beams = beamsOf(runwayEnds[runway as RunwayKey])));
+		let beams: Beams | undefined;
+		this.onkFirstInputs(["runway"], ({ runway }) => (beams = beamsOf(runway)));
 
 		this.event.subscribe(RunService.PostSimulation, () => {
+			if (!beams) {
+				this.output.localizer.set("number", 0);
+				this.output.glideslope.set("number", 0);
+				this.output.distance.unset();
+				this.output.localizerValid.set("bool", false);
+				this.output.glideslopeValid.set("bool", false);
+				return;
+			}
+
 			const at = this.instance.GetPivot().Position;
 			const approach = beams.landing.mul(-1);
 
