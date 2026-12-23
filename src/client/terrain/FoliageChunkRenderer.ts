@@ -22,6 +22,8 @@ export const FoliageChunkRenderer = (
 	readonly trees: ChunkRenderer<Folder>;
 	readonly preload: ChunkRenderer<string>;
 	readonly standIns: ChunkRenderer<Folder>;
+	/** Every chunk that has trees, by its chunk coordinates */
+	readonly chunks: readonly (readonly [x: number, z: number])[];
 } => {
 	const chunkSize = 512;
 	/** Seconds of tree placement per frame; one tree takes about 0.3 ms on a desktop */
@@ -342,5 +344,11 @@ export const FoliageChunkRenderer = (
 		},
 	};
 
-	return { trees, preload, standIns };
+	const chunks: (readonly [x: number, z: number])[] = [];
+	for (const [key] of byChunk) {
+		const [x, z] = key.match("^(%-?%d+),(%-?%d+)$");
+		chunks.push([tonumber(x)!, tonumber(z)!]);
+	}
+
+	return { trees, preload, standIns, chunks };
 };

@@ -155,6 +155,12 @@ export namespace Strings {
 		return string.format("%d:%02d", min, sec);
 	}
 
+	/** `mm:ss:mmm`, minutes, seconds and milliseconds, as a race timer shows a time */
+	export function stopwatchTime(seconds: number): string {
+		const ms = math.floor(math.max(seconds, 0) * 1000);
+		return string.format("%02d:%02d:%03d", math.floor(ms / 60_000), math.floor(ms / 1000) % 60, ms % 1000);
+	}
+
 	const durationUnits: { readonly [k in string]: number } = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
 
 	/** Seconds in a duration like `30s`, `1m`, `30d`, `1w2d` or `1d 12h`; a bare number is seconds. Undefined if malformed. */

@@ -41,6 +41,7 @@ export class PlayerSettingsCredits extends ConfigControlList {
 					"Valkyrie ( EnterUsernameHere404 )",
 					"bfg ( bfgtrigger )",
 					"secretnoe",
+					"Tony Stark ( 2Jonh2 )",
 					"4t4t ( pooandmint )",
 					"Nick ( NickZhYT )",
 				]),

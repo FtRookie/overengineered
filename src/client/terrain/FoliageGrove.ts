@@ -588,8 +588,17 @@ export namespace FoliageGrove {
 			.find((u) => u.GetAttribute("WorldSeed") !== undefined);
 
 	/**
-	 * Studio command bar: grows every region against the whole map and stores its trees on it, for clients to place
-	 * without reading a map that streaming may not have sent them. Run again after changing the map or a region
+	 * Grows every region against the whole map and stores its trees on it, for clients to place without reading a map
+	 * that streaming may not have sent them. Returns the number of trees.
+	 *
+	 * The regions are the `Grove` blocks in `Workspace.Map.Unloadables.Trees`: `Count_<model>` is how many trees of a
+	 * model from `ReplicatedStorage.TerrainModels` to grow, `Height_<model>` their average height in studs, and `Seed`
+	 * picks the layout. The `Trees` attribute is the packed result, not for editing by hand.
+	 *
+	 * After changing the map or a region, run this in Studio's command bar in Edit mode, then save the place:
+	 * ```lua
+	 * print(require(game.StarterPlayer.StarterPlayerScripts.TS.terrain.FoliageGrove:Clone()).FoliageGrove.bake())
+	 * ```
 	 */
 	export function bake() {
 		const regions = findRegions();
@@ -617,7 +626,14 @@ export namespace FoliageGrove {
 		return count;
 	}
 
-	/** Studio command bar: places the stored trees into an unsaved preview folder, or only those within `radius` of the camera */
+	/**
+	 * Places the stored trees into an unsaved preview folder, or only those within `radius` of the camera; `clearPreview`
+	 * removes them. In Studio's command bar:
+	 * ```lua
+	 * require(game.StarterPlayer.StarterPlayerScripts.TS.terrain.FoliageGrove:Clone()).FoliageGrove.preview(2000)
+	 * require(game.StarterPlayer.StarterPlayerScripts.TS.terrain.FoliageGrove:Clone()).FoliageGrove.clearPreview()
+	 * ```
+	 */
 	export function preview(radius?: number) {
 		clearPreview();
 		const regions = findRegions();

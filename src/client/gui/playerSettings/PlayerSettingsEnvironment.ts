@@ -471,6 +471,52 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 						.initToObjectPart(value, ["environment", "mapUnload", unloadable.Name], "value")
 						.setDescription(GetDescription(unloadable)),
 				);
+
+				const configTreeQuality = this.event.addObservable(
+					Observables.createObservableFromObjectProperty<TerrainConfiguration["treeQuality"]>(value, [
+						"environment",
+						"terrain",
+						"treeQuality",
+					]),
+				);
+				const localTreeQuality = new ObservableValue(configTreeQuality.get());
+				this.addSwitch<TerrainConfiguration["treeQuality"]>("Tree quality", [
+					["Low", { description: "Full trees out to half the usual distance" }],
+					["Medium", { description: "Full trees out to the usual distance" }],
+					["High", { description: "Full trees out to twice the usual distance" }],
+					["Ultra", { description: "Full trees out to four times the usual distance" }],
+					["giga", { description: "your device implodes" }],
+				])
+					.setDescription("How far trees are drawn in full; past that they are plain boxes")
+					.initToObservable(localTreeQuality, "value");
+
+				this.$onInjectAuto((popupController: PopupController) => {
+					let confirmOpen = false;
+					this.event.subscribeObservable(configTreeQuality, (v) => localTreeQuality.set(v));
+					this.event.subscribeObservable(localTreeQuality, (v) => {
+						if (v === configTreeQuality.get()) return;
+						if (v !== "giga") {
+							configTreeQuality.set(v);
+							return;
+						}
+						if (confirmOpen) return;
+						confirmOpen = true;
+						popupController.showPopup(
+							new ConfirmPopup(
+								"giga",
+								"This loads thousands of full trees at once. It uses a lot of memory, can severely hurt performance and may crash lower-end devices. Apply anyway?",
+								() => {
+									confirmOpen = false;
+									configTreeQuality.set(localTreeQuality.get());
+								},
+								() => {
+									confirmOpen = false;
+									localTreeQuality.set(configTreeQuality.get());
+								},
+							),
+						);
+					});
+				});
 			}
 		}
 	}

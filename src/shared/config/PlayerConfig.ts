@@ -127,6 +127,8 @@ declare global {
 		readonly generator: "Default" | "Realistic";
 		readonly resolution: number;
 		readonly foliage: boolean;
+		/** How far the map's trees load as full models; "giga" loads all of them */
+		readonly treeQuality: "Low" | "Medium" | "High" | "Ultra" | "giga";
 		readonly loadDistance: number;
 		readonly forwardLoading: boolean;
 		readonly culling: boolean;
@@ -541,6 +543,7 @@ export const PlayerConfigDefinition = {
 				generator: "Default" as TerrainConfiguration["generator"],
 				resolution: 8 as number,
 				foliage: true as boolean,
+				treeQuality: "Medium" as TerrainConfiguration["treeQuality"],
 				loadDistance: 16 as number,
 				forwardLoading: false as boolean,
 				culling: true as boolean,
@@ -549,7 +552,7 @@ export const PlayerConfigDefinition = {
 				snowFlakeSize: 1 as number,
 				snowFallSpeed: 1 as number,
 				snowWind: 0 as number,
-				snowFog: 1 as number,
+				snowFog: 0.5 as number,
 				snowFogIndoors: false as boolean,
 				rain: "Off" as TerrainConfiguration["rain"],
 				triangleAddSandBelowSeaLevel: false as boolean,
@@ -591,8 +594,8 @@ export const PlayerConfigDefinition = {
 		config: {
 			selection: {
 				borderColor: Color3.fromRGB(13, 105, 172),
-				borderTransparency: 0,
-				borderThickness: 0.05,
+				borderTransparency: 0.5,
+				borderThickness: 0.025,
 				surfaceColor: Color3.fromRGB(13, 105, 172),
 				surfaceTransparency: 1,
 			},

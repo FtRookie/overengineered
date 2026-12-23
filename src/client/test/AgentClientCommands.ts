@@ -3,6 +3,7 @@ import { HttpService, Players, ReplicatedStorage, Workspace } from "@rbxts/servi
 import { ExportCodeParts } from "client/controller/SaveImportController";
 import { castCursor, openBlockGroup } from "client/CursorService";
 import { GraphData } from "client/gui/graph/GraphSessionStore";
+import { HelpQuickStartPopup } from "client/gui/HelpQuickStartPopup";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
@@ -987,6 +988,7 @@ export class AgentClientCommands extends HostedService {
 				return block.displayName;
 			},
 			slots: () => playerData.slots.get(),
+			achievement: (id: string) => playerData.achievements.get()?.[id] ?? "none",
 			loadSlot: (index: number) => {
 				const response = playerData.loadPlayerSlot(index);
 				if (!response.success) throw response.message;
@@ -1466,6 +1468,11 @@ export class AgentClientCommands extends HostedService {
 			// what the build mode's update log action opens
 			showUpdateLogs: () => {
 				popupController.showPopup(new UpdateLogsPopup());
+				return "shown";
+			},
+			// the guide a player with no saved builds gets on joining
+			showQuickStart: () => {
+				popupController.showPopup(new HelpQuickStartPopup());
 				return "shown";
 			},
 			showAlert: (text: string) => {

@@ -36,7 +36,6 @@ const definition = {
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
 
-export type { Logic as WheelBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
@@ -68,6 +67,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		});
 	}
 }
+export { Logic as WheelBlockLogic };
 
 const logic: BlockLogicInfo = { definition, ctor: Logic };
 const physics = {

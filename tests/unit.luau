@@ -11,6 +11,7 @@
 ]]
 
 local roblox = require("@lune/roblox")
+local assets = require("./_assets")
 local report = require("./_report")
 local rbxRequire = require("../node_modules/@rbxts/lunit/scripts/lune-shim")
 
@@ -789,6 +790,122 @@ test("Lock skips a waiter cancelled while queued", function()
 	ltask.wait(0.2)
 	assertEq(table.concat(ran, ","), "C", "ran")
 end)
+
+--- courses --------------------------------------------------------------------------------------
+
+local triggers = assets.parse("./game/Workspace/Triggers.rbxmx")[1]
+local Workspace = _G.game:GetService("Workspace")
+local findFirstChild = Workspace.FindFirstChild
+Workspace.FindFirstChild = function(self, name)
+	if name == "Triggers" then return triggers end
+	return findFirstChild(self, name)
+end
+
+local getTriggerList = rbxRequire("out/shared/CourseTriggers").getTriggerList
+local courseFolders = {}
+for _, course in rbxRequire("out/shared/Courses").Courses do
+	courseFolders[course.folder] = true
+end
+
+for folder in courseFolders do
+	test(`{folder} course: the markers are numbered from 0 without gaps or repeats`, function()
+		local group = triggers:FindFirstChild(folder)
+		assertTrue(group, `Triggers.{folder}`)
+
+		local numbers = {}
+		for _, child in group:GetChildren() do
+			local digits = string.match(child.Name, "^trigger(%d+)$")
+			if not digits then
+				assertTrue(string.match(child.Name, "^penalty%d+%.?%d*$"), `{child.Name} is a trigger<n> or penalty<n>`)
+				continue
+			end
+
+			local number = tonumber(digits) :: number
+			assertEq(numbers[number], nil, `another marker numbered {number}`)
+			numbers[number] = child
+		end
+
+		local count = 0
+		for _ in numbers do
+			count += 1
+		end
+		for i = 0, count - 1 do
+			assertTrue(numbers[i], `trigger{i} of {count}`)
+		end
+		assertTrue(count >= 2, `at least 2 markers, has {count}`)
+		assertEq(#getTriggerList(folder), count, "markers the game reads")
+	end)
+
+	test(`{folder} course: every marker can be touched and stays in place`, function()
+		for _, child in triggers:FindFirstChild(folder):GetChildren() do
+			assertTrue(child:IsA("BasePart"), `{child.Name} is a part`)
+			assertTrue(assets.prop(child, "CanTouch", true), `{child.Name}.CanTouch`)
+			assertTrue(assets.prop(child, "Anchored", false), `{child.Name}.Anchored`)
+			assertTrue(not assets.prop(child, "CanCollide", true), `{child.Name}.CanCollide is off`)
+		end
+	end)
+
+	-- a run charges every marker it does not reach, so one moved off the course costs each run a penalty
+	test(`{folder} course: no marker is far off the line between its neighbours`, function()
+		local markers = getTriggerList(folder)
+		assertTrue(markers, "markers")
+
+		local function between(a, b)
+			return (markers[a].CFrame.Position - markers[b].CFrame.Position).Magnitude
+		end
+		for i = 2, #markers do
+			assertTrue(between(i - 1, i) > 1, `{markers[i].Name} is apart from {markers[i - 1].Name}`)
+		end
+
+		-- the sharpest corner on the map is a detour of 1.25; a marker moved across the map was 33
+		for i = 2, #markers - 1 do
+			local detour = (between(i - 1, i) + between(i, i + 1)) / between(i - 1, i + 1)
+			assertTrue(
+				detour < 3,
+				string.format("%s is on the way, a detour of %.1f times", markers[i].Name, detour)
+			)
+		end
+
+		-- the ends have one neighbour: the widest gap on the map is 5 times its course's median
+		local gaps = {}
+		for i = 2, #markers do
+			table.insert(gaps, between(i - 1, i))
+		end
+		local first, last = gaps[1], gaps[#gaps]
+		table.sort(gaps)
+		local limit = gaps[math.ceil(#gaps / 2)] * 10
+		assertTrue(first < limit, string.format("%s is %.0f studs from the next", markers[1].Name, first))
+		assertTrue(last < limit, string.format("%s is %.0f studs from the one before", markers[#markers].Name, last))
+	end)
+end
+
+--- spawn positions ------------------------------------------------------------------------------
+
+test("no two spawn positions share a name or Display", function()
+	local spawns = assets.parse("./game/Workspace/SpawnPositions.rbxmx")[1]
+	local getSpawnPositions = rbxRequire("out/shared/SpawnPositions").getSpawnPositions
+
+	-- the game leaves a duplicate out
+	local folder = nil
+	Workspace.FindFirstChild = function()
+		return folder
+	end
+	local fixed = #getSpawnPositions()
+	folder = spawns
+	local listed = {}
+	for _, position in getSpawnPositions() do
+		listed[position[1]] = (listed[position[1]] or 0) + 1
+	end
+
+	local parts = spawns:GetChildren()
+	local total = 0
+	for _ in listed do
+		total += 1
+	end
+	assertEq(total, fixed + #parts, "spawn positions in the game")
+end)
+
+Workspace.FindFirstChild = findFirstChild
 
 report.detail(`{passed} passed, {report.failures} failed`)
 report.finish(`{passed} headless unit tests pass`)

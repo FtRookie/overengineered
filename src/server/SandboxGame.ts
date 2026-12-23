@@ -24,6 +24,7 @@ import { UnreliableRemoteController } from "server/network/event/UnreliableRemot
 import { PlayerConfigUpdater } from "server/PlayerConfigVersioning";
 import { ServerPlots } from "server/plots/ServerPlots";
 import { RagdollController } from "server/RagdollController";
+import { RideTimerController } from "server/RideTimerController";
 import { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import { ServerEffectCreator } from "server/ServerEffectCreator";
 import { ServerPlayersController } from "server/ServerPlayersController";
@@ -42,7 +43,7 @@ import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
 import type { PlayerDatabaseData } from "server/database/PlayerDatabase";
 import type { EffectCreator } from "shared/effects/EffectBase";
 
-const usePlaceHolderSaves = false;
+const usePlaceHolderSaves = true;
 const useExternalSaves = true;
 
 export namespace SandboxGame {
@@ -140,6 +141,7 @@ export namespace SandboxGame {
 		builder.services.registerService(RagdollController);
 		builder.services.registerService(DonationController);
 		builder.services.registerService(AchievementController);
+		builder.services.registerService(RideTimerController);
 		builder.services.registerService(AnnouncementController);
 		builder.services.registerService(CommandController);
 		builder.services.registerService(KafkaController);

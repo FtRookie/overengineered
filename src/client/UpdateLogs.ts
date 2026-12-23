@@ -58,6 +58,19 @@ const logs: PreProcess[] = [
 			- Sunlight shines through trees and clouds in rays
 			- The airport's runway and approach lights glow in Christmas colours
 			- Added the ILS Receiver: guides a plane down to a runway
+			- Added Tree quality in Settings, Environment: from Low up to giga, which draws every tree in full
+			- Added streetlights, which light up when it gets dark
+			- Wedge wings now lift from their flat face whichever way they are turned, with Simplified aerodynamics
+			- With Snow on, snow covers the island's grass too, and its ground is slippery: wheels grip about a third less off the roads
+			- Courses are timed: the timer starts at the first ring or marker, and each course has a leaderboard of the best times
+			- ^^^^ Skipping a marker or cutting a corner adds a time penalty, and only clean runs make the leaderboard
+			- ^^^^ Staying off the course for 10 seconds ends the run
+			- ^^^^ Course achievements now need one run through every marker in order, without corner cuts
+			- ^^^^ The Turnpike is timed both up and down the mountain, with a leaderboard for each way
+			- ^^^^ The leaderboards can be hidden in Settings, Environment, Map Elements
+			- New players see a Quick Start guide when they join
+			- Roads, the race track and the port are smoother to drive on: no more bumps or catches between road pieces
+			- Fixed falling through the ground when you start a ride at another spawn position while ragdolled
 		`,
 	},
 	{

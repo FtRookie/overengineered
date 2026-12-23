@@ -292,6 +292,35 @@ export const PLAYER_REPORT_LIMITS = { reason: 100, body: 2000 } as const;
 /** Features whose use is counted for `game.server_stats`, the server's allow list as well */
 export const telemetryFeatures = ["update_log", "settings", "help", "ponder"] as const;
 export type TelemetryFeature = (typeof telemetryFeatures)[number];
+/** A run on a trigger course, as the server timed it; `startedAt` is `Workspace.GetServerTimeNow()` at the first marker */
+export type RideTimerRun = {
+	readonly course: string;
+	/** The folder in `Workspace.Triggers` that holds the course's markers */
+	readonly folder: string;
+	/** The course runs from the folder's last marker to `trigger00` */
+	readonly reversed: boolean;
+	readonly startedAt: number;
+	readonly lap: number;
+	readonly laps: number;
+	/** The marker the run goes to next; 0 once a lap's last marker is passed and the next lap waits for the first */
+	readonly next: number;
+	readonly cuts: number;
+	/** Seconds the cuts add to the time */
+	readonly penalty: number;
+	/** The build had a thrust block as it crossed the first marker; boosted and unboosted runs have separate leaderboards */
+	readonly boosted: boolean;
+};
+/** A course's all-time best times, fastest first */
+export type RideTimerBoard = {
+	readonly course: string;
+	readonly boosted: boolean;
+	readonly entries: readonly { readonly name: string; readonly ms: number }[];
+	/** The receiving player's best, in milliseconds */
+	readonly own?: number;
+	/** The saved times could not be read, as in Studio for a place that was never published: these are this server's own */
+	readonly unavailable?: boolean;
+};
+
 /** Findings of the client's integrity checks, as bits of a sample's `state`; inlined, so the names never reach a client */
 export const enum SampleState {
 	Mover = 1,
@@ -435,6 +464,29 @@ export const CustomRemotes = {
 			"RemoteEvent",
 		),
 		isAfk: new C2SRemoteEvent<boolean>("pl_achs_isAfk"),
+	},
+	/** The trigger course timer; the server times every run from its own trigger touches */
+	rideTimer: {
+		/** A run started, passed a marker, began a lap or was given a corner cut */
+		run: new S2CRemoteEvent<RideTimerRun>("ride_timer_run", "RemoteEvent"),
+		/** The run was abandoned: the player left ride mode */
+		cancelled: new S2CRemoteEvent("ride_timer_cancelled", "RemoteEvent"),
+		/** The run cut more corners than the course allows, or stayed out of bounds too long */
+		voided: new S2CRemoteEvent<
+			| { readonly course: string; readonly reason: "cuts"; readonly cuts: number; readonly max: number }
+			| { readonly course: string; readonly reason: "bounds"; readonly seconds: number }
+		>("ride_timer_voided", "RemoteEvent"),
+		/** The runner went out of bounds, and the run is cancelled at `cancelsAt` (server time); without it, back in bounds */
+		bounds: new S2CRemoteEvent<{ readonly course: string; readonly cancelsAt?: number }>(
+			"ride_timer_bounds",
+			"RemoteEvent",
+		),
+		/** The run reached its last marker, in milliseconds with the penalties; only a run without cuts is recorded */
+		finished: new S2CRemoteEvent<{ readonly course: string; readonly ms: number; readonly cuts: number }>(
+			"ride_timer_finished",
+			"RemoteEvent",
+		),
+		board: new S2CRemoteEvent<RideTimerBoard>("ride_timer_board", "RemoteEvent"),
 	},
 
 	damageSystem: {

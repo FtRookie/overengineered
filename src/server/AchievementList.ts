@@ -4,6 +4,7 @@ import { Instances } from "engine/shared/fixes/Instances";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
 import { Objects } from "engine/shared/fixes/Objects";
 import { Achievement } from "server/Achievement";
+import { WheelBlockLogic } from "shared/blocks/blocks/grouped/WheelBlocks";
 import { WingBlocks } from "shared/blocks/blocks/grouped/WingsBlocks";
 import { LogicOverclockBlock } from "shared/blocks/blocks/LogicOverclockBlock";
 import { LuaCircuitBlock } from "shared/blocks/blocks/LuaCircuitBlock";
@@ -11,6 +12,7 @@ import { MassSensorBlock } from "shared/blocks/blocks/MassSensorBlock";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedPlots } from "shared/building/SharedPlots";
+import { getTriggerList } from "shared/CourseTriggers";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { GameEnvironment } from "shared/data/GameEnvironment";
 import { Donations } from "shared/Donations";
@@ -21,6 +23,7 @@ import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { AchievementClass, BaseAchievementStats } from "server/Achievement";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
+import type { RideTimerController } from "server/RideTimerController";
 import type { ServerPlayerController } from "server/ServerPlayerController";
 import type { SpreadingFireController } from "server/SpreadingFireController";
 import type { DonationController } from "shared/Donations";
@@ -37,24 +40,6 @@ for (const f of Workspace.FindFirstChild("Triggers")?.GetChildren() ?? []) {
 	f.GetChildren().forEach((v) => ((v as BasePart).Transparency = 1));
 }
 
-// DO NOT CHANGE! RETURNS SORTED ARRAY!
-/** The group's triggers in order; undefined when the map lacks the group or any trigger in its sequence */
-const getTriggerList = (n: TriggerGroup): (BasePart | UnionOperation)[] | undefined => {
-	const tgs = Workspace.FindFirstChild("Triggers")?.FindFirstChild(n);
-	if (!tgs) return;
-
-	const count = tgs.GetChildren().size();
-	if (count === 0) return;
-
-	const list: (BasePart | UnionOperation)[] = [];
-	for (let i = 0; i < count; i++) {
-		const v = tgs.FindFirstChild(`trigger${i}`);
-		if (!v) return;
-		list[i] = v as BasePart | UnionOperation;
-	}
-
-	return list;
-};
 const hasTriggers = (n: TriggerGroup) => getTriggerList(n) !== undefined;
 
 type Hydrant = Model & { Main: BasePart & { TriggeredSound: Sound } };
@@ -752,6 +737,34 @@ class AchievementCatchOnFire extends Achievement {
 	}
 }
 
+@injectable
+class AchievementWheelOnFire extends Achievement {
+	constructor(
+		@inject player: Player,
+		@inject fireffect: FireEffect,
+		@inject plots: SharedPlots,
+		@inject blockList: BlockList,
+	) {
+		super(player, {
+			id: "WHEEL_ON_FIRE",
+			name: "Wheels of Fire",
+			description: "Took blazing the trail too literally",
+			imageID: "89747760666734",
+		});
+
+		this.event.subscribe(fireffect.event.s2c.sent, (_, args) => {
+			const id = BlockManager.getBlockDataByPart(args.part)?.id;
+			// only complete wheels + tires, rims excluded
+			if (!id || blockList.blocks[id]?.logic?.ctor !== WheelBlockLogic) return;
+
+			const owner = plots.tryGetPlotComponentByDescendant(args.part)?.ownerId?.get();
+			if (!owner) return;
+
+			this.set({ completed: owner === player.UserId });
+		});
+	}
+}
+
 abstract class AchievementMassSensor extends Achievement<{ target_mass: number }> {
 	constructor(player: Player, name: string, desc: string, targetMass: number) {
 		super(player, {
@@ -821,51 +834,22 @@ class AchievementOverclock extends Achievement {
 	}
 }
 
-abstract class AchievementCheckpoints extends Achievement<{ checkpoints_finished: string[] }> {
+/** Completed by a run of the course without corner cuts, finished within `seconds` when there is a limit */
+abstract class AchievementCourseRun extends Achievement {
 	constructor(
 		player: Player,
-		playModeController: PlayModeController,
+		rideTimer: RideTimerController,
 		data: BaseAchievementStats,
-		triggerGroup: TriggerGroup,
+		seconds: number | undefined,
+		course: TriggerGroup,
 	) {
 		super(player, data);
 
-		this.onEnable(() => {
-			const checkpoints_finished = new Set(this.getData()?.checkpoints_finished ?? []);
-			const hitSequence: (BasePart | undefined)[] = [];
-			const triggersList = getTriggerList(triggerGroup);
-			if (!triggersList) return;
-			const listLen = triggersList.size();
-			for (let i = 0; i < listLen; i++) {
-				const t = triggersList[i];
+		this.event.subscribe(rideTimer.finished, (runner, finished, ms, cuts) => {
+			if (runner !== player || finished !== course || cuts > 0) return;
+			if (seconds !== undefined && ms > seconds * 1000) return;
 
-				this.event.subscribe(t.Touched, (inst) => {
-					//get player's mode
-					// yes it DOESN'T actually check if player is in their own vehicle
-					// but it doesn't matter because player doesn't know it
-					if (playModeController.getPlayerMode(player) !== "ride") return;
-
-					//check if part touched is player's
-					if (inst.Parent !== player.Character) return;
-
-					//add timeout to the trigger
-					hitSequence[i] = t;
-					checkpoints_finished.add(t.Name);
-
-					//check if all triggered
-					let allTriggered = true;
-					for (let j = 0; j < listLen; j++) {
-						const tr = hitSequence[j];
-
-						if (tr === undefined) {
-							allTriggered = false;
-							break;
-						}
-					}
-
-					this.set({ completed: allTriggered, checkpoints_finished: [...checkpoints_finished] });
-				});
-			}
+			this.set({ completed: true });
 		});
 	}
 }
@@ -873,68 +857,13 @@ abstract class AchievementCheckpoints extends Achievement<{ checkpoints_finished
 //may be will be used some day
 const getExtremesOfArray = (arr: number[]): LuaTuple<[number, number]> => $tuple(math.min(...arr), math.max(...arr));
 
-abstract class AchievementCheckpointsWithTimeout extends Achievement {
-	constructor(
-		player: Player,
-		playModeController: PlayModeController,
-		data: BaseAchievementStats,
-		timeout_seconds: number,
-		triggerGroup: TriggerGroup,
-	) {
-		super(player, data);
-
-		const hitSequence: (BasePart | undefined)[] = [];
-		const triggersList = getTriggerList(triggerGroup);
-		if (!triggersList) return;
-		const listLen = triggersList.size();
-		for (let i = 0; i < listLen; i++) {
-			const t = triggersList[i];
-
-			//I believe it to be kinda clever actually
-			let thread: thread;
-			this.event.subscribe(t.Touched, (inst) => {
-				//get player's mode
-				// yes it DOESN'T actually check if player is in their own vehicle
-				// but it doesn't matter because player doesn't know it
-				if (playModeController.getPlayerMode(player) !== "ride") return;
-
-				//check if part touched is player's
-				if (inst.Parent !== player.Character) return;
-
-				//add timeout to the trigger
-				hitSequence[i] = t;
-				if (thread) task.cancel(thread);
-				thread = task.delay(timeout_seconds, () => (hitSequence[i] = undefined));
-
-				//check if all triggered
-				let allTriggered = true;
-				for (let j = 0; j < listLen; j++) {
-					const tr = hitSequence[j];
-					if (tr === undefined) {
-						allTriggered = false;
-						break;
-					}
-				}
-
-				this.set({ completed: allTriggered });
-			});
-		}
-	}
-}
-
-abstract class AchievementCentrifuge extends AchievementCheckpointsWithTimeout {
+abstract class AchievementCentrifuge extends AchievementCourseRun {
 	static readonly available = () => hasTriggers("Centrifuge");
 
-	constructor(
-		player: Player,
-		playModeController: PlayModeController,
-		name: string,
-		timeout_seconds: number,
-		hidden = false,
-	) {
+	constructor(player: Player, rideTimer: RideTimerController, name: string, timeout_seconds: number, hidden = false) {
 		super(
 			player,
-			playModeController,
+			rideTimer,
 			{
 				id: `CENTRIFUGE_TARGET_${timeout_seconds}`,
 				name,
@@ -950,38 +879,38 @@ abstract class AchievementCentrifuge extends AchievementCheckpointsWithTimeout {
 
 @injectable
 class AchievementCentrifuge30seconds extends AchievementCentrifuge {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, `30 Seconds or Less`, 30);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, `30 Seconds or Less`, 30);
 	}
 }
 
 @injectable
 class AchievementCentrifuge20seconds extends AchievementCentrifuge {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, `Now We're Cooking with Gas!`, 20);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, `Now We're Cooking with Gas!`, 20);
 	}
 }
 
 @injectable
 class AchievementCentrifuge10seconds extends AchievementCentrifuge {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, `Right round like a record, baby`, 10);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, `Right round like a record, baby`, 10);
 	}
 }
 
 @injectable
 class AchievementCentrifuge5seconds extends AchievementCentrifuge {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, `KA-CHOW`, 5, true);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, `KA-CHOW`, 5, true);
 	}
 }
 
-abstract class AchievementAmogusTrack extends AchievementCheckpointsWithTimeout {
+abstract class AchievementAmogusTrack extends AchievementCourseRun {
 	static readonly available = () => hasTriggers("AmogusTrack");
 
 	constructor(
 		player: Player,
-		playModeController: PlayModeController,
+		rideTimer: RideTimerController,
 		timeout_seconds: number,
 		name: string,
 		hidden = false,
@@ -989,7 +918,7 @@ abstract class AchievementAmogusTrack extends AchievementCheckpointsWithTimeout 
 	) {
 		super(
 			player,
-			playModeController,
+			rideTimer,
 			{
 				id: `RACE_TRACK_TARGET_${timeout_seconds}`,
 				name,
@@ -1005,38 +934,38 @@ abstract class AchievementAmogusTrack extends AchievementCheckpointsWithTimeout 
 
 @injectable
 class AchievementAmogusTrack20seconds extends AchievementAmogusTrack {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, 20, `Minimum Viable Product`, false, `Just running a lap is a solution too`);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, 20, `Minimum Viable Product`, false, `Just running a lap is a solution too`);
 	}
 }
 
 @injectable
 class AchievementAmogusTrack15seconds extends AchievementAmogusTrack {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, 15, `Circuit Breaker`);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, 15, `Circuit Breaker`);
 	}
 }
 
 @injectable
 class AchievementAmogusTrack10seconds extends AchievementAmogusTrack {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, 10, `TAS Bot Approved`);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, 10, `TAS Bot Approved`);
 	}
 }
 
-abstract class AchievementOvalTrack extends AchievementCheckpointsWithTimeout {
+abstract class AchievementOvalTrack extends AchievementCourseRun {
 	static readonly available = () => hasTriggers("OvalTrack");
 
 	constructor(
 		player: Player,
-		playModeController: PlayModeController,
+		rideTimer: RideTimerController,
 		timeout_seconds: number,
 		name: string,
 		description = `Make a lap on the Oval race track in ${timeout_seconds} seconds or less. No shortcuts.`,
 	) {
 		super(
 			player,
-			playModeController,
+			rideTimer,
 			{
 				id: `RACE_TRACK_OVALS_TARGET_${timeout_seconds}`,
 				name,
@@ -1051,52 +980,53 @@ abstract class AchievementOvalTrack extends AchievementCheckpointsWithTimeout {
 
 @injectable
 class AchievementOvalTrack20seconds extends AchievementOvalTrack {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, 20, `First Lap`);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, 20, `First Lap`);
 	}
 }
 
 @injectable
 class AchievementOvalTrack15seconds extends AchievementOvalTrack {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, 15, `Qualifying Lap`);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, 15, `Qualifying Lap`);
 	}
 }
 
 @injectable
 class AchievementOvalTrack10seconds extends AchievementOvalTrack {
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
-		super(player, playModeController, 10, `Grind Prix`);
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(player, rideTimer, 10, `Grind Prix`);
 	}
 }
 
 @injectable
-class AchievementAirRingsEasy extends AchievementCheckpoints {
+class AchievementAirRingsEasy extends AchievementCourseRun {
 	static readonly available = () => hasTriggers("AirRingsEasy");
 
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
 		super(
 			player,
-			playModeController,
+			rideTimer,
 			{
 				id: `AIR_COURSE_EASY`,
 				name: "Flight School Graduate",
 				description: `Finish easy difficulty air course`,
 				imageID: "101267722343574",
 			},
+			undefined,
 			"AirRingsEasy",
 		);
 	}
 }
 
 @injectable
-class AchievementAirRingsMedium extends AchievementCheckpointsWithTimeout {
+class AchievementAirRingsMedium extends AchievementCourseRun {
 	static readonly available = () => hasTriggers("AirRingsMedium");
 
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
 		super(
 			player,
-			playModeController,
+			rideTimer,
 			{
 				id: `AIR_COURSE_MEDIUM`,
 				name: "Through John's Heart",
@@ -1110,13 +1040,13 @@ class AchievementAirRingsMedium extends AchievementCheckpointsWithTimeout {
 }
 
 @injectable
-class AchievementAirRingsHard extends AchievementCheckpointsWithTimeout {
+class AchievementAirRingsHard extends AchievementCourseRun {
 	static readonly available = () => hasTriggers("AirRingsHard");
 
-	constructor(@inject player: Player, @inject playModeController: PlayModeController) {
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
 		super(
 			player,
-			playModeController,
+			rideTimer,
 			{
 				id: `AIR_COURSE_HARD`,
 				name: "No Room for Error",
