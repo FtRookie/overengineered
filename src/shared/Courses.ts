@@ -16,6 +16,11 @@ export type CourseDefinition = {
 	readonly maxCuts?: number;
 	/** A run this far from the course line for 10 seconds is cancelled; 300 studs when unset */
 	readonly boundsRadius?: number;
+	/**
+	 * How long a character teleported from marker to marker took to finish cleanly, measured in Studio. A clean run
+	 * within 5 seconds of it is reported for review
+	 */
+	readonly teleportSeconds: number;
 	/** The parts in `Workspace.Map.Unloadables.Leaderboards` showing each category's best times */
 	readonly boards?: { readonly boosted?: string; readonly unboosted?: string };
 	/**
@@ -26,32 +31,42 @@ export type CourseDefinition = {
 };
 
 export const Courses = {
-	AirRingsEasy: { title: "Air Rings Easy", folder: "AirRingsEasy", board: "AirRingsEasy" },
+	AirRingsEasy: {
+		title: "Air Rings Easy",
+		folder: "AirRingsEasy",
+		teleportSeconds: 5,
+		board: "AirRingsEasy",
+	},
 	Racetrack: {
 		title: "Race Track",
 		folder: "Racetrack",
+		teleportSeconds: 5.9,
 		boards: { boosted: "RacetrackBoosted", unboosted: "RacetrackUnboosted" },
 	},
 	TurnpikeUp: {
 		title: "Turnpike Uphill",
 		folder: "Turnpike",
+		teleportSeconds: 9.1,
 		boards: { boosted: "TurnpikeUpBoosted", unboosted: "TurnpikeUpUnboosted" },
 	},
 	TurnpikeDown: {
 		title: "Turnpike Downhill",
 		folder: "Turnpike",
 		reversed: true,
+		teleportSeconds: 8.8,
 		boards: { boosted: "TurnpikeDownBoosted", unboosted: "TurnpikeDownUnboosted" },
 	},
 	TougeUp: {
 		title: "Touge Uphill",
 		folder: "Touge",
+		teleportSeconds: 17.1,
 		boards: { boosted: "TougeUpBoosted", unboosted: "TougeUpUnboosted" },
 	},
 	TougeDown: {
 		title: "Touge Downhill",
 		folder: "Touge",
 		reversed: true,
+		teleportSeconds: 16.5,
 		boards: { boosted: "TougeDownBoosted", unboosted: "TougeDownUnboosted" },
 	},
 } as const satisfies { readonly [name: string]: CourseDefinition };

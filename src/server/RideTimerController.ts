@@ -1,9 +1,12 @@
-import { DataStoreService, Players, UserService, Workspace } from "@rbxts/services";
+import { DataStoreService, MessagingService, Players, RunService, UserService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { Instances } from "engine/shared/fixes/Instances";
+import { JSON } from "engine/shared/fixes/Json";
 import { KeyedLock } from "engine/shared/fixes/Lock";
 import { Strings } from "engine/shared/fixes/String.propmacro";
+import { t } from "engine/shared/t";
+import { Kafka } from "server/kafka/Kafka";
 import { BlockManager } from "shared/building/BlockManager";
 import { Courses } from "shared/Courses";
 import { getTriggerList } from "shared/CourseTriggers";
@@ -15,8 +18,25 @@ import type { RideTimerBoard } from "shared/Remotes";
 
 /** A board template's rows are a twentieth of its list each, so twenty fill it */
 const BOARD_SIZE = 20;
-/** How long a course's board is reused before it is read again; each read is one GetSortedAsync */
-const BOARD_SECONDS = 60;
+/**
+ * One board is read again this often, in turn. A server may call GetSortedAsync 5 times a minute plus 2 per player
+ * (Creator Docs, data store limits), so 4 a minute fits a lone player; new records do not wait for it, see
+ * {@link RECORD_TOPIC}
+ */
+const REREAD_SECONDS = 15;
+/** A read keeps the times set this recently even when its list lacks them */
+const FRESH_SECONDS = 60;
+/** A new record, sent to every other server for its boards */
+const RECORD_TOPIC = "riderecord";
+const recordMessage = t.interface({
+	course: t.string,
+	boosted: t.boolean,
+	userId: t.number,
+	name: t.string,
+	ms: t.number,
+	jobId: t.string,
+});
+type RecordMessage = t.Infer<typeof recordMessage>;
 /**
  * A marker touched again this soon after it counted is the same pass through it: every body part touches it as the
  * character passes through
@@ -24,6 +44,8 @@ const BOARD_SECONDS = 60;
 const SAME_PASS_SECONDS = 3;
 const DEFAULT_CUT_PENALTY = 5;
 const DEFAULT_BOUNDS_RADIUS = 300;
+/** A clean run this close to the course's teleported time is reported */
+const TELEPORT_MARGIN_SECONDS = 5;
 /** How long a run may stay out of bounds before it is cancelled */
 const OUT_OF_BOUNDS_SECONDS = 10;
 /** How often the runners' positions are checked against the bounds */
@@ -45,15 +67,20 @@ type Course = {
 	readonly cutPenalty: number;
 	/** More cuts than this void the run; undefined for no limit */
 	readonly maxCuts: number | undefined;
+	/** A clean run under this many seconds is reported for review, and still counts */
+	readonly suspectSeconds: number;
 };
+type BoardTime = { readonly name: string; readonly ms: number; readonly at: number };
 /** A course's leaderboard for one category: builds with a thrust block, or without */
 type Ladder = {
 	readonly course: Course;
 	readonly boosted: boolean;
 	/** Each player's best time in milliseconds, keyed `User_<UserId>`; undefined where data stores are unavailable */
 	readonly store: OrderedDataStore | undefined;
-	/** Each player's best on this server, by user id: what the board shows when the store cannot be read */
-	readonly serverBests: Map<number, { readonly name: string; readonly ms: number }>;
+	/** The best times known here, by user id: this server's own until `loaded` */
+	times: Map<number, BoardTime>;
+	/** The store has been read */
+	loaded: boolean;
 };
 type Run = {
 	readonly course: Course;
@@ -139,6 +166,8 @@ const inBounds = ({ points, boundsRadius, laps }: Course, at: Vector3) => {
  * ordered data store per course and category: boosted when the build has a thrust block (Movement › Propulsion) as it
  * crosses the first marker, unboosted otherwise.
  *
+ * A marker counts only for a player on foot, or seated in or wearing a block of their own build.
+ *
  * A run further than the course's bounds radius from the course line for 10 seconds straight is cancelled. The boards
  * a course names fill their `Template` row's copies with that category's best times, under a header from its title
  */
@@ -159,7 +188,6 @@ export class RideTimerController extends HostedService {
 		/** Each player's last finished run, by when it finished */
 		const finishes = new Map<Player, { readonly course: Course; readonly at: number }>();
 		const bests = new Map<Player, Map<Ladder, number | false>>();
-		const boards = new Map<Ladder, { readonly board: Board; readonly at: number }>();
 		const boardLock = new KeyedLock<Ladder>();
 		const ladders = new Map<Course, { readonly boosted: Ladder; readonly unboosted: Ladder }>();
 
@@ -171,50 +199,71 @@ export class RideTimerController extends HostedService {
 			});
 		const names = new Map<number, string>();
 
-		const readBoard = (ladder: Ladder): Board =>
+		const boardOf = ({ course, boosted, times, loaded }: Ladder): Board => {
+			const entries: BoardTime[] = [];
+			for (const [, entry] of times) entries.push(entry);
+			entries.sort((a, b) => a.ms < b.ms);
+			return {
+				course: course.name,
+				boosted,
+				entries: entries.filter((_, i) => i < BOARD_SIZE).map(({ name, ms }) => ({ name, ms })),
+				unavailable: loaded ? undefined : true,
+			};
+		};
+
+		/** The parts in the leaderboards folder that show each ladder, by what fills them in */
+		const physicalBoards = new Map<Ladder, ((board: Board) => void)[]>();
+		const drawBoard = (ladder: Ladder) => {
+			const draws = physicalBoards.get(ladder);
+			if (!draws) return;
+
+			const board = boardOf(ladder);
+			for (const draw of draws) draw(board);
+		};
+
+		/** Reads the ladder's best times from the store; a failed read keeps the ones already known */
+		const readBoard = (ladder: Ladder) =>
 			boardLock.execute(ladder, () => {
-				const cached = boards.get(ladder);
-				if (cached && os.clock() - cached.at < BOARD_SECONDS) return cached.board;
+				const [ok, page] = pcall(() => ladder.store?.GetSortedAsync(true, BOARD_SIZE).GetCurrentPage());
+				if (!ok || !page) return;
 
-				const { course, boosted, store } = ladder;
-				const [ok, page] = pcall(() => store?.GetSortedAsync(true, BOARD_SIZE).GetCurrentPage());
-				const kept: { readonly name: string; readonly ms: number }[] = [];
-				for (const [, best] of ladder.serverBests) kept.push(best);
-				kept.sort((a, b) => a.ms < b.ms);
-				let board: Board = {
-					course: course.name,
-					boosted,
-					entries: kept.filter((_, i) => i < BOARD_SIZE),
-					unavailable: true,
-				};
-				if (ok && page) {
-					const ids: number[] = [];
-					const times: number[] = [];
-					for (const entry of page) {
-						const [id] = entry.key.match("^User_(%d+)$");
-						const userId = tonumber(id);
-						if (userId === undefined || !typeIs(entry.value, "number")) continue;
+				const stored = new Map<number, number>();
+				for (const entry of page) {
+					const [id] = entry.key.match("^User_(%d+)$");
+					const userId = tonumber(id);
+					if (userId === undefined || !typeIs(entry.value, "number")) continue;
 
-						ids.push(userId);
-						times.push(entry.value);
-					}
-
-					const unnamed = ids.filter((id) => !names.has(id));
-					if (unnamed.size() > 0) {
-						const [named, infos] = pcall(() => UserService.GetUserInfosByUserIdsAsync(unnamed));
-						if (named) for (const info of infos) names.set(info.Id, info.Username);
-					}
-
-					board = {
-						course: course.name,
-						boosted,
-						entries: ids.map((id, i) => ({ name: names.get(id) ?? `#${id}`, ms: times[i] })),
-					};
+					stored.set(userId, entry.value);
 				}
 
-				boards.set(ladder, { board, at: os.clock() });
-				return board;
+				const unnamed: number[] = [];
+				for (const [id] of stored) if (!names.has(id)) unnamed.push(id);
+				if (unnamed.size() > 0) {
+					const [named, infos] = pcall(() => UserService.GetUserInfosByUserIdsAsync(unnamed));
+					if (named) for (const info of infos) names.set(info.Id, info.Username);
+				}
+
+				const times = new Map<number, BoardTime>();
+				for (const [id, ms] of stored) times.set(id, { name: names.get(id) ?? `#${id}`, ms, at: 0 });
+				for (const [id, known] of ladder.times) {
+					if (os.clock() - known.at > FRESH_SECONDS) continue;
+
+					const listed = times.get(id);
+					if (!listed || known.ms < listed.ms) times.set(id, known);
+				}
+				ladder.times = times;
+				ladder.loaded = true;
 			});
+
+		/** Puts a time on the board if it is the player's best known one; false if it is not */
+		const addTime = (ladder: Ladder, userId: number, name: string, ms: number): boolean => {
+			const known = ladder.times.get(userId);
+			if (known && known.ms <= ms) return false;
+
+			ladder.times.set(userId, { name, ms, at: os.clock() });
+			drawBoard(ladder);
+			return true;
+		};
 
 		const ownBest = (player: Player, ladder: Ladder): number | undefined => {
 			const known = bests.get(player)?.get(ladder);
@@ -223,7 +272,7 @@ export class RideTimerController extends HostedService {
 			const store = ladder.store;
 			const [ok, value] = pcall(() => store?.GetAsync(keyOf(player.UserId)));
 			if (player.Parent !== Players) return;
-			if (!ok || !store) return ladder.serverBests.get(player.UserId)?.ms;
+			if (!ok || !store) return ladder.times.get(player.UserId)?.ms;
 
 			const best = typeIs(value, "number") ? value : undefined;
 			bests.getOrSet(player, () => new Map()).set(ladder, best ?? false);
@@ -232,55 +281,48 @@ export class RideTimerController extends HostedService {
 
 		const sendBoard = (player: Player, ladder: Ladder) =>
 			task.spawn(() => {
-				const board = readBoard(ladder);
+				if (!ladder.loaded) readBoard(ladder);
 				if (player.Parent !== Players) return;
 
 				const own = ownBest(player, ladder);
 				if (player.Parent !== Players) return;
 
-				CustomRemotes.rideTimer.board.send(player, { ...board, own });
+				CustomRemotes.rideTimer.board.send(player, { ...boardOf(ladder), own });
 			});
-
-		/** The board parts placed for each course in the leaderboards folder, by what fills in a column */
-		const physicalBoards = new Map<Course, ((board: Board) => void)[]>();
-		const refreshBoard = (ladder: Ladder) => {
-			const draws = physicalBoards.get(ladder.course);
-			if (!draws) return;
-
-			task.spawn(() => {
-				const board = readBoard(ladder);
-				for (const draw of draws) draw(board);
-			});
-		};
 
 		const record = (player: Player, ladder: Ladder, ms: number) =>
 			task.spawn(() => {
-				const kept = ladder.serverBests.get(player.UserId);
-				const serverBest = !kept || ms < kept.ms;
-				if (serverBest) ladder.serverBests.set(player.UserId, { name: player.Name, ms });
-
-				const store = ladder.store;
+				const { store, course, boosted } = ladder;
+				let best = ms;
 				// undefined leaves a faster stored time as it is
 				const [ok] = pcall(() =>
-					store?.UpdateAsync(keyOf(player.UserId), (old) =>
-						old !== undefined && old <= ms ? undefined : ms,
-					),
+					store?.UpdateAsync(keyOf(player.UserId), (old) => {
+						best = old !== undefined && old <= ms ? old : ms;
+						return best === ms ? ms : undefined;
+					}),
 				);
-				if (player.Parent !== Players) return;
-				if (ok && store) {
-					const own = bests.getOrSet(player, () => new Map());
-					const known = own.get(ladder);
-					if (!typeIs(known, "number") || ms < known) {
-						own.set(ladder, ms);
-						boards.delete(ladder);
-						refreshBoard(ladder);
+				const saved = ok && store !== undefined;
+				// a global board does not show a time that was not saved
+				if (saved || !ladder.loaded) {
+					const isNew = addTime(ladder, player.UserId, player.Name, best);
+					if (isNew && saved && best === ms && !RunService.IsStudio()) {
+						const message: RecordMessage = {
+							course: course.name,
+							boosted,
+							userId: player.UserId,
+							name: player.Name,
+							ms,
+							jobId: game.JobId,
+						};
+						const [sent, err] = pcall(() =>
+							MessagingService.PublishAsync(RECORD_TOPIC, JSON.serialize(message)),
+						);
+						if (!sent) $warn(`Record not sent to other servers: ${err}`);
 					}
-				} else if (serverBest) {
-					// the board falls back on this server's times
-					boards.delete(ladder);
-					refreshBoard(ladder);
 				}
+				if (player.Parent !== Players) return;
 
+				if (saved) bests.getOrSet(player, () => new Map()).set(ladder, best);
 				sendBoard(player, ladder);
 			});
 
@@ -383,8 +425,19 @@ export class RideTimerController extends HostedService {
 			const ms = math.floor(elapsed * 1000 + 0.5);
 			CustomRemotes.rideTimer.finished.send(player, { course: course.name, ms, cuts: run.cuts });
 			this._finished.Fire(player, course.name, ms, run.cuts);
-			if (run.cuts === 0) record(player, run.ladder, ms);
-			else sendBoard(player, run.ladder);
+			if (run.cuts > 0) {
+				sendBoard(player, run.ladder);
+				return;
+			}
+
+			if (elapsed < course.suspectSeconds) {
+				Kafka.reportSuspicion(
+					player.UserId,
+					"course_time",
+					`${course.name}: ${ms} ms, floor ${course.suspectSeconds * 1000}`,
+				);
+			}
+			record(player, run.ladder, ms);
 		};
 
 		const hit = (player: Player, course: Course, index: number) => {
@@ -470,6 +523,18 @@ export class RideTimerController extends HostedService {
 			return player;
 		};
 
+		/** On foot, or seated in or wearing only blocks of their own */
+		const usesOwnBuild = (player: Player): boolean => {
+			const character = player.Character;
+			const humanoid = character?.FindFirstChildOfClass("Humanoid");
+			const plot = plots.tryGetPlotByOwnerID(player.UserId)?.instance;
+			if (!character || !humanoid || !plot) return false;
+			if (humanoid.SeatPart) return humanoid.SeatPart.IsDescendantOf(plot);
+
+			const attached = humanoid.RootPart?.GetConnectedParts(true) ?? [];
+			return attached.every((part) => part.IsDescendantOf(character) || part.IsDescendantOf(plot));
+		};
+
 		const register = (name: string, definition: CourseDefinition) => {
 			const group = folder.FindFirstChild(definition.folder);
 			const inOrder = getTriggerList(definition.folder);
@@ -487,16 +552,16 @@ export class RideTimerController extends HostedService {
 				laps: math.max(1, math.floor(definition.laps ?? 1)),
 				cutPenalty: math.max(0, definition.cutPenalty ?? DEFAULT_CUT_PENALTY),
 				maxCuts: definition.maxCuts !== undefined ? math.max(0, math.floor(definition.maxCuts)) : undefined,
+				suspectSeconds: definition.teleportSeconds + TELEPORT_MARGIN_SECONDS,
 			};
 			const ladderFor = (boosted: boolean): Ladder => {
 				const [ok, store] = pcall(() =>
 					DataStoreService.GetOrderedDataStore(`RideTimes_${name}_${boosted ? "Boosted" : "Unboosted"}`),
 				);
-				return { course, boosted, store: ok ? store : undefined, serverBests: new Map() };
+				return { course, boosted, store: ok ? store : undefined, times: new Map(), loaded: false };
 			};
 			ladders.set(course, { boosted: ladderFor(true), unboosted: ladderFor(false) });
 
-			const draws: ((board: Board) => void)[] = [];
 			for (const [boosted, boardName, category] of [
 				[true, definition.boards?.boosted, " - Boosted"],
 				[false, definition.boards?.unboosted, " - Unboosted"],
@@ -510,16 +575,14 @@ export class RideTimerController extends HostedService {
 				if (header?.IsA("TextLabel")) {
 					header.Text = `Global ${definition.title}${category}`;
 				}
-				draws.push((board) => {
-					if (board.boosted === boosted) fill(board);
-				});
+				const pair = ladders.get(course)!;
+				physicalBoards.getOrSet(boosted ? pair.boosted : pair.unboosted, () => []).push(fill);
 			}
-			if (draws.size() > 0) physicalBoards.set(course, draws);
 
 			markers.forEach((marker, index) => {
 				this.event.subscribe(marker.Touched, (part) => {
 					const player = playerTouching(part);
-					if (player) hit(player, course, index);
+					if (player && usesOwnBuild(player)) hit(player, course, index);
 				});
 			});
 
@@ -540,22 +603,39 @@ export class RideTimerController extends HostedService {
 			register(name as string, definition);
 		}
 
-		if (physicalBoards.size() > 0) {
-			const each = (func: (ladder: Ladder) => void) => {
-				for (const [course] of physicalBoards) {
-					const pair = ladders.get(course)!;
-					func(pair.unboosted);
-					func(pair.boosted);
-				}
-			};
-			each(refreshBoard);
-			// records set on other servers
-			this.event.loop(BOARD_SECONDS, () =>
-				each((ladder) => {
-					boards.delete(ladder);
-					refreshBoard(ladder);
-				}),
-			);
+		const shown: Ladder[] = [];
+		for (const [ladder] of physicalBoards) shown.push(ladder);
+		const reread = (ladder: Ladder) => {
+			readBoard(ladder);
+			drawBoard(ladder);
+		};
+		for (const ladder of shown) task.spawn(reread, ladder);
+		if (shown.size() > 0) {
+			let turn = 0;
+			this.event.loop(REREAD_SECONDS, () => {
+				reread(shown[turn]);
+				turn = (turn + 1) % shown.size();
+			});
+		}
+
+		if (!RunService.IsStudio()) {
+			task.spawn(() => {
+				const [ok, result] = pcall(() =>
+					MessagingService.SubscribeAsync(RECORD_TOPIC, (message) => {
+						const raw = (message as { readonly Data: unknown }).Data;
+						if (!typeIs(raw, "string")) return;
+
+						const [decoded, data] = pcall(() => JSON.deserialize<unknown>(raw));
+						if (!decoded || !t.typeCheck(data, recordMessage) || data.jobId === game.JobId) return;
+
+						for (const [course, pair] of ladders) {
+							if (course.name !== data.course) continue;
+							addTime(data.boosted ? pair.boosted : pair.unboosted, data.userId, data.name, data.ms);
+						}
+					}),
+				);
+				if (!ok) $warn(`Records from other servers show only when a board is read again: ${result}`);
+			});
 		}
 
 		this.event.subscribe(playModes.playerModeChanged, (player, mode) => {

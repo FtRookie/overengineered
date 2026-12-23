@@ -106,7 +106,8 @@ without one the game publishes nothing and takes commands by push alone, as befo
 - **Suspicion signals** go to `game.anticheat` through `Kafka.reportSuspicion`, merged per player and rule into
   one event with a count. Nothing acts on them; they are for review. Rules: `place_refused`, `edit_refused`,
   `paint_refused` (placement validation refusals other than "Can't be placed here" and the type limit),
-  `blast_epicenter`, `blast_after_break`, `rate_limited` (save export/import), and `remote_burst` (one player
+  `blast_epicenter`, `blast_after_break`, `rate_limited` (save export/import), `course_time` (a clean timed run within
+  5s of its course's `teleportSeconds`), and `remote_burst` (one player
   making over 600 calls to one remote in 10s, counted from `RemoteTraffic.received` in `PERemoteEvent`). The
   admin-remote honeypot in `BanAdminExploiter` reports `admin_remote` there and bans.
 - **From clients** (`ClientTelemetry`), within a budget of 200 reports per player a session: script errors,
