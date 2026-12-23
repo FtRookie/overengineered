@@ -509,7 +509,7 @@
       <Properties>
         <string name="Name">tougebottom</string>
         <bool name="Anchored">true</bool>
-        <BinaryString name="AttributesSerialize">AQAAAAcAAABEaXNwbGF5Ag4AAABUb3VnZSBNaWRwb2ludA==</BinaryString>
+        <BinaryString name="AttributesSerialize">AQAAAAcAAABEaXNwbGF5AgwAAABUb3VnZSBCb3R0b20=</BinaryString>
         <bool name="AudioCanCollide">false</bool>
         <float name="BackParamA">-0.5</float>
         <float name="BackParamB">0.5</float>
@@ -3425,7 +3425,7 @@
       <Properties>
         <string name="Name">turnpikebottom</string>
         <bool name="Anchored">true</bool>
-        <BinaryString name="AttributesSerialize">AQAAAAcAAABEaXNwbGF5AgoAAABSdW53YXkgMjdS</BinaryString>
+        <BinaryString name="AttributesSerialize">AQAAAAcAAABEaXNwbGF5Ag8AAABUdXJucGlrZSBCb3R0b20=</BinaryString>
         <bool name="AudioCanCollide">false</bool>
         <float name="BackParamA">-0.5</float>
         <float name="BackParamB">0.5</float>
