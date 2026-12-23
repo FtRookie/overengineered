@@ -7,7 +7,8 @@ import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { SlotsMeta } from "shared/SlotsMeta";
-import { spawnPositionsKeyed } from "shared/SpawnPositions";
+import { getSpawnPosition } from "shared/SpawnPositions";
+import { PartUtils } from "shared/utils/PartUtils";
 import type { ServerSlotRequestController } from "server/building/ServerSlotRequestController";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
@@ -131,7 +132,7 @@ export class RideMode implements PlayModeBase {
 
 	private rideStart(player: Player, pos: SpawnPosition): Response {
 		$log(`[ride] spawning at ${pos}`);
-		const spawnPosition = spawnPositionsKeyed[pos];
+		const spawnPosition = getSpawnPosition(pos)?.pos;
 
 		const playerController = this.serverControllers.controllers.get(player.UserId);
 		const controller = playerController?.plotController;
@@ -156,9 +157,13 @@ export class RideMode implements PlayModeBase {
 		playerController.slotRequests.copyLayoutTo(SlotsMeta.lastRunSlotIndex);
 
 		if (spawnPosition) {
+			const parts: BasePart[] = [];
 			for (const block of blocksChildren) {
-				block.PivotTo(spawnPosition.mul(controller.blocks.origin.ToObjectSpace(block.GetPivot())));
+				for (const descendant of block.GetDescendants()) {
+					if (descendant.IsA("BasePart")) parts.push(descendant);
+				}
 			}
+			PartUtils.bulkMove(parts, spawnPosition.mul(controller.blocks.origin.Inverse()));
 
 			try {
 				const humanoid = player.Character?.FindFirstChild("Humanoid") as Humanoid;
@@ -179,7 +184,8 @@ export class RideMode implements PlayModeBase {
 			if (humanoid && rootPart && pad) {
 				this.unseat(humanoid);
 
-				PerspectiveService.teleport(rootPart, pad.CFrame.mul(new CFrame(0, pad.Size.Y / 2 + 3, 0)));
+				PerspectiveService.moveCharacter(rootPart, pad.CFrame.mul(new CFrame(0, pad.Size.Y / 2 + 3, 0)));
+				PerspectiveService.stopCharacter(rootPart);
 			}
 		}
 

@@ -28,6 +28,8 @@ export class SharedPlot extends InstanceComponent<PlotModel> {
 	readonly ownerId;
 	readonly blacklistedPlayers;
 	readonly isolationMode;
+	/** @client How far the spawn position of the ride turned the build from how it stands on the plot */
+	spawnTurn = CFrame.identity;
 	readonly bounds: BB;
 
 	readonly origin: CFrame;

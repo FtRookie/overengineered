@@ -1,16 +1,54 @@
-type sps = readonly [name: string, { readonly name: string; readonly pos: CFrame | undefined }];
+import { RunService, Workspace } from "@rbxts/services";
+
+/** A key from {@link getSpawnPositions} */
+export type SpawnPosition = string;
+export type SpawnPositionDefinition = {
+	readonly name: string;
+	/** Where the centre of the plot's building area goes; the plot itself when unset */
+	readonly pos?: CFrame;
+	/** The room there, X and Z along the plot's; unset when it was not measured */
+	readonly size?: Vector3;
+	/** On a railway: its track runs along the plot's X through the centre */
+	readonly onRails?: boolean;
+};
 
 const cf = (x: number, y: number, z: number, yrot?: number) => {
 	return new CFrame(x, y, z).ToWorldSpace(CFrame.fromOrientation(0, math.rad(yrot ?? 0), 0));
 };
 
-const sps = [
-	["plot", { name: "Plot", pos: undefined }],
-	["drydock", { name: "Drydock", pos: cf(-6401.267, -17398.5, 5063.732) }],
-	["portstation", { name: "Port Station", pos: cf(-7683.877, -16353.911, 16380) }],
-] as const satisfies readonly sps[];
+const fixedPositions: readonly (readonly [key: SpawnPosition, position: SpawnPositionDefinition])[] = [
+	["plot", { name: "Plot" }],
+];
 
-export const spawnPositions: readonly sps[] = sps;
-export const spawnPositionsKeyed = asObject(spawnPositions.mapToMap((c) => $tuple(c[0], c[1].pos)).asReadonly());
+let clientPositions: typeof fixedPositions | undefined;
 
-export type SpawnPosition = (typeof spawnPositions)[number][0];
+/**
+ * The fixed positions, then every part in `Workspace.SpawnPositions`: its name is the key, its `Display` attribute the
+ * shown name, a `TrainSpawn` tag puts it on rails, and the part stands for the plot's building area. A client has all the parts only once the game has
+ * loaded; it then reads them once and deletes them. The server keeps them for the players who join later
+ */
+export const getSpawnPositions = (): typeof fixedPositions => {
+	if (clientPositions) return clientPositions;
+
+	const folder = Workspace.FindFirstChild("SpawnPositions");
+	const positions = [...fixedPositions];
+	for (const part of folder?.GetChildren() ?? []) {
+		if (!part.IsA("BasePart")) continue;
+
+		const name = (part.GetAttribute("Display") as string | undefined) ?? part.Name;
+		if (positions.some(([key, position]) => key === part.Name || position.name === name)) {
+			$warn(`Skipped the spawn position '${part.Name}' (${name}): another has its name or Display`);
+			continue;
+		}
+
+		positions.push([part.Name, { name, pos: part.CFrame, size: part.Size, onRails: part.HasTag("TrainSpawn") }]);
+	}
+
+	if (RunService.IsClient() && game.IsLoaded()) {
+		clientPositions = positions;
+		folder?.ClearAllChildren();
+	}
+	return positions;
+};
+export const getSpawnPosition = (key: SpawnPosition): SpawnPositionDefinition | undefined =>
+	getSpawnPositions().find((p) => p[0] === key)?.[1];

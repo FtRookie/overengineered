@@ -61,9 +61,13 @@ export namespace PerspectiveService {
 		root.AssemblyLinearVelocity = Vector3.zero;
 		root.AssemblyAngularVelocity = Vector3.zero;
 	}
-	/** Moves a character and keeps its speed */
+	/** Moves a whole character, a ragdolled one's loose limbs included, and keeps its speed */
 	export function moveCharacter(root: BasePart, cframe: CFrame) {
-		root.CFrame = cframe;
+		const character = root.Parent;
+		if (!character) return;
+
+		const parts = character.GetDescendants().filter((d): d is BasePart => d.IsA("BasePart"));
+		PartUtils.bulkMove(parts, cframe.mul(root.CFrame.Inverse()));
 	}
 	export function stopCharacter(root: BasePart) {
 		const character = root.Parent;

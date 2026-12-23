@@ -1,3 +1,4 @@
+import { Workspace } from "@rbxts/services";
 import { TagUtils } from "shared/utils/TagUtils";
 
 export namespace PartUtils {
@@ -46,6 +47,15 @@ export namespace PartUtils {
 			if (part.HasTag(TagUtils.allTags.TRANSPARENT_MATERIAL)) return;
 			part.Transparency = transparency;
 		});
+	}
+
+	/** Moves all the parts by the same world-space offset and turn, in one engine call */
+	export function bulkMove(parts: BasePart[], move: CFrame): void {
+		Workspace.BulkMoveTo(
+			parts,
+			parts.map((p) => move.mul(p.CFrame)),
+			Enum.BulkMoveMode.FireCFrameChanged,
+		);
 	}
 
 	const velocityPinName = "deleted";

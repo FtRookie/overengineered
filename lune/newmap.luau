@@ -30,6 +30,7 @@ local PULLS = {
 	"Workspace.Obstacles",
 	"Workspace.Plots",
 	"Workspace.Terrain",
+	"Workspace.SpawnPositions",
 	"Workspace.Triggers",
 	"Workspace.Atmosphere",
 	"Workspace.IslandMesh",

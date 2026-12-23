@@ -33,6 +33,7 @@ import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { Keybinds } from "engine/client/Keybinds";
 import { LocalPlayer } from "engine/client/LocalPlayer";
+import { Element } from "engine/shared/Element";
 import { EventHandler } from "engine/shared/event/EventHandler";
 import { NumberObservableValue } from "engine/shared/event/NumberObservableValue";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
@@ -42,9 +43,10 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { SharedPlot } from "shared/building/SharedPlot";
+import { Colors } from "shared/Colors";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { SharedRagdoll } from "shared/SharedRagdoll";
-import { spawnPositions } from "shared/SpawnPositions";
+import { getSpawnPosition, getSpawnPositions } from "shared/SpawnPositions";
 import type { MirrorEditorControlDefinition } from "client/gui/buildmode/MirrorEditorControl";
 import type { SwitchControlDefinition } from "client/gui/controls/SwitchControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -79,6 +81,10 @@ const buildModeKeybinds = {
 
 // height to place the HumanoidRootPart above a target so the character doesn't clip into it
 const hrpHeightOffset = 3;
+
+// studs between the inner edges of the two rails, and across one
+const railGauge = 5.75;
+const railWidth = 1;
 
 // Grid keybinds registered as rebindable definitions so a future keybinding UI can enumerate and remap them.
 // Rotation's Alt combos bind above the bare-bracket size binds, so the combo wins the key and sinks before them.
@@ -164,9 +170,67 @@ export class BuildingModeScene extends Scene {
 				min: new Vector2(-500, -500),
 				edges: { top: false },
 			});
-			const sw = contol.parent(new SwitchControl(gui.Control.Switch.Control, spawnPositions));
-			sw.value.set(mode.spawnPosition.get());
-			sw.value.subscribe((v) => mode.spawnPosition.set(v));
+			task.spawn(() => {
+				if (!game.IsLoaded()) game.Loaded.Wait();
+				if (this.isDestroyed()) return;
+
+				const sw = contol.parent(new SwitchControl(gui.Control.Switch.Control, getSpawnPositions()));
+				sw.value.set(mode.spawnPosition.get());
+				sw.value.subscribe((v) => mode.spawnPosition.set(v));
+			});
+
+			const ghost = {
+				Anchored: true,
+				CanCollide: false,
+				CanQuery: false,
+				CanTouch: false,
+				CastShadow: false,
+			} as const;
+			const outline = Element.create(
+				"Part",
+				{ ...ghost, Transparency: 1 },
+				{ Box: Element.create("SelectionBox", { Color3: Colors.red, LineThickness: 0.15 }) },
+			);
+			outline.Name = "SpawnOutline";
+			outline.Box.Adornee = outline;
+
+			const rails = [-1, 1].map((side) => ({
+				side,
+				part: Element.create("Part", {
+					...ghost,
+					Name: "Rail",
+					Color: Colors.accent,
+					Material: Enum.Material.SmoothPlastic,
+				}),
+			}));
+
+			const updateOutline = () => {
+				const position = getSpawnPosition(mode.spawnPosition.get());
+				const size = position?.size;
+				if (size) {
+					const { origin, instance } = mode.targetPlot.get();
+					const plotSize = instance.BuildingArea.Size;
+					outline.Size = size;
+					outline.CFrame = origin;
+					outline.Box.Visible = size.X < plotSize.X || size.Z < plotSize.Z;
+
+					for (const { side, part } of rails) {
+						part.Size = new Vector3(size.X, 0.1, railWidth);
+						part.CFrame = origin.mul(
+							new CFrame(0, (part.Size.Y - size.Y) / 2, (side * (railGauge + railWidth)) / 2),
+						);
+						part.Parent = position.onRails ? outline : undefined;
+					}
+				}
+				outline.Parent = size && Workspace;
+			};
+			this.event.subscribeObservable(mode.spawnPosition, updateOutline, true);
+			this.event.subscribeObservable(mode.targetPlot, updateOutline);
+			this.onDisable(() => (outline.Parent = undefined));
+			this.onDestroy(() => {
+				outline.Destroy();
+				for (const { part } of rails) part.Destroy();
+			});
 
 			this.onDisable(() => contol.hide());
 
@@ -261,7 +325,10 @@ export class BuildingMode extends PlayMode {
 			if (Freecam.isFreecaming.get()) Freecam.toggle.execute();
 			RideMode.runWithoutLogicThisTime = !runLogic;
 			const spawnPosition = this.spawnPosition.get();
-			this.setCameraDirection(spawnPosition === "plot" ? this.targetPlot.get().plotDirection : CFrame.identity);
+			const plot = this.targetPlot.get();
+			const direction = getSpawnPosition(spawnPosition)?.pos ?? plot.plotDirection;
+			plot.spawnTurn = direction.Rotation.mul(plot.plotDirection.Inverse());
+			this.setCameraDirection(direction);
 			requestMode("ride", spawnPosition);
 		}),
 	);

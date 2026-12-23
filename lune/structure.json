@@ -22,6 +22,9 @@
 				"Terrain": {
 					"path": "./game/Workspace/Terrain.rbxmx"
 				},
+				"SpawnPositions": {
+					"path": "./game/Workspace/SpawnPositions.rbxmx"
+				},
 				"Triggers": {
 					"path": "./game/Workspace/Triggers.rbxmx"
 				},
