@@ -514,7 +514,7 @@ const maths = {
 		description: "Converts negative numbers to positive and vice versa",
 		modelSource: autoModel("GenericLogicBlockPrefab", "NEG", categories.math),
 		search: {
-			aliases: ["neg"],
+			partialAliases: ["inverse", "reverse", "opposite"],
 		},
 		logic: logic(
 			{

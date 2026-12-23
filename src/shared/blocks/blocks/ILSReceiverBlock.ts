@@ -188,6 +188,7 @@ export const ILSReceiverBlock = {
 	...BlockCreation.defaults,
 	id: "ilsreceiver",
 	displayName: "ILS Receiver",
+	limit: 200,
 	description: "Guides a plane down to a runway: how far off the centreline and the glide path it is",
 	search: { partialAliases: ["instrument landing", "localizer", "glideslope", "autoland"] },
 	logic: { definition, ctor: Logic },
