@@ -46,7 +46,7 @@ const MIN_HORIZONTAL_SPEED = 30; // Minimum horizontal speed for full lift (stud
 const MIN_SPEED = 0.1; // optimization n shit
 const MIN_LIFT = 100;
 
-/** Aerofoil geometry, so the lift solver and the jet exhaust wash cannot disagree about it. */
+/** Aerofoil geometry, for the lift solver and the jet exhaust wash. */
 export namespace WingGeometry {
 	/**
 	 * The aerofoil: the face perpendicular to the part's thinnest axis, with its outward direction and area.
@@ -62,30 +62,25 @@ export namespace WingGeometry {
 		return { normal: cframe.LookVector, area: size.X * size.Y };
 	}
 
-	/** The part's own axis its aerofoil faces along: the thinnest one, as in {@link face} */
-	export function faceAxis(wing: BasePart): "X" | "Y" | "Z" {
-		const size = wing.Size;
-		if (size.X <= size.Y && size.X <= size.Z) return "X";
-		if (size.Y <= size.Z) return "Y";
-
-		return "Z";
+	function isWedge(wing: BasePart): boolean {
+		return wing.IsA("WedgePart") || (wing.IsA("Part") && wing.Shape === Enum.PartType.Wedge);
 	}
 
-	/** Per-axis area the lift force is scaled by: the face's area along the face axis, its thickness along the others */
+	/** The part's own axis its lift acts along, whatever its scale: a wedge's triangle faces X, a panel's flat side Y */
+	export function liftAxis(wing: BasePart): "X" | "Y" {
+		return isWedge(wing) ? "X" : "Y";
+	}
+
+	/** Per-axis area the lift force is scaled by: the face's area along the lift axis, its thickness along the others */
 	export function effectiveSurface(wing: BasePart): Vector3 {
 		const size = wing.Size;
-		const axis = faceAxis(wing);
+		const axis = liftAxis(wing);
 		const thickness = size[axis];
 		const area = (size.X * size.Y * size.Z) / thickness;
-		const surface = new Vector3(
-			axis === "X" ? area : thickness,
-			axis === "Y" ? area : thickness,
-			axis === "Z" ? area : thickness,
-		);
+		const surface = new Vector3(axis === "X" ? area : thickness, axis === "Y" ? area : thickness, thickness);
 
 		// wedge area acts as lift, divided by 2 for balance
-		const wedge = wing.IsA("WedgePart") || (wing.IsA("Part") && wing.Shape === Enum.PartType.Wedge);
-		return wedge ? surface.div(2) : surface;
+		return isWedge(wing) ? surface.div(2) : surface;
 	}
 }
 
@@ -108,8 +103,7 @@ export namespace WingLift {
 		wing.CustomPhysicalProperties = new PhysicalProperties(density, 0.3, 0.5, 1, 1);
 
 		const effectiveSurface = WingGeometry.effectiveSurface(wing);
-		const faceAxis = WingGeometry.faceAxis(wing);
-		const faceNormal = new Vector3(faceAxis === "X" ? 1 : 0, faceAxis === "Y" ? 1 : 0, faceAxis === "Z" ? 1 : 0);
+		const faceNormal = WingGeometry.liftAxis(wing) === "X" ? Vector3.xAxis : Vector3.yAxis;
 		// the airflow along the face keeps 5% of its share, so gliding loses little speed
 		const alongFaceShare = 0.05;
 		const airflowShare = faceNormal.add(Vector3.one.sub(faceNormal).mul(alongFaceShare));
