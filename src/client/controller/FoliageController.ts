@@ -21,6 +21,16 @@ const qualityReach: { readonly [k in TerrainConfiguration["treeQuality"]]: numbe
 	giga: "all",
 };
 
+type FoliageRenderers = ReturnType<typeof FoliageChunkRenderer>;
+
+/** Trees kept loaded wherever the camera is */
+export type LoadedTreeRegion = {
+	/** Whether every tree in the region is shown; true while the trees are turned off */
+	readonly isLoaded: () => boolean;
+	/** Leaves the region's trees to the camera's distance again */
+	readonly release: () => void;
+};
+
 /**
  * Loads trees round the camera from the regions in the map's unloadable that carries a `WorldSeed`, within its
  * `LoadRadius` scaled by the Tree quality setting, and boxes of their size beyond it out to its `StandInRadius` at
@@ -35,6 +45,11 @@ const qualityReach: { readonly [k in TerrainConfiguration["treeQuality"]]: numbe
  */
 @injectable
 export class FoliageController extends HostedService {
+	private renderers: FoliageRenderers | undefined;
+	/** How far round the camera trees load as full models now */
+	private treeRadius = defaultRadius;
+	private readonly heldRegions = new Set<{ readonly center: Vector3; readonly radius: number }>();
+
 	constructor(@inject playerData: PlayerDataStorage) {
 		super();
 
@@ -57,7 +72,7 @@ export class FoliageController extends HostedService {
 		let loadedStandIns = false;
 		let loadedQuality: TerrainConfiguration["treeQuality"] | undefined;
 
-		const loadEveryTree = (renderers: ReturnType<typeof FoliageChunkRenderer>) => {
+		const loadEveryTree = (renderers: FoliageRenderers) => {
 			renderers.preload.destroy();
 			renderers.standIns.destroy();
 
@@ -79,10 +94,8 @@ export class FoliageController extends HostedService {
 			};
 		};
 
-		const loadAroundCamera = (renderers: ReturnType<typeof FoliageChunkRenderer>, reach: number) => {
-			const radius = regions.GetAttribute("LoadRadius");
+		const loadAroundCamera = (renderers: FoliageRenderers, treeRadius: number) => {
 			const standInRadius = regions.GetAttribute("StandInRadius");
-			const treeRadius = (typeIs(radius, "number") ? radius : defaultRadius) * reach;
 			// ChunkLoader loads distance / chunkSize * 64 rings, so radius / 64 gives radius / chunkSize rings
 			const trees = new ChunkLoader(renderers.trees, treeRadius / 64);
 			const preload = new ChunkLoader(renderers.preload, (treeRadius * preloadReach) / 64);
@@ -111,13 +124,20 @@ export class FoliageController extends HostedService {
 
 			teardown?.();
 			teardown = undefined;
+			this.renderers = undefined;
 			if (!live) return;
 
 			loadedStandIns = withStandIns;
 			loadedQuality = chosen;
 			const renderers = FoliageChunkRenderer(regions);
 			const reach = qualityReach[chosen] ?? qualityReach.Medium;
-			teardown = reach === "all" ? loadEveryTree(renderers) : loadAroundCamera(renderers, reach);
+			const radius = regions.GetAttribute("LoadRadius");
+			this.treeRadius = (typeIs(radius, "number") ? radius : defaultRadius) * (reach === "all" ? 1 : reach);
+			this.renderers = renderers;
+			for (const { center, radius } of this.heldRegions) {
+				for (const [x, z] of this.chunksWithin(renderers, center, radius)) renderers.hold(x, z);
+			}
+			teardown = reach === "all" ? loadEveryTree(renderers) : loadAroundCamera(renderers, this.treeRadius);
 		};
 
 		this.event.subscribe(gameSettings.GetPropertyChangedSignal("SavedQualityLevel"), update);
@@ -127,5 +147,48 @@ export class FoliageController extends HostedService {
 		this.event.subscribe(regions.ChildRemoved, update);
 		this.onDestroy(() => teardown?.());
 		update();
+	}
+
+	/**
+	 * Loads every tree within `radius` studs of `center` now, nearest first, and keeps them wherever the camera goes
+	 * until released. Regions may overlap. Without a radius, as far as trees load round the camera
+	 */
+	loadRegion(center: Vector3, radius = this.treeRadius): LoadedTreeRegion {
+		const region = { center, radius };
+		this.heldRegions.add(region);
+		const renderers = this.renderers;
+		if (renderers) {
+			for (const [x, z] of this.chunksWithin(renderers, center, radius)) renderers.hold(x, z);
+		}
+
+		return {
+			isLoaded: () => {
+				const current = this.renderers;
+				return (
+					!current ||
+					this.chunksWithin(current, center, radius)
+						.filter(([x, z]) => !current.isShown(x, z))
+						.isEmpty()
+				);
+			},
+			release: () => {
+				if (!this.heldRegions.delete(region)) return;
+
+				const current = this.renderers;
+				if (!current) return;
+				for (const [x, z] of this.chunksWithin(current, center, radius)) current.release(x, z);
+			},
+		};
+	}
+
+	/** The chunks with trees that reach within `radius` of `center`, nearest first */
+	private chunksWithin(renderers: FoliageRenderers, center: Vector3, radius: number) {
+		const size = renderers.trees.chunkSize;
+		const distance = ([x, z]: readonly [number, number]) => {
+			const dx = center.X - math.clamp(center.X, x * size, (x + 1) * size);
+			const dz = center.Z - math.clamp(center.Z, z * size, (z + 1) * size);
+			return math.sqrt(dx * dx + dz * dz);
+		};
+		return renderers.chunks.filter((chunk) => distance(chunk) <= radius).sort((a, b) => distance(a) < distance(b));
 	}
 }

@@ -22,6 +22,11 @@ export const FoliageChunkRenderer = (
 	readonly trees: ChunkRenderer<Folder>;
 	readonly preload: ChunkRenderer<string>;
 	readonly standIns: ChunkRenderer<Folder>;
+	/** Shows a chunk's trees wherever the camera is, until {@link release} is called as many times; does not wait for them */
+	readonly hold: (chunkX: number, chunkZ: number) => void;
+	readonly release: (chunkX: number, chunkZ: number) => void;
+	/** Whether every tree of the chunk is shown; true for one without trees */
+	readonly isShown: (chunkX: number, chunkZ: number) => boolean;
 	/** Every chunk that has trees, by its chunk coordinates */
 	readonly chunks: readonly (readonly [x: number, z: number])[];
 } => {
@@ -30,6 +35,8 @@ export const FoliageChunkRenderer = (
 	const frameBudget = 0.002;
 	/** Building ahead of the camera shares the frame, so it takes less of it */
 	const preloadBudget = 0.001;
+	/** Chunks held by name are wanted soon */
+	const heldBudget = 0.006;
 
 	FoliageGrove.prepare(regions);
 	const species = FoliageGrove.speciesList(regions);
@@ -222,6 +229,71 @@ export const FoliageChunkRenderer = (
 		return entry;
 	};
 
+	/** Chunks the tree loader has in range, and how many times each chunk is held */
+	const inRange = new Set<string>();
+	const held = new Map<string, number>();
+	const show = (key: string, budget: number) => {
+		const entry = build(key, budget);
+		if (!entry || (!inRange.has(key) && !held.has(key))) return;
+
+		shown.add(key);
+		lastUsed.set(key, os.clock());
+		setVisible(entry, true);
+		return entry.view;
+	};
+	const hide = (key: string) => {
+		if (!shown.has(key)) return;
+
+		shown.delete(key);
+		lastUsed.set(key, os.clock());
+		treeChunks.delete(key);
+		showStandIns(key, true);
+		const entry = built.get(key);
+		if (entry) setVisible(entry, false);
+	};
+
+	/** Held chunks still to show, one at a time so that they share one frame budget */
+	const holdQueue: string[] = [];
+	let holder: thread | undefined;
+	const hold = (chunkX: number, chunkZ: number) => {
+		const key = `${chunkX},${chunkZ}`;
+		if (!byChunk.has(key)) return;
+
+		const count = held.get(key) ?? 0;
+		held.set(key, count + 1);
+		if (count > 0 || shown.has(key)) return;
+
+		holdQueue.push(key);
+		holder ??= task.spawn(() => {
+			// lets a caller holding many chunks queue them all first
+			task.wait();
+			while (!destroyed) {
+				const nextKey = holdQueue.shift();
+				if (nextKey === undefined) break;
+				if (held.has(nextKey)) show(nextKey, heldBudget);
+			}
+			holder = undefined;
+		});
+	};
+	const release = (chunkX: number, chunkZ: number) => {
+		const key = `${chunkX},${chunkZ}`;
+		const count = held.get(key);
+		if (count === undefined) return;
+		if (count > 1) {
+			held.set(key, count - 1);
+			return;
+		}
+
+		held.delete(key);
+		if (inRange.has(key)) return;
+		hide(key);
+		evict();
+	};
+	const isShown = (chunkX: number, chunkZ: number) => {
+		const key = `${chunkX},${chunkZ}`;
+		return !byChunk.has(key) || treeChunks.has(key);
+	};
+
 	const trees: ChunkRenderer<Folder> = {
 		chunkSize,
 
@@ -229,32 +301,21 @@ export const FoliageChunkRenderer = (
 			const key = `${chunkX},${chunkZ}`;
 			if (!byChunk.has(key)) return;
 
-			const entry = build(key, frameBudget);
-			if (!entry) return;
-
-			shown.add(key);
-			lastUsed.set(key, os.clock());
-			setVisible(entry, true);
-			return entry.view;
+			inRange.add(key);
+			return show(key, frameBudget);
 		},
 		destroyChunk(chunkX: number, chunkZ: number): void {
 			const key = `${chunkX},${chunkZ}`;
-			shown.delete(key);
-			lastUsed.set(key, os.clock());
-			treeChunks.delete(key);
-			showStandIns(key, true);
-			const entry = built.get(key);
-			if (entry) setVisible(entry, false);
+			inRange.delete(key);
+			if (held.has(key)) return;
+			hide(key);
 			evict();
 		},
 		unloadAll() {
-			for (const key of shown) {
-				const entry = built.get(key);
-				if (entry) setVisible(entry, false);
-				showStandIns(key, true);
+			inRange.clear();
+			for (const key of [...shown]) {
+				if (!held.has(key)) hide(key);
 			}
-			shown.clear();
-			treeChunks.clear();
 			evict();
 		},
 		destroy() {
@@ -350,5 +411,5 @@ export const FoliageChunkRenderer = (
 		chunks.push([tonumber(x)!, tonumber(z)!]);
 	}
 
-	return { trees, preload, standIns, chunks };
+	return { trees, preload, standIns, hold, release, isShown, chunks };
 };

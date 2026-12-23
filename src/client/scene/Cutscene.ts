@@ -9,6 +9,7 @@ import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import type { AtmosphereService } from "client/AtmosphereService";
 import type { DayCycleController } from "client/controller/DayCycleController";
+import type { FoliageController } from "client/controller/FoliageController";
 import type { PopupController } from "client/gui/PopupController";
 
 export type CutsceneShot = {
@@ -35,10 +36,14 @@ export type CutsceneShot = {
 const defaults = { travel: 6, hold: 0.5 } as const;
 
 const Loading = {
-	/** Seconds to wait at most for the island's meshes to load, and for the first shot's surroundings to stream in */
-	limit: 20,
-	/** Seconds the shots' views are given to stream in at least, under black, before the first shot */
+	/** Seconds to wait at most for the island's meshes to load, and for the shots' trees and surroundings after that */
+	limit: 40,
+	/** Seconds the camera spends under black at each shot it will jump to, so what that shot shows is asked for early */
+	visit: 1,
+	/** Seconds the first shot is given to load at least, under black, after those visits */
 	firstShot: 3,
+	/** Trees are loaded round points this many studs apart along the camera's path */
+	treeSpacing: 1000,
 	/** Seconds of the fade in from black to the first shot, and to the game at the end */
 	fadeIn: 0.5,
 	/** Seconds the screen stays black at the end, while the camera and the trees catch up with the player */
@@ -94,6 +99,23 @@ const viewPoints = (shots: readonly CutsceneShot[]): Vector3[] => {
 
 /** Whether the camera moves into `shot` rather than jumping there */
 const movedInto = (shot: CutsceneShot, isFirst: boolean) => !isFirst && !shot.cut && shot.transition === undefined;
+
+/** Points along the camera's path, for loading the trees round it */
+const pathPoints = (shots: readonly CutsceneShot[]): Vector3[] => {
+	const points: Vector3[] = [];
+	let previous: CutsceneShot | undefined;
+	for (const shot of shots) {
+		if (!previous || !movedInto(shot, false)) {
+			points.push(shot.position);
+		} else {
+			const move = shot.position.sub(previous.position);
+			const pieces = math.ceil(move.Magnitude / Loading.treeSpacing);
+			for (let i = 1; i <= pieces; i++) points.push(previous.position.add(move.mul(i / pieces)));
+		}
+		previous = shot;
+	}
+	return points;
+};
 
 /** The Catmull-Rom curve from `p1` to `p2` at `t`, shaped by the points either side; an end repeats its own point */
 const catmullRom = (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: number) =>
@@ -163,7 +185,9 @@ export class Cutscene extends Component {
 		const freecams = [Freecam.toggle, Freecam.cinematicToggle];
 		for (const freecam of freecams) freecam.canExecute.and("cutscene", false);
 
-		const cutscene = new Cutscene(shots);
+		const foliage = di.resolve<FoliageController>();
+		const trees = pathPoints(shots).map((point) => foliage.loadRegion(point));
+		const cutscene = new Cutscene(shots, () => trees.all((region) => region.isLoaded()));
 		cutscene.enable();
 		while (!cutscene.isDestroyed()) task.wait();
 
@@ -174,6 +198,7 @@ export class Cutscene extends Component {
 		if (di.resolve<PopupController>().isShown.get()) LocalPlayer.getPlayerModule().GetControls().Disable();
 
 		arrive?.();
+		for (const region of trees) region.release();
 		task.wait(Loading.arrival);
 		const { screen, black } = cutscene;
 		const reveal = TweenService.Create(black, new TweenInfo(Loading.fadeIn, Enum.EasingStyle.Linear), {
@@ -183,11 +208,13 @@ export class Cutscene extends Component {
 		reveal.Play();
 	}
 
-	constructor(shots: readonly CutsceneShot[]) {
+	/** The first shot waits for `isReady`, for at most {@link Loading.limit} seconds */
+	constructor(shots: readonly CutsceneShot[], isReady: () => boolean) {
 		super();
 
 		const camera = PerspectiveService.camera()!;
 		const cameraType = camera.CameraType;
+		const view = camera.CFrame;
 		const fieldOfView = camera.FieldOfView;
 		const clockTime = Lighting.ClockTime;
 		camera.CameraType = Enum.CameraType.Scriptable;
@@ -231,6 +258,8 @@ export class Cutscene extends Component {
 		this.onDestroy(() => {
 			RunService.BindToRenderStep(cameraRenderStep, Enum.RenderPriority.Camera.Value, (dt) => cameras.Update(dt));
 			controls.Enable();
+			// the PlayerModule goes on from wherever the camera looks
+			PerspectiveService.moveCamera(camera, view);
 			camera.CameraType = cameraType;
 			camera.FieldOfView = fieldOfView;
 			PerspectiveService.follow(camera, LocalPlayer.humanoid.get());
@@ -277,14 +306,21 @@ export class Cutscene extends Component {
 			ahead = undefined;
 		};
 
-		// under black, the camera and the character wait at the first shot while its surroundings load
+		// under black, the camera and the character visit the shots they will jump to, then wait at the first one
+		for (const shot of shots) {
+			if (shot === shots[0] || movedInto(shot, false)) continue;
+			this.runner.add({
+				begin: () => show(frameOf(shot), shot.fieldOfView, shot.timeOfDay),
+				done: (elapsed) => elapsed >= Loading.visit,
+			});
+		}
 		const first = shots[0];
 		if (first) {
 			this.runner.add({
 				begin: () => show(frameOf(first), first.fieldOfView, first.timeOfDay),
 				done: (elapsed) =>
 					elapsed >= Loading.limit ||
-					(elapsed >= Loading.firstShot && ContentProvider.RequestQueueSize === 0),
+					(elapsed >= Loading.firstShot && ContentProvider.RequestQueueSize === 0 && isReady()),
 			});
 		}
 
