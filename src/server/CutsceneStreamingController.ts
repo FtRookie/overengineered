@@ -39,7 +39,7 @@ export class CutsceneStreamingController extends HostedService {
 			math.abs(value.Z) <= Limits.reach;
 
 		this.event.subscribe(CustomRemotes.cutsceneFocus.invoked, (player, sent) => {
-			if (!typeIs(sent, "table")) return;
+			if (!Workspace.StreamingEnabled || !typeIs(sent, "table")) return;
 
 			const points: Vector3[] = [];
 			for (const value of sent as readonly unknown[] as readonly defined[]) {

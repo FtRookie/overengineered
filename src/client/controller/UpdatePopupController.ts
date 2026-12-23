@@ -1,4 +1,5 @@
 import { RunService } from "@rbxts/services";
+import { LoadingController } from "client/controller/LoadingController";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { updateLogs } from "client/UpdateLogs";
 import { HostedService } from "engine/shared/di/HostedService";
@@ -27,7 +28,10 @@ export class UpdatePopupController extends HostedService {
 			// `seen === undefined` is a first join (or a player from before this field existed): mark them
 			// caught up silently rather than opening a changelog for updates that predate them.
 			if (seen !== undefined && !RunService.IsStudio()) {
-				popupController.showPopup(new UpdateLogsPopup());
+				LoadingController.isNotLoading.waitOnceFor(
+					(loaded) => loaded,
+					() => popupController.showPopup(new UpdateLogsPopup()),
+				);
 			}
 		});
 	}

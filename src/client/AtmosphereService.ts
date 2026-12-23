@@ -189,9 +189,13 @@ export class AtmosphereService extends HostedService {
 	hazeEnd = math.huge;
 	/** Whether the glow drawn over the screen at the sun shows; set by GraphicsSettingsController */
 	sunGlare = true;
+	/** Leaves out the fog of the weather, of haze and of the player's visibility setting; set by Cutscene */
+	clearView = false;
 
 	/** A fog distance, drawn in by haze and by falling snow or rain, and capped by the player's visibility setting */
 	private writeFogDistance(key: "FogStart" | "FogEnd", distance: number) {
+		if (this.clearView) return this.write(Lighting, key, distance);
+
 		const fog = this.fogConfig;
 		const hazed = key === "FogEnd" ? math.min(distance, this.hazeEnd) : distance;
 		const weather = hazed + (math.min(hazed, key === "FogEnd" ? this.weatherFogEnd : 0) - hazed) * this.weatherFog;
@@ -199,6 +203,8 @@ export class AtmosphereService extends HostedService {
 	}
 	/** The fog color, turned to the weather's by falling snow or rain (darkened with `daylight`, 0 to 1), or the player's own in its place */
 	private writeFogColor(color: Color3, daylight: number) {
+		if (this.clearView) return this.write(Lighting, "FogColor", color);
+
 		const fog = this.fogConfig;
 		this.write(
 			Lighting,

@@ -26,7 +26,10 @@ const host = LoadingController.run("Initializing", () => {
 
 	const host = LoadingController.run("Initializing services", () => builder.build());
 	host.onEnable(() => CustomRemotes.playerLoaded.send());
-	LoadingController.run("Starting services", () => host.run());
+	LoadingController.run("Starting services", () => {
+		host.run();
+		SandboxGame.playCutscene(host.services);
+	});
 
 	return host;
 });

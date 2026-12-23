@@ -99,12 +99,25 @@ import { SlotsMeta } from "shared/SlotsMeta";
 import { TagUtils } from "shared/utils/TagUtils";
 import { WeaponEffects } from "shared/weaponProjectiles/WeaponEffects";
 import { WeaponModuleSystem } from "shared/weaponProjectiles/WeaponModuleSystem";
+import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { TutorialDescriber } from "client/tutorial/TutorialController";
 import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
 import type { SharedPlot } from "shared/building/SharedPlot";
 import type { EffectCreator } from "shared/effects/EffectBase";
 
 export namespace SandboxGame {
+	let cutscenePending = false;
+	/** Plays the update's cutscene, if this player is due it; call once the services are running */
+	export function playCutscene(di: DIContainer) {
+		if (!cutscenePending) return;
+
+		Cutscene.play(updateCutscene, di);
+		// it held the character through build mode's own first teleport
+		const buildingMode = di.resolve<BuildingMode>();
+		if (!buildingMode.isEnabled()) return;
+		buildingMode.teleportToPlot(di.resolve<PlayerDataStorage>().config.get().plot.autoPlotTeleportCenter);
+	}
+
 	export function initialize(builder: GameHostBuilder) {
 		print("Initializing services..");
 		LoadingController.run("Pre-pre-pre-init", () => {
@@ -137,11 +150,12 @@ export namespace SandboxGame {
 
 			// marked first, so leaving partway through does not show it again; Studio plays it only when previewing
 			if (RunService.IsStudio()) {
-				if (Workspace.GetAttribute("CutscenePreview") === true) Cutscene.play(updateCutscene);
+				cutscenePending = Workspace.GetAttribute("CutscenePreview") === true;
 			} else if (data.data.lastSeenCutscene !== updateCutsceneId) {
 				remotes.player.updateData.send({ key: "lastSeenCutscene", value: updateCutsceneId });
-				Cutscene.play(updateCutscene);
+				cutscenePending = true;
 			}
+			if (cutscenePending) Cutscene.prepare();
 		});
 
 		LoadingController.run("Pre-init", () => {

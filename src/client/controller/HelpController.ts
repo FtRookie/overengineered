@@ -1,5 +1,6 @@
 import { Players, TextChatService } from "@rbxts/services";
 import { ClientTelemetry } from "client/ClientTelemetry";
+import { LoadingController } from "client/controller/LoadingController";
 import { HelpPopup } from "client/gui/HelpPopup";
 import { HelpQuickStartPopup } from "client/gui/HelpQuickStartPopup";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
@@ -29,7 +30,10 @@ export class HelpController extends HostedService {
 		// shown in place of the tutorial, to a player whose slots are all empty
 		this.onEnable(() => {
 			if (asMap(playerData.slots.get()).any((_, slot) => slot.blocks !== 0)) return;
-			task.delay(0, () => this.showQuickStart());
+			LoadingController.isNotLoading.waitOnceFor(
+				(loaded) => loaded,
+				() => task.delay(0, () => this.showQuickStart()),
+			);
 		});
 
 		this.event.subscribeRegistration(() =>

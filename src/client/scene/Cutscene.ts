@@ -1,4 +1,5 @@
 import { ContentProvider, Lighting, Players, RunService, Workspace } from "@rbxts/services";
+import { Freecam } from "client/Freecam";
 import { SceneRunner, SceneStep } from "client/scene/SceneRunner";
 import { Interface } from "engine/client/gui/Interface";
 import { LocalPlayer } from "engine/client/LocalPlayer";
@@ -6,6 +7,9 @@ import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
+import type { AtmosphereService } from "client/AtmosphereService";
+import type { DayCycleController } from "client/controller/DayCycleController";
+import type { PopupController } from "client/gui/PopupController";
 
 export type CutsceneShot = {
 	readonly position: Vector3;
@@ -115,8 +119,8 @@ const timeBetween = (from: number, to: number, alpha: number) => (from + ((to - 
 
 /**
  * Flies the camera through its shots, one runner step each, with the interface hidden, and gives the camera, interface,
- * clock and character back when it ends. Nothing else may move the camera or set the clock meanwhile: it plays before
- * the game's services start
+ * clock and character back when it ends. Nothing else may move the camera or set the clock meanwhile: {@link play} holds
+ * the services that do
  */
 export class Cutscene extends Component {
 	readonly runner = this.parent(new SceneRunner());
@@ -137,12 +141,29 @@ export class Cutscene extends Component {
 		while (!loaded && os.clock() < deadline) task.wait();
 	}
 
-	/** Plays `shots` and returns once they have ended */
-	static play(shots: readonly CutsceneShot[]): void {
+	/**
+	 * Plays `shots` and returns once they have ended. The game's services have to be running: they load the trees and the
+	 * sea, draw the sky and lights, and hide the parts that only mark places in the map
+	 */
+	static play(shots: readonly CutsceneShot[], di: DIContainer): void {
 		Cutscene.prepare();
+
+		const dayCycle = di.resolve<DayCycleController>();
+		dayCycle.disable();
+		const atmosphere = di.resolve<AtmosphereService>();
+		atmosphere.clearView = true;
+		const freecams = [Freecam.toggle, Freecam.cinematicToggle];
+		for (const freecam of freecams) freecam.canExecute.and("cutscene", false);
+
 		const cutscene = new Cutscene(shots);
 		cutscene.enable();
 		while (!cutscene.isDestroyed()) task.wait();
+
+		for (const freecam of freecams) freecam.canExecute.and("cutscene", undefined);
+		atmosphere.clearView = false;
+		dayCycle.enable();
+		// a popup that opened out of sight meanwhile holds the character still, as any open popup does
+		if (di.resolve<PopupController>().isShown.get()) LocalPlayer.getPlayerModule().GetControls().Disable();
 	}
 
 	constructor(shots: readonly CutsceneShot[]) {
@@ -165,9 +186,14 @@ export class Cutscene extends Component {
 		CustomRemotes.cutsceneFocus.send(viewPoints(shots));
 		this.onDestroy(() => CustomRemotes.cutsceneFocus.send([]));
 
-		const guis = [Interface.getInterface(), Interface.getUnscaled()];
+		const guis = [Interface.getInterface(), Interface.getUnscaled(), Interface.getPopupUI()];
 		const shown = guis.map((gui) => gui.Enabled);
 		for (const gui of guis) gui.Enabled = false;
+
+		// an open popup blurs the world
+		const blur = Lighting.FindFirstChild("Blur") as BlurEffect | undefined;
+		const blurred = blur?.Enabled ?? false;
+		if (blur) blur.Enabled = false;
 
 		// the character is moved, not anchored: an anchored part moved on the client is not replicated
 		const root = () => Players.LocalPlayer.Character?.FindFirstChild("HumanoidRootPart") as BasePart | undefined;
@@ -193,6 +219,7 @@ export class Cutscene extends Component {
 			PerspectiveService.follow(camera, LocalPlayer.humanoid.get());
 			Lighting.ClockTime = clockTime;
 			guis.forEach((gui, i) => (gui.Enabled = shown[i]));
+			if (blur) blur.Enabled = blurred;
 
 			const part = root();
 			if (part && home) {
@@ -232,11 +259,11 @@ export class Cutscene extends Component {
 			ahead = undefined;
 		};
 
-		// under black, the character waits at the first shot while its surroundings stream in
+		// under black, the camera and the character wait at the first shot while its surroundings load
 		const first = shots[0];
 		if (first) {
 			this.runner.add({
-				begin: () => (ahead = frameOf(first)),
+				begin: () => show(frameOf(first), first.fieldOfView, first.timeOfDay),
 				done: (elapsed) =>
 					elapsed >= Loading.limit ||
 					(elapsed >= Loading.firstShot && ContentProvider.RequestQueueSize === 0),
