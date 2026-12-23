@@ -34,6 +34,17 @@ const definition = {
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
 
+const colorFunctions: Record<
+	keyof (typeof definition)["input"]["colorMixing"]["types"]["enum"]["elements"],
+	(configColor: Color3, blockColor: Color3) => Color3
+> = {
+	config: (configColor, _) => configColor,
+	paint: (_, blockColor) => blockColor,
+	mixed: (configColor, blockColor) => configColor.Lerp(blockColor, 0.5),
+	mul: (configColor, blockColor) =>
+		new Color3(configColor.R * blockColor.R, configColor.G * blockColor.G, configColor.B * blockColor.B),
+};
+
 type WorkLightBlock = BlockModel & {
 	GlowingPart: BasePart & {
 		LightAttachment: Attachment & {
@@ -174,17 +185,6 @@ class Logic extends InstanceBlockLogic<typeof definition, WorkLightBlock> {
 		const initialColor = this.instance.GlowingPart.Color;
 		const initialMaterial = this.instance.GlowingPart.Material;
 
-		const colorFunctions: Record<
-			keyof (typeof definition)["input"]["colorMixing"]["types"]["enum"]["elements"],
-			(configColor: Color3, blockColor: Color3) => Color3
-		> = {
-			config: (configColor, _) => configColor,
-			paint: (_, blockColor) => blockColor,
-			mixed: (configColor, blockColor) => configColor.Lerp(blockColor, 0.5),
-			mul: (configColor, blockColor) =>
-				new Color3(configColor.R * blockColor.R, configColor.G * blockColor.G, configColor.B * blockColor.B),
-		};
-
 		let mix: (typeof colorFunctions)[keyof typeof colorFunctions] | undefined;
 		this.onkFirstInputs(["colorMixing"], ({ colorMixing }) => (mix = colorFunctions[colorMixing]));
 
@@ -209,6 +209,28 @@ class Logic extends InstanceBlockLogic<typeof definition, WorkLightBlock> {
 		});
 	}
 }
+
+// a work light is for building by, so in build mode it shines whatever Enabled says
+const immediate = BlockCreation.immediate(definition, (block: WorkLightBlock, config) => {
+	const input = definition.input;
+	const value = BlockCreation.defaultIfWiredUnset;
+	const mixing = value(config?.colorMixing, input.colorMixing.types.enum.config);
+	const color = value(config?.color, input.color.types.color.config);
+	const blockColor = BlockManager.manager.color.get(block).color;
+
+	events.update.send({
+		block,
+		state: value(config?.enabled, input.enabled.types.bool.config),
+		color: (
+			colorFunctions[mixing as keyof typeof colorFunctions] ?? colorFunctions[input.colorMixing.types.enum.config]
+		)(color, blockColor),
+		material: Enum.Material.Neon,
+		brightness: value(config?.brightness, input.brightness.types.number.config) * 0.2, // as the lamps scale it
+		range: (value(config?.lightRange, input.lightRange.types.number.config) / 100) * maxRange,
+		brightnessAffectsColor: value(config?.brightnessAffectsColor, input.brightnessAffectsColor.types.bool.config),
+		angle: value(config?.angle, input.angle.types.number.config),
+	});
+});
 
 const page = BlockCreation.page(
 	(article) => {
@@ -247,7 +269,7 @@ export const WorkLightBlock = {
 	weldRegionsSource: BlockCreation.WeldRegions.fAutomatic("cube"),
 	limitFamily: "lamp",
 	page,
-	search: { aliases: ["moth"], partialAliases: ["light", "glow"] },
+	search: { aliases: ["moth"], partialAliases: ["light", "glow", "build"] },
 
-	logic: { definition, ctor: Logic, events },
+	logic: { definition, ctor: Logic, events, immediate },
 } as const satisfies BlockBuilder;
