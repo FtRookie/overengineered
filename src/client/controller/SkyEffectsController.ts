@@ -5,6 +5,7 @@ import { PlayerRank } from "engine/shared/PlayerRank";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { PerspectiveService } from "shared/PerspectiveService";
 import type { AtmosphereService } from "client/AtmosphereService";
+import type { AuroraController } from "client/controller/AuroraController";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 /** Same image as the aurora's rays: faint at one end, brightest near the other, with faint streaks across */
@@ -76,7 +77,7 @@ const Rainbow = {
 	sunHigh: 40,
 } as const;
 
-/** The Milky Way, turning with the stars, on clear nights */
+/** The Milky Way, turning with the stars, on clear nights without an aurora, whose light would drown it */
 const MilkyWay = {
 	segments: 36,
 	/** The faint band and its brighter core, each as degrees across and its transparency */
@@ -88,8 +89,9 @@ const MilkyWay = {
 	brightness: 1.3,
 	/** Degrees between the celestial pole and the pole of the galaxy's plane */
 	poleTilt: 62.6,
-	/** Degrees of elevation under which it is hidden: near the horizon it is lost in the thick air */
+	/** Degrees of elevation where it is gone and where it is at full strength: near the horizon it is lost in the thick air */
 	lowest: 8,
+	fullAbove: 30,
 	/** Sun depth below the horizon, in degrees, where it starts to show and where it is at full strength */
 	duskDepth: 12,
 	nightDepth: 18,
@@ -164,6 +166,7 @@ export class SkyEffectsController extends HostedService {
 	constructor(
 		@inject private readonly atmosphere: AtmosphereService,
 		@inject private readonly playerData: PlayerDataStorage,
+		@inject private readonly aurora: AuroraController,
 	) {
 		super();
 
@@ -213,7 +216,9 @@ export class SkyEffectsController extends HostedService {
 					? 0
 					: 1 - ramp(os.clock() - this.lastRain, Rainbow.lasts * 0.5, Rainbow.lasts),
 			milkyWay:
-				!graphics.milkyWay || space ? 0 : ramp(-elevation, MilkyWay.duskDepth, MilkyWay.nightDepth) * clear,
+				!graphics.milkyWay || space
+					? 0
+					: ramp(-elevation, MilkyWay.duskDepth, MilkyWay.nightDepth) * clear * (1 - this.aurora.target),
 		};
 		const force = this.force;
 		const wanted = {
@@ -414,11 +419,17 @@ export class SkyEffectsController extends HostedService {
 			.mul(CFrame.Angles(0, 0, spin))
 			.VectorToWorldSpace(new Vector3(0, math.sin(turn(MilkyWay.poleTilt)), -math.cos(turn(MilkyWay.poleTilt))));
 		const milky = this.milkyWay!.strips;
+		const shown = (direction: Vector3) =>
+			ramp(math.deg(math.asin(direction.Y)), MilkyWay.lowest, MilkyWay.fullAbove);
 		for (let layer = 0; layer < MilkyWay.layers.size(); layer++) {
+			const opacity = 1 - MilkyWay.layers[layer].transparency;
 			for (let i = 0; i < MilkyWay.segments; i++) {
 				const from = around(plane, (i / MilkyWay.segments) * 2 * math.pi, math.pi / 2);
 				const to = around(plane, ((i + 1) / MilkyWay.segments) * 2 * math.pi, math.pi / 2);
-				this.place(milky[layer * MilkyWay.segments + i], from, to, MilkyWay.lowest, plane);
+				const strip = milky[layer * MilkyWay.segments + i];
+				this.place(strip, from, to, undefined, plane);
+				strip.beam.Transparency = new NumberSequence(1 - opacity * shown(from), 1 - opacity * shown(to));
+				strip.placed = shown(from) > 0 || shown(to) > 0;
 			}
 		}
 	}

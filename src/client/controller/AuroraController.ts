@@ -232,9 +232,10 @@ export class AuroraController extends HostedService {
 	/** 0 to 1 per band, how far it is into a flare */
 	private readonly surges = bands.map(() => 0);
 	private stepping?: RBXScriptConnection;
-	/** 0 to 1, how visible the aurora is now, and how visible the sky would let it be */
+	/** 0 to 1, how visible the aurora is now */
 	private strength = 0;
-	private target = 0;
+	/** 0 to 1, how visible the sky would let it be, which it fades toward */
+	target = 0;
 
 	constructor(
 		@inject atmosphere: AtmosphereService,
