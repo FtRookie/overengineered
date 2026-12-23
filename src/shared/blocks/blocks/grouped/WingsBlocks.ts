@@ -62,17 +62,30 @@ export namespace WingGeometry {
 		return { normal: cframe.LookVector, area: size.X * size.Y };
 	}
 
-	/** Per-axis area the lift force is scaled by. */
-	export function effectiveSurface(wing: BasePart): Vector3 {
-		const area = wing.Size.X * wing.Size.Z;
-		if (wing.IsA("WedgePart")) {
-			// wedge area acts as lift, divided by 2 for balance
-			const thickness = wing.Size.X;
-			return new Vector3(area, thickness, thickness).div(2);
-		}
+	/** The part's own axis its aerofoil faces along: the thinnest one, as in {@link face} */
+	export function faceAxis(wing: BasePart): "X" | "Y" | "Z" {
+		const size = wing.Size;
+		if (size.X <= size.Y && size.X <= size.Z) return "X";
+		if (size.Y <= size.Z) return "Y";
 
-		const thickness = wing.Size.Y;
-		return new Vector3(thickness, area, thickness);
+		return "Z";
+	}
+
+	/** Per-axis area the lift force is scaled by: the face's area along the face axis, its thickness along the others */
+	export function effectiveSurface(wing: BasePart): Vector3 {
+		const size = wing.Size;
+		const axis = faceAxis(wing);
+		const thickness = size[axis];
+		const area = (size.X * size.Y * size.Z) / thickness;
+		const surface = new Vector3(
+			axis === "X" ? area : thickness,
+			axis === "Y" ? area : thickness,
+			axis === "Z" ? area : thickness,
+		);
+
+		// wedge area acts as lift, divided by 2 for balance
+		const wedge = wing.IsA("WedgePart") || (wing.IsA("Part") && wing.Shape === Enum.PartType.Wedge);
+		return wedge ? surface.div(2) : surface;
 	}
 }
 
@@ -95,6 +108,11 @@ export namespace WingLift {
 		wing.CustomPhysicalProperties = new PhysicalProperties(density, 0.3, 0.5, 1, 1);
 
 		const effectiveSurface = WingGeometry.effectiveSurface(wing);
+		const faceAxis = WingGeometry.faceAxis(wing);
+		const faceNormal = new Vector3(faceAxis === "X" ? 1 : 0, faceAxis === "Y" ? 1 : 0, faceAxis === "Z" ? 1 : 0);
+		// the airflow along the face keeps 5% of its share, so gliding loses little speed
+		const alongFaceShare = 0.05;
+		const airflowShare = faceNormal.add(Vector3.one.sub(faceNormal).mul(alongFaceShare));
 
 		if (RunService.IsStudio()) vectorForce.Visible = true;
 
@@ -135,15 +153,8 @@ export namespace WingLift {
 			// Step 3: Convert to local space
 			const relativeVelocity = wingCFrame.PointToObjectSpace(wingPosition.add(effectiveVelocity));
 
-			// Step 4: Reduce horizontal drag to prevent speed loss during gliding
-			// Only apply force multiplier to vertical component (Y) for lift
-			// Reduce horizontal components (X, Z) to minimize drag
-			const HORIZONTAL_DRAG_REDUCTION = 0.05; // Reduce horizontal drag by 95%
-			const adjustedVelocity = new Vector3(
-				relativeVelocity.X * HORIZONTAL_DRAG_REDUCTION,
-				relativeVelocity.Y, // Full vertical component for lift
-				relativeVelocity.Z * HORIZONTAL_DRAG_REDUCTION,
-			);
+			// Step 4: Reduce drag along the face to prevent speed loss during gliding
+			const adjustedVelocity = relativeVelocity.mul(airflowShare);
 
 			// Step 5: Apply force multiplier to adjusted velocity
 			const velocityForce = adjustedVelocity.mul(FORCE_MULTIPLIER);
@@ -154,10 +165,11 @@ export namespace WingLift {
 			let intermediate = Vector3.zero;
 			if (linearVelocity.Magnitude > MIN_SPEED) {
 				const airflowDir = linearVelocity.Unit.mul(-1); // opposite motion
-				const dot = airflowDir.Dot(wingCFrame.UpVector);
+				const dot = airflowDir.Dot(wingCFrame.VectorToWorldSpace(faceNormal));
 				const aoa = math.asin(math.clamp(dot, -1, 1));
 				const test = airflowDir.mul(math.abs(aoa) * effectiveVelocity.Magnitude);
-				intermediate = liftForce.add(test);
+				// the force is applied in the wing's own space, so the world-space airflow term is turned into it
+				intermediate = liftForce.add(wingCFrame.VectorToObjectSpace(test));
 			}
 
 			// Step 7: Scale lift by speed factor (less lift at low speeds)
