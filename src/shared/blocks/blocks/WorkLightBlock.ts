@@ -1,6 +1,7 @@
 import { RunService } from "@rbxts/services";
 import { Colors } from "engine/shared/Colors";
 import { Element } from "engine/shared/Element";
+import { Instances } from "engine/shared/fixes/Instances";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
@@ -177,13 +178,16 @@ const events = {
 } as const;
 
 export type { Logic as WorkLightBlockLogic };
+@injectable
 class Logic extends InstanceBlockLogic<typeof definition, WorkLightBlock> {
-	constructor(args: InstanceBlockLogicArgs) {
+	constructor(args: InstanceBlockLogicArgs, @inject blockList: BlockList) {
 		super(definition, args);
 
 		const blockColor = BlockManager.manager.color.get(args.instance).color;
-		const initialColor = this.instance.GlowingPart.Color;
-		const initialMaterial = this.instance.GlowingPart.Material;
+		// build mode lit this block, so its own part no longer has the unlit look
+		const unlit = (blockList.blocks[WorkLightBlock.id]!.model as WorkLightBlock).GlowingPart;
+		const initialColor = BlockManager.manager.unpainted.get(args.instance) ? unlit.Color : blockColor;
+		const initialMaterial = unlit.Material;
 
 		let mix: (typeof colorFunctions)[keyof typeof colorFunctions] | undefined;
 		this.onkFirstInputs(["colorMixing"], ({ colorMixing }) => (mix = colorFunctions[colorMixing]));
@@ -212,6 +216,8 @@ class Logic extends InstanceBlockLogic<typeof definition, WorkLightBlock> {
 
 // a work light is for building by, so in build mode it shines whatever Enabled says
 const immediate = BlockCreation.immediate(definition, (block: WorkLightBlock, config) => {
+	Instances.waitForChild(block, "GlowingPart", "LightAttachment", "Light");
+
 	const input = definition.input;
 	const value = BlockCreation.defaultIfWiredUnset;
 	const mixing = value(config?.colorMixing, input.colorMixing.types.enum.config);
@@ -220,7 +226,7 @@ const immediate = BlockCreation.immediate(definition, (block: WorkLightBlock, co
 
 	events.update.send({
 		block,
-		state: value(config?.enabled, input.enabled.types.bool.config),
+		state: true,
 		color: (
 			colorFunctions[mixing as keyof typeof colorFunctions] ?? colorFunctions[input.colorMixing.types.enum.config]
 		)(color, blockColor),
