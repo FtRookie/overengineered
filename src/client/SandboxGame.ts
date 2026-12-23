@@ -111,12 +111,16 @@ export namespace SandboxGame {
 	export function playCutscene(di: DIContainer) {
 		if (!cutscenePending) return;
 
-		Cutscene.play(updateCutscene, di, () => {
-			// it held the character through build mode's own first teleport
-			const buildingMode = di.resolve<BuildingMode>();
-			if (!buildingMode.isEnabled()) return;
-			buildingMode.teleportToPlot(di.resolve<PlayerDataStorage>().config.get().plot.autoPlotTeleportCenter);
-		});
+		try {
+			Cutscene.play(updateCutscene, di, () => {
+				// it held the character through build mode's own first teleport
+				const buildingMode = di.resolve<BuildingMode>();
+				if (!buildingMode.isEnabled()) return;
+				buildingMode.teleportToPlot(di.resolve<PlayerDataStorage>().config.get().plot.autoPlotTeleportCenter);
+			});
+		} finally {
+			CustomRemotes.cutscenePlaying.send(false);
+		}
 	}
 
 	export function initialize(builder: GameHostBuilder) {
@@ -156,7 +160,10 @@ export namespace SandboxGame {
 				remotes.player.updateData.send({ key: "lastSeenCutscene", value: updateCutsceneId });
 				cutscenePending = true;
 			}
-			if (cutscenePending) Cutscene.prepare();
+			if (cutscenePending) {
+				CustomRemotes.cutscenePlaying.send(true);
+				Cutscene.prepare();
+			}
 		});
 
 		LoadingController.run("Pre-init", () => {

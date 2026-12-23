@@ -1,4 +1,5 @@
 import { Workspace } from "@rbxts/services";
+import { Cutscene } from "client/scene/Cutscene";
 import { ChunkLoader } from "client/terrain/ChunkLoader";
 import { DefaultChunkGenerator } from "client/terrain/DefaultChunkGenerator";
 import { FlatTerrainRenderer } from "client/terrain/FlatTerrainRenderer";
@@ -53,6 +54,9 @@ export class TerrainController extends HostedService {
 		const seenCells = new Set<string>();
 		let pendingChunks = 0;
 		const recordChunk = (chunkX: number, chunkZ: number, chunkSize: number) => {
+			// what a cutscene flies over is not explored
+			if (Cutscene.isPlaying) return;
+
 			const minX = math.floor((chunkX * chunkSize) / EXPLORED_CELL);
 			const maxX = math.ceil(((chunkX + 1) * chunkSize) / EXPLORED_CELL) - 1;
 			const minZ = math.floor((chunkZ * chunkSize) / EXPLORED_CELL);

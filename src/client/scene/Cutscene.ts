@@ -149,6 +149,9 @@ const timeBetween = (from: number, to: number, alpha: number) => (from + ((to - 
  * the services that do
  */
 export class Cutscene extends Component {
+	/** Whether one is on screen, its loading under black included */
+	static isPlaying = false;
+
 	readonly runner = this.parent(new SceneRunner());
 	/** Outlive the cutscene: {@link play} clears them once the player has arrived */
 	private readonly screen: ScreenGui;
@@ -176,6 +179,7 @@ export class Cutscene extends Component {
 	 * given back, while a last shot's {@link CutsceneShot.fadeOut} still covers the screen
 	 */
 	static play(shots: readonly CutsceneShot[], di: DIContainer, arrive?: () => void): void {
+		Cutscene.isPlaying = true;
 		Cutscene.prepare();
 
 		const dayCycle = di.resolve<DayCycleController>();
@@ -198,6 +202,7 @@ export class Cutscene extends Component {
 		if (di.resolve<PopupController>().isShown.get()) LocalPlayer.getPlayerModule().GetControls().Disable();
 
 		arrive?.();
+		Cutscene.isPlaying = false;
 		for (const region of trees) region.release();
 		task.wait(Loading.arrival);
 		const { screen, black } = cutscene;

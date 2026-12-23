@@ -1,3 +1,4 @@
+import { Players } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Achievement } from "server/Achievement";
 import { allAchievements } from "server/AchievementList";
@@ -27,8 +28,6 @@ const init = (list: AchievementList, player: Player, data: { readonly [x: string
 		data: adata,
 	});
 	$log(`[ach] sent loaded to ${player.Name}`);
-	for (const v of instanced) list.parent(v);
-
 	return adata;
 };
 
@@ -36,6 +35,7 @@ type Session = {
 	readonly current: () => Achievements;
 	readonly rebuild: (data: Achievements) => void;
 	readonly get: (id: string) => Achievement | undefined;
+	readonly start: () => void;
 };
 
 @injectable
@@ -55,12 +55,22 @@ class AchievementList extends HostedService {
 		return instance;
 	}
 
+	private started = false;
+	/** Until this is called the achievements hold their saved data and register nothing */
+	start(): void {
+		if (this.started) return;
+		this.started = true;
+		for (const [, achievement] of this.list) this.parent(achievement);
+	}
+
 	disable(): void {}
 }
 
 @injectable
 export class AchievementController extends HostedService {
 	private readonly sessions = new Map<number, Session>();
+	/** Players in the update cutscene, which flies their character round the map */
+	private readonly inCutscene = new Set<Player>();
 
 	/** From the live session rather than the database, which is written once a minute; false until it loads */
 	completed(userId: number, achievementId: string): boolean {
@@ -99,6 +109,17 @@ export class AchievementController extends HostedService {
 			}
 		});
 
+		this.event.subscribe(CustomRemotes.cutscenePlaying.invoked, (player, playing) => {
+			if (playing === true) {
+				this.inCutscene.add(player);
+				return;
+			}
+
+			this.inCutscene.delete(player);
+			this.sessions.get(player.UserId)?.start();
+		});
+		this.event.subscribe(Players.PlayerRemoving, (player) => this.inCutscene.delete(player));
+
 		this.event.subscribe(playerLoadedOnce, (player) => {
 			$log(`[ach] playerLoaded fired for ${player.Name} (${player.UserId})`);
 			const controller = serverPlayersController.controllers.get(player.UserId);
@@ -113,6 +134,7 @@ export class AchievementController extends HostedService {
 				const database = serverPlayersController.players;
 				const achdata = database.get(player.UserId).achievements;
 				init(list, controller.player, achdata);
+				if (!this.inCutscene.has(player)) list.start();
 
 				this.sessions.set(player.UserId, {
 					current: () => {
@@ -129,8 +151,10 @@ export class AchievementController extends HostedService {
 						list.destroy();
 						list = controller.parent(new AchievementList(controller.player));
 						init(list, controller.player, data);
+						if (!this.inCutscene.has(player)) list.start();
 					},
 					get: (id) => list.list.get(id),
+					start: () => list.start(),
 				});
 				controller.onDestroy(() => this.sessions.delete(player.UserId));
 

@@ -334,6 +334,8 @@ export const CustomRemotes = {
 	playerLoaded: new C2SRemoteEvent("player_loaded"),
 	/** The points the update cutscene looks at, streamed in round each for its sender until it sends an empty list */
 	cutsceneFocus: new C2SRemoteEvent<readonly Vector3[]>("cutscene_focus"),
+	/** True before `playerLoaded` when the update cutscene is about to play, false once it has ended */
+	cutscenePlaying: new C2SRemoteEvent<boolean>("cutscene_playing"),
 
 	tutorial: {
 		finished: new C2SRemoteEvent("tutorial_finished"),
