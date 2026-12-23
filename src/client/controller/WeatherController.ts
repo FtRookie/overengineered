@@ -95,6 +95,19 @@ type Weather = { readonly kind: "snow"; readonly look: SnowLook } | { readonly k
 /** The snow-only terrain colour, so the map matches the ground around it */
 const snowColor = new Color3(0.8, 0.8, 0.8);
 const foliageMaterials: ReadonlySet<Enum.Material> = new Set([Enum.Material.Grass, Enum.Material.LeafyGrass]);
+const snowMaterial = new PhysicalProperties(Enum.Material.Snow);
+/**
+ * The island's ground while snow lies on it: the engine's Snow, at the full friction weight of 100 that wheels give
+ * their own grip (`WheelBlocks`), since touching parts' frictions are averaged by weight and Snow's own 3 would leave
+ * a wheel's grip almost as it was. A default wheel goes from 0.99 to 0.65. The roads keep their own grip
+ */
+const snowGround = new PhysicalProperties(
+	snowMaterial.Density,
+	snowMaterial.Friction,
+	snowMaterial.Elasticity,
+	100,
+	snowMaterial.ElasticityWeight,
+);
 
 /** Above this many studs over the ground, nothing falls */
 const weatherCeiling = 1000;
@@ -293,27 +306,41 @@ const driftWith = (extra: number) => {
 };
 
 /**
- * The weather: while the Snow setting is on, snow on the map's grass and leaves, falling snow and a cooler tint;
- * otherwise the Rain setting's rain, with its splashes, sound and storm sky
+ * The weather: while the Snow setting is on, snow on the map's and the island's grass and leaves, falling snow and a
+ * cooler tint; otherwise the Rain setting's rain, with its splashes, sound and storm sky
  */
 @injectable
 export class WeatherController extends Component {
 	constructor(@inject playerData: PlayerDataStorage, @inject atmosphere: AtmosphereService) {
 		super();
 
-		// the map's grass and tree leaves, each with its own look to restore when snow is turned off
+		// the map's and the island's grass and tree leaves, each with its own look to restore when snow is turned off
 		let foliage:
 			{ readonly part: BasePart; readonly material: Enum.Material; readonly color: Color3 }[] | undefined;
+		let ground: { readonly part: BasePart; readonly physics: PhysicalProperties | undefined }[] | undefined;
 		const paintSnow = (snow: boolean) => {
 			if (!snow && !foliage) return;
 
-			foliage ??= [Instances.waitForChild(Workspace, "Map", "Permanent"), ...GetUnloadables()]
+			const island = Workspace.FindFirstChild("IslandMesh");
+			foliage ??= [
+				Instances.waitForChild(Workspace, "Map", "Permanent"),
+				...GetUnloadables(),
+				...(island ? [island] : []),
+			]
 				.flatmap((root) => root.GetDescendants())
 				.filter((d): d is BasePart => d.IsA("BasePart") && foliageMaterials.has(d.Material))
 				.map((part) => ({ part, material: part.Material, color: part.Color }));
 			for (const { part, material, color } of foliage) {
 				part.Material = snow ? Enum.Material.Snow : material;
 				part.Color = snow ? snowColor : color;
+			}
+
+			// the island's invisible collision pieces, which the visible surfaces do not touch
+			ground ??= (island?.GetDescendants() ?? [])
+				.filter((d): d is BasePart => d.IsA("BasePart") && d.Name.find("TerrainCollider_")[0] === 1)
+				.map((part) => ({ part, physics: part.CustomPhysicalProperties }));
+			for (const { part, physics } of ground) {
+				part.CustomPhysicalProperties = snow ? snowGround : physics;
 			}
 		};
 
