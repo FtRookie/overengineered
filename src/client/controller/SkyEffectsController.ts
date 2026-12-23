@@ -21,28 +21,6 @@ const Sky = {
 	resolve: 0.001,
 } as const;
 
-/** Crepuscular rays fanning up from a low sun, and the anticrepuscular ones meeting at the point opposite it */
-const Sunbeams = {
-	/** Sun elevation in degrees: shown from `low` to `high`, fully between `fullLow` and `fullHigh` */
-	low: -4,
-	fullLow: 0,
-	fullHigh: 6,
-	high: 16,
-	rays: 13,
-	/** Degrees around the sun the fan covers, centred on straight up */
-	fan: 200,
-	/** Degrees of sky from the sun to the far end of a ray, and from the sun to its near end */
-	reach: 50,
-	start: 1.5,
-	/** Degrees across a ray */
-	width: 6,
-	color: new ColorSequence(Color3.fromRGB(255, 222, 170), Color3.fromRGB(255, 200, 150)),
-	transparency: new NumberSequence(0.82, 1),
-	brightness: 1.2,
-	/** Strength of the rays meeting opposite the sun, against those from it */
-	anti: 0.35,
-} as const;
-
 /** A 22° ring round the sun, with sun dogs either side and a pillar above a low sun: ice in cold air */
 const Halo = {
 	radius: 22,
@@ -86,10 +64,11 @@ const Rainbow = {
 		{ at: 41, color: Color3.fromRGB(60, 220, 90) },
 		{ at: 40.6, color: Color3.fromRGB(70, 110, 255) },
 	],
-	/** Degrees across each band: wider than their spacing, so the soft edges blend into each other */
-	width: 0.8,
+	/** Degrees across each band: four times their spacing, so each colour blurs into its neighbours */
+	width: 1.6,
 	segments: 60,
-	transparency: new NumberSequence(0.8),
+	/** Faint, as about four bands overlap at any point */
+	transparency: new NumberSequence(0.9),
 	brightness: 1.2,
 	/** Seconds after the rain that it lasts, and the sun elevation in degrees above which none forms */
 	lasts: 120,
@@ -144,7 +123,6 @@ type Effect = {
 };
 
 export type SkyEffectsForce = {
-	readonly sunbeams?: number;
 	readonly halo?: number;
 	readonly rainbow?: number;
 	readonly milkyWay?: number;
@@ -168,14 +146,13 @@ const around = (centre: Vector3, angle: number, radius: number) => {
 const studsAcross = (degrees: number) => 2 * Sky.distance * math.tan(math.rad(degrees) / 2);
 const ramp = (x: number, from: number, to: number) => math.clamp((x - from) / (to - from), 0, 1);
 
-/** Painted sunbeams, ice halos, rainbows and the Milky Way, and haze over far land; shown to developers only while tuned */
+/** Painted ice halos, rainbows and the Milky Way, and haze over far land; shown to developers only while tuned */
 @injectable
 export class SkyEffectsController extends HostedService {
 	/** Strengths that replace what the sky would show, for tuning */
 	force: SkyEffectsForce = {};
 
 	private anchor?: Part;
-	private sunbeams?: Effect;
 	private halo?: Effect;
 	private rainbow?: Effect;
 	private milkyWay?: Effect;
@@ -218,13 +195,6 @@ export class SkyEffectsController extends HostedService {
 
 		const clear = 1 - cover;
 		const targets = {
-			sunbeams: space
-				? 0
-				: math.min(
-						ramp(elevation, Sunbeams.low, Sunbeams.fullLow),
-						1 - ramp(elevation, Sunbeams.fullHigh, Sunbeams.high),
-					) *
-					(0.4 + 0.6 * math.min(cover * 2, 1)),
 			halo:
 				space || elevation <= 0
 					? 0
@@ -241,17 +211,15 @@ export class SkyEffectsController extends HostedService {
 		};
 		const force = this.force;
 		const wanted = {
-			sunbeams: force.sunbeams ?? targets.sunbeams,
 			halo: force.halo ?? targets.halo,
 			rainbow: force.rainbow ?? targets.rainbow,
 			milkyWay: force.milkyWay ?? targets.milkyWay,
 		};
 
-		const any = wanted.sunbeams > 0 || wanted.halo > 0 || wanted.rainbow > 0 || wanted.milkyWay > 0;
+		const any = wanted.halo > 0 || wanted.rainbow > 0 || wanted.milkyWay > 0;
 		if (!any && !this.stepping) return;
 
 		this.start();
-		this.sunbeams!.target = wanted.sunbeams;
 		this.halo!.target = wanted.halo;
 		this.rainbow!.target = wanted.rainbow;
 		this.milkyWay!.target = wanted.milkyWay;
@@ -269,7 +237,7 @@ export class SkyEffectsController extends HostedService {
 		this.stepping = undefined;
 		this.anchor?.Destroy();
 		this.anchor = undefined;
-		this.sunbeams = this.halo = this.rainbow = this.milkyWay = undefined;
+		this.halo = this.rainbow = this.milkyWay = undefined;
 		this.laidOutFor = undefined;
 	}
 
@@ -313,27 +281,6 @@ export class SkyEffectsController extends HostedService {
 			Transparency: 1,
 			Size: Vector3.one,
 		});
-
-		const beams: Strip[] = [];
-		for (let i = 0; i < Sunbeams.rays * 2; i++) {
-			// neighbours differ in width, so their streaks do not line up
-			const width = studsAcross(Sunbeams.width) * (0.7 + ((i * 7) % 5) * 0.15);
-			beams.push(
-				this.strip(
-					anchor,
-					width * 0.3,
-					{
-						Texture: rayTexture,
-						TextureMode: Enum.TextureMode.Stretch,
-						TextureLength: 1,
-						Color: Sunbeams.color,
-						Transparency: Sunbeams.transparency,
-					},
-					width,
-				),
-			);
-		}
-		this.sunbeams = this.effect(Sunbeams.brightness, beams);
 
 		const halo: Strip[] = [];
 		for (const ring of Halo.rings) {
@@ -424,19 +371,6 @@ export class SkyEffectsController extends HostedService {
 	private layOut(sun: Vector3) {
 		const turn = (deg: number) => math.rad(deg);
 
-		const beams = this.sunbeams!.strips;
-		for (let i = 0; i < Sunbeams.rays; i++) {
-			const angle = turn(90 - Sunbeams.fan / 2 + (Sunbeams.fan * i) / (Sunbeams.rays - 1));
-			this.place(beams[i], around(sun, angle, turn(Sunbeams.start)), around(sun, angle, turn(Sunbeams.reach)));
-			const anti = sun.mul(-1);
-			this.place(
-				beams[Sunbeams.rays + i],
-				around(anti, angle, turn(Sunbeams.start * 3)),
-				around(anti, angle, turn(Sunbeams.reach)),
-				-1,
-			);
-		}
-
 		const halo = this.halo!.strips;
 		let h = 0;
 		for (const ring of Halo.rings) {
@@ -483,18 +417,8 @@ export class SkyEffectsController extends HostedService {
 		}
 	}
 
-	private fadeEffect(effect: Effect, dt: number, flicker?: (i: number) => number) {
+	private fadeEffect(effect: Effect, dt: number) {
 		effect.strength = math.clamp(effect.target, effect.strength - dt / Sky.fade, effect.strength + dt / Sky.fade);
-		if (flicker && effect.strength > 0) {
-			for (let i = 0; i < effect.strips.size(); i++) {
-				const strip = effect.strips[i];
-				strip.beam.Brightness = effect.brightness * effect.strength * flicker(i);
-				if (strip.beam.Enabled !== strip.placed) strip.beam.Enabled = strip.placed;
-			}
-			effect.written = -1;
-			return;
-		}
-
 		const brightness = effect.brightness * effect.strength;
 		if (brightness === effect.written) return;
 
@@ -518,20 +442,14 @@ export class SkyEffectsController extends HostedService {
 		if (!laidOut || laidOut.Dot(sun) < math.cos(Sky.resolve)) {
 			this.laidOutFor = sun;
 			this.layOut(sun);
-			for (const effect of [this.sunbeams!, this.halo!, this.rainbow!, this.milkyWay!]) effect.written = -1;
+			for (const effect of [this.halo!, this.rainbow!, this.milkyWay!]) effect.written = -1;
 		}
 
-		const t = time();
-		// each ray brightens and dims slowly, as clouds and peaks shade it
-		this.fadeEffect(this.sunbeams!, dt, (i) => {
-			const anti = i >= Sunbeams.rays ? Sunbeams.anti : 1;
-			return anti * math.clamp(0.75 + math.noise(i * 1.7, t / 12) * 0.9, 0.2, 1.3);
-		});
 		this.fadeEffect(this.halo!, dt);
 		this.fadeEffect(this.rainbow!, dt);
 		this.fadeEffect(this.milkyWay!, dt);
 
 		const idle = (e: Effect) => e.strength <= 0 && e.target <= 0;
-		if (idle(this.sunbeams!) && idle(this.halo!) && idle(this.rainbow!) && idle(this.milkyWay!)) this.stop();
+		if (idle(this.halo!) && idle(this.rainbow!) && idle(this.milkyWay!)) this.stop();
 	}
 }
