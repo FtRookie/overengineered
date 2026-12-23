@@ -92,6 +92,9 @@ export class ServerSlotRequestController extends Component {
 	 */
 	private rebuilding?: { readonly from: number | undefined; replacing: boolean };
 
+	/** Slots that would not load this session. Autosaves leave them alone, as they may hold the only copy of a build */
+	private readonly unloadable = new Set<number>();
+
 	private readonly rateLimits = new Map<string, { count: number; windowStart: number }>();
 
 	constructor(
@@ -212,6 +215,9 @@ export class ServerSlotRequestController extends Component {
 	isRebuilding(): boolean {
 		return this.rebuilding !== undefined;
 	}
+	isUnloadable(index: number): boolean {
+		return this.unloadable.has(index);
+	}
 
 	/**
 	 * A whole index a player may name: a special slot, one under their slot cap, or a test slot they already have.
@@ -280,6 +286,7 @@ export class ServerSlotRequestController extends Component {
 
 			output = { blocks: blocks.blocks.size() };
 			this.loadedIndex = request.index;
+			this.unloadable.delete(request.index);
 		}
 
 		this.slots.updateMeta(this.playerId, request.index, (meta) => {
@@ -331,7 +338,11 @@ export class ServerSlotRequestController extends Component {
 	}
 
 	private loadSlot({ index }: PlayerLoadSlotRequest): LoadSlotResponse {
-		return this.forceLoadSlot(this.playerId, index);
+		const response = this.forceLoadSlot(this.playerId, index);
+		if (response.success) this.unloadable.delete(index);
+		else this.unloadable.add(index);
+
+		return response;
 	}
 	private forceLoadSlot(userid: number, index: number): LoadSlotResponse {
 		const start = os.clock();
@@ -349,7 +360,7 @@ export class ServerSlotRequestController extends Component {
 			return { success: false, message: `Could not read the slot: ${resolved.error}` };
 		}
 
-		const blocks = resolved.value;
+		let blocks = resolved.value;
 		if (blocks === undefined || blocks.blocks.size() === 0) {
 			this.startReplacing();
 			this.blocks.deleteOperation.execute("all");
@@ -368,6 +379,7 @@ export class ServerSlotRequestController extends Component {
 			const plot = SharedPlots.instance.tryGetPlotByOwnerID(this.playerId);
 			if (!plot) return { success: false, message: "No plot to load the slot onto" };
 
+			blocks = BlocksSerializer.upgradeSave(blocks, this.blockList) as LatestSerializedBlocks;
 			const refused = PlacementValidation.validatePlaceBatch(
 				blocks.blocks.map((b) => BlocksSerializer.serializedBlockToPlaceRequest(b, plot.origin)),
 				{
