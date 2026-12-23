@@ -498,7 +498,7 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 					this.event.subscribeObservable(configTreeQuality, (v) => localTreeQuality.set(v));
 					this.event.subscribeObservable(localTreeQuality, (v) => {
 						if (v === configTreeQuality.get()) return;
-						if (v !== "giga") {
+						if (v !== "giga" && v !== "Ultra") {
 							configTreeQuality.set(v);
 							return;
 						}
@@ -506,7 +506,7 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 						confirmOpen = true;
 						popupController.showPopup(
 							new ConfirmPopup(
-								"giga",
+								v,
 								"This loads thousands of full trees at once. It uses a lot of memory, can severely hurt performance and may crash lower-end devices. Apply anyway?",
 								() => {
 									confirmOpen = false;

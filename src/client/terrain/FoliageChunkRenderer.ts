@@ -4,7 +4,10 @@ import { Element } from "engine/shared/Element";
 import type { ChunkRenderer } from "client/terrain/ChunkLoader";
 import type { GroveTree } from "client/terrain/FoliageGrove";
 
-/** Built trees kept in all; past this, chunks neither shown nor in the preload ring are dropped, oldest first */
+/**
+ * Built trees kept in all, unless more are in range at once: past this none are built ahead, and chunks not shown are
+ * dropped, those outside the preload ring first, then oldest first
+ */
 const maxCachedTrees = 8000;
 /** Unused tree models kept per species for reuse, from chunks dropped out of the cache */
 const maxPooledPerSpecies = 400;
@@ -164,12 +167,16 @@ export const FoliageChunkRenderer = (
 		while (cachedTrees > maxCachedTrees) {
 			let oldest: Built | undefined;
 			let oldestAt = math.huge;
+			let oldestWanted = true;
 			for (const [key, at] of lastUsed) {
 				const entry = built.get(key);
-				if (!entry || shown.has(key) || wanted.has(key) || moving.has(entry)) continue;
-				if (at < oldestAt) {
+				if (!entry || shown.has(key) || moving.has(entry)) continue;
+
+				const isWanted = wanted.has(key);
+				if (isWanted === oldestWanted ? at < oldestAt : !isWanted) {
 					oldest = entry;
 					oldestAt = at;
+					oldestWanted = isWanted;
 				}
 			}
 			if (!oldest) return;
@@ -341,7 +348,7 @@ export const FoliageChunkRenderer = (
 			if (!byChunk.has(key)) return;
 
 			wanted.add(key);
-			build(key, preloadBudget);
+			if (cachedTrees + byChunk.get(key)!.ats.size() <= maxCachedTrees) build(key, preloadBudget);
 			return key;
 		},
 		destroyChunk(chunkX: number, chunkZ: number): void {
