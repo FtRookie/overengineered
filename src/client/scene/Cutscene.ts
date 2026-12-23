@@ -1,4 +1,4 @@
-import { ContentProvider, Lighting, Players, RunService, Workspace } from "@rbxts/services";
+import { ContentProvider, Lighting, Players, RunService, TweenService, Workspace } from "@rbxts/services";
 import { Freecam } from "client/Freecam";
 import { SceneRunner, SceneStep } from "client/scene/SceneRunner";
 import { Interface } from "engine/client/gui/Interface";
@@ -28,6 +28,8 @@ export type CutsceneShot = {
 	readonly transition?: number;
 	/** Seconds the camera stays here */
 	readonly hold?: number;
+	/** Read on the last shot only: seconds of a fade to black after its hold, before the player is given back */
+	readonly fadeOut?: number;
 };
 
 const defaults = { travel: 6, hold: 0.5 } as const;
@@ -37,8 +39,10 @@ const Loading = {
 	limit: 20,
 	/** Seconds the shots' views are given to stream in at least, under black, before the first shot */
 	firstShot: 3,
-	/** Seconds of the fade in from black to the first shot */
+	/** Seconds of the fade in from black to the first shot, and to the game at the end */
 	fadeIn: 0.5,
+	/** Seconds the screen stays black at the end, while the camera and the trees catch up with the player */
+	arrival: 0.5,
 	/** What a shot looks at is streamed in round points this far ahead, along these directions in degrees either side */
 	distances: [2500, 5000, 7500],
 	spread: [-25, 0, 25],
@@ -124,6 +128,9 @@ const timeBetween = (from: number, to: number, alpha: number) => (from + ((to - 
  */
 export class Cutscene extends Component {
 	readonly runner = this.parent(new SceneRunner());
+	/** Outlive the cutscene: {@link play} clears them once the player has arrived */
+	private readonly screen: ScreenGui;
+	private readonly black: Frame;
 
 	/** Loads the island's surface meshes, which every shot shows, for at most {@link Loading.limit} seconds */
 	static prepare(): void {
@@ -143,9 +150,10 @@ export class Cutscene extends Component {
 
 	/**
 	 * Plays `shots` and returns once they have ended. The game's services have to be running: they load the trees and the
-	 * sea, draw the sky and lights, and hide the parts that only mark places in the map
+	 * sea, draw the sky and lights, and hide the parts that only mark places in the map. `arrive` runs once the player is
+	 * given back, while a last shot's {@link CutsceneShot.fadeOut} still covers the screen
 	 */
-	static play(shots: readonly CutsceneShot[], di: DIContainer): void {
+	static play(shots: readonly CutsceneShot[], di: DIContainer, arrive?: () => void): void {
 		Cutscene.prepare();
 
 		const dayCycle = di.resolve<DayCycleController>();
@@ -164,6 +172,15 @@ export class Cutscene extends Component {
 		dayCycle.enable();
 		// a popup that opened out of sight meanwhile holds the character still, as any open popup does
 		if (di.resolve<PopupController>().isShown.get()) LocalPlayer.getPlayerModule().GetControls().Disable();
+
+		arrive?.();
+		task.wait(Loading.arrival);
+		const { screen, black } = cutscene;
+		const reveal = TweenService.Create(black, new TweenInfo(Loading.fadeIn, Enum.EasingStyle.Linear), {
+			BackgroundTransparency: 1,
+		});
+		reveal.Completed.Once(() => screen.Destroy());
+		reveal.Play();
 	}
 
 	constructor(shots: readonly CutsceneShot[]) {
@@ -242,7 +259,8 @@ export class Cutscene extends Component {
 			Parent: Players.LocalPlayer.WaitForChild("PlayerGui"),
 		});
 		black.Parent = screen;
-		this.onDestroy(() => screen.Destroy());
+		this.screen = screen;
+		this.black = black;
 		const fade = (scope: Component, seconds: number, toBlack: boolean) =>
 			this.runner.tween(
 				scope,
@@ -338,6 +356,11 @@ export class Cutscene extends Component {
 				done: (elapsed) => elapsed >= hold,
 			});
 			previous = shot;
+		}
+
+		const fadeOut = previous?.fadeOut;
+		if (fadeOut !== undefined) {
+			this.runner.add({ begin: () => fade(this, fadeOut, true), done: (elapsed) => elapsed >= fadeOut });
 		}
 
 		this.event.subscribe(this.runner.finished, () => this.destroy());

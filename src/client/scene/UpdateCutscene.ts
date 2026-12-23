@@ -109,5 +109,6 @@ export const updateCutscene: readonly CutsceneShot[] = [
 		timeOfDay: 14,
 		easing: Enum.EasingStyle.Linear,
 		travel: 1.41,
+		fadeOut: 1,
 	},
 ];

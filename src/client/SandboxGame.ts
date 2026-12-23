@@ -111,11 +111,12 @@ export namespace SandboxGame {
 	export function playCutscene(di: DIContainer) {
 		if (!cutscenePending) return;
 
-		Cutscene.play(updateCutscene, di);
-		// it held the character through build mode's own first teleport
-		const buildingMode = di.resolve<BuildingMode>();
-		if (!buildingMode.isEnabled()) return;
-		buildingMode.teleportToPlot(di.resolve<PlayerDataStorage>().config.get().plot.autoPlotTeleportCenter);
+		Cutscene.play(updateCutscene, di, () => {
+			// it held the character through build mode's own first teleport
+			const buildingMode = di.resolve<BuildingMode>();
+			if (!buildingMode.isEnabled()) return;
+			buildingMode.teleportToPlot(di.resolve<PlayerDataStorage>().config.get().plot.autoPlotTeleportCenter);
+		});
 	}
 
 	export function initialize(builder: GameHostBuilder) {
