@@ -30,6 +30,7 @@ import { ServerBlockDamageController } from "server/ServerBlockDamageController"
 import { ServerEffectCreator } from "server/ServerEffectCreator";
 import { ServerPlayersController } from "server/ServerPlayersController";
 import { SpreadingFireController } from "server/SpreadingFireController";
+import { getFallbackStaff } from "server/StaffFallback";
 import { studioTestSettings } from "server/StudioConfig";
 import { AgentCommands } from "server/test/AgentCommands";
 import { UsernameGuiController } from "server/UsernameGuiController";
@@ -50,7 +51,7 @@ const useExternalSaves = true;
 
 export namespace SandboxGame {
 	export function initialize(builder: GameHostBuilder) {
-		// private anticheat and staff list, a submodule at server/anticheat
+		// private anticheat and staff list, a submodule at server/anticheat; the game runs without it
 		const anticheatModule = Instances.findChild<ModuleScript>(ServerScriptService, "TS", "anticheat", "Anticheat");
 		const anticheat =
 			anticheatModule &&
@@ -60,8 +61,7 @@ export namespace SandboxGame {
 				}
 			).Anticheat;
 		// before anything asks for a rank
-		if (anticheat) PlayerRank.setStaff(anticheat.staff);
-		else $warn("No anticheat submodule: nobody has a staff rank");
+		PlayerRank.setStaff(anticheat?.staff ?? getFallbackStaff());
 
 		// private anywaymachines services
 		const awm = Instances.findChild<ModuleScript>(ServerScriptService, "anywaymachines", "SandboxGame");
