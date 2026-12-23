@@ -323,16 +323,12 @@ class MoveComponent extends Component implements EditComponent {
 				bb = BB.fromPart(handles);
 				let targetPosition = bb.center.Position;
 
-				// костыль of fixing the plots position
-				targetPosition = targetPosition.add(new Vector3(0, 0.5, 0.5));
-
 				const sizeOffset = bb.getRotatedSize().apply((v) => (v < 0.5 ? 0 : (v % 2) / 2));
 				targetPosition = targetPosition.sub(sizeOffset);
 				targetPosition = grid.get().constrain(CFrame.identity, targetPosition);
 				targetPosition = targetPosition.add(sizeOffset);
 
 				// targetPosition = constrainPositionToGrid(targetPosition, 1);
-				targetPosition = targetPosition.sub(new Vector3(0, 0.5, 0.5));
 
 				handles.PivotTo(bb.center.Rotation.add(targetPosition));
 				reposition(editing, originalBB, (bb = BB.fromPart(handles)));
