@@ -63,7 +63,7 @@ import { LuaCircuitWorkers } from "client/luaCircuit/LuaCircuitWorkers";
 import { PlayModeController } from "client/modes/PlayModeController";
 import { PlayerDataStorage } from "client/PlayerDataStorage";
 import { Cutscene } from "client/scene/Cutscene";
-import { updateCutscene, updateCutsceneId } from "client/scene/UpdateCutscene";
+import { updateCutscene, updateCutsceneId, updateCutsceneMusic } from "client/scene/UpdateCutscene";
 import { AsteroidFieldController } from "client/space/AsteroidFieldController";
 import { CollisionDetailController } from "client/terrain/CollisionDetailController";
 import { TerrainController } from "client/terrain/TerrainController";
@@ -112,7 +112,7 @@ export namespace SandboxGame {
 		if (!cutscenePending) return;
 
 		try {
-			Cutscene.play(updateCutscene, di, () => {
+			Cutscene.play(updateCutscene, updateCutsceneMusic, di, () => {
 				// it held the character through build mode's own first teleport
 				const buildingMode = di.resolve<BuildingMode>();
 				if (!buildingMode.isEnabled()) return;

@@ -76,6 +76,7 @@ const logs: PreProcess[] = [
 			- ^^^^ The Turnpike has a leaderboard for each way, up and down
 			- ^^^^ The leaderboards can be hidden in Settings, Environment, Map Elements
 			- New players see a Quick Start guide when they join
+			- Added a new build mode song: Expedition
 			- Roads, the race track and the port are smoother to drive on
 			- Fixed falling through the ground after starting while ragdolled
 		`,

@@ -1,6 +1,7 @@
 import { Workspace } from "@rbxts/services";
 import { MusicPlaylist } from "client/controller/sound/MusicPlaylist";
 import { SoundController } from "client/controller/SoundController";
+import { Cutscene } from "client/scene/Cutscene";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import type { PlayModeController } from "client/modes/PlayModeController";
@@ -94,6 +95,9 @@ export class MusicController extends HostedService {
 		this.event.subscribeObservable(
 			playerMode.playmode,
 			(mode) => {
+				// a cutscene has its own song
+				if (Cutscene.isPlaying) return;
+
 				this.stopAll();
 				if (mode === "build") {
 					this.buildingBackgroundPlaylist.play();
@@ -126,6 +130,12 @@ export class MusicController extends HostedService {
 		this.onDisable(() => {
 			this.stopAll();
 		});
+	}
+
+	/** Stops the music and plays one of the build mode tracks, which the mode's own music follows */
+	playBuildingTrack(name: string): void {
+		this.stopAll();
+		this.buildingBackgroundPlaylist.playSpecificByName(name);
 	}
 
 	// I can just cache the music. But I won't. This operation isn't required to be effective.

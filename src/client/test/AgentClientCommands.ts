@@ -16,7 +16,7 @@ import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { Ponder } from "client/ponders/Ponder";
 import { Cutscene } from "client/scene/Cutscene";
-import { updateCutscene } from "client/scene/UpdateCutscene";
+import { updateCutscene, updateCutsceneMusic } from "client/scene/UpdateCutscene";
 import { ShapeTool } from "client/tools/ShapeTool";
 import { BuildingDiffer } from "client/tutorial2/BuildingDiffer";
 import { studioButtonPresses } from "engine/client/gui/ButtonComponent";
@@ -1304,7 +1304,7 @@ export class AgentClientCommands extends HostedService {
 			},
 			// the update's cutscene, as it plays once for each player
 			cutscene: () => {
-				task.spawn(() => Cutscene.play(updateCutscene, di));
+				task.spawn(() => Cutscene.play(updateCutscene, updateCutsceneMusic, di));
 				return "playing";
 			},
 			// what the pause button does, on every open ponder

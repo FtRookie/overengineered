@@ -54,10 +54,17 @@ export class MusicPlaylist {
 		entry.sound.Volume = entry.originalVolume * this.globalVolume * entry.userVolume;
 	}
 
+	/** Plays the named track now, then goes on through the shuffled list */
 	playSpecificByName(name: string) {
-		this.currentSound = this.allSounds.find((v) => v.sound.Name === name)?.sound;
-		if (!this.currentSound) throw `No music with the name "${name}" was found`;
-		this.currentSound.Play();
+		const index = this.shuffledSoundList.findIndex((v) => v.sound.Name === name);
+		if (index === -1) {
+			$warn(`No music with the name "${name}" was found`);
+			return;
+		}
+
+		const list = this.shuffledSoundList;
+		[list[index], list[this.songIndex]] = [list[this.songIndex], list[index]];
+		this.play();
 	}
 
 	setVolume(volume: number) {

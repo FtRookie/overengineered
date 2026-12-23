@@ -10,6 +10,7 @@ import { CustomRemotes } from "shared/Remotes";
 import type { AtmosphereService } from "client/AtmosphereService";
 import type { DayCycleController } from "client/controller/DayCycleController";
 import type { FoliageController } from "client/controller/FoliageController";
+import type { MusicController } from "client/controller/sound/MusicController";
 import type { PopupController } from "client/gui/PopupController";
 
 export type CutsceneShot = {
@@ -175,10 +176,11 @@ export class Cutscene extends Component {
 
 	/**
 	 * Plays `shots` and returns once they have ended. The game's services have to be running: they load the trees and the
-	 * sea, draw the sky and lights, and hide the parts that only mark places in the map. `arrive` runs once the player is
+	 * sea, draw the sky and lights, and hide the parts that only mark places in the map. `music` names the build mode
+	 * track that starts with the first shot and plays on after the last. `arrive` runs once the player is
 	 * given back, while a last shot's {@link CutsceneShot.fadeOut} still covers the screen
 	 */
-	static play(shots: readonly CutsceneShot[], di: DIContainer, arrive?: () => void): void {
+	static play(shots: readonly CutsceneShot[], music: string, di: DIContainer, arrive?: () => void): void {
 		Cutscene.isPlaying = true;
 		Cutscene.prepare();
 
@@ -191,7 +193,13 @@ export class Cutscene extends Component {
 
 		const foliage = di.resolve<FoliageController>();
 		const trees = pathPoints(shots).map((point) => foliage.loadRegion(point));
-		const cutscene = new Cutscene(shots, () => trees.all((region) => region.isLoaded()));
+		const musicController = di.resolve<MusicController>();
+		musicController.stopAll();
+		const cutscene = new Cutscene(
+			shots,
+			() => trees.all((region) => region.isLoaded()),
+			() => musicController.playBuildingTrack(music),
+		);
 		cutscene.enable();
 		while (!cutscene.isDestroyed()) task.wait();
 
@@ -213,8 +221,8 @@ export class Cutscene extends Component {
 		reveal.Play();
 	}
 
-	/** The first shot waits for `isReady`, for at most {@link Loading.limit} seconds */
-	constructor(shots: readonly CutsceneShot[], isReady: () => boolean) {
+	/** The first shot waits for `isReady`, for at most {@link Loading.limit} seconds; `onShown` runs as it appears */
+	constructor(shots: readonly CutsceneShot[], isReady: () => boolean, onShown: () => void) {
 		super();
 
 		const camera = PerspectiveService.camera()!;
@@ -338,6 +346,7 @@ export class Cutscene extends Component {
 					SceneStep.once(() => {
 						show(to, shot.fieldOfView, shot.timeOfDay);
 						fade(this, Loading.fadeIn, false);
+						onShown();
 					}),
 				);
 			} else if (shot.transition !== undefined) {

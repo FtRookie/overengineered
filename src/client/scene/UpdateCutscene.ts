@@ -9,6 +9,9 @@ const opening = {
 /** Saved as the player's `lastSeenCutscene` once they have been shown it */
 export const updateCutsceneId = "2026-12-25";
 
+/** The build mode track that plays from its first shot and on into the game */
+export const updateCutsceneMusic = "Underengineered - Expedition";
+
 /** The shots of the cutscene shown once for the 25 December 2026 update */
 export const updateCutscene: readonly CutsceneShot[] = [
 	{ ...opening, timeOfDay: 14 },
