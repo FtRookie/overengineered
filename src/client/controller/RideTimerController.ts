@@ -118,7 +118,7 @@ export class RideTimerController extends HostedService {
 		};
 		const hide = () => {
 			stop();
-			if (hiding) task.cancel(hiding);
+			if (hiding && hiding !== coroutine.running()) task.cancel(hiding);
 			hiding = undefined;
 			current = undefined;
 			runStartedAt = undefined;
