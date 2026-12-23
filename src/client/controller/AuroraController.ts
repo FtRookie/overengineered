@@ -1,7 +1,6 @@
-import { Lighting, Players, RunService, Workspace } from "@rbxts/services";
+import { Lighting, RunService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Element } from "engine/shared/Element";
-import { PlayerRank } from "engine/shared/PlayerRank";
 import { PerspectiveService } from "shared/PerspectiveService";
 import type { AtmosphereService } from "client/AtmosphereService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -104,15 +103,27 @@ const leaningTriangle = (x: number, lean: number) => {
 };
 
 const Ray = {
-	perBand: 60,
-	/** Ray width as a share of the gap between neighbouring rays; well over 1, so the soft rays merge */
+	perStraight: 90,
+	perSpiral: 60,
+	/** Ray width as a share of the gap seen between neighbouring rays; well over 1, so the soft rays merge */
 	overlap: 9,
+	/**
+	 * The least gap a ray's width is taken from, as a share of its distance: where a band runs away from the camera its
+	 * rays stand almost behind each other
+	 */
+	leastGap: 0.012,
+	/** Neighbours to each side the gap is averaged over */
+	gapReach: 3,
+	/** Frames over which every ray is moved once, each frame taking its share: writing to the beams is most of the cost */
+	updateFrames: 4,
 	/**
 	 * Ray height as a multiple of its band's base height: real rays rise from about 100 km to 200 to 300 km. A band
 	 * overhead then has rays tall enough to meet in perspective near the zenith, which is the corona seen from below it
 	 */
 	heightRatio: 1.6,
 	brightness: 0.3,
+	/** Brightness under which a ray cannot be seen and is disabled, as a beam at no brightness still draws */
+	dimmest: 0.001,
 	/** Studs each ray stands in front of or behind its band's line at most, so the band reads as a folded sheet */
 	scatter: 350,
 	/** Share by which a ray's height differs from the others at most, so the top edge is ragged */
@@ -125,7 +136,7 @@ const Ray = {
 	 */
 	reach: 17500,
 	/** Rays of a straight band stand cosh of this times farther apart at its ends than at its middle, nearest the camera */
-	crowding: 3,
+	crowding: 2,
 } as const;
 
 /**
@@ -183,6 +194,8 @@ const Glow = {
 	color: new ColorSequence(Color3.fromRGB(20, 35, 120), Color3.fromRGB(20, 40, 110)),
 	transparency: new NumberSequence(1, 0.45),
 	brightness: 2,
+	/** Least change of brightness worth writing to every beam of it */
+	brightnessStep: 0.01,
 } as const;
 
 /**
@@ -221,14 +234,24 @@ type AuroraRay = {
 	/** Where along its band the ray stands, in band lengths from the middle: -reach to reach */
 	readonly along: number;
 	readonly reach: number;
+	/** Indices of its band's first and last ray */
+	readonly first: number;
+	readonly last: number;
+	/** Multiplies its width: neighbours differ, so their streaks do not line up across them */
+	readonly widthScale: number;
+	/** Where its band's line passes, before the ray's scatter, in studs east (X) and south (Y) of the camera */
+	line: Vector2;
+	shown: boolean;
 };
 
-/** Northern lights over snow on a clear night; shown to developers only while it is tuned */
+/** Northern lights over snow on a clear night */
 @injectable
 export class AuroraController extends HostedService {
 	private anchor?: Part;
 	private rays: AuroraRay[] = [];
 	private glow: Beam[] = [];
+	private frame = 0;
+	private glowBrightness = 0;
 	/** 0 to 1 per band, how far it is into a flare */
 	private readonly surges = bands.map(() => 0);
 	private stepping?: RBXScriptConnection;
@@ -242,8 +265,6 @@ export class AuroraController extends HostedService {
 		@inject private readonly playerData: PlayerDataStorage,
 	) {
 		super();
-
-		if (!PlayerRank.isDev(Players.LocalPlayer)) return;
 
 		const check = () => {
 			if (this.isDestroyed()) return;
@@ -273,6 +294,8 @@ export class AuroraController extends HostedService {
 		if (this.stepping) return;
 
 		this.build();
+		this.frame = 0;
+		this.glowBrightness = 0;
 		this.stepping = RunService.PreRender.Connect((dt) => {
 			this.strength = math.clamp(this.target, this.strength - dt / Sky.fade, this.strength + dt / Sky.fade);
 			if (this.strength <= 0 && this.target <= 0) return this.stop();
@@ -363,25 +386,34 @@ export class AuroraController extends HostedService {
 		for (let b = 0; b < bands.size(); b++) {
 			const band = bands[b];
 			const reach = band.spiral ? 0.5 : Ray.reach / band.length;
-			for (let i = 0; i < Ray.perBand; i++) {
+			const count = band.spiral ? Ray.perSpiral : Ray.perStraight;
+			const first = this.rays.size();
+			for (let i = 0; i < count; i++) {
 				const beams: Beam[] = [];
 				const ends: (readonly [Attachment, Attachment])[] = [];
-				const u = (i / (Ray.perBand - 1)) * 2 - 1;
+				const u = (i / (count - 1)) * 2 - 1;
 				const k = band.spiral ? 0 : Ray.crowding;
 				const along = k > 0 ? (reach * math.sinh(k * u)) / math.sinh(k) : reach * u;
-				const spread = k > 0 ? (k * math.cosh(k * u)) / math.sinh(k) : 1;
-				const gap = (band.length * reach * spread * 2) / (Ray.perBand - 1);
-				// neighbours differ in width, so their streaks do not line up across them
-				const rayWidth = gap * Ray.overlap * (0.8 + ((i * 7) % 5) * 0.1);
 				for (const layer of layers) {
-					const [beam, bottom, top] = this.beam(anchor, rayWidth, {
+					const [beam, bottom, top] = this.beam(anchor, 0, {
 						Color: layer.color,
 						Transparency: layer.transparency,
 					});
 					beams.push(beam);
 					ends.push([bottom, top]);
 				}
-				this.rays.push({ beams, ends, band: b, along, reach });
+				this.rays.push({
+					beams,
+					ends,
+					band: b,
+					along,
+					reach,
+					first,
+					last: first + count - 1,
+					widthScale: 0.8 + ((i * 7) % 5) * 0.1,
+					line: Vector2.zero,
+					shown: true,
+				});
 			}
 		}
 
@@ -399,13 +431,22 @@ export class AuroraController extends HostedService {
 		const t = time();
 		// the whole display brightens and dims over minutes
 		const activity = 0.6 + 0.4 * math.noise(t / 90, 0.5);
-		for (const beam of this.glow) beam.Brightness = Glow.brightness * this.strength * activity;
+		const glow = Glow.brightness * this.strength * activity;
+		if (math.abs(glow - this.glowBrightness) >= Glow.brightnessStep) {
+			this.glowBrightness = glow;
+			for (const beam of this.glow) beam.Brightness = glow;
+		}
 		// now and then a band flares, brighter, with its violet standing out
 		for (let b = 0; b < bands.size(); b++) {
 			this.surges[b] = math.clamp(math.noise(t / 25, b * 4.3, 0.7) * 3 - 0.3, 0, 1);
 		}
 
-		for (const ray of this.rays) {
+		// all of them on the first frame
+		const stride = this.frame === 0 ? 1 : Ray.updateFrames;
+		const offset = this.frame % stride;
+		this.frame++;
+		for (let i = offset; i < this.rays.size(); i += stride) {
+			const ray = this.rays[i];
 			const band = bands[ray.band];
 			const flow = t * Motion.flow * (band.flowRate ?? 1);
 			const heading = math.rad(band.heading);
@@ -427,14 +468,19 @@ export class AuroraController extends HostedService {
 				math.sin(phase * 2.7 + flow * 0.07 + ray.band) * band.swing * 0.3 * kinks +
 				math.noise(ray.along * 3, flow * 0.02, ray.band * 4.7) * band.swing * 0.4;
 			const scatter = math.noise(ray.along * 23, flow * 0.03, ray.band * 1.9) * Ray.scatter;
-			let flat: Vector2;
+			let line: Vector2;
+			let outward: Vector2;
 			if (band.spiral) {
 				const angle = (ray.along + 0.5) * band.spiral.turns * 2 * math.pi + flow * band.spiral.spin;
-				const radius = band.spiral.radius * (1 + ray.along) + swing + scatter;
-				flat = band.centre.add(new Vector2(math.cos(angle), math.sin(angle)).mul(radius));
+				const radius = band.spiral.radius * (1 + ray.along) + swing;
+				outward = new Vector2(math.cos(angle), math.sin(angle));
+				line = band.centre.add(outward.mul(radius));
 			} else {
-				flat = band.centre.add(along.mul(ray.along * band.length)).add(across.mul(swing + scatter));
+				outward = across;
+				line = band.centre.add(along.mul(ray.along * band.length)).add(across.mul(swing));
 			}
+			ray.line = line;
+			const flat = line.add(outward.mul(scatter));
 			// the lower edge rises and dips along the band rather than running level
 			const base = band.base * math.max(0.3, 1 + math.noise(ray.along * 2.5, flow * 0.03, ray.band * 3.7) * 1.2);
 			const height =
@@ -457,6 +503,13 @@ export class AuroraController extends HostedService {
 			const brightness =
 				Ray.brightness * band.strength * this.strength * activity * ends * patches * flicker * pulse * flare;
 
+			const shown = brightness > Ray.dimmest;
+			if (shown !== ray.shown) {
+				ray.shown = shown;
+				for (const beam of ray.beams) beam.Enabled = shown;
+			}
+			if (!shown) continue;
+
 			for (let l = 0; l < layers.size(); l++) {
 				const layer = layers[l];
 				const [bottom, top] = ray.ends[l];
@@ -464,6 +517,26 @@ export class AuroraController extends HostedService {
 				top.Position = foot.add(fieldLine.mul(layer.to * height));
 				ray.beams[l].Brightness = brightness * (layer.brightness + layer.surge * this.surges[ray.band]);
 			}
+		}
+
+		// after every line is known, as a ray's width comes from its neighbours
+		for (let i = offset; i < this.rays.size(); i += stride) {
+			if (this.rays[i].shown) this.fitWidth(i);
+		}
+	}
+
+	/** Makes a ray as wide as the gaps around it look from the camera, so a band seen end-on keeps narrow, sharp rays */
+	private fitWidth(index: number) {
+		const ray = this.rays[index];
+		const from = math.max(ray.first, index - Ray.gapReach);
+		const to = math.min(ray.last, index + Ray.gapReach);
+		const between = this.rays[to].line.sub(this.rays[from].line).div(to - from);
+		const distance = math.sqrt(ray.line.Magnitude ** 2 + bands[ray.band].base ** 2);
+		const gap = math.max(math.abs(between.Cross(ray.line.Unit)), distance * Ray.leastGap);
+		const width = gap * Ray.overlap * ray.widthScale;
+		for (const beam of ray.beams) {
+			beam.Width0 = width;
+			beam.Width1 = width;
 		}
 	}
 }

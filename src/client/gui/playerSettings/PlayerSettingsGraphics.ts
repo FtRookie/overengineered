@@ -94,15 +94,15 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 			this.addToggle("Asteroids") //
 				.initToObjectPart(value, ["graphics", "asteroids"])
 				.setDescription("Asteroid fields in space");
+
+			this.addToggle("Aurora") //
+				.initToObjectPart(value, ["graphics", "aurora"])
+				.setDescription("Northern lights on clear nights with Snow on");
 		}
 
 		if (PlayerRank.isDev(Players.LocalPlayer)) {
 			this.addCategory("Sky (developers only)");
 			{
-				this.addToggle("Aurora") //
-					.initToObjectPart(value, ["graphics", "aurora"])
-					.setDescription("On clear nights with Snow on");
-
 				this.addToggle("Sun halo") //
 					.initToObjectPart(value, ["graphics", "halo"])
 					.setDescription("A ring around the sun in cold or thin cloud");

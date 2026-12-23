@@ -65,6 +65,7 @@ const logs: PreProcess[] = [
 			- Turning off Local or Others shadows now also covers new blocks
 			- Wedge wings lift from their flat face whichever way they are turned
 			- ^^^^ With Simplified aerodynamics on
+			- Added the aurora: northern lights on clear nights with Snow on
 			- With Snow on, snow covers the island's grass too
 			- ^^^^ Snowy ground is slippery: wheels grip about a third less
 			- Courses are timed, from the first ring or marker
