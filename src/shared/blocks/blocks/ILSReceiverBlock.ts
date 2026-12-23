@@ -75,7 +75,7 @@ const definition = {
 	input: {
 		index: {
 			displayName: "Index",
-			tooltip: "Which runway, from 0; it wraps round, so it keeps working when runways are added",
+			tooltip: "Which runway, from 0. Past the last one it starts over",
 			types: BlockConfigDefinitions.number,
 		},
 	},
@@ -189,7 +189,7 @@ export const ILSReceiverBlock = {
 	id: "ilsreceiver",
 	displayName: "ILS Receiver",
 	limit: 200,
-	description: "Guides a plane down to a runway: how far off the centreline and the glide path it is",
+	description: "Shows how far a plane is off a runway's centreline and glide path",
 	search: { partialAliases: ["instrument landing", "localizer", "glideslope", "autoland"] },
 	logic: { definition, ctor: Logic },
 	page,

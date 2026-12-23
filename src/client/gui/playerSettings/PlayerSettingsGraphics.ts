@@ -30,7 +30,7 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 		{
 			this.addSlider("Sun rays", { min: 0, max: 2, inputStep: 0.1 }) //
 				.initToObjectPart(value, ["graphics", "sunRays"])
-				.setDescription("Rays of sunlight around trees, clouds and builds. 1 is the default, 0 is none");
+				.setDescription("Sunlight rays around trees, clouds and builds. 1 is the default, 0 is none");
 
 			this.addToggle("Sun glare") //
 				.initToObjectPart(value, ["graphics", "sunGlare"])
@@ -73,7 +73,7 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 
 			this.addToggle("Explosions") //
 				.initToObjectPart(value, ["graphics", "explosions"])
-				.setDescription("Flash and smoke of explosions. They still do damage, and you still hear them");
+				.setDescription("Flash and smoke of explosions. They still do damage and make sound");
 
 			this.addToggle("Impact sparks") //
 				.initToObjectPart(value, ["graphics", "sparks"])
