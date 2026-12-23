@@ -100,9 +100,9 @@ const isWritable = (meta: SlotMetaLike) => {
 	return true;
 };
 
-const isLocalAdmin = PlayerRank.isDev(Players.LocalPlayer) || PlayerRank.isMod(Players.LocalPlayer);
+const isLocalAdmin = () => PlayerRank.isDev(Players.LocalPlayer) || PlayerRank.isMod(Players.LocalPlayer);
 const isSavable = (meta: SlotMetaLike) =>
-	isWritable(meta) || (isLocalAdmin && SlotsMeta.isAdminOverwritable(meta.index));
+	isWritable(meta) || (isLocalAdmin() && SlotsMeta.isAdminOverwritable(meta.index));
 
 type SaveItemParts = {
 	readonly IconImage: ImageLabel;

@@ -4,6 +4,7 @@ import { DataStoreDatabaseBackend } from "engine/server/backend/DataStoreDatabas
 import { InMemoryDatabaseBackend } from "engine/server/backend/InMemoryDatabaseBackend";
 import { Instances } from "engine/shared/fixes/Instances";
 import { Logger } from "engine/shared/Logger";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import { AchievementController } from "server/AchievementController";
 import { AnnouncementController } from "server/AnnouncementController";
 import { AvatarReskinController } from "server/AvatarReskinController";
@@ -40,6 +41,7 @@ import { RemoteEvents } from "shared/RemoteEvents";
 import { CreateSandboxBlocks } from "shared/SandboxBlocks";
 import { WeaponEffects } from "shared/weaponProjectiles/WeaponEffects";
 import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
+import type { StaffList } from "engine/shared/PlayerRank";
 import type { PlayerDatabaseData } from "server/database/PlayerDatabase";
 import type { EffectCreator } from "shared/effects/EffectBase";
 
@@ -48,6 +50,19 @@ const useExternalSaves = true;
 
 export namespace SandboxGame {
 	export function initialize(builder: GameHostBuilder) {
+		// private anticheat and staff list, a submodule at server/anticheat
+		const anticheatModule = Instances.findChild<ModuleScript>(ServerScriptService, "TS", "anticheat", "Anticheat");
+		const anticheat =
+			anticheatModule &&
+			(
+				require(anticheatModule) as {
+					Anticheat: { readonly staff: StaffList; init: (builder: GameHostBuilder) => void };
+				}
+			).Anticheat;
+		// before anything asks for a rank
+		if (anticheat) PlayerRank.setStaff(anticheat.staff);
+		else $warn("No anticheat submodule: nobody has a staff rank");
+
 		// private anywaymachines services
 		const awm = Instances.findChild<ModuleScript>(ServerScriptService, "anywaymachines", "SandboxGame");
 		if (awm) {
@@ -111,11 +126,7 @@ export namespace SandboxGame {
 		}
 
 		builder.services.registerService(ServerPlayersController);
-		// private anticheat, a submodule at server/anticheat
-		const anticheat = Instances.findChild<ModuleScript>(ServerScriptService, "TS", "anticheat", "Anticheat");
-		if (anticheat) {
-			(require(anticheat) as { Anticheat: { init: (builder: GameHostBuilder) => void } }).Anticheat.init(builder);
-		}
+		anticheat?.init(builder);
 		builder.services.registerService(SpreadingFireController);
 		builder.services.registerService(ServerDestructibleController);
 

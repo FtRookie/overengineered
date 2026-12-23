@@ -1,4 +1,4 @@
-import { Players, RunService, UserInputService } from "@rbxts/services";
+import { Players, UserInputService } from "@rbxts/services";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
@@ -152,14 +152,13 @@ const toggle = (root: DebuggableComponent) => {
 	}
 };
 
-const launch = RunService.IsStudio() || PlayerRank.isDev(Players.LocalPlayer);
-if (!launch) new Instance("BindableEvent").Event.Wait();
 task.wait(0.5); // wait for the controls to enable
 
 UserInputService.InputBegan.Connect((input) => {
 	if (input.UserInputType !== Enum.UserInputType.Keyboard) return;
 	if (input.KeyCode !== Enum.KeyCode.F6) return;
 	if (!InputController.isShiftPressed()) return;
+	if (!PlayerRank.isDev(Players.LocalPlayer)) return;
 
 	toggle(new Component()); // TODO:
 });
