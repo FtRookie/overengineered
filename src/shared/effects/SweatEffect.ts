@@ -13,7 +13,7 @@ export class SweatEffect extends EffectBase<Args> {
 	}
 
 	override justRun({ part }: Args): void {
-		if (!part) return;
+		if (!part || !this.shown) return;
 
 		const sweat = ReplicatedStorage.Assets.Effects.Sweat.Clone();
 		sweat.Parent = part;

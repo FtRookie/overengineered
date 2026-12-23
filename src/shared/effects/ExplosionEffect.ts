@@ -52,7 +52,7 @@ export class ExplosionEffect extends EffectBase<Args> {
 		sound.Parent = host;
 		sound.Play();
 
-		this.playVisualEffect(host, radius ?? BASELINE_RADIUS);
+		if (this.shown) this.playVisualEffect(host, radius ?? BASELINE_RADIUS);
 
 		Debris.AddItem(sound, sound.IsLoaded ? sound.TimeLength : Sound.unloadedLifetime);
 	}

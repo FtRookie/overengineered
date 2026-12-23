@@ -15,6 +15,8 @@ export interface EffectCreator {
 export abstract class EffectBase<T> {
 	private readonly effect;
 	readonly event;
+	/** @client The player's graphics setting for the effect, set by GraphicsSettingsController */
+	shown = true;
 
 	constructor(creator: EffectCreator, name: string, eventType: CreatableRemoteEvents = "UnreliableRemoteEvent") {
 		this.effect = creator.create<T>(name, eventType, (arg) => this.justRun(arg));

@@ -291,6 +291,9 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 				this.addToggle("Snow fog indoors") //
 					.setDescription("Keep the snow fog under a roof, where the snow stops falling.")
 					.initToObjectPart(value, ["environment", "terrain", "snowFogIndoors"]),
+				this.addToggle("Snow tint") //
+					.setDescription("A cooler, paler picture while Snow is on.")
+					.initToObjectPart(value, ["environment", "terrain", "snowTint"]),
 			];
 			this.addSwitch("Rain", [
 				["Off", { description: "No rain" }],

@@ -12,7 +12,7 @@ export class SparksEffect extends EffectBase<Args> {
 	}
 
 	override justRun({ part }: Args): void {
-		if (!part) return;
+		if (!part || !this.shown) return;
 
 		const sparks = ReplicatedStorage.Assets.Effects.Sparks.Clone();
 		sparks.Parent = part;

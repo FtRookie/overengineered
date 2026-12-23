@@ -38,6 +38,28 @@ declare global {
 		/** Seconds a Lua Circuit's code may run in one logic tick */
 		readonly luaTimeout: number;
 		readonly vaporCones: boolean;
+		readonly worldShadows: boolean;
+		/** Multiple of the place's own strength, 0 for none */
+		readonly sunRays: number;
+		/** Multiple of the place's own strength, 0 for none */
+		readonly bloom: number;
+		readonly sunGlare: boolean;
+		readonly colorCorrection: boolean;
+		readonly menuBlur: boolean;
+		readonly exhaust: boolean;
+		readonly fire: boolean;
+		readonly explosions: boolean;
+		readonly sparks: boolean;
+		readonly heatGlow: boolean;
+		readonly weaponPulse: boolean;
+		readonly airportLights: boolean;
+		readonly plotLights: boolean;
+		readonly asteroids: boolean;
+		readonly aurora: boolean;
+		readonly halo: boolean;
+		readonly rainbow: boolean;
+		readonly milkyWay: boolean;
+		readonly haze: boolean;
 		readonly camera: CameraConfiguration;
 	};
 	type SearchBehaviourConfiguration = {
@@ -145,6 +167,7 @@ declare global {
 		readonly snowFog: number;
 		/** Keeps the snow fog under a roof, where the flakes stop */
 		readonly snowFogIndoors: boolean;
+		readonly snowTint: boolean;
 		/** How hard it rains; snow falls in its place while {@link snowOnly} is on */
 		readonly rain: "Off" | "Mist" | "Light" | "Heavy" | "Typhoon";
 		readonly override?: {
@@ -501,6 +524,26 @@ export const PlayerConfigDefinition = {
 			logicEffects: true as boolean,
 			luaTimeout: 1 as number,
 			vaporCones: true as boolean,
+			worldShadows: true as boolean,
+			sunRays: 1 as number,
+			bloom: 1 as number,
+			sunGlare: true as boolean,
+			colorCorrection: true as boolean,
+			menuBlur: true as boolean,
+			exhaust: true as boolean,
+			fire: true as boolean,
+			explosions: true as boolean,
+			sparks: true as boolean,
+			heatGlow: true as boolean,
+			weaponPulse: true as boolean,
+			airportLights: true as boolean,
+			plotLights: true as boolean,
+			asteroids: true as boolean,
+			aurora: true as boolean,
+			halo: true as boolean,
+			rainbow: true as boolean,
+			milkyWay: true as boolean,
+			haze: true as boolean,
 			camera: {
 				improved: true as boolean,
 				strictFollow: false as boolean,
@@ -554,6 +597,7 @@ export const PlayerConfigDefinition = {
 				snowWind: 0 as number,
 				snowFog: 0.5 as number,
 				snowFogIndoors: false as boolean,
+				snowTint: true as boolean,
 				rain: "Off" as TerrainConfiguration["rain"],
 				triangleAddSandBelowSeaLevel: false as boolean,
 				override: {

@@ -641,11 +641,12 @@ export class WeatherController extends Component {
 			snowOnly,
 			(snow) => {
 				paintSnow(snow);
-				setTint(snow);
 				atmosphere.snow = snow;
 			},
 			true,
 		);
+		const tinted = this.event.addObservable(terrain.fReadonlyCreateBased((t) => t.snowOnly && t.snowTint));
+		this.event.subscribeObservable(tinted, setTint, true);
 		this.event.subscribeObservable(weather, setWeather, true);
 		this.event.subscribe(Workspace.GetPropertyChangedSignal("GlobalWind"), () => {
 			if (lastWeather) setWeather(lastWeather);

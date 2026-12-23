@@ -4,6 +4,7 @@ import { Element } from "engine/shared/Element";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { PerspectiveService } from "shared/PerspectiveService";
 import type { AtmosphereService } from "client/AtmosphereService";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 const Sky = {
 	/** Seconds between checks of whether the aurora can be seen at all */
@@ -235,7 +236,10 @@ export class AuroraController extends HostedService {
 	private strength = 0;
 	private target = 0;
 
-	constructor(@inject atmosphere: AtmosphereService) {
+	constructor(
+		@inject atmosphere: AtmosphereService,
+		@inject private readonly playerData: PlayerDataStorage,
+	) {
 		super();
 
 		if (!PlayerRank.isDev(Players.LocalPlayer)) return;
@@ -252,6 +256,7 @@ export class AuroraController extends HostedService {
 	}
 
 	private visibility(atmosphere: AtmosphereService): number {
+		if (!this.playerData.config.get().graphics.aurora) return 0;
 		if (!atmosphere.snow || atmosphere.inSpace.get()) return 0;
 
 		const sunDepth = -math.deg(math.asin(Lighting.GetSunDirection().Y));

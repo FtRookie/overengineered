@@ -60,6 +60,8 @@ const logs: PreProcess[] = [
 			- Added the ILS Receiver: guides a plane down to a runway
 			- Added Tree quality in Settings, Environment: from Low up to giga, which draws every tree in full
 			- Added streetlights, which light up when it gets dark
+			- More to turn off or adjust in Settings, Graphics: sun rays, sun glare, bloom, world shadows, fire, explosions, sparks, exhaust and more
+			- Local shadows and Others shadows now also apply to blocks placed after you turn them off
 			- Wedge wings now lift from their flat face whichever way they are turned, with Simplified aerodynamics
 			- With Snow on, snow covers the island's grass too, and its ground is slippery: wheels grip about a third less off the roads
 			- Courses are timed: the timer starts at the first ring or marker, and each course has a leaderboard of the best times

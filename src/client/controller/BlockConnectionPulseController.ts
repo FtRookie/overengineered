@@ -2,6 +2,7 @@ import { BlockPulse } from "client/BlockPulse";
 import { HostedService } from "engine/shared/di/HostedService";
 import { BlockManager } from "shared/building/BlockManager";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { PlayerDataStorageRemotesBuilding } from "shared/remotes/PlayerDataRemotes";
 
 /**
@@ -14,11 +15,11 @@ import type { PlayerDataStorageRemotesBuilding } from "shared/remotes/PlayerData
  */
 @injectable
 export class BlockConnectionPulseController extends HostedService {
-	constructor(@inject building: PlayerDataStorageRemotesBuilding) {
+	constructor(@inject building: PlayerDataStorageRemotesBuilding, @inject playerData: PlayerDataStorage) {
 		super();
 
 		this.event.subscribe(building.placeBlocks.completed, (result) => {
-			if (!result.success) return;
+			if (!result.success || !playerData.config.get().graphics.weaponPulse) return;
 
 			const models = result.models;
 			if (models.isEmpty()) return;

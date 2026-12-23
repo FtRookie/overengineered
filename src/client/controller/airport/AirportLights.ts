@@ -68,6 +68,7 @@ let stepping: RBXScriptConnection | undefined;
 let checking = false;
 let strength = 0;
 let target = 0;
+let hidden = false;
 
 const hideFrom = (count: number) => {
 	for (let i = count; i < shown; i++) {
@@ -192,7 +193,7 @@ const check = () => {
 	}
 
 	const elevation = math.deg(math.asin(Lighting.GetSunDirection().Y));
-	target = math.clamp((Dusk.offAbove - elevation) / (Dusk.offAbove - Dusk.fullBelow), 0, 1);
+	target = hidden ? 0 : math.clamp((Dusk.offAbove - elevation) / (Dusk.offAbove - Dusk.fullBelow), 0, 1);
 	if (target > 0) stepping ??= RunService.PreRender.Connect(render);
 	task.delay(Dusk.checkInterval, check);
 };
@@ -244,6 +245,14 @@ export namespace AirportLights {
 
 	export function festiveColor(index: number, t: number): Color3 {
 		return Festive.colors[(index + math.floor(t / Festive.period)) % Festive.colors.size()];
+	}
+
+	export function setShown(shown: boolean) {
+		hidden = !shown;
+		if (shown) return;
+
+		target = 0;
+		stopRendering();
 	}
 
 	/** Reads a tagged lamp: attributes LightColor, BackColor (Color3), Facing (Vector3, the part's own space) and GlowSize (studs) */

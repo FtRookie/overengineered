@@ -187,6 +187,8 @@ export class AtmosphereService extends HostedService {
 	storm = 0;
 	/** The farthest the fog may end, so far land fades toward the sky's colour; set by SkyEffectsController */
 	hazeEnd = math.huge;
+	/** Whether the glow drawn over the screen at the sun shows; set by GraphicsSettingsController */
+	sunGlare = true;
 
 	/** A fog distance, drawn in by haze and by falling snow or rain, and capped by the player's visibility setting */
 	private writeFogDistance(key: "FogStart" | "FogEnd", distance: number) {
@@ -588,7 +590,7 @@ export class AtmosphereService extends HostedService {
 		const sun3D = this.sun3D;
 
 		if (Config.EnableSun) {
-			this.sunGui.screen.Enabled = true;
+			this.sunGui.screen.Enabled = this.sunGlare;
 			this.skyGround.SunTextureId = this.skySpace.SunTextureId = "rbxasset://sky/sun.jpg";
 		} else {
 			this.sunGui.screen.Enabled = false;

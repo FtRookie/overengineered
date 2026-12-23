@@ -53,6 +53,8 @@ export class FireEffect extends EffectBase<Args> {
 		for (const value of ReplicatedStorage.Assets.Effects.Fire.GetChildren()) {
 			const obj = Sound.cloneRouted(value);
 			obj.SetAttribute("_FireEffect", true);
+			// hidden, not left out: heat seekers find fires by what is parented here
+			if (!this.shown && (obj.IsA("ParticleEmitter") || obj.IsA("PointLight"))) obj.Enabled = false;
 			obj.Parent = part;
 
 			let goal: { [key: string]: unknown };

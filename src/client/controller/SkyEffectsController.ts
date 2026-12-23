@@ -5,6 +5,7 @@ import { PlayerRank } from "engine/shared/PlayerRank";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { PerspectiveService } from "shared/PerspectiveService";
 import type { AtmosphereService } from "client/AtmosphereService";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 /** Same image as the aurora's rays: faint at one end, brightest near the other, with faint streaks across */
 const rayTexture = "rbxassetid://96273312032532";
@@ -160,7 +161,10 @@ export class SkyEffectsController extends HostedService {
 	private laidOutFor?: Vector3;
 	private lastRain = -math.huge;
 
-	constructor(@inject private readonly atmosphere: AtmosphereService) {
+	constructor(
+		@inject private readonly atmosphere: AtmosphereService,
+		@inject private readonly playerData: PlayerDataStorage,
+	) {
 		super();
 
 		if (!PlayerRank.isDev(Players.LocalPlayer)) return;
@@ -180,6 +184,7 @@ export class SkyEffectsController extends HostedService {
 
 	private check() {
 		const atmosphere = this.atmosphere;
+		const graphics = this.playerData.config.get().graphics;
 		const sun = Lighting.GetSunDirection();
 		const elevation = math.deg(math.asin(sun.Y));
 		const cover = Workspace.Terrain.FindFirstChildOfClass("Clouds")?.Cover ?? 0;
@@ -191,12 +196,12 @@ export class SkyEffectsController extends HostedService {
 		const altitude = position ? position.Y - GameDefinitions.HEIGHT_OFFSET : 0;
 		const day = ramp(elevation, -6, 0);
 		const haze = day * (1 - ramp(altitude, Haze.fullBelow, Haze.goneAbove));
-		atmosphere.hazeEnd = haze > 0 && !space ? Haze.fogEnd / haze : math.huge;
+		atmosphere.hazeEnd = graphics.haze && haze > 0 && !space ? Haze.fogEnd / haze : math.huge;
 
 		const clear = 1 - cover;
 		const targets = {
 			halo:
-				space || elevation <= 0
+				!graphics.halo || space || elevation <= 0
 					? 0
 					: (1 - ramp(elevation, Halo.sunHigh * 0.6, Halo.sunHigh)) *
 						math.max(
@@ -204,10 +209,11 @@ export class SkyEffectsController extends HostedService {
 							ramp(cover, Halo.thin, Halo.thin + 0.15) * (1 - ramp(cover, Halo.thick - 0.15, Halo.thick)),
 						),
 			rainbow:
-				space || raining || elevation <= 0 || elevation >= Rainbow.sunHigh
+				!graphics.rainbow || space || raining || elevation <= 0 || elevation >= Rainbow.sunHigh
 					? 0
 					: 1 - ramp(os.clock() - this.lastRain, Rainbow.lasts * 0.5, Rainbow.lasts),
-			milkyWay: space ? 0 : ramp(-elevation, MilkyWay.duskDepth, MilkyWay.nightDepth) * clear,
+			milkyWay:
+				!graphics.milkyWay || space ? 0 : ramp(-elevation, MilkyWay.duskDepth, MilkyWay.nightDepth) * clear,
 		};
 		const force = this.force;
 		const wanted = {

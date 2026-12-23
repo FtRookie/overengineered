@@ -5,6 +5,7 @@ import { Instances } from "engine/shared/fixes/Instances";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { PerspectiveService } from "shared/PerspectiveService";
 import type { AtmosphereService } from "client/AtmosphereService";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 const profiling = RunService.IsStudio();
 
@@ -140,7 +141,7 @@ export class AsteroidFieldController extends HostedService {
 	private shown = 0;
 	private pooled = 0;
 
-	constructor(@inject atmosphere: AtmosphereService) {
+	constructor(@inject atmosphere: AtmosphereService, @inject playerData: PlayerDataStorage) {
 		super();
 
 		// the camera can be anywhere in its own cell, so the offsets reach one cell diagonal past the radius
@@ -157,25 +158,23 @@ export class AsteroidFieldController extends HostedService {
 		}
 		this.offsets.sort((a, b) => a.Magnitude < b.Magnitude);
 
-		this.event.subscribeObservable(
-			atmosphere.inSpace,
-			(inSpace) => {
-				if (!inSpace) return this.stop();
-				if (this.stepping) return;
+		const setting = this.event.addObservable(playerData.config.fReadonlyCreateBased((c) => c.graphics.asteroids));
+		const update = () => {
+			if (!atmosphere.inSpace.get() || !setting.get()) return this.stop();
+			if (this.stepping) return;
 
-				const template = (name: string) =>
-					Instances.waitForChild<MeshPart>(ReplicatedStorage, "SpaceModels", name);
-				this.small = [template("Rock"), template("Boulder")];
-				this.large = [template("Asteroid1"), template("Asteroid2"), template("Asteroid3")];
+			const template = (name: string) => Instances.waitForChild<MeshPart>(ReplicatedStorage, "SpaceModels", name);
+			this.small = [template("Rock"), template("Boulder")];
+			this.large = [template("Asteroid1"), template("Asteroid2"), template("Asteroid3")];
 
-				this.stepping = RunService.Heartbeat.Connect(() => {
-					if (profiling) debug.profilebegin("AsteroidField step");
-					this.step();
-					if (profiling) debug.profileend();
-				});
-			},
-			true,
-		);
+			this.stepping = RunService.Heartbeat.Connect(() => {
+				if (profiling) debug.profilebegin("AsteroidField step");
+				this.step();
+				if (profiling) debug.profileend();
+			});
+		};
+		this.event.subscribeObservable(setting, update);
+		this.event.subscribeObservable(atmosphere.inSpace, update, true);
 		this.onDestroy(() => this.stop());
 	}
 

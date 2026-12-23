@@ -62,6 +62,8 @@ export class HeatGlowEffect extends EffectBase<Args> {
 	override justRun({ block, intensity, fadeTime }: Args): void {
 		if (!RunService.IsClient()) return;
 		if (!block || this.burnedBlocks.has(block)) return;
+		// cooling and charring still run, so a block glowing when the setting changes gets its look back
+		if (!this.shown && intensity > 0) return;
 
 		const material = BlockManager.manager.material.get(block);
 		if (!material) return;

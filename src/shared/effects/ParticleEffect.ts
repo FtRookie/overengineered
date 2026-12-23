@@ -49,7 +49,9 @@ export class ParticleEffect extends EffectBase<Args> {
 		}
 
 		if (lifetime) particle.Lifetime = lifetime;
-		if (isEnabled !== undefined) particle.Enabled = isEnabled;
+		// callers also switch the emitter on themselves just before sending, so it is switched off here
+		if (!this.shown) particle.Enabled = false;
+		else if (isEnabled !== undefined) particle.Enabled = isEnabled;
 		if (acceleration !== undefined) particle.Acceleration = acceleration;
 		if (color) particle.Color = new ColorSequence(color);
 		if (colorSequence) particle.Color = colorSequence;
