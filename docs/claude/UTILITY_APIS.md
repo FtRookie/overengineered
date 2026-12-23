@@ -876,6 +876,7 @@ Per-axis `apply`, `with` and smallest/largest-axis methods on `Vector3`, and `ap
 - `Strings.prettySecondsAgo(seconds: number): string`
 - `Strings.prettyTime(seconds: number): string`
 - `Strings.clockTime(seconds: number): string`
+- `Strings.stopwatchTime(seconds: number): string`
 - `Strings.parseDuration(input: string): number | undefined`
 - `Strings.prettyKMT(num: number): string`
 - `Strings.prettyKMB(num: number): string`
@@ -1063,6 +1064,7 @@ Bulk changes to a model's descendants (material, colour, transparency, ghosting)
 - `PartUtils.switchDescendantsMaterial(model: Instance, material: Enum.Material): void`
 - `PartUtils.switchDescendantsColor(model: Instance, color: Color3): void`
 - `PartUtils.switchDescendantsTransparency(model: Instance, transparency: number): void`
+- `PartUtils.bulkMove(parts: BasePart[], move: CFrame): void`
 - `PartUtils.pinAssemblyVelocity(part: BasePart): void`
 - `PartUtils.unpinAssemblyVelocity(part: Instance | undefined): void`
 - `PartUtils.BreakJoints(part: BasePart): void`
