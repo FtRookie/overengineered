@@ -157,7 +157,7 @@ There's no origin shifting, and accuracy falls off far from the origin. Keep fie
 3. **Families, rubble piles and binaries:** sector hashing, neighbour-sector lookup and per-family palettes.
 4. **Rings, trails and swarms:** around landmark bodies, whether existing ones (the Space Objects) or a large generated anchor asteroid.
 5. **Settings and polish:** the toggle and density setting, an update log entry, and multiplayer checks: two clients see identical bodies, and impact damage applies.
-6. **Optional, server-side:** breakable or mineable asteroids. These need server-owned state, along the lines of `ServerDestructibleController`, because client-local parts can't change for everyone.
+6. **Optional, server-side:** breakable or mineable asteroids. These need server-owned state, because client-local parts can't change for everyone.
 
 ## 6. Measured cost of moving asteroids
 

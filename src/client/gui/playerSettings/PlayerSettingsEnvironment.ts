@@ -6,7 +6,6 @@ import { Observables } from "engine/shared/event/Observables";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Objects } from "engine/shared/fixes/Objects";
 import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
-import { destructibleSpecs } from "shared/environment/Destructibles";
 import { GetDescription, GetUnloadables } from "shared/MapLoadingConfigurator";
 import type {
 	ConfigControlListDefinition,
@@ -442,12 +441,6 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 
 			this.addCategory("Map Elements");
 			{
-				for (const spec of destructibleSpecs) {
-					this.addToggle(spec.displayName) //
-						.setDescription("Let these be knocked over and respawn. Only visible to you.")
-						.initToObjectPart(value, ["environment", "destructibles", spec.id], "value");
-				}
-
 				const unloadables = GetUnloadables();
 				const allHidden = (mapUnload: MapUnloadConfiguration) => unloadables.all((e) => !mapUnload[e.Name]);
 

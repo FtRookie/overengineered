@@ -17,7 +17,6 @@ import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { PlayerDatabase } from "server/database/PlayerDatabase";
 import { SlotDatabase } from "server/database/SlotDatabase";
-import { ServerDestructibleController } from "server/environment/ServerDestructibleController";
 import { KafkaController } from "server/kafka/KafkaController";
 import { PlayModeController as PlayModeController } from "server/modes/PlayModeController";
 import { MortalityController } from "server/MortalityController";
@@ -128,7 +127,6 @@ export namespace SandboxGame {
 		builder.services.registerService(ServerPlayersController);
 		anticheat?.init(builder);
 		builder.services.registerService(SpreadingFireController);
-		builder.services.registerService(ServerDestructibleController);
 
 		builder.services.registerSingletonClass(DatabaseLoader).autoInit();
 

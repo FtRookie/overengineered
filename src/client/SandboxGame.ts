@@ -90,8 +90,6 @@ import { ReadonlyPlot } from "shared/building/ReadonlyPlot";
 import { SharedPlots } from "shared/building/SharedPlots";
 import { Colors } from "shared/Colors";
 import { AgentMode } from "shared/debug/AgentMode";
-import { DestructibleInstanceController } from "shared/environment/DestructibleInstanceController";
-import { EnvironmentRotationController } from "shared/environment/EnvironmentRotationController";
 import { MapLoadingConfigurator } from "shared/MapLoadingConfigurator";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { CustomRemotes } from "shared/Remotes";
@@ -183,9 +181,6 @@ export namespace SandboxGame {
 			builder.services.registerSingletonClass(Theme);
 			builder.services.registerService(ThemeAutoSetter);
 			builder.services.registerSingletonValue(LocalPlayer.playerInfo);
-
-			builder.services.registerService(DestructibleInstanceController);
-			builder.services.registerService(EnvironmentRotationController);
 		});
 
 		builder.services.registerSingletonClass(Keybinds);

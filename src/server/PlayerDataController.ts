@@ -65,7 +65,7 @@ export class PlayerDataController extends Component {
 	}
 
 	// TODO: drop undeclared keys outside the open-ended maps (volumes, keybind overrides, window/touch positions,
-	// destructibles, mapUnload); the merged row's size is capped below.
+	// mapUnload); the merged row's size is capped below.
 	private updateSetting(config: PlayerUpdateSettingsRequest): Response {
 		// ignore if the client sent something other than a settings table
 		if (!typeIs(config, "table")) return { success: false, message: "Invalid settings" };
