@@ -77,6 +77,9 @@ const logs: PreProcess[] = [
 			- ^^^^ Course achievements need one clean run through every marker
 			- ^^^^ The Turnpike has a leaderboard for each way, up and down
 			- ^^^^ The leaderboards can be hidden in Settings, Environment, Map Elements
+			- Plots are larger
+			- Saves with blocks you can't place yet no longer load
+			- ^^^^ A message says why, such as the achievement you still need
 			- New players see a Quick Start guide when they join
 			- Added a new build mode song: Expedition
 			- Roads, the race track and the port are smoother to drive on
