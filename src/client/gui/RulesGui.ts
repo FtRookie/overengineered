@@ -30,11 +30,16 @@ type RulesPopupParts = {
 
 /** The rules, closed by agreeing to them; declining disconnects the player */
 export class RulesPopup extends PartialControl<RulesPopupParts> {
-	constructor() {
+	constructor(onAccepted: () => void) {
 		super(template.Clone());
 
 		this.onEnable(() => {
-			const accept = this.parent(new ButtonControl(this.parts.AcceptButton, () => this.destroy()));
+			const accept = this.parent(
+				new ButtonControl(this.parts.AcceptButton, () => {
+					onAccepted();
+					this.destroy();
+				}),
+			);
 			this.parent(
 				new ButtonControl(this.parts.CancelButton, () =>
 					Players.LocalPlayer.Kick("You need to accept the rules to play."),

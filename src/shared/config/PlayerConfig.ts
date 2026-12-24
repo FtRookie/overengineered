@@ -386,6 +386,7 @@ declare global {
 		readonly lastSeenLog?: string;
 		/** The id of the last update cutscene the player was shown */
 		readonly lastSeenCutscene?: string;
+		readonly rulesAccepted?: boolean;
 		readonly warnings?: number;
 		/** The update log header (as `lastSeenLog`) of the update the survey last asked about, answered or closed */
 		readonly survey?: string;

@@ -17,6 +17,7 @@ const clientDataTypes: { readonly [k in string]?: t.Type<unknown> } = {
 	lastJoin: t.custom((value): value is number => isFinite(value)),
 	lastSeenLog: t.string,
 	lastSeenCutscene: t.string,
+	rulesAccepted: t.boolean,
 	survey: t.string,
 };
 /** lastSeenLog and survey hold an update log header and lastSeenCutscene a cutscene id, far shorter than this */
