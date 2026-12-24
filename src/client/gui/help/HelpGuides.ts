@@ -1,5 +1,6 @@
 import { HelpArticle } from "client/gui/help/HelpArticle";
 import { tipGroups } from "client/IngameTips";
+import { rules } from "client/Rules";
 import type { HelpArticleDefinition } from "client/gui/help/HelpArticle";
 
 export class HelpGettingStarted extends HelpArticle {
@@ -90,6 +91,18 @@ export class HelpAboutGame extends HelpArticle {
 				"Most of this record comes from the original developers' own messages and screenshots. Roblox's two reviews and the admission that no stolen assets were found are the parts that do not rest on their word.",
 			);
 		}
+	}
+}
+
+export class HelpRules extends HelpArticle {
+	constructor(gui: HelpArticleDefinition) {
+		super(gui);
+
+		this.addPage("Rules");
+		rules.forEach(({ header, text }, i) => {
+			this.addHeader(`${i + 1}. ${header}`);
+			this.addBody(text);
+		});
 	}
 }
 

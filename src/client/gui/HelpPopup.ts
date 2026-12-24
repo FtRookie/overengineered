@@ -10,6 +10,7 @@ import {
 	HelpGettingStarted,
 	HelpGroupTool,
 	HelpPaintingTool,
+	HelpRules,
 	HelpShapeTool,
 	HelpTips,
 	HelpAboutGame,
@@ -295,6 +296,7 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 					addSection("Getting started", HelpGettingStarted);
 					addSection("Building", HelpBuilding);
 					addSection("Tips", HelpTips);
+					addSection("Rules", HelpRules);
 					addSection("About the game", HelpAboutGame);
 				}
 				index.addChapter("Tools");

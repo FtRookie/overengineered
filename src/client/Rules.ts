@@ -4,7 +4,25 @@ export type Rule = {
 };
 
 /** Shown in this order, numbered from 1 */
-export const rules: readonly Rule[] = [
-	{ header: "Do not harass other players", text: "Dont be stinky" },
-	{ header: "Do not exploit or cheat", text: "No modified clients, scripts or abusing bugs" },
-];
+export const rules = [
+	{
+		header: "Do not harass or bully other players",
+		text: "Like flinging, blowing them up without a mutual PVP agreement, 1d softban",
+	},
+	{
+		header: "Do not lag servers",
+		text: "Excessive amounts of TNT, Mechanical blocks, 1d softban",
+	},
+	{
+		header: "No inappropriate builds",
+		text: "Assets unsafe for the roblox platform will result in swift action",
+	},
+	{
+		header: "No recreation of tragedies",
+		text: "3 day hard ban, it's not funny",
+	},
+	{
+		header: "Do not exploit or cheat",
+		text: "No modified clients, scripts or injected code, Permanent Ban",
+	},
+] satisfies readonly Rule[];

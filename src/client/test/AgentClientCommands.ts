@@ -12,6 +12,7 @@ import { PlayerReportPopup } from "client/gui/popup/PlayerReportPopup";
 import { SurveyPopup } from "client/gui/popup/SurveyPopup";
 import { TextCopyPopup } from "client/gui/popup/TextCopyPopup";
 import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
+import { RulesPopup } from "client/gui/RulesGui";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { Ponder } from "client/ponders/Ponder";
@@ -1467,6 +1468,11 @@ export class AgentClientCommands extends HostedService {
 			// the guide a player with no saved builds gets on joining
 			showQuickStart: () => {
 				popupController.showPopup(new HelpQuickStartPopup());
+				return "shown";
+			},
+			// what a player who has not accepted the rules gets on joining; accepting here saves nothing
+			showRules: () => {
+				popupController.showPopup(new RulesPopup(() => {}));
 				return "shown";
 			},
 			showAlert: (text: string) => {
