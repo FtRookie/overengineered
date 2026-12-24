@@ -2380,6 +2380,7 @@ export class ShapeTool extends ToolBase {
 		const block = this.blockList.blocks[DevShapeBlock.id];
 		const player: BlockLimits.Player = {
 			isDev: PlayerRank.isDev(Players.LocalPlayer),
+			isAdmin: PlayerRank.isAdminById(Players.LocalPlayer.UserId),
 			achieved: (id) => this.playerData.data.get().achievements[id]?.completed === true,
 		};
 		return (this.loftAllowed =

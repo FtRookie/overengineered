@@ -49,7 +49,8 @@ cap check, and per player around `PlayerDatabase`'s mirror push.
 - **While a load, import or ride stop rebuilds the plot** (`ServerSlotRequestController.rebuild`), a manual save, a ride
   start and another load are refused, autosave skips, and the save on leaving copies the slot being loaded.
 - **An import is placed only after `PlacementValidation.validatePlaceBatch`** (ids, values, `requirements`, bounds, family
-  limits and grants, for the importing player), as the place remote does. A slot load deliberately is not: grandfathered
+  limits and grants, for the importing player), as the place remote does. Admins skip the requirements, bounds and
+  limits (`PlayerRank.isAdminById`; everyone is one in Studio). A slot load deliberately is not: grandfathered
   saves depend on blocks over today's limits.
 
 ## Save Data & Config Versioning

@@ -62,6 +62,11 @@ export namespace PlayerRank {
 		return RunService.IsStudio() || has(playerId, "moderators");
 	}
 
+	/** Developers and moderators */
+	export function isAdminById(playerId: number): boolean {
+		return isDevById(playerId) || isModById(playerId);
+	}
+
 	/**
 	 * True if ads, Photo-to-Avatar (documented off under 13) or voice chat (documented 13+ only) is on; a 13+ player
 	 * with none of them reads as younger. Yields; a failed lookup counts as no. Only players in this server can be

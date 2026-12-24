@@ -27,6 +27,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { BB } from "engine/shared/fixes/BB";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
@@ -559,7 +560,8 @@ namespace SinglePlaceController {
 					ghosts.all((ghost) => plot.bounds.isBBInside(BB.fromModel(ghost))),
 				);
 			const areAllBlocksInsidePlot =
-				plot.bounds.isBBInside(BB.fromModel(this.mainGhost)) && getAreAllGhostsInsidePlot();
+				PlayerRank.isAdminById(Players.LocalPlayer.UserId) ||
+				(plot.bounds.isBBInside(BB.fromModel(this.mainGhost)) && getAreAllGhostsInsidePlot());
 
 			if (areAllBlocksInsidePlot) {
 				this.updateMirrorGhostBlocksPosition();

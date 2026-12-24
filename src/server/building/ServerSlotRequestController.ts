@@ -8,6 +8,7 @@ import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { Kafka } from "server/kafka/Kafka";
 import { SaveShareEvents } from "server/kafka/SaveShareEvents";
+import { asPlayerId } from "server/PlayerId";
 import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
@@ -376,15 +377,17 @@ export class ServerSlotRequestController extends Component {
 
 		// A private server lifts the family limits, so a build saved there would otherwise load over them here
 		if (game.PrivateServerOwnerId === 0) {
-			const plot = SharedPlots.instance.tryGetPlotByOwnerID(this.playerId);
-			if (!plot) return { success: false, message: "No plot to load the slot onto" };
+			// an admin loading another player's slot loads it onto their own plot
+			const plot = SharedPlots.instance.tryGetPlotComponentByDescendant(this.blocks.instance);
+			const builderId = plot?.ownerId.get();
+			if (!plot || builderId === undefined) return { success: false, message: "No plot to load the slot onto" };
 
 			blocks = BlocksSerializer.upgradeSave(blocks, this.blockList) as LatestSerializedBlocks;
 			const refused = PlacementValidation.validatePlaceBatch(
 				blocks.blocks.map((b) => BlocksSerializer.serializedBlockToPlaceRequest(b, plot.origin)),
 				{
 					blockList: this.blockList,
-					playerId: this.playerId,
+					playerId: asPlayerId(builderId),
 					limits: this.players.get(this.playerId).blocks,
 					achieved: (id) => this.achievements.completed(this.playerId, id),
 					plot,
@@ -428,6 +431,7 @@ export class ServerSlotRequestController extends Component {
 		const limits = this.players.get(this.playerId).blocks;
 		const player: BlockLimits.Player = {
 			isDev: PlayerRank.isDevById(this.playerId),
+			isAdmin: PlayerRank.isAdminById(this.playerId),
 			achieved: (id) => this.achievements.completed(this.playerId, id),
 		};
 
@@ -627,7 +631,9 @@ export class ServerSlotRequestController extends Component {
 			};
 
 			let wasShifted = false;
-			const shift = getInBoundsShift(blocksBB, playerPlot.bounds, playerPlot.origin);
+			const shift =
+				getInBoundsShift(blocksBB, playerPlot.bounds, playerPlot.origin) ??
+				(PlayerRank.isAdminById(this.playerId) ? Vector3.zero : undefined);
 			if (!shift) {
 				return fail("Build does not fit in plot");
 			}

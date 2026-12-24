@@ -1,6 +1,7 @@
 import { Players } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { BB } from "engine/shared/fixes/BB";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockManager } from "shared/building/BlockManager";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { SharedPlot } from "shared/building/SharedPlot";
@@ -80,6 +81,7 @@ export namespace BuildingManager {
 		return serverBlockCanBePlacedAt(plot, block, pivot, scale, Players.LocalPlayer.UserId);
 	}
 
+	/** Admins may place outside the plot's bounds, on a plot they may build on */
 	export function serverBlockCanBePlacedAt(
 		plot: SharedPlot,
 		block: { readonly model: Model },
@@ -90,6 +92,7 @@ export namespace BuildingManager {
 		if (!plot.isBuildingAllowed(playerId)) {
 			return false;
 		}
+		if (PlayerRank.isAdminById(playerId)) return true;
 
 		if (
 			!plot.bounds.isBBInside(

@@ -98,14 +98,16 @@ export namespace PlacementValidation {
 	 * Everything a player may place, checked for a whole batch at once: each block's values, requirements, the plot
 	 * bounds and uuids, then the family limits with the player's grants. The place remote and an import both go
 	 * through it, so a build shared as a code carries nothing the importer could not place themselves. A slot load
-	 * goes through it on a public server, where a slot over today's limits does not load
+	 * goes through it on a public server, where a slot over today's limits does not load. Admins skip the block
+	 * requirements, the bounds and the limits
 	 */
 	export function validatePlaceBatch(
 		blocks: readonly PlaceBlockRequest[],
 		context: BatchContext,
 	): string | undefined {
 		const { blockList, playerId, limits, achieved, plot, joining } = context;
-		const player: BlockLimits.Player = { isDev: PlayerRank.isDevById(playerId), achieved };
+		const isAdmin = PlayerRank.isAdminById(playerId);
+		const player: BlockLimits.Player = { isDev: PlayerRank.isDevById(playerId), isAdmin, achieved };
 		for (const block of blocks) {
 			const b = blockList.blocks[block.id];
 			if (!b) return "Unknown block id";
@@ -129,6 +131,8 @@ export namespace PlacementValidation {
 				return "Invalid block placement data";
 			}
 		}
+
+		if (isAdmin) return undefined;
 
 		// Counted by family, not by id: two members of one family in the same batch draw from the same pool,
 		// so counting them separately would let a batch place twice the family's limit. Every id is known to

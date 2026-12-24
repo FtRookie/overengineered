@@ -19,6 +19,7 @@ export namespace BlockLimits {
 	/** What a block's requirements may ask about the player, answered from the same data on the client and the server */
 	export type Player = {
 		readonly isDev: boolean;
+		readonly isAdmin: boolean;
 		readonly achieved: (achievementId: string) => boolean;
 	};
 	export type Requirements = {
@@ -36,10 +37,10 @@ export namespace BlockLimits {
 		return !visibility || granted(block, limits) || visibility(player);
 	}
 
-	/** Why the player may not place the block, or undefined. A grant for the block lifts any refusal */
+	/** Why the player may not place the block, or undefined. A grant for the block lifts any refusal, as being an admin does */
 	export function refusalOf(block: Block, player: Player, limits: Limits): string | undefined {
 		const canPlace = block.requirements?.canPlace;
-		if (!canPlace || granted(block, limits)) return;
+		if (!canPlace || player.isAdmin || granted(block, limits)) return;
 		return canPlace(player);
 	}
 

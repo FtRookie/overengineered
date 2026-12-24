@@ -254,6 +254,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 
 		this.requirementPlayer = {
 			isDev: PlayerRank.isDev(Players.LocalPlayer),
+			isAdmin: PlayerRank.isAdminById(Players.LocalPlayer.UserId),
 			achieved: (id) => playerData.data.get().achievements[id]?.completed === true,
 		};
 		this.refreshVisible();
@@ -490,7 +491,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 			this.list.add(control);
 			control.instance.LayoutOrder = idx++;
 
-			if (limitOf(block) <= 0 && !PlayerRank.isDev(Players.LocalPlayer)) {
+			if (limitOf(block) <= 0 && !this.requirementPlayer.isAdmin) {
 				showLock(gui);
 				return control;
 			}
@@ -573,7 +574,7 @@ export class BlockSelectionControl extends Control<BlockSelectionControlDefiniti
 		const processBlock = (block: Block) => {
 			if (!this.isVisible(block)) return;
 
-			const unavailable = !PlayerRank.isDev(Players.LocalPlayer) && limitOf(block) <= 0;
+			const unavailable = !this.requirementPlayer.isAdmin && limitOf(block) <= 0;
 			const refusal = this.refusalOf(block);
 
 			let button: BlockControl;
