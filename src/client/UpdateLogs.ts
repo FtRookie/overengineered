@@ -34,56 +34,33 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
-		Header: "",
+		Header: "Paradise Island",
 		Date: "2026-12-25",
+		Icon: "131377567787587",
 		Content: `
+			- <b>Complete Map Overhaul!</b>
+			- Courses are timed, with a leaderboard for each
+			- ^^^^ Missed markers and cut corners are penalized
+			- Added Aboba Borealis: northern lights on clear nights with Snow on
+			- With Snow on, the island's grass is snowy and slippery
+			- Added dynamically loading trees, with a quality setting
+			- Added streetlights and Christmas runway lights
+			- Sunlight shines through trees and clouds in rays
 			- Added the Phosphor: glows when a Laser pointer hits it, then fades
 			- Added the X-Ray Panel: see through it past your own build
 			- Added the Angle of Attack sensor: angle of attack, sideslip and roll
-			- Added the Pulse Rocket: a Rocket Engine that pushes in pulses
-			- ^^^^ Pulse Rate sets how many it makes a second
+			- Added the ILS Receiver: Returns data for autopilot landings
+			- Added the Pulse Rocket
 			- Added the Particle Flipbook: animates a particle's texture
-			- ^^^^ Wire it between a Particle Creator and a Particle Emitter
-			- The Polygon tool is now the Shape tool
-			- Space starts 3 times higher
-			- Added Simple Water in Settings, Environment
-			- Your limbs slowly heal while they are still attached
 			- Added the Flare: burns hot for a while to redirect thermal seekers
 			- Added the Work Light: a light active in build mode
-			- Added Wind Gusts in Settings, Physics
-			- ^^^^ Set Strength and Frequency, or turn on Sync for everyone's gusts
-			- Joining is faster: the map loads in around you
-			- Added dynamically loading trees
-			- ^^^^ Turn them off with Trees in Settings, Environment
-			- Sunlight shines through trees and clouds in rays
-			- The airport's runway and approach lights glow in Christmas colours
-			- Added the ILS Receiver: guides a plane down to a runway
-			- Added Tree quality in Settings, Environment: from Low up to giga
-			- Added streetlights, which light up when it gets dark
-			- More effects to turn off or adjust in Settings, Graphics
-			- ^^^^ Sun rays, glare, bloom, shadows, fire, explosions, exhaust and more
-			- Turning off Local or Others shadows now also covers new blocks
-			- Wedge wings lift from their flat face whichever way they are turned
-			- ^^^^ With Simplified aerodynamics on
-			- Added the aurora: northern lights on clear nights with Snow on
-			- With Snow on, snow covers the island's grass too
-			- ^^^^ Snowy ground is slippery: wheels grip about a third less
-			- Courses are timed, from the first ring or marker
-			- ^^^^ Each course has a leaderboard of the best times
-			- ^^^^ Skipping a marker or cutting a corner adds a time penalty
-			- ^^^^ Only clean runs make the leaderboard
-			- ^^^^ Runs count only in the Driver seat of your own build
-			- ^^^^ Staying off the course for 10 seconds ends the run
-			- ^^^^ Course achievements need one clean run through every marker
-			- ^^^^ The Turnpike has a leaderboard for each way, up and down
-			- ^^^^ The leaderboards can be hidden in Settings, Environment, Map Elements
-			- Plots are larger
+			- The Polygon tool is now the Shape tool
+			- Plots are larger, and space starts 3 times higher
 			- Saves with blocks you can't place yet no longer load
-			- ^^^^ A message says why, such as the achievement you still need
-			- New players see a Quick Start guide when they join
+			- Added Wind Gusts, Simple Water and more graphics options in Settings
+			- Joining is faster, and roads are smoother to drive on
+			- Added a Quick Start guide for new players
 			- Added a new build mode song: Expedition
-			- Roads, the race track and the port are smoother to drive on
-			- Fixed falling through the ground after starting while ragdolled
 		`,
 	},
 	{
@@ -1305,7 +1282,27 @@ const processed = logs //
 			.filter((l) => l !== "");
 		if (_i < 3 && math.random() < 0.1) {
 			// eslint-disable-next-line prettier/prettier
-			const s = string.char(45, 32, 82, 101, 109, 111, 118, 101, 100, 32, 104, 101, 114, 111, 98, 114, 105, 110, 101);
+			const s = string.char(
+				45,
+				32,
+				82,
+				101,
+				109,
+				111,
+				118,
+				101,
+				100,
+				32,
+				104,
+				101,
+				114,
+				111,
+				98,
+				114,
+				105,
+				110,
+				101,
+			);
 			Content.push(s);
 			_i++;
 		}
