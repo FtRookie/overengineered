@@ -1,3 +1,5 @@
+import { LoadingController } from "client/controller/LoadingController";
+import { RulesPopup } from "client/gui/RulesGui";
 import { HostedService } from "engine/shared/di/HostedService";
 import type { PopupController } from "client/gui/PopupController";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -15,7 +17,10 @@ export class RulesPopupController extends HostedService {
 			const lastJoin = playerDataStorage.data.get().data.lastJoin;
 			if (lastJoin !== undefined && lastJoin >= opened) return;
 
-			//popupController.showPopup(new RulesPopup());
+			LoadingController.isNotLoading.waitOnceFor(
+				(loaded) => loaded,
+				() => popupController.showPopup(new RulesPopup()),
+			);
 		});
 	}
 }

@@ -1,16 +1,10 @@
 export type Rule = {
-	readonly Header: string;
-	readonly Content: readonly string[];
+	readonly header: string;
+	readonly text: string;
 };
 
-// fixme: placeholder text until the real rules are written
+/** Shown in this order, numbered from 1 */
 export const rules: readonly Rule[] = [
-	{
-		Header: "Be respectful",
-		Content: ["- No harassment, slurs or hate speech"],
-	},
-	{
-		Header: "Play fair",
-		Content: ["- No exploits or cheating"],
-	},
+	{ header: "Do not harass other players", text: "Dont be stinky" },
+	{ header: "Do not exploit or cheat", text: "No modified clients, scripts or abusing bugs" },
 ];

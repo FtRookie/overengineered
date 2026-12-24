@@ -32,7 +32,14 @@ export class HelpController extends HostedService {
 			if (asMap(playerData.slots.get()).any((_, slot) => slot.blocks !== 0)) return;
 			LoadingController.isNotLoading.waitOnceFor(
 				(loaded) => loaded,
-				() => task.delay(0, () => this.showQuickStart()),
+				() =>
+					task.delay(0, () =>
+						// after the rules, which a new player gets as well
+						popupController.isShown.waitOnceFor(
+							(shown) => !shown,
+							() => this.showQuickStart(),
+						),
+					),
 			);
 		});
 

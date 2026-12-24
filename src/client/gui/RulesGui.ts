@@ -6,18 +6,11 @@ import { Interface } from "engine/client/gui/Interface";
 import { PartialControl } from "engine/client/gui/PartialControl";
 
 type RuleDefinition = GuiObject & {
-	readonly Content: GuiObject & {
-		readonly Top: GuiObject & {
-			readonly Date: GuiObject & {
-				readonly PrettyDateText: TextLabel;
-				readonly DateText: TextLabel;
-			};
-		};
-		readonly Details: TextLabel;
-	};
+	readonly Header: TextLabel;
+	readonly Subtext: TextLabel;
 };
-type ListDefinition = GuiObject & {
-	readonly LogTemplate: RuleDefinition;
+type RuleListDefinition = GuiObject & {
+	readonly Rule: RuleDefinition;
 };
 
 /** Seconds before the rules can be accepted */
@@ -32,7 +25,7 @@ type ChoiceButton = TextButton & { readonly TextLabel: TextLabel };
 type RulesPopupParts = {
 	readonly AcceptButton: ChoiceButton;
 	readonly CancelButton: ChoiceButton;
-	readonly LogList: ListDefinition;
+	readonly RuleList: RuleListDefinition;
 };
 
 /** The rules, closed by agreeing to them; declining disconnects the player */
@@ -62,24 +55,14 @@ export class RulesPopup extends PartialControl<RulesPopupParts> {
 				accept.setButtonInteractable(true);
 			});
 
-			const ruleTemplate = this.asTemplate(this.parts.LogList.LogTemplate);
-			const list = this.parent(new Control(this.parts.LogList));
-
-			for (const rule of rules) {
+			const ruleTemplate = this.asTemplate(this.parts.RuleList.Rule);
+			const list = this.parent(new Control(this.parts.RuleList));
+			rules.forEach(({ header, text }, i) => {
 				const gui = ruleTemplate();
+				gui.Header.Text = `${i + 1}. ${header}`;
+				gui.Subtext.Text = `| ${text}`;
 				list.add(new Control(gui));
-
-				gui.Content.Top.Date.DateText.Text = rule.Header;
-				gui.Content.Top.Date.PrettyDateText.Text = "";
-
-				const newLine = this.asTemplate(gui.Content.Details);
-				const content = this.parent(new Control(gui.Content));
-				for (const line of rule.Content) {
-					const nextLine = newLine();
-					content.add(new Control(nextLine));
-					nextLine.Text = line;
-				}
-			}
+			});
 		});
 	}
 }
