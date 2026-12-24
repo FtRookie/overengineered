@@ -24,6 +24,7 @@ import { UnreliableRemoteController } from "server/network/event/UnreliableRemot
 import { PlayerConfigUpdater } from "server/PlayerConfigVersioning";
 import { ServerPlots } from "server/plots/ServerPlots";
 import { RagdollController } from "server/RagdollController";
+import { RailCrossingController } from "server/RailCrossingController";
 import { RideTimerController } from "server/RideTimerController";
 import { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import { ServerEffectCreator } from "server/ServerEffectCreator";
@@ -156,6 +157,7 @@ export namespace SandboxGame {
 		builder.services.registerService(KafkaController);
 		builder.services.registerService(BadgeController);
 		builder.services.registerService(CutsceneStreamingController);
+		builder.services.registerService(RailCrossingController);
 		builder.services.registerService(BuildStreamingController);
 
 		// the client half is `AgentClientCommands`

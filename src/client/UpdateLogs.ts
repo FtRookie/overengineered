@@ -45,6 +45,7 @@ const logs: PreProcess[] = [
 			- With Snow on, the island's grass is snowy and slippery
 			- Added dynamically loading trees, with a quality setting
 			- Added streetlights and Christmas runway lights
+			- Rail crossing gates close when a train is near
 			- Sunlight shines through trees and clouds in rays
 			- Added the Phosphor: glows when a Laser pointer hits it, then fades
 			- Added the X-Ray Panel: see through it past your own build
