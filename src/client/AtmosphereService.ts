@@ -645,7 +645,8 @@ export class AtmosphereService extends HostedService {
 			this.rayParams.ExcludeInstances = this.rayParamsOne;
 		}
 
-		const obstructed = Workspace.Raycast(camPos, sunDirV.mul(999), this.rayParams);
+		// 15000 is the longest ray Roblox allows; the island's mountains are often thousands of studs away
+		const obstructed = Workspace.Raycast(camPos, sunDirV.mul(15000), this.rayParams);
 		const isObstructed = obstructed !== undefined;
 
 		const [sunTex, sunTex2, sunTex3] = [this.sunGui.texture1, this.sunGui.texture2, this.sunGui.texture3];
