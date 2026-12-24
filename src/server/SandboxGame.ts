@@ -46,7 +46,7 @@ import type { StaffList } from "engine/shared/PlayerRank";
 import type { PlayerDatabaseData } from "server/database/PlayerDatabase";
 import type { EffectCreator } from "shared/effects/EffectBase";
 
-const usePlaceHolderSaves = true;
+const usePlaceHolderSaves = false;
 const useExternalSaves = true;
 
 export namespace SandboxGame {
