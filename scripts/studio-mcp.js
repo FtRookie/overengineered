@@ -121,7 +121,8 @@ async function describe(client) {
 async function resolve(client, target = "edit") {
 	if (/^[0-9a-f-]{36}$/.test(target)) return { studio_id: target };
 
-	const [kind, player] = target.split(":");
+	// a window name may hold colons of its own
+	const [kind, player] = target.split(/:(.*)/s);
 	const datamodel = { edit: "Edit", server: "Server", client: "Client" }[kind];
 	if (datamodel === undefined)
 		throw new Error(`unknown target '${target}': edit[:window], server, client[:Player] or an id`);
