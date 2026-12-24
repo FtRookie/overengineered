@@ -125,7 +125,7 @@ costs a silent bug, so err toward opening it.
 | [SUBAGENTS.md](docs/claude/SUBAGENTS.md) | **delegating any review, audit or wide search to a subagent** — briefing it without your conclusions, scoping it, and confirming what comes back before acting on it |
 | [STUDIO_MCP.md](docs/claude/STUDIO_MCP.md) | **anything run in a live Studio** — playtests, Server & Clients tests, `scripts/studio-mcp.js`, computer use, and what to check before pressing Play |
 
-Per-system notes also live in `docs/` — `GRAPHING_TOOL.md`, `BLOCK_1XN_DEPRECATION.md`, `CUSTOM_MATERIALS_PLAN.md`,
+Per-system notes also live in `docs/` — `GRAPHING_TOOL.md`, `COLLISION_BAKING.md` (road and terrain collision), `BLOCK_1XN_DEPRECATION.md`, `CUSTOM_MATERIALS_PLAN.md`,
 `TERRAIN_OPTIMIZATION.md`, `BLOCK_LOGIC_PERFORMANCE.md` and others. They are documentation only; nothing there is read by the
 build. Read the relevant one before working on that system.
 
