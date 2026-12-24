@@ -7,6 +7,7 @@ import { KeyedLock } from "engine/shared/fixes/Lock";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { t } from "engine/shared/t";
 import { Kafka } from "server/kafka/Kafka";
+import { VehicleSeatBlock } from "shared/blocks/blocks/VehicleSeatBlock";
 import { BlockManager } from "shared/building/BlockManager";
 import { Courses } from "shared/Courses";
 import { getTriggerList } from "shared/CourseTriggers";
@@ -166,7 +167,7 @@ const inBounds = ({ points, boundsRadius, laps }: Course, at: Vector3) => {
  * ordered data store per course and category: boosted when the build has a thrust block (Movement › Propulsion) as it
  * crosses the first marker, unboosted otherwise.
  *
- * A marker counts only for a player on foot, or seated in or wearing a block of their own build.
+ * Markers and corner cuts count only for a player in the Driver seat of their own build.
  *
  * A run further than the course's bounds radius from the course line for 10 seconds straight is cancelled. The boards
  * a course names fill their `Template` row's copies with that category's best times, under a header from its title
@@ -516,23 +517,21 @@ export class RideTimerController extends HostedService {
 			if (addCuts(player, run, 1, seconds)) sendRun(player, run);
 		};
 
-		const playerTouching = (part: BasePart): Player | undefined => {
-			const character = part.Parent;
-			const player = character && Players.GetPlayerFromCharacter(character);
-			if (!player || playModes.getPlayerMode(player) !== "ride") return;
-			return player;
+		const inOwnDriverSeat = (player: Player): boolean => {
+			const seat = player.Character?.FindFirstChildOfClass("Humanoid")?.SeatPart;
+			const block = BlockManager.tryGetBlockModelByPart(seat);
+			if (!block || BlockManager.manager.id.get(block) !== VehicleSeatBlock.id) return false;
+
+			const plot = plots.tryGetPlotByOwnerID(player.UserId)?.instance;
+			return plot !== undefined && block.IsDescendantOf(plot);
 		};
 
-		/** On foot, or seated in or wearing only blocks of their own */
-		const usesOwnBuild = (player: Player): boolean => {
-			const character = player.Character;
-			const humanoid = character?.FindFirstChildOfClass("Humanoid");
-			const plot = plots.tryGetPlotByOwnerID(player.UserId)?.instance;
-			if (!character || !humanoid || !plot) return false;
-			if (humanoid.SeatPart) return humanoid.SeatPart.IsDescendantOf(plot);
-
-			const attached = humanoid.RootPart?.GetConnectedParts(true) ?? [];
-			return attached.every((part) => part.IsDescendantOf(character) || part.IsDescendantOf(plot));
+		/** The player in ride mode whose character the part is of, if they drive their own build */
+		const driverTouching = (part: BasePart): Player | undefined => {
+			const character = part.Parent;
+			const player = character && Players.GetPlayerFromCharacter(character);
+			if (!player || playModes.getPlayerMode(player) !== "ride" || !inOwnDriverSeat(player)) return;
+			return player;
 		};
 
 		const register = (name: string, definition: CourseDefinition) => {
@@ -581,8 +580,8 @@ export class RideTimerController extends HostedService {
 
 			markers.forEach((marker, index) => {
 				this.event.subscribe(marker.Touched, (part) => {
-					const player = playerTouching(part);
-					if (player && usesOwnBuild(player)) hit(player, course, index);
+					const player = driverTouching(part);
+					if (player) hit(player, course, index);
 				});
 			});
 
@@ -593,7 +592,7 @@ export class RideTimerController extends HostedService {
 				if (!cut.IsA("BasePart") || seconds === undefined) continue;
 
 				this.event.subscribe(cut.Touched, (part) => {
-					const player = playerTouching(part);
+					const player = driverTouching(part);
 					if (player) cutTouched(player, course, cut, seconds);
 				});
 			}

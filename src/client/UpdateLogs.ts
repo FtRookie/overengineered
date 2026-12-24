@@ -72,7 +72,7 @@ const logs: PreProcess[] = [
 			- ^^^^ Each course has a leaderboard of the best times
 			- ^^^^ Skipping a marker or cutting a corner adds a time penalty
 			- ^^^^ Only clean runs make the leaderboard
-			- ^^^^ Runs count on foot or in your own seat, not in someone else's
+			- ^^^^ Runs count only in the Driver seat of your own build
 			- ^^^^ Staying off the course for 10 seconds ends the run
 			- ^^^^ Course achievements need one clean run through every marker
 			- ^^^^ The Turnpike has a leaderboard for each way, up and down
