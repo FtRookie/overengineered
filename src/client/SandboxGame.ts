@@ -47,6 +47,7 @@ import { TouchButtonController } from "client/controller/TouchButtonController";
 import { TrackSwitchController } from "client/controller/TrackSwitchController";
 import { UpdatePopupController } from "client/controller/UpdatePopupController";
 import { WeatherController } from "client/controller/WeatherController";
+import { WindTurbineSpin } from "client/controller/WindTurbineSpin";
 import { CursorService } from "client/CursorService";
 import { ShowAdminGui } from "client/gui/AdminGui";
 import { FpsCounterController } from "client/gui/FpsCounterController";
@@ -237,6 +238,7 @@ export namespace SandboxGame {
 		builder.services.registerService(SkyEffectsController);
 		builder.services.registerService(NightLightController);
 		builder.services.registerService(MaksCubeSpin);
+		builder.services.registerService(WindTurbineSpin);
 		builder.services.registerService(ILSLightController);
 		builder.services.registerService(RunwayLightController);
 		builder.services.registerService(PAPIController);
