@@ -105,7 +105,7 @@ export class GraphicsSettingsController extends HostedService {
 				explosion.shown = g.explosions;
 				fire.shown = g.fire;
 				heatGlow.shown = g.heatGlow;
-				particle.shown = g.exhaust;
+				particle.setShown(g.exhaust);
 				sparks.shown = sweat.shown = g.sparks;
 
 				AirportLights.setShown(g.airportLights);
