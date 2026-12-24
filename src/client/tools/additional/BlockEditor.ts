@@ -1,4 +1,4 @@
-import { ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
+import { Players, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
 import { getCursorRay, snapNormalToFace } from "client/CursorService";
 import { TooltipsHolder } from "client/gui/static/TooltipsControl";
 import { FloatingText } from "client/tools/additional/FloatingText";
@@ -22,6 +22,7 @@ import { ArgsSignal } from "engine/shared/event/Signal";
 import { BB } from "engine/shared/fixes/BB";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
 import { Strings } from "engine/shared/fixes/String.propmacro";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
@@ -1054,8 +1055,9 @@ export class BlockEditor extends Component {
 
 		const inBoundsError = new ObservableValue<string | undefined>(undefined);
 		this._errors.addSource(inBoundsError);
+		const isAdmin = PlayerRank.isAdminById(Players.LocalPlayer.UserId);
 		const updateHandlesInBounds = () => {
-			if (bounds.isBBInside(BB.fromPart(handles))) {
+			if (isAdmin || bounds.isBBInside(BB.fromPart(handles))) {
 				inBoundsError.set(undefined);
 			} else {
 				inBoundsError.set("Out of bounds");

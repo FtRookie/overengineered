@@ -56,6 +56,8 @@ import type { SharedPlot } from "shared/building/SharedPlot";
 const allowedColor = Colors.blue;
 const forbiddenColor = Colors.red;
 
+const isAdmin = () => PlayerRank.isAdminById(Players.LocalPlayer.UserId);
+
 const alignmentCycle: readonly ShapeAlignment[] = ["top", "center", "bottom"];
 
 const shapeKeybinds = {
@@ -1482,7 +1484,7 @@ export class ShapeTool extends ToolBase {
 
 		if (shapePoints.size() < shape.minPoints) {
 			// not a shape yet - only the points themselves
-			const canBePlaced = shapePoints.all((p) => plot.bounds.isPointInside(p));
+			const canBePlaced = isAdmin() || shapePoints.all((p) => plot.bounds.isPointInside(p));
 			BlockGhoster.setColor(canBePlaced ? allowedColor : forbiddenColor);
 			pointParent.highlight.FillColor = canBePlaced ? pointColor : forbiddenColor;
 			return;
@@ -1507,7 +1509,7 @@ export class ShapeTool extends ToolBase {
 		}
 
 		const inBounds = (data: TriangleDetails) =>
-			data.wedges.all((w) => plot.bounds.isBBInside(new BB(w.cframe, w.size)));
+			isAdmin() || data.wedges.all((w) => plot.bounds.isBBInside(new BB(w.cframe, w.size)));
 		const getScore = (sizes: Vector3[]) => {
 			const count = sizes.size();
 			if (count <= 1) return 0; // 1 wedge is the best in every case
@@ -2036,7 +2038,7 @@ export class ShapeTool extends ToolBase {
 		}
 
 		const plot = this.plot.get();
-		if (!plot.bounds.isPointInside(pos)) {
+		if (!isAdmin() && !plot.bounds.isPointInside(pos)) {
 			LogControl.instance.addLine("Can't be placed here", Colors.red);
 			SoundController.getUISounds().Build.BlockPlaceError.Play();
 			this.hideEverything();
@@ -2241,7 +2243,8 @@ export class ShapeTool extends ToolBase {
 
 		const pointsInside = points.all((p) => plot.bounds.isPointInside(p));
 		const piecesInside = pieces.all((w) => plot.bounds.isBBInside(new BB(w.cframe, w.size)));
-		if (!pointsInside || !piecesInside) return this.refuseShape(`${shape.displayName} cannot be formed here`);
+		if (!isAdmin() && (!pointsInside || !piecesInside))
+			return this.refuseShape(`${shape.displayName} cannot be formed here`);
 
 		// placing yields, so the points are cleared before it rather than redrawn mid-request
 		this.hideEverything();
@@ -2380,7 +2383,7 @@ export class ShapeTool extends ToolBase {
 		const block = this.blockList.blocks[DevShapeBlock.id];
 		const player: BlockLimits.Player = {
 			isDev: PlayerRank.isDev(Players.LocalPlayer),
-			isAdmin: PlayerRank.isAdminById(Players.LocalPlayer.UserId),
+			isAdmin: isAdmin(),
 			achieved: (id) => this.playerData.data.get().achievements[id]?.completed === true,
 		};
 		return (this.loftAllowed =

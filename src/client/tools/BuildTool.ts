@@ -802,7 +802,9 @@ namespace MultiPlaceController {
 			const plotBounds = this.plot.bounds;
 			const positionsData = this.calculateGhostBlockPositions(this.selectedBlock.model, this.pressPosition, pos);
 			if (!positionsData) return;
-			if (!plotBounds.isPointInside(this.pressPosition)) return;
+			if (!PlayerRank.isAdminById(Players.LocalPlayer.UserId) && !plotBounds.isPointInside(this.pressPosition)) {
+				return;
+			}
 			if (this.oldPositions?.positions === positionsData.positions) return;
 
 			const oldPositions = this.oldPositions?.positions ?? new Set();

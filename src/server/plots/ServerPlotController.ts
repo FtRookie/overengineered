@@ -1,6 +1,7 @@
 import { RunService, Workspace } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import { DevShapeMeshes } from "server/blocks/DevShapeMeshes";
 import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { BuildingPlot } from "shared/building/BuildingPlot";
@@ -68,6 +69,7 @@ export class ServerPlotController extends Component {
 			plot.getCenter(),
 			plot.bounds,
 		]);
+		this.blocks.editPastEdge = PlayerRank.isAdminById(player.UserId);
 		this.blocks.initializeTimeBasedDelay();
 
 		if (

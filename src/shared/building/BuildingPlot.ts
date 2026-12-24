@@ -31,6 +31,9 @@ export class BuildingPlot extends ReadonlyPlot {
 	private readonly _blockEdited = new ArgsSignal<[req: EditBlockRequest]>();
 	readonly blockEdited = this._blockEdited.asReadonly();
 
+	/** Whether blocks may be moved or scaled past the plot's edge */
+	editPastEdge = false;
+
 	constructor(
 		instance: Folder,
 		origin: CFrame,
@@ -203,7 +206,7 @@ export class BuildingPlot extends ReadonlyPlot {
 				.withCenter(position ?? instance.GetPivot())
 				.withSize((s) => s.mul(scale ?? BlockManager.manager.scale.get(instance) ?? Vector3.zero));
 
-			if (!this.boundingBox.isBBInside(bb)) {
+			if (!this.editPastEdge && !this.boundingBox.isBBInside(bb)) {
 				return err("Invalid edit");
 			}
 		}
