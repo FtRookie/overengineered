@@ -32,6 +32,8 @@ const setActive = (tile: DetailTile, active: boolean) => {
 			const coarse = mesh?.FindFirstChild(name, true);
 			if (coarse?.IsA("BasePart")) tile.coarse.push(coarse);
 		}
+		// snow changes the grip of the coarse colliders
+		tile.part.CustomPhysicalProperties = tile.coarse[0]?.CustomPhysicalProperties;
 	}
 	for (const coarse of tile.coarse) coarse.CanCollide = !active;
 	if (!active) tile.coarse.clear();

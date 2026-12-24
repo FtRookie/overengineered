@@ -81,6 +81,8 @@ const buildModeKeybinds = {
 
 // height to place the HumanoidRootPart above a target so the character doesn't clip into it
 const hrpHeightOffset = 3;
+/** Seconds the spawn list waits for the map's spawn positions, which streaming sends after the game has loaded */
+const SPAWN_POSITIONS_TIMEOUT = 30;
 
 // studs between the inner edges of the two rails, and across one
 const railGauge = 5.75;
@@ -172,6 +174,7 @@ export class BuildingModeScene extends Scene {
 			});
 			task.spawn(() => {
 				if (!game.IsLoaded()) game.Loaded.Wait();
+				Workspace.WaitForChild("SpawnPositions", SPAWN_POSITIONS_TIMEOUT);
 				if (this.isDestroyed()) return;
 
 				const sw = contol.parent(new SwitchControl(gui.Control.Switch.Control, getSpawnPositions()));

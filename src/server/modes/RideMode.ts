@@ -1,3 +1,4 @@
+import { Workspace } from "@rbxts/services";
 import { Element } from "engine/shared/Element";
 import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
@@ -21,6 +22,8 @@ import type { SpawnPosition } from "shared/SpawnPositions";
 
 // height to place the HumanoidRootPart above a target so the character doesn't clip into it
 const hrpHeightOffset = 2;
+/** Seconds a ride waits at most for the player to receive the map around a spawn away from the plot */
+const STREAM_AHEAD_TIMEOUT = 3;
 
 @injectable
 export class RideMode implements PlayModeBase {
@@ -141,6 +144,9 @@ export class RideMode implements PlayModeBase {
 		// before the checks and the snapshot below, as it yields
 		const seated = player.Character?.FindFirstChildOfClass("Humanoid");
 		if (spawnPosition && seated) this.unseat(seated);
+		if (spawnPosition && Workspace.StreamingEnabled) {
+			pcall(() => player.RequestStreamAroundAsync(spawnPosition.Position, STREAM_AHEAD_TIMEOUT));
+		}
 
 		if (playerController.slotRequests.isRebuilding()) {
 			return { success: false, message: "Still loading a build, ride once it finishes" };

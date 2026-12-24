@@ -12,11 +12,12 @@ memory, physics and object count by:
 
 ## Constraints
 
-- **StreamingEnabled is on in NEW MAP (2026-12-18, place v832).** It broke the game before because the client waits for
+- **StreamingEnabled is on in place.rbxl (2026-12-23; NEW MAP 2026-12-18).** It broke the game before because the client waits for
   map content that had not streamed in. Everything the client waits for, or reads once, is a Persistent model: the
   base (`Map.Permanent.Base`), `Atmosphere`, every plot (Models, not Folders), every unloadable (Models;
   `Map.Unloadables` carries a `count` attribute that `MapLoadingConfigurator` waits for) and the `TrackSwitch`
-  models. `StreamingIntegrityMode` is Disabled so play never pauses. Measured under the A06, quality 1, 4G presets:
+  models, `IslandMesh`, `Triggers`, `SpawnPositions` and each runway's `ILS`. They arrive whole, but up to 4 s after
+  `game.Loaded`. In place.rbxl some unloadables are Folders whose parts stream; hiding one still works. `StreamingIntegrityMode` is Disabled so play never pauses. Measured under the A06, quality 1, 4G presets:
   client instances 362k → 87k, load 6.7 s → 1.7 s, frame at the plot about 20 → 16.5 ms.
 - **Clients never receive the triangle terrain.** They get the baked chunks; SLIM and a larger streaming radius keep
   the distance visible. Not built yet.

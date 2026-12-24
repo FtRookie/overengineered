@@ -24,8 +24,9 @@ let clientPositions: typeof fixedPositions | undefined;
 
 /**
  * The fixed positions, then every part in `Workspace.SpawnPositions`: its name is the key, its `Display` attribute the
- * shown name, a `TrainSpawn` tag puts it on rails, and the part stands for the plot's building area. A client has all the parts only once the game has
- * loaded; it then reads them once and deletes them. The server keeps them for the players who join later
+ * shown name, a `TrainSpawn` tag puts it on rails, and the part stands for the plot's building area. A client has all the
+ * parts once the game has loaded and the model has arrived, which streaming sends whole but later; it then reads them
+ * once and deletes them. The server keeps them for the players who join later
  */
 export const getSpawnPositions = (): typeof fixedPositions => {
 	if (clientPositions) return clientPositions;
@@ -44,9 +45,9 @@ export const getSpawnPositions = (): typeof fixedPositions => {
 		positions.push([part.Name, { name, pos: part.CFrame, size: part.Size, onRails: part.HasTag("TrainSpawn") }]);
 	}
 
-	if (RunService.IsClient() && game.IsLoaded()) {
+	if (folder && RunService.IsClient() && game.IsLoaded()) {
 		clientPositions = positions;
-		folder?.ClearAllChildren();
+		folder.ClearAllChildren();
 	}
 	return positions;
 };

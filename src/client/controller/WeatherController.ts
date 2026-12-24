@@ -637,6 +637,15 @@ export class WeatherController extends Component {
 				return { kind: "rain", look: rainLevels[t.rain] };
 			}),
 		);
+		// streaming sends the island after the game has loaded, which may be after the first paint
+		this.event.subscribe(Workspace.ChildAdded, (child) => {
+			if (child.Name !== "IslandMesh" || !foliage) return;
+
+			paintSnow(false);
+			foliage = undefined;
+			ground = undefined;
+			paintSnow(snowOnly.get());
+		});
 		this.event.subscribeObservable(
 			snowOnly,
 			(snow) => {
