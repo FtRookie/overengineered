@@ -25,6 +25,7 @@ import { HelpController } from "client/controller/HelpController";
 import { KeybindsController } from "client/controller/KeybindsController";
 import { LoadingController } from "client/controller/LoadingController";
 import { LocalPlayerController } from "client/controller/LocalPlayerController";
+import { MaksCubeSpin } from "client/controller/MaksCubeSpin";
 import { NametagController } from "client/controller/NametagController";
 import { NightLightController } from "client/controller/NightLightController";
 import { ObstaclesController } from "client/controller/ObstaclesController";
@@ -235,6 +236,7 @@ export namespace SandboxGame {
 		builder.services.registerService(AuroraController);
 		builder.services.registerService(SkyEffectsController);
 		builder.services.registerService(NightLightController);
+		builder.services.registerService(MaksCubeSpin);
 		builder.services.registerService(ILSLightController);
 		builder.services.registerService(RunwayLightController);
 		builder.services.registerService(PAPIController);
