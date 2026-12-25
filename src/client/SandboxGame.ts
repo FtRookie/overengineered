@@ -6,6 +6,7 @@ import { AchievementController } from "client/controller/AchievementController";
 import { FestiveLightController } from "client/controller/airport/FestiveLightController";
 import { ILSLightController } from "client/controller/airport/ILSLightController";
 import { PAPIController } from "client/controller/airport/PAPIController";
+import { RunwayGuardLightController } from "client/controller/airport/RunwayGuardLightController";
 import { RunwayLightController } from "client/controller/airport/RunwayLightController";
 import { SequencedFlasherController } from "client/controller/airport/SequencedFlasherController";
 import { AnnouncementController } from "client/controller/AnnouncementController";
@@ -237,6 +238,7 @@ export namespace SandboxGame {
 		builder.services.registerService(WindTurbineSpin);
 		builder.services.registerService(ILSLightController);
 		builder.services.registerService(RunwayLightController);
+		builder.services.registerService(RunwayGuardLightController);
 		builder.services.registerService(PAPIController);
 		builder.services.registerService(SequencedFlasherController);
 		builder.services.registerService(FestiveLightController);
