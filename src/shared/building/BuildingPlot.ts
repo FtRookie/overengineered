@@ -95,7 +95,7 @@ export class BuildingPlot extends ReadonlyPlot {
 	}
 
 	private multiPlace(data: readonly PlaceBlockRequest[]): MultiBuildResponse {
-		const placed: BlockModel[] = [];
+		const uuids: BlockUuid[] = [];
 		for (const block of data) {
 			const placedBlock = this.placeOperation.execute(block);
 			if (!placedBlock.success) {
@@ -103,11 +103,11 @@ export class BuildingPlot extends ReadonlyPlot {
 			}
 
 			if (placedBlock.model) {
-				placed.push(placedBlock.model);
+				uuids.push(BlockManager.manager.uuid.get(placedBlock.model));
 			}
 		}
 
-		return { success: true, models: placed };
+		return { success: true, uuids };
 	}
 
 	private place(data: PlaceBlockRequest): BuildResponse {

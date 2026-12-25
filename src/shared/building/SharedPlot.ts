@@ -75,6 +75,18 @@ export class SharedPlot extends InstanceComponent<PlotModel> {
 	tryGetBlock(uuid: BlockUuid): BlockModel | undefined {
 		return this.instance.WaitForChild("Blocks").FindFirstChild(uuid) as BlockModel | undefined;
 	}
+	/** The blocks of a placement's reply, which can reach the client before they do; those still missing are left out */
+	waitForBlocks(uuids: readonly BlockUuid[], timeout = 10): BlockModel[] {
+		const folder = this.instance.WaitForChild("Blocks");
+		const deadline = os.clock() + timeout;
+		const blocks: BlockModel[] = [];
+		for (const uuid of uuids) {
+			const block = folder.WaitForChild(uuid, math.max(deadline - os.clock(), 0)) as BlockModel | undefined;
+			if (block) blocks.push(block);
+			else $warn(`Placed block ${uuid} did not arrive`);
+		}
+		return blocks;
+	}
 	getSpawnCFrame() {
 		return this.plotDirection.mul(CFrame.Angles(0, math.rad(90), 0)).add(this.getSpawnPosition());
 	}

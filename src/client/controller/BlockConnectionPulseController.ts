@@ -1,8 +1,10 @@
+import { Players } from "@rbxts/services";
 import { BlockPulse } from "client/BlockPulse";
 import { HostedService } from "engine/shared/di/HostedService";
 import { BlockManager } from "shared/building/BlockManager";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
+import type { SharedPlots } from "shared/building/SharedPlots";
 import type { PlayerDataStorageRemotesBuilding } from "shared/remotes/PlayerDataRemotes";
 
 /**
@@ -15,13 +17,17 @@ import type { PlayerDataStorageRemotesBuilding } from "shared/remotes/PlayerData
  */
 @injectable
 export class BlockConnectionPulseController extends HostedService {
-	constructor(@inject building: PlayerDataStorageRemotesBuilding, @inject playerData: PlayerDataStorage) {
+	constructor(
+		@inject building: PlayerDataStorageRemotesBuilding,
+		@inject playerData: PlayerDataStorage,
+		@inject plots: SharedPlots,
+	) {
 		super();
 
 		this.event.subscribe(building.placeBlocks.completed, (result) => {
 			if (!result.success || !playerData.config.get().graphics.weaponPulse) return;
 
-			const models = result.models;
+			const models = plots.getPlotComponentByOwnerID(Players.LocalPlayer.UserId).waitForBlocks(result.uuids);
 			if (models.isEmpty()) return;
 
 			// Origin = centroid of the placed blocks (GetPivot works before colboxes stream in).

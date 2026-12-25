@@ -1260,9 +1260,9 @@ abstract class AchievementBlocksPlacedPlaceholder extends Achievement<{ placedBl
 
 		this.onEnable(() => {
 			let placedBlocks = this.getData()?.placedBlocks ?? 0;
-			this.event.subscribe(plot.placeBlocks.processed, (p, _, models) => {
+			this.event.subscribe(plot.placeBlocks.processed, (p, _, response) => {
 				if (p !== player) return;
-				placedBlocks += models.models.size();
+				placedBlocks += response.uuids.size();
 				this.set({ progress: placedBlocks, placedBlocks });
 			});
 		});
@@ -1456,7 +1456,11 @@ class AchievementEveryMaterial extends Achievement {
 
 		this.event.subscribe(building.placeBlocks.processed, (_, arg, response) => {
 			if (!isOwnPlot(arg.plot)) return;
-			for (const model of response.models) add(model);
+			const plot = plots.getPlotComponent(arg.plot);
+			for (const uuid of response.uuids) {
+				const block = plot.tryGetBlock(uuid);
+				if (block) add(block);
+			}
 			check();
 		});
 

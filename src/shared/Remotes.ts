@@ -23,7 +23,8 @@ import type { SpawnPosition } from "shared/SpawnPositions";
 
 declare global {
 	type BuildResponse = Response<{ readonly model: BlockModel }>;
-	type MultiBuildResponse = Response<{ readonly models: readonly BlockModel[] }>;
+	/** Uuids, as streaming sends the blocks later than the reply, and an instance not there yet arrives as nil */
+	type MultiBuildResponse = Response<{ readonly uuids: readonly BlockUuid[] }>;
 
 	/** Wire connect/disconnect reply — carries the server-computed config so the owner client can cache it. */
 	type LogicWireResponse = Response<{ readonly config: PlacedBlockConfig }>;

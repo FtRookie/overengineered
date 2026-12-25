@@ -151,6 +151,24 @@ export class ClientBuilding {
 		}
 	}
 
+	/** Places the blocks, waits for them to arrive and caches their configs, which do not replicate */
+	private place(
+		plot: SharedPlot,
+		blocks: readonly PlaceBlockRequest[],
+	): Response<{ readonly uuids: readonly BlockUuid[]; readonly models: readonly BlockModel[] }> {
+		const response = this.building.placeBlocks.send({ plot: plot.instance, blocks });
+		if (!response.success) return response;
+
+		const models = plot.waitForBlocks(response.uuids);
+		const configs = new Map(response.uuids.map((uuid, i) => [uuid, blocks[i].config] as const));
+		for (const model of models) {
+			const config = configs.get(BlockManager.manager.uuid.get(model));
+			if (config !== undefined) BlockManager.manager.config.set(model, config);
+		}
+
+		return { success: true, uuids: response.uuids, models };
+	}
+
 	placeBlocks({ plot, blocks: requested }: ClientBuildingTypes.PlaceBlocksArgs) {
 		const group = openBlockGroup.get();
 		const blocks = group === undefined ? requested : requested.map((b) => ({ ...b, group }));
@@ -174,18 +192,8 @@ export class ClientBuilding {
 				const execute = () => {
 					// a redo places under the first placement's uuids, which later steps in the history refer to
 					const request = placed !== undefined ? blocks.map((b, i) => ({ ...b, uuid: placed[i] })) : blocks;
-					const response = this.building.placeBlocks.send({ plot: plot.instance, blocks: request });
-					if (response.success) {
-						placed = response.models.map(BlockManager.manager.uuid.get);
-
-						// config does not replicate on the model — cache what we placed for our own client
-						for (let i = 0; i < response.models.size(); i++) {
-							const config = blocks[i].config;
-							if (config !== undefined) {
-								BlockManager.manager.config.set(response.models[i], config);
-							}
-						}
-					}
+					const response = this.place(plot, request);
+					if (response.success) placed = response.uuids;
 
 					return response;
 				};
@@ -237,18 +245,15 @@ export class ClientBuilding {
 			}
 		}
 
-		const undo: PlaceBlocksRequest = {
-			plot: plot.instance,
-			blocks: (_blocks === "all" ? plot.getBlocks() : _blocks).map((block): PlaceBlockRequest => {
-				const data = BlockManager.getBlockDataByBlockModel(block);
+		const undo = (_blocks === "all" ? plot.getBlocks() : _blocks).map((block): PlaceBlockRequest => {
+			const data = BlockManager.getBlockDataByBlockModel(block);
 
-				return {
-					...data,
-					location: block.GetPivot(),
-					["instance" as never]: undefined,
-				};
-			}),
-		};
+			return {
+				...data,
+				location: block.GetPivot(),
+				["instance" as never]: undefined,
+			};
+		});
 
 		const getBlocks = (): readonly BlockModel[] | "all" =>
 			uuids === "all" ? ("all" as const) : uuids.map((uuid) => plot.getBlock(uuid));
@@ -266,17 +271,9 @@ export class ClientBuilding {
 			uuids === "all" ? "Clear plot" : "Remove blocks",
 			() => {
 				const execute = (): Response => {
-					const response = this.building.placeBlocks.send(undo);
+					const response = this.place(plot, undo);
 					if (!response.success) {
 						return response;
-					}
-
-					// config does not replicate on the models — re-seed the cache with what we restored
-					for (let i = 0; i < response.models.size(); i++) {
-						const config = undo.blocks[i].config;
-						if (config !== undefined) {
-							BlockManager.manager.config.set(response.models[i], config);
-						}
 					}
 
 					for (const connection of connectedByLogic) {
