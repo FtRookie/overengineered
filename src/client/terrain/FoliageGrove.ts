@@ -252,6 +252,14 @@ export namespace FoliageGrove {
 			);
 			return top && string.match(top.Instance.Name, "_(%a+)$")[0];
 		};
+		// the bounds queries see a merged road's whole bounding box, hundreds of studs of it empty
+		const probe = Element.create("Part", { Anchored: true, CanCollide: false, Parent: Workspace });
+		const touches = (shape: Enum.PartType, position: Vector3, size: Vector3, params: OverlapParams) => {
+			probe.Shape = shape;
+			probe.Size = size;
+			probe.CFrame = new CFrame(position);
+			return !Workspace.GetPartsInPart(probe, params).isEmpty();
+		};
 		const groundParts = new Set(ground);
 		const containers = ground.filter((g) => !g.IsA("BasePart"));
 		const isGround = (hit: Instance) => groundParts.has(hit) || containers.some((c) => hit.IsDescendantOf(c));
@@ -316,21 +324,22 @@ export namespace FoliageGrove {
 					}
 
 					const trunk = math.max(Grow.trunkMin, crown * Grow.trunkShare);
-					const nearby = Workspace.GetPartBoundsInRadius(
-						hit.Position.add(new Vector3(0, trunk, 0)),
-						trunk,
-						solidParams,
-					);
-					if (!nearby.isEmpty()) continue;
+					const trunkAt = hit.Position.add(new Vector3(0, trunk, 0));
+					if (
+						!Workspace.GetPartBoundsInRadius(trunkAt, trunk, solidParams).isEmpty() &&
+						touches(Enum.PartType.Ball, trunkAt, Vector3.one.mul(trunk * 2), solidParams)
+					)
+						continue;
 
 					// the whole crown, from just above the ground to the top, stays off railways and roads
 					const reach = crown * 2 * Grow.crownMargin;
-					const overhang = Workspace.GetPartBoundsInBox(
-						new CFrame(hit.Position.add(new Vector3(0, 1 + height / 2, 0))),
-						new Vector3(reach, height, reach),
-						corridorParams,
-					);
-					if (!overhang.isEmpty()) continue;
+					const crownAt = hit.Position.add(new Vector3(0, 1 + height / 2, 0));
+					const crownSize = new Vector3(reach, height, reach);
+					if (
+						!Workspace.GetPartBoundsInBox(new CFrame(crownAt), crownSize, corridorParams).isEmpty() &&
+						touches(Enum.PartType.Block, crownAt, crownSize, corridorParams)
+					)
+						continue;
 
 					const key = cellOf(at.X, at.Z);
 					const cell = taken.cells.get(key) ?? [];
@@ -342,6 +351,7 @@ export namespace FoliageGrove {
 				}
 			}
 		}
+		probe.Destroy();
 		return trees;
 	}
 
