@@ -35,6 +35,7 @@ export class HelpQuickStartPopup extends Control<HelpPopupDefinition> {
 			});
 
 			this.parent(new ButtonControl(gui.Heading.CloseButton, () => this.destroy()));
+			this.event.focusOnGamepad(gui.Heading.CloseButton);
 			pages.open(0, 0);
 		});
 	}

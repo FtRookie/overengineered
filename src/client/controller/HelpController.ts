@@ -5,6 +5,7 @@ import { HelpPopup } from "client/gui/HelpPopup";
 import { HelpQuickStartPopup } from "client/gui/HelpQuickStartPopup";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
+import { Cutscene } from "client/scene/Cutscene";
 import { Keybinds } from "engine/client/Keybinds";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
@@ -45,6 +46,8 @@ export class HelpController extends HostedService {
 
 		this.event.subscribeRegistration(() =>
 			keybinds.fromDefinition(helpKeybind).onDown(() => {
+				if (Cutscene.isPlaying) return "Pass";
+
 				this.toggle();
 				return "Sink";
 			}),

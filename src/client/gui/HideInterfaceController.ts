@@ -1,6 +1,7 @@
 import { ReplicatedStorage, StarterGui, UserInputService } from "@rbxts/services";
 import { Anim } from "client/gui/Anim";
 import { FloatingWindow } from "client/gui/FloatingWindow";
+import { Cutscene } from "client/scene/Cutscene";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Interface } from "engine/client/gui/Interface";
 import { Keybinds, touchButtonsVisible } from "engine/client/Keybinds";
@@ -58,7 +59,7 @@ export class HideInterfaceController extends HostedService {
 
 		this.event.subscribeRegistration(() =>
 			keybinds.fromDefinition(hideInterfaceKeybind).onDown(() => {
-				if (UserInputService.GetFocusedTextBox()) return "Pass";
+				if (UserInputService.GetFocusedTextBox() || Cutscene.isPlaying) return "Pass";
 
 				this.visible.toggle();
 				return "Sink";
