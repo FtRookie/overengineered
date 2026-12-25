@@ -1,6 +1,7 @@
 import { CollectionService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { RailCrossing } from "shared/RailCrossing";
+import type { PlayModeController } from "server/modes/PlayModeController";
 import type { SharedPlots } from "shared/building/SharedPlots";
 
 const Check = {
@@ -30,7 +31,7 @@ const isRails = (part: Instance): part is BasePart => part.IsA("BasePart") && pa
 /** Closes each rail crossing while a build is travelling along the track near it */
 @injectable
 export class RailCrossingController extends HostedService {
-	constructor(@inject plots: SharedPlots) {
+	constructor(@inject plots: SharedPlots, @inject playModes: PlayModeController) {
 		super();
 
 		const lines = CollectionService.GetTagged(RailCrossing.railsTag).map((line) =>
@@ -67,12 +68,17 @@ export class RailCrossingController extends HostedService {
 
 		const builds = new OverlapParams();
 		this.event.loop(Check.interval, () => {
-			builds.IncludeInstances = plots.plots.mapFiltered((plot) => plot.instance.FindFirstChild("Blocks"));
+			const moving = plots.plots.mapFiltered((plot) => {
+				const owner = plot.ownerId.get();
+				if (owner === undefined || playModes.getPlayerModeById(owner) !== "ride") return undefined;
+				return plot.instance.FindFirstChild("Blocks");
+			});
+			builds.IncludeInstances = moving;
 
 			for (const [model, crossing] of crossings) {
 				const on = new Map<BasePart, OnTrack>();
 				let closed = false;
-				for (const { frame, size } of crossing.boxes) {
+				for (const { frame, size } of moving.isEmpty() ? [] : crossing.boxes) {
 					for (const part of Workspace.GetPartBoundsInBox(frame, size, builds)) {
 						const root = part.AssemblyRootPart;
 						if (!root || root.Anchored || on.has(root)) continue;

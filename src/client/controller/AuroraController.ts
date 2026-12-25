@@ -1,4 +1,5 @@
 import { Lighting, RunService, Workspace } from "@rbxts/services";
+import { InputController } from "engine/client/InputController";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Element } from "engine/shared/Element";
 import { PerspectiveService } from "shared/PerspectiveService";
@@ -105,6 +106,8 @@ const leaningTriangle = (x: number, lean: number) => {
 const Ray = {
 	perStraight: 90,
 	perSpiral: 60,
+	/** Share of them a phone draws, each widened to close the gaps */
+	touchShare: 0.5,
 	/** Ray width as a share of the gap seen between neighbouring rays; well over 1, so the soft rays merge */
 	overlap: 9,
 	/**
@@ -126,17 +129,35 @@ const Ray = {
 	dimmest: 0.001,
 	/** Studs each ray stands in front of or behind its band's line at most, so the band reads as a folded sheet */
 	scatter: 350,
+	/** The lowest the lower edge dips, as a share of its band's base height */
+	leastBase: 0.3,
 	/** Share by which a ray's height differs from the others at most, so the top edge is ragged */
 	heightSpread: 0.6,
 	/** Share of its length at each end over which a band fades out */
 	endFade: 0.25,
 	/**
-	 * Studs from a straight band's middle to each end, whatever its length: real arcs run from horizon to horizon, and
-	 * these ends stand about 5° above it. Its length sets how far apart its bends are
+	 * Studs from a straight band's middle to each end, whatever its length: real arcs run from horizon to horizon. Its
+	 * length sets how far apart its bends are
 	 */
 	reach: 17500,
 	/** Rays of a straight band stand cosh of this times farther apart at its ends than at its middle, nearest the camera */
 	crowding: 2,
+} as const;
+
+/**
+ * Where a band runs away from the camera, perspective stacks its rays into one narrow strip whose foot sinks to the
+ * horizon. Its folds are widened there and its lower edge raised, so it hangs as a curtain
+ */
+const EndOn = {
+	/** Cosine of the angle between a band and the sightline over which this starts; it is in full at 1 */
+	from: 0.8,
+	/** Past the first distance, the folds gain their own width again for each this many studs */
+	widenFrom: 2500,
+	widenDistance: 3000,
+	/** Degrees above the horizon the lower edge is raised to, before it rises and dips */
+	elevation: 22,
+	/** Added to {@link Ray.leastBase}, so the lower edge dips less far back toward the horizon */
+	leastBase: 0.6,
 } as const;
 
 /**
@@ -239,6 +260,11 @@ type AuroraRay = {
 	readonly last: number;
 	/** Multiplies its width: neighbours differ, so their streaks do not line up across them */
 	readonly widthScale: number;
+	/** Multiplies its band's swing, and studs its foot is raised by: 1 and 0 except where {@link EndOn} applies */
+	readonly widen: number;
+	readonly rise: number;
+	/** The lowest its foot dips, as a share of its band's base height, before it is raised */
+	readonly leastBase: number;
 	/** Where its band's line passes, before the ray's scatter, in studs east (X) and south (Y) of the camera */
 	line: Vector2;
 	shown: boolean;
@@ -386,14 +412,23 @@ export class AuroraController extends HostedService {
 		for (let b = 0; b < bands.size(); b++) {
 			const band = bands[b];
 			const reach = band.spiral ? 0.5 : Ray.reach / band.length;
-			const count = band.spiral ? Ray.perSpiral : Ray.perStraight;
+			const share = InputController.getPhysicalInputType() === "Touch" ? Ray.touchShare : 1;
+			const count = math.round((band.spiral ? Ray.perSpiral : Ray.perStraight) * share);
 			const first = this.rays.size();
+			const heading = math.rad(band.heading);
+			const direction = new Vector2(math.sin(heading), -math.cos(heading));
 			for (let i = 0; i < count; i++) {
 				const beams: Beam[] = [];
 				const ends: (readonly [Attachment, Attachment])[] = [];
 				const u = (i / (count - 1)) * 2 - 1;
 				const k = band.spiral ? 0 : Ray.crowding;
 				const along = k > 0 ? (reach * math.sinh(k * u)) / math.sinh(k) : reach * u;
+				const middle = band.centre.add(direction.mul(along * band.length));
+				const distance = middle.Magnitude;
+				const endOn = band.spiral
+					? 0
+					: math.clamp((math.abs(middle.Dot(direction)) / distance - EndOn.from) / (1 - EndOn.from), 0, 1);
+				const widen = 1 + (endOn * math.max(0, distance - EndOn.widenFrom)) / EndOn.widenDistance;
 				for (const layer of layers) {
 					const [beam, bottom, top] = this.beam(anchor, 0, {
 						Color: layer.color,
@@ -410,7 +445,11 @@ export class AuroraController extends HostedService {
 					reach,
 					first,
 					last: first + count - 1,
-					widthScale: 0.8 + ((i * 7) % 5) * 0.1,
+					// wider folds spread the rays, and at full width they would cover far more of the screen to draw
+					widthScale: (0.8 + ((i * 7) % 5) * 0.1) / math.sqrt(widen),
+					widen,
+					rise: endOn * math.max(0, distance * math.tan(math.rad(EndOn.elevation)) - band.base),
+					leastBase: Ray.leastBase + endOn * EndOn.leastBase,
 					line: Vector2.zero,
 					shown: true,
 				});
@@ -464,9 +503,11 @@ export class AuroraController extends HostedService {
 			const wave = phase + flow * 0.04 + ray.band * 2.1;
 			const shape = math.sin(wave) + (leaningTriangle(wave, band.lean) - math.sin(wave)) * angular;
 			const swing =
-				shape * band.swing * depth +
-				math.sin(phase * 2.7 + flow * 0.07 + ray.band) * band.swing * 0.3 * kinks +
-				math.noise(ray.along * 3, flow * 0.02, ray.band * 4.7) * band.swing * 0.4;
+				band.swing *
+				ray.widen *
+				(shape * depth +
+					math.sin(phase * 2.7 + flow * 0.07 + ray.band) * 0.3 * kinks +
+					math.noise(ray.along * 3, flow * 0.02, ray.band * 4.7) * 0.4);
 			const scatter = math.noise(ray.along * 23, flow * 0.03, ray.band * 1.9) * Ray.scatter;
 			let line: Vector2;
 			let outward: Vector2;
@@ -482,7 +523,9 @@ export class AuroraController extends HostedService {
 			ray.line = line;
 			const flat = line.add(outward.mul(scatter));
 			// the lower edge rises and dips along the band rather than running level
-			const base = band.base * math.max(0.3, 1 + math.noise(ray.along * 2.5, flow * 0.03, ray.band * 3.7) * 1.2);
+			const base =
+				ray.rise +
+				band.base * math.max(ray.leastBase, 1 + math.noise(ray.along * 2.5, flow * 0.03, ray.band * 3.7) * 1.2);
 			const height =
 				band.base *
 				Ray.heightRatio *

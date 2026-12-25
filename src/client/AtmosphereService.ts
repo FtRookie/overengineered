@@ -646,8 +646,10 @@ export class AtmosphereService extends HostedService {
 		}
 
 		// 15000 is the longest ray Roblox allows; the island's mountains are often thousands of studs away
-		const obstructed = Workspace.Raycast(camPos, sunDirV.mul(15000), this.rayParams);
-		const isObstructed = obstructed !== undefined;
+		const isObstructed =
+			isVisible &&
+			sunElevation > horizElev &&
+			Workspace.Raycast(camPos, sunDirV.mul(15000), this.rayParams) !== undefined;
 
 		const [sunTex, sunTex2, sunTex3] = [this.sunGui.texture1, this.sunGui.texture2, this.sunGui.texture3];
 
@@ -712,8 +714,11 @@ export class AtmosphereService extends HostedService {
 			sunTex3.Rotation = sunTex.Rotation;
 			sunTex3.ImageTransparency = sunTex.ImageTransparency;
 		} else {
-			sunTex.TweenSize(UDim2.fromOffset(-5, -5), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.1, true);
-			sunTex2.TweenSize(UDim2.fromOffset(-5, -5), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.1, true);
+			// once both have shrunk to nothing the tween already running finishes on its own
+			if (sunTex.Size.X.Offset > 0 || sunTex2.Size.X.Offset > 0) {
+				sunTex.TweenSize(UDim2.fromOffset(-5, -5), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.1, true);
+				sunTex2.TweenSize(UDim2.fromOffset(-5, -5), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.1, true);
+			}
 			sunTex3.Size = sunTex.Size;
 		}
 

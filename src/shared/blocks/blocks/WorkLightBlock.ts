@@ -58,9 +58,11 @@ type WorkLightBlock = BlockModel & {
 const beamFade = new NumberSequence(0.75, 1);
 const beamBrightness = 1 / 20;
 
-const beamOf = (part: BasePart): Beam => {
+const beamOf = (part: BasePart, light: SpotLight): Beam => {
 	const existing = part.FindFirstChild("Beam") as Beam | undefined;
 	if (existing) return existing;
+
+	light.Destroying.Once(() => litLamps.delete(light));
 
 	const from = Element.create("Attachment", { Name: "BeamFrom", Parent: part });
 	const to = Element.create("Attachment", { Name: "BeamTo", Parent: part });
@@ -77,7 +79,7 @@ const beamOf = (part: BasePart): Beam => {
 	});
 };
 
-/** Lit beams, to the level direction their attachments were last turned to */
+/** Lit beams, to the world's up in their part's space when their attachments were last turned; zero turns them again */
 const levelBeams = new Map<Beam, Vector3>();
 let leveling: RBXScriptConnection | undefined;
 
@@ -85,29 +87,35 @@ let leveling: RBXScriptConnection | undefined;
 const levelAll = () => {
 	for (const [beam, last] of levelBeams) {
 		const part = beam.Parent as BasePart | undefined;
+		if (!part) {
+			stopLeveling(beam);
+			continue;
+		}
+
+		const up = part.CFrame.VectorToObjectSpace(Vector3.yAxis);
+		if (up === last) continue;
+		levelBeams.set(beam, up);
+
 		const from = beam.Attachment0;
 		const to = beam.Attachment1;
-		if (!part || !from || !to) {
+		if (!from || !to) {
 			stopLeveling(beam);
 			continue;
 		}
 
 		if (to.Position.Magnitude < 1e-3) continue;
 		const along = to.Position.Unit;
-		const across = along.Cross(part.CFrame.VectorToObjectSpace(Vector3.yAxis));
+		const across = along.Cross(up);
 		if (across.Magnitude < 1e-3) continue;
 
 		const level = across.Unit;
-		if (level === last) continue;
-
-		levelBeams.set(beam, level);
 		const right = level.Cross(along);
 		from.CFrame = CFrame.fromMatrix(from.Position, right, level);
 		to.CFrame = CFrame.fromMatrix(to.Position, right, level);
 	}
 };
 const startLeveling = (beam: Beam) => {
-	if (!levelBeams.has(beam)) levelBeams.set(beam, Vector3.zero);
+	levelBeams.set(beam, Vector3.zero);
 	leveling ??= RunService.PreRender.Connect(levelAll);
 };
 const stopLeveling = (beam: Beam) => {
@@ -139,7 +147,7 @@ const update = ({ block, state, color, material, brightness, range, brightnessAf
 		light.Brightness = brightness * 10;
 
 		// the cone runs along the light's face, turned with the attachment, as far as its Range and as wide as its Angle
-		const beam = beamOf(part);
+		const beam = beamOf(part, light);
 		beam.Attachment1!.Position = holder.CFrame.VectorToWorldSpace(Vector3.FromNormalId(light.Face)).mul(range);
 		// Angle is the whole cone: 180 lights a half sphere (Creator Docs, Light sources)
 		beam.Width1 = 2 * range * math.tan(math.rad(light.Angle / 2));

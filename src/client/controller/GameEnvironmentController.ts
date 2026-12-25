@@ -80,20 +80,14 @@ export class GameEnvironmentController extends Component {
 				const max = wind.div(10);
 
 				const apply = (part: BasePart, wind: Vector3) => {
-					let delta = wind.sub(part.AssemblyLinearVelocity);
-					delta = new Vector3(delta.X, 0, delta.Z) //
-						.apply(math.abs)
-						.Min(max)
-						.mul(delta.apply(math.sign))
-						.mul(wind.apply(math.sign));
+					// per axis in plain numbers: this runs for every part of the build every tick
+					const delta = wind.sub(part.AssemblyLinearVelocity);
+					const signX = math.sign(wind.X);
+					const signZ = math.sign(wind.Z);
+					const x = math.min(math.abs(delta.X), max.X) * math.sign(delta.X) * signX;
+					const z = math.min(math.abs(delta.Z), max.Z) * math.sign(delta.Z) * signZ;
 
-					delta = new Vector3(
-						math.sign(delta.X) === math.sign(wind.X) ? delta.X : 0,
-						0,
-						math.sign(delta.Z) === math.sign(wind.Z) ? delta.Z : 0,
-					);
-
-					part.ApplyImpulse(delta);
+					part.ApplyImpulse(new Vector3(math.sign(x) === signX ? x : 0, 0, math.sign(z) === signZ ? z : 0));
 				};
 
 				const config = playerData.config.get().environment.physics;

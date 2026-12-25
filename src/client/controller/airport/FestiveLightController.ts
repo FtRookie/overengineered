@@ -4,7 +4,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { PerspectiveService } from "shared/PerspectiveService";
 
 /** Studs from the lamps beyond which their parts are left unchanged; the lamps are a few studs across */
-const reach = 5000;
+const reach = 1500;
 
 /** Colours the parts of the festive lamps; their glows at night are coloured by AirportLights */
 export class FestiveLightController extends HostedService {
@@ -13,7 +13,7 @@ export class FestiveLightController extends HostedService {
 
 		if (!AirportLights.festive) return;
 
-		const parts = new Map<BasePart, number>();
+		const parts = new Map<BasePart, { readonly index: number; readonly position: Vector3 }>();
 		let min: Vector3 | undefined;
 		let max: Vector3 | undefined;
 
@@ -23,7 +23,7 @@ export class FestiveLightController extends HostedService {
 			const index = instance.GetAttribute("FestiveIndex");
 			if (!typeIs(index, "number")) return;
 
-			parts.set(instance, index);
+			parts.set(instance, { index, position: instance.Position });
 			min = min?.Min(instance.Position) ?? instance.Position;
 			max = max?.Max(instance.Position) ?? instance.Position;
 		};
@@ -50,7 +50,8 @@ export class FestiveLightController extends HostedService {
 				const nearest = camera.Max(min).Min(max);
 				if (camera.sub(nearest).Magnitude <= reach) {
 					const t = time();
-					for (const [part, index] of parts) {
+					for (const [part, { index, position }] of parts) {
+						if (camera.sub(position).Magnitude > reach) continue;
 						part.Color = AirportLights.festiveColor(index, t);
 					}
 				}

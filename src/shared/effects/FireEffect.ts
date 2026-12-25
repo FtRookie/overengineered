@@ -51,6 +51,9 @@ export class FireEffect extends EffectBase<Args> {
 		if (part.Anchored) return;
 
 		for (const value of ReplicatedStorage.Assets.Effects.Fire.GetChildren()) {
+			// one fire in four is heard
+			if (value.IsA("Sound") && math.random(1, 4) !== 1) continue;
+
 			const obj = Sound.cloneRouted(value);
 			obj.SetAttribute("_FireEffect", true);
 			// hidden, not left out: heat seekers find fires by what is parented here
@@ -61,10 +64,6 @@ export class FireEffect extends EffectBase<Args> {
 			if (obj.IsA("ParticleEmitter")) goal = { Rate: 0 };
 			else if (obj.IsA("PointLight")) goal = { Brightness: 0 };
 			else if (obj.IsA("Sound")) {
-				if (math.random(1, 4) !== 1) {
-					obj.Destroy();
-					continue;
-				}
 				obj.Play();
 				goal = { Volume: 0 };
 			} else continue;
