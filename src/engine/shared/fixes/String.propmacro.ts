@@ -79,12 +79,12 @@ export namespace Strings {
 		const maxdigits = math.min(4, step ? math.max(0, math.ceil(-math.log(step, 10))) : math.huge);
 		const multiplied = value * math.pow(10, maxdigits);
 
-		let valuestr = string.format("%i", multiplied);
+		let valuestr = string.format("%i", math.abs(multiplied));
 		while (valuestr.size() < maxdigits + 1) {
 			valuestr = "0" + valuestr;
 		}
 
-		const integerstr = valuestr.sub(1, -maxdigits - 1);
+		const integerstr = (multiplied <= -1 ? "-" : "") + valuestr.sub(1, -maxdigits - 1);
 
 		let floatingstr = maxdigits === 0 ? "" : valuestr.sub(-maxdigits);
 		while (floatingstr.sub(-1) === "0") {

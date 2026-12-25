@@ -61,6 +61,7 @@ const logs: PreProcess[] = [
 			- Plots are larger, and space starts 3 times higher
 			- Saves with blocks the game no longer has load without them
 			- Added Wind Gusts, Simple Water and more graphics options in Settings
+			- Screens show numbers between -1 and 0 correctly
 			- Joining is faster, and roads are smoother to drive on
 			- Added a Quick Start guide for new players
 			- Added a new build mode song: Expedition

@@ -259,6 +259,13 @@ test("MathUtils.round honours the step", function()
 	assertEq(MathUtils.round(1.26, 0.5), 1.5, "1.26 to nearest 0.5")
 end)
 
+test("Strings.prettyNumber keeps the sign in front between -1 and 1", function()
+	local Strings = rbxRequire("out/engine/shared/fixes/String.propmacro").Strings
+	for value, expected in { [-0.02] = "-0.02", [-0.5] = "-0.5", [-0.0004] = "0", [-12.5] = "-12.5", [0.02] = "0.02", [-3] = "-3" } do
+		assertEq(Strings.prettyNumber(value, 0.001), expected, tostring(value))
+	end
+end)
+
 test("Strings.parseDuration reads unit forms, bare seconds, and rejects the rest", function()
 	local Strings = rbxRequire("out/engine/shared/fixes/String.propmacro").Strings
 	for input, expected in { ["30s"] = 30, ["1m"] = 60, ["1d"] = 86400, ["30d"] = 2592000, ["1w"] = 604800 } do
