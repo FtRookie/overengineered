@@ -11,6 +11,8 @@ The **external database** (`src/server/database/ExternalDatabase.ts`, a Bun/SQLi
 - **`savedAt`** (wall-clock ms, on the save blob) picks the winner. Absent = oldest. On a tie the DataStore wins.
 - **Unreachable backend blocks loads AND automatic writes.** A stale read plus a fresh write stamps the OLD build as newest, and the flusher then destroys the real one. Manual save is allowed behind a multi-stage confirmation and goes to the outbox.
 - **A player whose row could not be loaded** may play, but every write for them is refused — `lastRun` excepted, since ride→build restores from it.
+- **There are two backends** (`productionUrls`: butterco, then ftrookie). Every slot save goes to both and either one taking it counts as saved; a load asks both and uses the newest `savedAt`, the last in the list winning a tie. One that was down holds older copies afterwards, so when only one answers, `SlotDatabase.readUpstream` compares its copy with the slot's `savedAt` in the slot list (`saveTime` less 15 s for a slot last saved by a version that did not record it) and treats an older one as unreachable. The next save of a slot levels both.
+- **Player rows are read from the last backend only** (ftrookie, the one the bot writes to) and copied to the others. A row carries no time to compare by, and a player missing from a mirror would read as new, whose blank row then replaces the real one.
 - **The backend has no DELETE**: deletion writes an empty blob with a fresh `savedAt` as a tombstone.
 - **`lastRun` (-1) never leaves the DataStore.** Quit (-2) and autosave (-3) do go external.
 - **Storage caps** (`GameDefinitions.SLOT_SIZE_CAP` 3.5 MB per slot, `PLAYER_STORAGE_CAP` 5 MB per player plus the row's `storage` grant) are checked in `setBlocks` against the slot's encoded JSON length. A save that does not grow the slot it replaces always passes, which grandfathers older builds. Sizes live in `SlotMeta.size`, recorded on save and on load; an unrecorded slot counts as 0. `lastRun` is exempt; autosave, quit and test slots get the slot cap only.
@@ -22,7 +24,7 @@ The **external database** (`src/server/database/ExternalDatabase.ts`, a Bun/SQLi
 | `.env` key | effect |
 |---|---|
 | `WRITETOKEN` | empty = read-only. A token is a live write path to **production** — and a Studio session autosaves and snapshots on exit, so it writes without anyone pressing Save. It also lands inside anything `rojo build` produces (`lune run assemble`, the publish path, ignores JSON and is safe) |
-| `DB_BASEURL` | empty = production; point at `npm run dbrelay` (`scripts/dbrelay.js`) if your link cannot pull real saves |
+| `DB_BASEURL` | empty = production (both backends); one address, or several separated by commas in the same order; point at `npm run dbrelay` (`scripts/dbrelay.js`) if your link cannot pull real saves |
 | `KAFKA_TOKEN` | read only when `USE_KAFKA` at the top of `server/kafka/Kafka.ts` is true, which it is not in Studio by default; empty = no game events are published. With a token, point `KAFKA_BASEURL` at a local oe-bun-kafka-client, or the session's events join the production feed |
 | `KAFKA_BASEURL` | empty = production (`https://www.ftrookie.com/kafka`) |
 | `PRIVATESAVETOKEN` | the Ed25519 key that signs and verifies save export codes: 64 hex characters (32 bytes). Studio reads it from here; **live servers read the experience's ConfigService value `PRIVATESAVETOKEN`**, so both must hold the same key for codes to move between them. Changing it invalidates every exported code |
