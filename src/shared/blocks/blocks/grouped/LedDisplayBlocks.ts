@@ -227,17 +227,18 @@ abstract class LedDisplayBlockLogic extends InstanceBlockLogic<LedDisplayDefinit
 		// Temporary local buffer
 		const renderBuffer = table.create(size * size, baseColor);
 		let syncPending = false;
+		let suspended = false;
+		/** Pixels drawn since the screen last showed the buffer */
+		const unsent = new Set<number>();
 
 		// Always the whole state: a synchronizer keeps one payload per block and replays that to joining
 		// players, so a send carrying only the pixels would leave them without a size to build a screen from.
+		const send = (pixels: Color3[]) =>
+			events.update.send({ block: this.instance, baseColor, size, pixels: colorsToPackedBuffer(pixels) });
 		const sendAll = () => {
 			syncPending = false;
-			events.update.send({
-				block: this.instance,
-				baseColor,
-				size,
-				pixels: colorsToPackedBuffer(renderBuffer),
-			});
+			unsent.clear();
+			send(renderBuffer);
 		};
 		// The first payload is what builds the screen, so there is no separate prepare step to order against.
 		this.onEnable(sendAll);
@@ -263,6 +264,7 @@ abstract class LedDisplayBlockLogic extends InstanceBlockLogic<LedDisplayDefinit
 			}
 
 			renderBuffer[index] = color;
+			unsent.add(index);
 			syncPending = true;
 		});
 		// hex overrides posX and posY
@@ -273,22 +275,30 @@ abstract class LedDisplayBlockLogic extends InstanceBlockLogic<LedDisplayDefinit
 			if (hex.size() !== size * size * 6) return;
 
 			applyHex(renderBuffer, hex, size);
+			for (let i = 0; i < size * size; i++) unsent.add(i);
 			syncPending = true;
 		});
 
-		this.onk(["suspendDraw"], ({ suspendDraw }) => {
-			if (suspendDraw) return;
-			if (!syncPending) return;
-
-			sendAll();
-		});
-
+		// before suspendDraw, so a reset in the tick drawing resumes keeps what was held back
 		this.onk(["reset"], ({ reset }) => {
 			if (!reset) return;
 
-			for (let i = 0; i < renderBuffer.size(); i++) {
-				renderBuffer[i] = baseColor;
+			if (!suspended) {
+				for (let i = 0; i < size * size; i++) renderBuffer[i] = baseColor;
+				sendAll();
+				return;
 			}
+
+			for (let i = 0; i < size * size; i++) {
+				if (!unsent.has(i)) renderBuffer[i] = baseColor;
+			}
+			send(table.create(size * size, baseColor));
+		});
+
+		this.onk(["suspendDraw"], ({ suspendDraw }) => {
+			suspended = suspendDraw;
+			if (suspended) return;
+			if (!syncPending) return;
 
 			sendAll();
 		});
@@ -327,7 +337,7 @@ const ledDisplayPage = (size: number) =>
 			`While <b>Update</b> is true, a wired <b>Hex String</b> sets every pixel at once. It needs exactly ${size * size * 6} characters: 6 hex digits (RRGGBB) per pixel, row by row from the top left.`,
 		);
 		article.addBody(
-			"While <b>Suspend drawing</b> is true, changes are held back. They are shown all at once when it turns false. When <b>Reset</b> turns true, every pixel turns black.",
+			"While <b>Suspend drawing</b> is true, changes are held back. They are shown all at once when it turns false, even if <b>Reset</b> wiped the screen before that. When <b>Reset</b> turns true, every pixel on the screen turns black.",
 		);
 		article.addBody(
 			"Other players see the display too, unless they set <b>Displays</b> to None in their settings. Colors are shown slightly less precisely than you set them.",
