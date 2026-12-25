@@ -461,7 +461,7 @@ export class RideTimerController extends HostedService {
 				}
 
 				// on a reversible course this marker is also the other direction's last, and the pass ends that run
-				if (run && run.course.folder === course.folder) return;
+				if (run && run.course !== course && run.course.folder === course.folder) return;
 				const finished = finishes.get(player);
 				if (
 					finished &&
