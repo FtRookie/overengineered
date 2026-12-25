@@ -22,6 +22,8 @@ declare global {
 		readonly isEmpty: boolean;
 		/** The loaded plot's block configs by uuid — seeds the owner client's config cache (server-only otherwise). */
 		readonly configs?: Record<BlockUuid, PlacedBlockConfig>;
+		/** Blocks of the save left out, as the game no longer has them */
+		readonly removed?: number;
 	}>;
 
 	type SlotHistoryPart = {

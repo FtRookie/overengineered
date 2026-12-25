@@ -98,8 +98,8 @@ export namespace PlacementValidation {
 	 * Everything a player may place, checked for a whole batch at once: each block's values, requirements, the plot
 	 * bounds and uuids, then the family limits with the player's grants. The place remote and an import both go
 	 * through it, so a build shared as a code carries nothing the importer could not place themselves. A slot load
-	 * goes through it on a public server, where a slot over today's limits does not load. Admins skip the block
-	 * requirements, the bounds and the limits
+	 * does not: grandfathered saves depend on blocks over today's limits. Admins skip the block requirements, the
+	 * bounds and the limits
 	 */
 	export function validatePlaceBatch(
 		blocks: readonly PlaceBlockRequest[],

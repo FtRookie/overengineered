@@ -8,7 +8,6 @@ import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { Kafka } from "server/kafka/Kafka";
 import { SaveShareEvents } from "server/kafka/SaveShareEvents";
-import { asPlayerId } from "server/PlayerId";
 import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
@@ -378,30 +377,10 @@ export class ServerSlotRequestController extends Component {
 		blocks = BlocksSerializer.upgradeSave(blocks, this.blockList) as LatestSerializedBlocks;
 		// a block since removed from the game would end the load at itself, without the blocks after it
 		const known = blocks.blocks.filter((b) => this.blockList.blocks[b.id] !== undefined);
-		if (known.size() !== blocks.blocks.size()) {
-			$warn(`Left out ${blocks.blocks.size() - known.size()} unknown blocks of ${userid}'s slot ${index}`);
+		const removed = blocks.blocks.size() - known.size();
+		if (removed > 0) {
+			$warn(`Left out ${removed} unknown blocks of ${userid}'s slot ${index}`);
 			blocks = { ...blocks, blocks: known };
-		}
-
-		// A private server lifts the family limits, so a build saved there would otherwise load over them here
-		if (game.PrivateServerOwnerId === 0) {
-			// an admin loading another player's slot loads it onto their own plot
-			const plot = SharedPlots.instance.tryGetPlotComponentByDescendant(this.blocks.instance);
-			const builderId = plot?.ownerId.get();
-			if (!plot || builderId === undefined) return { success: false, message: "No plot to load the slot onto" };
-
-			const refused = PlacementValidation.validatePlaceBatch(
-				blocks.blocks.map((b) => BlocksSerializer.serializedBlockToPlaceRequest(b, plot.origin)),
-				{
-					blockList: this.blockList,
-					playerId: asPlayerId(builderId),
-					limits: this.players.get(this.playerId).blocks,
-					achieved: (id) => this.achievements.completed(this.playerId, id),
-					plot,
-					joining: undefined,
-				},
-			);
-			if (refused !== undefined) return { success: false, message: `This slot can't be loaded here: ${refused}` };
 		}
 
 		$log(`Loading ${userid}'s slot ${index}`);
@@ -412,7 +391,7 @@ export class ServerSlotRequestController extends Component {
 		$log(`Loaded ${userid} slot ${index} in ${os.clock() - start}`);
 
 		const configs = BlockConfigStore.snapshot(this.blocks.instance);
-		return { success: true, isEmpty: dblocks === 0, configs };
+		return { success: true, isEmpty: dblocks === 0, configs, removed };
 	}
 
 	private exportSlot(player: Player, args: PlayerExportSlotRequest): ExportSlotResponse {

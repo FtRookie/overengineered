@@ -242,6 +242,15 @@ export class PlayerDataStorage {
 				// config does not replicate on the block models — seed the owner's cache from the load reply
 				const plot = SharedPlots.instance.tryGetPlotByOwnerID(Players.LocalPlayer.UserId);
 				if (plot) BlockConfigStore.load(plot.instance.WaitForChild("Blocks"), response.configs ?? {});
+
+				const removed = response.removed ?? 0;
+				if (removed > 0) {
+					const what =
+						removed === 1
+							? "1 block no longer exists and was"
+							: `${removed} blocks no longer exist and were`;
+					LogControl.instance.addLine(`${what} left out of this build`, Colors.yellow);
+				}
 			}
 			if (response.success && !response.isEmpty) {
 				this.loadedSlot.set(index);
