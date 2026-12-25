@@ -1,4 +1,4 @@
-import { Workspace } from "@rbxts/services";
+import { Players, Workspace } from "@rbxts/services";
 import { Element } from "engine/shared/Element";
 import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
@@ -144,23 +144,31 @@ export class RideMode implements PlayModeBase {
 		// before the checks and the snapshot below, as it yields
 		const seated = player.Character?.FindFirstChildOfClass("Humanoid");
 		if (spawnPosition && seated) this.unseat(seated);
-		if (spawnPosition && Workspace.StreamingEnabled) {
-			pcall(() => player.RequestStreamAroundAsync(spawnPosition.Position, STREAM_AHEAD_TIMEOUT));
-		}
-
 		if (playerController.slotRequests.isRebuilding()) {
 			return { success: false, message: "Still loading a build, ride once it finishes" };
 		}
 
-		const blocksChildren = controller.blocks.getBlocks();
-
 		// lastRun stays in the datastore, so entering ride mode costs no HTTP round trip.
-		this.slots.setBlocks(
-			player.UserId,
-			SlotsMeta.lastRunSlotIndex,
-			BlocksSerializer.serializeToObject(controller.blocks),
-		);
-		playerController.slotRequests.copyLayoutTo(SlotsMeta.lastRunSlotIndex);
+		const snapshot = () => {
+			this.slots.setBlocks(
+				player.UserId,
+				SlotsMeta.lastRunSlotIndex,
+				BlocksSerializer.serializeToObject(controller.blocks),
+			);
+			playerController.slotRequests.copyLayoutTo(SlotsMeta.lastRunSlotIndex);
+		};
+		snapshot();
+
+		if (spawnPosition && Workspace.StreamingEnabled) {
+			// a save on leaving or an autosave during this wait copies lastRun; the plot can still be edited until it ends
+			pcall(() => player.RequestStreamAroundAsync(spawnPosition.Position, STREAM_AHEAD_TIMEOUT));
+			if (player.Parent !== Players || playerController.slotRequests.isRebuilding()) {
+				return { success: false, message: "The build changed, ride again" };
+			}
+			snapshot();
+		}
+
+		const blocksChildren = controller.blocks.getBlocks();
 
 		if (spawnPosition) {
 			const parts: BasePart[] = [];
