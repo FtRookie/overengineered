@@ -145,6 +145,10 @@ export class AgentClientCommands extends HostedService {
 		>();
 
 		const container = AgentCalls.create(this, "AgentClient", {
+			// changes the player's own settings as the settings menu does, saved to their account: put them back afterwards
+			settings: (config: PartialThrough<PlayerConfig>) => {
+				playerData.sendPlayerConfig(config);
+			},
 			state: () => ({
 				mode: playModes.playmode.get() ?? "none",
 				inputType: InputController.inputType.get(),
