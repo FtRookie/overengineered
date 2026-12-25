@@ -56,6 +56,7 @@ const logs: PreProcess[] = [
 			- Added the Particle Flipbook: animates a particle's texture
 			- Added the Flare: burns hot for a while to redirect thermal seekers
 			- Added the Work Light: a light active in build mode
+			- The Gauge has a Step setting for more numbers and marks
 			- The Polygon tool is now the Shape tool
 			- Plots are larger, and space starts 3 times higher
 			- Saves with blocks you can't place yet no longer load

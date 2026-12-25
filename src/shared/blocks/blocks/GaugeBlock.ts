@@ -12,7 +12,7 @@ type GaugeModel = BlockModel & {
 };
 
 const definition = {
-	inputOrder: ["value", "min", "max", "start", "sweep", "needleColor", "textColor"],
+	inputOrder: ["value", "min", "max", "step", "start", "sweep", "needleColor", "textColor"],
 	input: {
 		value: {
 			displayName: "Value",
@@ -28,6 +28,12 @@ const definition = {
 			displayName: "Max",
 			tooltip: "The value where the needle ends",
 			types: { number: { config: 100 } },
+			connectorHidden: true,
+		},
+		step: {
+			displayName: "Step",
+			tooltip: "How far apart the numbers on the dial are. 0 picks a round step",
+			types: { number: { config: 0 } },
 			connectorHidden: true,
 		},
 		start: {
@@ -82,6 +88,11 @@ const tickOuter = 132;
 const majorLength = 22;
 const minorLength = 11;
 const labelRadius = 92;
+const maxTicks = 100;
+const labelSize = 20;
+const smallestLabel = 10;
+/** Width of a GothamBold digit, in text sizes */
+const digitWidth = 0.65;
 
 /** A round step between labelled ticks, about every 45° of the sweep */
 const majorStep = (span: number, sweep: number) => {
@@ -97,6 +108,7 @@ const dialType = t.interface({
 	block: t.instance("Model").nominal("blockModel"),
 	min: t.number,
 	max: t.number,
+	step: t.number,
 	start: t.numberWithBounds(-180, 180),
 	sweep: t.numberWithBounds(30, 360),
 	needleColor: t.color,
@@ -106,7 +118,17 @@ type DialData = t.Infer<typeof dialType>;
 
 const finite = (value: number) => value === value && math.abs(value) < math.huge;
 
-const drawDial = ({ block, min, max, start, sweep, needleColor, textColor }: DialData) => {
+/** Parts between two numbers that land on round values */
+const minorParts = (step: number) => {
+	const mantissa = step / 10 ** math.floor(math.log10(step));
+	const isMultipleOf = (n: number) => math.abs(mantissa / n - math.round(mantissa / n)) < 1e-6;
+	if (isMultipleOf(2) && !isMultipleOf(3)) return 4;
+	return isMultipleOf(3) ? 3 : 5;
+};
+
+const textOf = (value: number) => string.format("%g", value);
+
+const drawDial = ({ block, min, max, step: wantedStep, start, sweep, needleColor, textColor }: DialData) => {
 	const needle = block.FindFirstChild("Needle");
 	if (needle?.IsA("BasePart")) needle.Color = needleColor;
 
@@ -137,18 +159,31 @@ const drawDial = ({ block, min, max, start, sweep, needleColor, textColor }: Dia
 		return;
 	}
 
-	const step = majorStep(span, sweep);
-	const mantissa = math.round(step / 10 ** math.floor(math.log10(step)));
-	const minor = step / (mantissa === 2 ? 4 : 5);
+	const custom = finite(wantedStep) && wantedStep > 0 && span / wantedStep <= maxTicks;
+	const step = custom ? wantedStep : majorStep(span, sweep);
+	// numbers set close together shrink, and past that only every few are written
+	let labelEvery = 1;
+	let textSize = labelSize;
+	if (custom) {
+		const room = (math.rad(sweep) * labelRadius * step) / span;
+		const width = math.max(textOf(low).size(), textOf(low + span).size(), textOf(step).size()) * digitWidth;
+		labelEvery = [1, 2, 5, 10, 20, 50].find((every) => every * room >= smallestLabel * width) ?? maxTicks;
+		textSize = math.clamp(math.floor((room * labelEvery) / width), smallestLabel, labelSize);
+	}
+
+	const parts = minorParts(step);
+	const crowded = labelEvery > 1 || (custom && (span / step) * parts > maxTicks);
+	const minor = crowded ? step : step / parts;
 	const first = math.ceil(low / minor - 1e-9);
 	const last = math.floor((low + span) / minor + 1e-9);
 	const count = last - first;
-	if (!(count <= 100)) return; // at most 41 on a real dial; NaN fails too
+	if (!(count <= maxTicks)) return; // at most 41 at a round step; NaN fails too
 
 	// counted from 0: past 2^53 `first + 1` can round back to `first`
 	for (let k = 0; k <= count; k++) {
 		const value = (first + k) * minor;
-		const major = math.abs(value / step - math.round(value / step)) < 1e-6;
+		const steps = math.round(value / step);
+		const major = math.abs(value / step - steps) < 1e-6 && steps % labelEvery === 0;
 		tick(value, major ? majorLength : minorLength, major ? 4 : 2);
 		if (!major) continue;
 
@@ -162,9 +197,9 @@ const drawDial = ({ block, min, max, start, sweep, needleColor, textColor }: Dia
 		);
 		label.BackgroundTransparency = 1;
 		label.Font = Enum.Font.GothamBold;
-		label.TextSize = 20;
+		label.TextSize = textSize;
 		label.TextColor3 = textColor;
-		label.Text = string.format("%g", math.abs(value) < step * 1e-6 ? 0 : value);
+		label.Text = textOf(math.abs(value) < step * 1e-6 ? 0 : value);
 		label.Parent = gui;
 	}
 };
@@ -178,6 +213,7 @@ const immediate = BlockCreation.immediate(definition, (block, config) => {
 		block,
 		min: BlockCreation.defaultIfWiredUnset(config?.min, definition.input.min.types.number.config),
 		max: BlockCreation.defaultIfWiredUnset(config?.max, definition.input.max.types.number.config),
+		step: BlockCreation.defaultIfWiredUnset(config?.step, definition.input.step.types.number.config),
 		start: BlockCreation.defaultIfWiredUnset(config?.start, definition.input.start.types.number.config),
 		sweep: BlockCreation.defaultIfWiredUnset(config?.sweep, definition.input.sweep.types.number.config),
 		needleColor: BlockCreation.defaultIfWiredUnset(
@@ -197,9 +233,12 @@ class Logic extends InstanceBlockLogic<typeof definition, GaugeModel> {
 
 		const hinge = this.instance.Dial.NeedleHinge;
 		this.onk(
-			["min", "max", "start", "sweep", "needleColor", "textColor"],
-			({ min, max, start, sweep, needleColor, textColor }) =>
-				events.dial.sendOrBurn({ block: this.instance, min, max, start, sweep, needleColor, textColor }, this),
+			["min", "max", "step", "start", "sweep", "needleColor", "textColor"],
+			({ min, max, step, start, sweep, needleColor, textColor }) =>
+				events.dial.sendOrBurn(
+					{ block: this.instance, min, max, step, start, sweep, needleColor, textColor },
+					this,
+				),
 		);
 		// the hinge turns counterclockwise seen from the face, so clockwise on the dial is a negative target
 		this.on(({ value, min, max, start, sweep }) => {
@@ -217,7 +256,9 @@ const page = BlockCreation.page((article) => {
 	);
 	article.addBody("A value below Min or above Max stops the needle at that end of the dial.");
 	article.addBody("<b>Needle Color</b> colors the needle, and <b>Text Color</b> the numbers and marks on the dial.");
-	article.addBody("The dial marks round numbers between Min and Max. Every player sees the needle and the dial.");
+	article.addBody(
+		"The dial marks round numbers between Min and Max. <b>Step</b> sets how far apart they are: a smaller Step gives more marks. At 0 the dial picks a round step. Every player sees the needle and the dial.",
+	);
 });
 
 export const GaugeBlock = {
