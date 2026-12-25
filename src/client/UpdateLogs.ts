@@ -34,7 +34,7 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
-		Header: "Paradise Island: Hour 2",
+		Header: "Paradise Island Hotfixes",
 		Date: "2026-12-25",
 		Content: `
 			- Big piles of overlapping blocks no longer freeze the server
@@ -42,6 +42,26 @@ const logs: PreProcess[] = [
 			- Added a setting to unload Classic terrain behind you, off by default
 			- Fixed water disappearing or having holes after changing its settings
 			- Fixed red trees, and trees far away now look like the ones up close
+			- Added a sun halo, rainbows after rain, the Milky Way and distance haze
+			- ^^^^ Each can be turned off in Settings
+			- Spawning away from your plot loads the area before your build appears
+			- The map is turned so builds face the same way as on the old map
+			- Fixed old builds loading one stud above the plot
+			- Fixed falling through the ground by the station and in train tunnels
+			- Fixed builds spawning beside the track at Port Station
+			- Train wheels and cylinders rolling on rails clack over the joints
+			- Track switches fade the rails they are not set for
+			- Fixed two East line switches always sending trains straight
+			- Fixed trains derailing on the curved side of track switches
+			- Fixed the water at the port and marina looking shallow
+			- Fixed beacon markers staying on screen after leaving ride mode
+			- Displays: Reset clears the screen but keeps what Suspend holds back
+			- Fixed adding ungrouped blocks to a group
+			- Fixed edit handles not turning when you switch between local and global
+			- Fixed old jet engines facing the wrong way when mirrored
+			- Weld areas no longer show through the blocks in front of them
+			- Flare: the wire markers are easier to tell apart
+			- Alpha now also fades Mirrors, X-Ray Panels and Gyroscope glass
 		`,
 	},
 	{

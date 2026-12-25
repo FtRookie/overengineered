@@ -333,7 +333,7 @@ export const enum SampleState {
 export const CustomRemotes = {
 	initPlayer: new C2S2CRemoteFunction<undefined, Response<PlayerInitResponse>>("player_init"),
 	playerLoaded: new C2SRemoteEvent("player_loaded"),
-	/** The points the update cutscene looks at, streamed in round each for its sender until it sends an empty list */
+	/** The points the update cutscene looks at, streamed in round each for its sender until it sends an empty list; a later, shorter one drops the points it leaves out */
 	cutsceneFocus: new C2SRemoteEvent<readonly Vector3[]>("cutscene_focus"),
 	/** True before `playerLoaded` when the update cutscene is about to play, false once it has ended */
 	cutscenePlaying: new C2SRemoteEvent<boolean>("cutscene_playing"),

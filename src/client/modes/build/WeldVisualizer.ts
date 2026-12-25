@@ -43,7 +43,7 @@ export class WeldVisualizer extends Component {
 			CanTouch: false,
 			CastShadow: false,
 
-			Material: Enum.Material.Neon,
+			Material: Enum.Material.SmoothPlastic,
 			Transparency: 0.2,
 			Shape: Enum.PartType.Cylinder,
 			Color: Colors.red,

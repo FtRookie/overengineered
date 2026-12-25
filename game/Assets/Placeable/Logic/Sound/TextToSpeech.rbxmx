@@ -1357,7 +1357,36 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="SurfaceGui" referent="17">
+      <Item class="WeldConstraint" referent="17">
+        <Properties>
+          <string name="Name">WeldConstraint</string>
+          <BinaryString name="AttributesSerialize"></BinaryString>
+          <CoordinateFrame name="CFrame0">
+            <X>0</X>
+            <Y>-0.4501953</Y>
+            <Z>0</Z>
+            <R00>0</R00>
+            <R01>0</R01>
+            <R02>-1</R02>
+            <R10>0</R10>
+            <R11>1</R11>
+            <R12>0</R12>
+            <R20>1</R20>
+            <R21>0</R21>
+            <R22>0</R22>
+          </CoordinateFrame>
+          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+          <Ref name="Part0Internal">14</Ref>
+          <Ref name="Part1Internal">8</Ref>
+          <bool name="DefinesCapabilities">false</bool>
+          <BinaryString name="SerializedOverrides">
+          </BinaryString>
+          <int64 name="SourceAssetId">-1</int64>
+          <int name="State">3</int>
+          <BinaryString name="Tags"></BinaryString>
+        </Properties>
+      </Item>
+      <Item class="SurfaceGui" referent="18">
         <Properties>
           <string name="Name">SurfaceGui</string>
           <bool name="Active">true</bool>
@@ -1395,7 +1424,7 @@
           <token name="ZIndexBehavior">1</token>
           <float name="ZOffset">0</float>
         </Properties>
-        <Item class="TextLabel" referent="18">
+        <Item class="TextLabel" referent="19">
           <Properties>
             <string name="Name">TextLabel</string>
             <bool name="Active">false</bool>
@@ -1493,7 +1522,7 @@
             <bool name="Visible">true</bool>
             <int name="ZIndex">2</int>
           </Properties>
-          <Item class="UIPadding" referent="19">
+          <Item class="UIPadding" referent="20">
             <Properties>
               <string name="Name">UIPadding</string>
               <BinaryString name="AttributesSerialize"></BinaryString>
@@ -1522,35 +1551,6 @@
             </Properties>
           </Item>
         </Item>
-      </Item>
-      <Item class="WeldConstraint" referent="20">
-        <Properties>
-          <string name="Name">WeldConstraint</string>
-          <BinaryString name="AttributesSerialize"></BinaryString>
-          <CoordinateFrame name="CFrame0">
-            <X>0</X>
-            <Y>-0.4501953</Y>
-            <Z>0</Z>
-            <R00>0</R00>
-            <R01>0</R01>
-            <R02>-1</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>1</R20>
-            <R21>0</R21>
-            <R22>0</R22>
-          </CoordinateFrame>
-          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <Ref name="Part0Internal">14</Ref>
-          <Ref name="Part1Internal">8</Ref>
-          <bool name="DefinesCapabilities">false</bool>
-          <BinaryString name="SerializedOverrides">
-          </BinaryString>
-          <int64 name="SourceAssetId">-1</int64>
-          <int name="State">3</int>
-          <BinaryString name="Tags"></BinaryString>
-        </Properties>
       </Item>
     </Item>
     <Item class="Part" referent="1">
@@ -1892,68 +1892,7 @@
           <token name="ZIndexBehavior">1</token>
           <float name="ZOffset">0</float>
         </Properties>
-        <Item class="Decal" referent="25">
-          <Properties>
-            <string name="Name">Images/megaphone</string>
-            <BinaryString name="AttributesSerialize"></BinaryString>
-            <bool name="AutoLocalize">true</bool>
-            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-            <Color3 name="Color3">
-              <R>1</R>
-              <G>1</G>
-              <B>1</B>
-            </Color3>
-            <Content name="EmissiveMaskContent">
-              <null>
-              </null>
-            </Content>
-            <float name="EmissiveStrength">1</float>
-            <Color3 name="EmissiveTint">
-              <R>1</R>
-              <G>1</G>
-              <B>1</B>
-            </Color3>
-            <token name="Face">5</token>
-            <Content name="MetalnessMapContent">
-              <null>
-              </null>
-            </Content>
-            <Content name="NormalMapContent">
-              <null>
-              </null>
-            </Content>
-            <token name="ResampleMode">0</token>
-            <float name="Rotation">0</float>
-            <Content name="RoughnessMapContent">
-              <null>
-              </null>
-            </Content>
-            <bool name="DefinesCapabilities">false</bool>
-            <BinaryString name="SerializedOverrides">
-            </BinaryString>
-            <int64 name="SourceAssetId">3209694625</int64>
-            <BinaryString name="Tags"></BinaryString>
-            <Content name="TextureContent">
-              <uri>rbxassetid://3209694600</uri>
-            </Content>
-            <Content name="TexturePackContent">
-              <null>
-              </null>
-            </Content>
-            <string name="TexturePackMetadata"></string>
-            <float name="Transparency">0</float>
-            <Vector2 name="UVOffset">
-              <X>0</X>
-              <Y>0</Y>
-            </Vector2>
-            <Vector2 name="UVScale">
-              <X>1</X>
-              <Y>1</Y>
-            </Vector2>
-            <int name="ZIndex">1</int>
-          </Properties>
-        </Item>
-        <Item class="Frame" referent="26">
+        <Item class="Frame" referent="25">
           <Properties>
             <string name="Name">Frame</string>
             <bool name="Active">false</bool>
@@ -2019,7 +1958,7 @@
             <bool name="Visible">true</bool>
             <int name="ZIndex">1</int>
           </Properties>
-          <Item class="UIPadding" referent="27">
+          <Item class="UIPadding" referent="26">
             <Properties>
               <string name="Name">UIPadding</string>
               <BinaryString name="AttributesSerialize"></BinaryString>
@@ -2047,7 +1986,7 @@
               <BinaryString name="Tags"></BinaryString>
             </Properties>
           </Item>
-          <Item class="TextLabel" referent="28">
+          <Item class="TextLabel" referent="27">
             <Properties>
               <string name="Name">TextLabel</string>
               <bool name="Active">false</bool>
@@ -2145,7 +2084,7 @@
               <bool name="Visible">true</bool>
               <int name="ZIndex">2</int>
             </Properties>
-            <Item class="UIScale" referent="29">
+            <Item class="UIScale" referent="28">
               <Properties>
                 <string name="Name">UIScale</string>
                 <BinaryString name="AttributesSerialize"></BinaryString>
@@ -2159,7 +2098,7 @@
               </Properties>
             </Item>
           </Item>
-          <Item class="Frame" referent="30">
+          <Item class="Frame" referent="29">
             <Properties>
               <string name="Name">Frame</string>
               <bool name="Active">false</bool>
@@ -2225,7 +2164,7 @@
               <bool name="Visible">true</bool>
               <int name="ZIndex">1</int>
             </Properties>
-            <Item class="ImageLabel" referent="31">
+            <Item class="ImageLabel" referent="30">
               <Properties>
                 <string name="Name">ImageLabel</string>
                 <bool name="Active">false</bool>
@@ -2327,7 +2266,7 @@
                 <int name="ZIndex">1</int>
               </Properties>
             </Item>
-            <Item class="UIPadding" referent="32">
+            <Item class="UIPadding" referent="31">
               <Properties>
                 <string name="Name">UIPadding</string>
                 <BinaryString name="AttributesSerialize"></BinaryString>
@@ -2356,6 +2295,67 @@
               </Properties>
             </Item>
           </Item>
+        </Item>
+        <Item class="Decal" referent="32">
+          <Properties>
+            <string name="Name">Images/megaphone</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <bool name="AutoLocalize">true</bool>
+            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+            <Color3 name="Color3">
+              <R>1</R>
+              <G>1</G>
+              <B>1</B>
+            </Color3>
+            <Content name="EmissiveMaskContent">
+              <null>
+              </null>
+            </Content>
+            <float name="EmissiveStrength">1</float>
+            <Color3 name="EmissiveTint">
+              <R>1</R>
+              <G>1</G>
+              <B>1</B>
+            </Color3>
+            <token name="Face">5</token>
+            <Content name="MetalnessMapContent">
+              <null>
+              </null>
+            </Content>
+            <Content name="NormalMapContent">
+              <null>
+              </null>
+            </Content>
+            <token name="ResampleMode">0</token>
+            <float name="Rotation">0</float>
+            <Content name="RoughnessMapContent">
+              <null>
+              </null>
+            </Content>
+            <bool name="DefinesCapabilities">false</bool>
+            <BinaryString name="SerializedOverrides">
+            </BinaryString>
+            <int64 name="SourceAssetId">3209694625</int64>
+            <BinaryString name="Tags"></BinaryString>
+            <Content name="TextureContent">
+              <uri>rbxassetid://3209694600</uri>
+            </Content>
+            <Content name="TexturePackContent">
+              <null>
+              </null>
+            </Content>
+            <string name="TexturePackMetadata"></string>
+            <float name="Transparency">0</float>
+            <Vector2 name="UVOffset">
+              <X>0</X>
+              <Y>0</Y>
+            </Vector2>
+            <Vector2 name="UVScale">
+              <X>1</X>
+              <Y>1</Y>
+            </Vector2>
+            <int name="ZIndex">1</int>
+          </Properties>
         </Item>
       </Item>
     </Item>

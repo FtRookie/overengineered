@@ -357,7 +357,22 @@
           <bool name="Visible">false</bool>
         </Properties>
       </Item>
-      <Item class="SurfaceGui" referent="5">
+      <Item class="NoCollisionConstraint" referent="5">
+        <Properties>
+          <string name="Name">NoCollisionConstraint</string>
+          <BinaryString name="AttributesSerialize"></BinaryString>
+          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+          <bool name="Enabled">true</bool>
+          <Ref name="Part0">3</Ref>
+          <Ref name="Part1">6</Ref>
+          <bool name="DefinesCapabilities">false</bool>
+          <BinaryString name="SerializedOverrides">
+          </BinaryString>
+          <int64 name="SourceAssetId">-1</int64>
+          <BinaryString name="Tags"></BinaryString>
+        </Properties>
+      </Item>
+      <Item class="SurfaceGui" referent="7">
         <Properties>
           <string name="Name">SurfaceGui</string>
           <bool name="Active">true</bool>
@@ -395,7 +410,7 @@
           <token name="ZIndexBehavior">1</token>
           <float name="ZOffset">0</float>
         </Properties>
-        <Item class="ImageLabel" referent="6">
+        <Item class="ImageLabel" referent="8">
           <Properties>
             <string name="Name">Forward</string>
             <bool name="Active">true</bool>
@@ -497,21 +512,6 @@
             <int name="ZIndex">1</int>
           </Properties>
         </Item>
-      </Item>
-      <Item class="NoCollisionConstraint" referent="7">
-        <Properties>
-          <string name="Name">NoCollisionConstraint</string>
-          <BinaryString name="AttributesSerialize"></BinaryString>
-          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <bool name="Enabled">true</bool>
-          <Ref name="Part0">3</Ref>
-          <Ref name="Part1">8</Ref>
-          <bool name="DefinesCapabilities">false</bool>
-          <BinaryString name="SerializedOverrides">
-          </BinaryString>
-          <int64 name="SourceAssetId">-1</int64>
-          <BinaryString name="Tags"></BinaryString>
-        </Properties>
       </Item>
     </Item>
     <Item class="Part" referent="1">
@@ -634,7 +634,7 @@
           </CoordinateFrame>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
           <Ref name="Part0Internal">1</Ref>
-          <Ref name="Part1Internal">8</Ref>
+          <Ref name="Part1Internal">6</Ref>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
           </BinaryString>
@@ -1675,7 +1675,7 @@
         </Properties>
       </Item>
     </Item>
-    <Item class="UnionOperation" referent="8">
+    <Item class="UnionOperation" referent="6">
       <Properties>
         <string name="Name">TrackBase</string>
         <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -1883,7 +1883,7 @@
           </CoordinateFrame>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
           <bool name="Enabled">false</bool>
-          <Ref name="Part0">8</Ref>
+          <Ref name="Part0">6</Ref>
           <Ref name="Part1">3</Ref>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
@@ -1911,7 +1911,7 @@
             <R22>1</R22>
           </CoordinateFrame>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <Ref name="Part0Internal">8</Ref>
+          <Ref name="Part0Internal">6</Ref>
           <Ref name="Part1Internal">2</Ref>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">

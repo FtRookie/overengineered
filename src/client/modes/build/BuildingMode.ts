@@ -214,12 +214,13 @@ export class BuildingModeScene extends Scene {
 					const { origin, instance } = mode.targetPlot.get();
 					const plotSize = instance.BuildingArea.Size;
 					outline.Size = size;
-					outline.CFrame = origin;
+					// the area's top is level with the plot's floor
+					outline.CFrame = origin.mul(new CFrame(0, size.Y, 0));
 					outline.Box.Visible = size.X < plotSize.X || size.Z < plotSize.Z;
 
 					for (const { side, part } of rails) {
 						part.Size = new Vector3(size.X, 0.1, railWidth);
-						part.CFrame = origin.mul(
+						part.CFrame = outline.CFrame.mul(
 							new CFrame(0, (part.Size.Y - size.Y) / 2, (side * (railGauge + railWidth)) / 2),
 						);
 						part.Parent = position.onRails ? outline : undefined;

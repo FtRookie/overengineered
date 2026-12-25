@@ -33,6 +33,7 @@ import { ObstaclesController } from "client/controller/ObstaclesController";
 import { OtherPlayersController } from "client/controller/OtherPlayersController";
 import { PublicEffectsController } from "client/controller/PublicEffectsController";
 import { RagdollController } from "client/controller/RagdollController";
+import { RailClack } from "client/controller/RailClack";
 import { RailCrossingBooms } from "client/controller/RailCrossingBooms";
 import { RankLabelController } from "client/controller/RankLabelController";
 import { RideTimerController } from "client/controller/RideTimerController";
@@ -246,6 +247,7 @@ export namespace SandboxGame {
 		builder.services.registerService(FestiveLightController);
 		builder.services.registerService(TrackSwitchController);
 		builder.services.registerService(RailCrossingBooms);
+		builder.services.registerService(RailClack);
 		builder.services.registerService(FoliageController);
 		builder.services.registerService(MusicController);
 		builder.services.registerService(SpacialAudio);

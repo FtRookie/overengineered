@@ -347,7 +347,7 @@
             <G>1</G>
             <B>1</B>
           </Color3>
-          <token name="Face">2</token>
+          <token name="Face">0</token>
           <Content name="MetalnessMapContent">
             <null>
             </null>
@@ -426,10 +426,10 @@
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
           </BinaryString>
-          <int64 name="SourceAssetId">10368245405</int64>
+          <int64 name="SourceAssetId">16334931436</int64>
           <BinaryString name="Tags"></BinaryString>
           <Content name="TextureContent">
-            <uri>rbxassetid://10368245345</uri>
+            <uri>rbxassetid://16334931406</uri>
           </Content>
           <Content name="TexturePackContent">
             <null>
@@ -487,10 +487,10 @@
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
           </BinaryString>
-          <int64 name="SourceAssetId">16334931436</int64>
+          <int64 name="SourceAssetId">10368245405</int64>
           <BinaryString name="Tags"></BinaryString>
           <Content name="TextureContent">
-            <uri>rbxassetid://16334931406</uri>
+            <uri>rbxassetid://10368245345</uri>
           </Content>
           <Content name="TexturePackContent">
             <null>
@@ -530,7 +530,7 @@
             <G>1</G>
             <B>1</B>
           </Color3>
-          <token name="Face">0</token>
+          <token name="Face">2</token>
           <Content name="MetalnessMapContent">
             <null>
             </null>
@@ -548,10 +548,10 @@
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
           </BinaryString>
-          <int64 name="SourceAssetId">10368245405</int64>
+          <int64 name="SourceAssetId">16334931436</int64>
           <BinaryString name="Tags"></BinaryString>
           <Content name="TextureContent">
-            <uri>rbxassetid://10368245345</uri>
+            <uri>rbxassetid://16334931406</uri>
           </Content>
           <Content name="TexturePackContent">
             <null>
@@ -609,10 +609,10 @@
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
           </BinaryString>
-          <int64 name="SourceAssetId">16334931436</int64>
+          <int64 name="SourceAssetId">10368245405</int64>
           <BinaryString name="Tags"></BinaryString>
           <Content name="TextureContent">
-            <uri>rbxassetid://16334931406</uri>
+            <uri>rbxassetid://10368245345</uri>
           </Content>
           <Content name="TexturePackContent">
             <null>

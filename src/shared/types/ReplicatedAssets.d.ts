@@ -107,6 +107,7 @@ interface ReplicatedStorage {
 				VeryDistant: Sound;
 			};
 			Explosion: Folder & { [key: string]: Sound };
+			Rail: Folder;
 		};
 		Guis: Folder & {
 			PlotOwnerGui: BillboardGui & {

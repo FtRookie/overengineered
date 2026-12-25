@@ -309,7 +309,7 @@
         <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
         <bool name="ClipsDescendants">true</bool>
         <bool name="Enabled">true</bool>
-        <token name="Face">0</token>
+        <token name="Face">3</token>
         <token name="InputSinkEnabled">0</token>
         <float name="LightInfluence">0</float>
         <float name="MaxDistance">1000</float>
@@ -438,7 +438,7 @@
         <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
         <bool name="ClipsDescendants">true</bool>
         <bool name="Enabled">true</bool>
-        <token name="Face">3</token>
+        <token name="Face">2</token>
         <token name="InputSinkEnabled">0</token>
         <float name="LightInfluence">0</float>
         <float name="MaxDistance">1000</float>
@@ -567,7 +567,7 @@
         <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
         <bool name="ClipsDescendants">true</bool>
         <bool name="Enabled">true</bool>
-        <token name="Face">2</token>
+        <token name="Face">0</token>
         <token name="InputSinkEnabled">0</token>
         <float name="LightInfluence">0</float>
         <float name="MaxDistance">1000</float>
