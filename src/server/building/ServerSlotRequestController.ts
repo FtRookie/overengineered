@@ -375,6 +375,14 @@ export class ServerSlotRequestController extends Component {
 			return { success: false, message: "This slot was saved by a newer version of the game" };
 		}
 
+		blocks = BlocksSerializer.upgradeSave(blocks, this.blockList) as LatestSerializedBlocks;
+		// a block since removed from the game would end the load at itself, without the blocks after it
+		const known = blocks.blocks.filter((b) => this.blockList.blocks[b.id] !== undefined);
+		if (known.size() !== blocks.blocks.size()) {
+			$warn(`Left out ${blocks.blocks.size() - known.size()} unknown blocks of ${userid}'s slot ${index}`);
+			blocks = { ...blocks, blocks: known };
+		}
+
 		// A private server lifts the family limits, so a build saved there would otherwise load over them here
 		if (game.PrivateServerOwnerId === 0) {
 			// an admin loading another player's slot loads it onto their own plot
@@ -382,7 +390,6 @@ export class ServerSlotRequestController extends Component {
 			const builderId = plot?.ownerId.get();
 			if (!plot || builderId === undefined) return { success: false, message: "No plot to load the slot onto" };
 
-			blocks = BlocksSerializer.upgradeSave(blocks, this.blockList) as LatestSerializedBlocks;
 			const refused = PlacementValidation.validatePlaceBatch(
 				blocks.blocks.map((b) => BlocksSerializer.serializedBlockToPlaceRequest(b, plot.origin)),
 				{

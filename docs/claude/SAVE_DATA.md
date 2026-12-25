@@ -50,8 +50,8 @@ cap check, and per player around `PlayerDatabase`'s mirror push.
   start and another load are refused, autosave skips, and the save on leaving copies the slot being loaded.
 - **An import is placed only after `PlacementValidation.validatePlaceBatch`** (ids, values, `requirements`, bounds, family
   limits and grants, for the importing player), as the place remote does. Admins skip the requirements, bounds and
-  limits (`PlayerRank.isAdminById`; everyone is one in Studio). A slot load deliberately is not: grandfathered
-  saves depend on blocks over today's limits.
+  limits (`PlayerRank.isAdminById`; everyone is one in Studio). A slot load is checked the
+  same way on public servers, where a save over today's limits does not load; private servers load it unchecked.
 
 ## Save Data & Config Versioning
 
