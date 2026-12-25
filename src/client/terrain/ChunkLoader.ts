@@ -31,6 +31,9 @@ export class ChunkLoader<T = defined> extends Component {
 	/** Minimum destroyed per frame before the time budget is consulted, so the fill loop can't outpace the sweep and leak Instances. */
 	private static readonly unloadMinPerFrame = 8;
 
+	/** Loads around this point instead of the camera's focus while set */
+	static center: Vector3 | undefined;
+
 	private loadedChunks: Record<number, Record<number, { chunk?: T; loading?: true }>> = {};
 	private radiusLoaded = 0;
 	/** Chunks started since the current fill began; reported with the fill time. */
@@ -159,7 +162,7 @@ export class ChunkLoader<T = defined> extends Component {
 				continue;
 			}
 
-			let pos = PerspectiveService.cameraFocus() ?? Vector3.zero;
+			let pos = ChunkLoader.center ?? PerspectiveService.cameraFocus() ?? Vector3.zero;
 			if (pos.X !== pos.X || pos.Y !== pos.Y || pos.Z !== pos.Z) {
 				// nan
 				pos = Vector3.zero;

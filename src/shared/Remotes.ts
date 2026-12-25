@@ -522,6 +522,8 @@ export const CustomRemotes = {
 		setOnClient: new S2C2SRemoteFunction<PlayModes | undefined>("md_setc"),
 		ride: {
 			teleportOnSeat: new C2SRemoteEvent("mdr_seat"),
+			/** Streams the map around a spawn away from the plot for a while; answers with the parts there, to wait for */
+			loadSpawn: new C2S2CRemoteFunction<SpawnPosition, Response<{ readonly parts: number }>>("mdr_load"),
 		},
 	},
 } as const;

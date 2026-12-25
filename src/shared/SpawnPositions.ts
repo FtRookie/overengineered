@@ -12,6 +12,9 @@ export type SpawnPositionDefinition = {
 	readonly onRails?: boolean;
 };
 
+/** Studs around a spawn away from the plot that have to be there before the build is moved to it */
+export const SPAWN_LOAD_RADIUS = 700;
+
 const cf = (x: number, y: number, z: number, yrot?: number) => {
 	return new CFrame(x, y, z).ToWorldSpace(CFrame.fromOrientation(0, math.rad(yrot ?? 0), 0));
 };

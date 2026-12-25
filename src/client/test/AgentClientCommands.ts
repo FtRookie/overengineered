@@ -157,9 +157,11 @@ export class AgentClientCommands extends HostedService {
 					Players.LocalPlayer.Character?.FindFirstChildOfClass("Humanoid")?.SeatPart?.GetFullName() ?? "no",
 				blocks: plot().getBlocks().size(),
 			}),
-			// what the Run button does; refused while its action is disabled, as in tutorial mode
-			ride: () => {
+			// what the Run button does, from the spawn position with that key; refused while its action is disabled, as in
+			// tutorial mode
+			ride: (spawn?: string) => {
 				if (!buildingMode.runAction.canExecute.get()) throw "Run is disabled right now";
+				buildingMode.spawnPosition.set(spawn ?? "plot");
 				buildingMode.runAction.execute();
 				return "ride requested";
 			},
