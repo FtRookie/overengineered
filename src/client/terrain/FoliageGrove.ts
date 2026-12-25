@@ -226,11 +226,18 @@ const addCrossedPlanes = (mesh: EditableMesh, frame: CFrame, size: Vector3) => {
 		const up = new Vector3(0, half.Y, 0);
 		const points = [side.add(up).mul(-1), side.sub(up), side.add(up), up.sub(side)];
 		const [a, b, c, d] = points.map((p) => mesh.AddVertex(frame.PointToWorldSpace(p)));
-		const lower = mesh.AddTriangle(a, b, c);
-		mesh.SetFaceUVs(lower, [uvs[0], uvs[1], uvs[2]]);
-		const upper = mesh.AddTriangle(a, c, d);
-		mesh.SetFaceUVs(upper, [uvs[0], uvs[2], uvs[3]]);
-		for (const face of [lower, upper]) mesh.SetFaceNormals(face, [normal, normal, normal]);
+		const corners = [a, b, c, d];
+		// both sides are faces of their own: the back of a double-sided one is lit from below, which is nearly black
+		for (const [i, j, k] of [
+			[0, 1, 2],
+			[0, 2, 3],
+			[2, 1, 0],
+			[3, 2, 0],
+		]) {
+			const face = mesh.AddTriangle(corners[i], corners[j], corners[k]);
+			mesh.SetFaceUVs(face, [uvs[i], uvs[j], uvs[k]]);
+			mesh.SetFaceNormals(face, [normal, normal, normal]);
+		}
 	}
 };
 
@@ -622,7 +629,6 @@ export namespace FoliageGrove {
 						continue;
 					}
 
-					part.DoubleSided = true;
 					t.sprite!.surface.Clone().Parent = part;
 					part.Parent = parent;
 				}
@@ -682,6 +688,8 @@ export namespace FoliageGrove {
 						FaceCamera: true,
 						Segments: 1,
 						Texture: image,
+						// by day a beam draws the picture about twice as bright as the crossed planes do (measured)
+						Color: new ColorSequence(Color3.fromRGB(195, 195, 210)),
 						TextureMode: Enum.TextureMode.Stretch,
 						TextureLength: 1,
 						TextureSpeed: 0,
