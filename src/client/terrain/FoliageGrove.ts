@@ -41,7 +41,18 @@ type Template = {
 	readonly growsOn?: string;
 	readonly substitution?: string;
 	readonly trunk?: { readonly offset: Vector3; readonly size: Vector3; readonly color: Color3 };
+	/**
+	 * The model's `Sprite` child: a picture of the whole model from its front, filling its bounding box, for the flat
+	 * trees. A SurfaceAppearance, as a script cannot give one its picture, only clone it
+	 */
+	readonly sprite?: {
+		readonly surface: SurfaceAppearance;
+		readonly image: string;
+		readonly offset: Vector3;
+		readonly size: Vector3;
+	};
 };
+const spriteName = "Sprite";
 const defaultStandInColor = Color3.fromRGB(58, 84, 46);
 const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(
 	(i) => new Vector3(i % 2 === 0 ? -1 : 1, i % 4 < 2 ? -1 : 1, i < 4 ? -1 : 1),
@@ -93,6 +104,8 @@ const template = (name: string): Template | undefined => {
 	const growsOn = model.GetAttribute("GrowsOn");
 	const substitution = model.GetAttribute("Substitution");
 	const boxOffset = pivot.PointToObjectSpace(box.Position);
+	const surface = model.FindFirstChild(spriteName);
+	const image = surface?.IsA("SurfaceAppearance") ? surface.ColorMapContent.Uri : undefined;
 	const made: Template = {
 		model,
 		height: size.Y,
@@ -104,6 +117,10 @@ const template = (name: string): Template | undefined => {
 		growsOn: typeIs(growsOn, "string") ? growsOn : undefined,
 		substitution: typeIs(substitution, "string") ? substitution : undefined,
 		...splitStandIn(model, pivot, boxOffset, size),
+		sprite:
+			surface?.IsA("SurfaceAppearance") && image !== undefined
+				? { surface, image, offset: boxOffset, size }
+				: undefined,
 	};
 	templates.set(name, made);
 	return made;
@@ -173,6 +190,50 @@ const meshPart = (mesh: EditableMesh) => {
 	return part;
 };
 
+/** Yields; the mesh as a part standing where it was drawn round `origin`, not yet in the world */
+const scenePart = (mesh: EditableMesh, origin: Vector3) => {
+	// a part made from a mesh that is not centred on its bounding box is drawn shifted from where GetCenter puts it
+	const center = mesh.GetCenter();
+	for (const v of mesh.GetVertices()) mesh.SetPosition(v, mesh.GetPosition(v).sub(center));
+	const [ok, part] = pcall(meshPart, mesh);
+	if (!ok) {
+		mesh.Destroy();
+		$warn(`Stand-in mesh failed: ${part}`);
+		return;
+	}
+
+	// the part's colour multiplies the vertex colours, and a new part is grey
+	part.Color = Color3.fromRGB(255, 255, 255);
+	part.Anchored = true;
+	part.CanCollide = false;
+	part.CanQuery = false;
+	part.CanTouch = false;
+	part.CastShadow = false;
+	part.CFrame = new CFrame(origin.add(center));
+	return part;
+};
+
+type CrossedMesh = { readonly mesh: EditableMesh; readonly origin: Vector3; readonly trees: GroveTree[] };
+/** Two upright planes through the middle of the box, across its width and its depth, with the whole picture on each */
+const addCrossedPlanes = (mesh: EditableMesh, frame: CFrame, size: Vector3) => {
+	const half = size.div(2);
+	// lit like the ground under it, so that neither plane goes dark as the sun turns
+	const normal = mesh.AddNormal(Vector3.yAxis);
+	const uvs = [new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0), new Vector2(0, 0)].map((uv) =>
+		mesh.AddUV(uv),
+	);
+	for (const side of [new Vector3(half.X, 0, 0), new Vector3(0, 0, half.Z)]) {
+		const up = new Vector3(0, half.Y, 0);
+		const points = [side.add(up).mul(-1), side.sub(up), side.add(up), up.sub(side)];
+		const [a, b, c, d] = points.map((p) => mesh.AddVertex(frame.PointToWorldSpace(p)));
+		const lower = mesh.AddTriangle(a, b, c);
+		mesh.SetFaceUVs(lower, [uvs[0], uvs[1], uvs[2]]);
+		const upper = mesh.AddTriangle(a, c, d);
+		mesh.SetFaceUVs(upper, [uvs[0], uvs[2], uvs[3]]);
+		for (const face of [lower, upper]) mesh.SetFaceNormals(face, [normal, normal, normal]);
+	}
+};
+
 /** Studs of Gaussian spread round each region when baking, unless the regions' `BlendRadius` says otherwise */
 const defaultBlend = 120;
 
@@ -204,6 +265,20 @@ const speciesOf = (region: BasePart) => {
 };
 
 export namespace FoliageGrove {
+	/** Draws a chunk's trees more cheaply than their models */
+	export type FarTrees = {
+		add(trees: readonly GroveTree[]): void;
+		/** Yields; parts are made into `parent` only while `alive` holds */
+		finish(parent: Instance, alive: () => boolean): void;
+		/** Frees what a chunk unloaded before `finish` had made */
+		discard(): void;
+	};
+
+	/** Whether any species has a picture to draw flat trees with */
+	export function hasSprites(species: readonly string[]): boolean {
+		return species.any((name) => template(name)?.sprite !== undefined);
+	}
+
 	/** Measures every tree model the regions use, before growing or placing any of their trees */
 	export function prepare(regions: Instance) {
 		for (const region of regions.GetChildren()) {
@@ -366,6 +441,7 @@ export namespace FoliageGrove {
 			let model = reuse?.(tree.model);
 			if (!model) {
 				model = t.model.Clone();
+				model.FindFirstChild(spriteName)?.Destroy();
 				for (const part of model.GetDescendants()) {
 					if (!part.IsA("BasePart")) continue;
 					part.Anchored = true;
@@ -385,7 +461,7 @@ export namespace FoliageGrove {
 	 * when the model has one; the boxes are merged into as few meshes as the EditableMesh limits allow, and made into
 	 * parts by `finish`. Boxes the client has no mesh memory for become plain parts
 	 */
-	export function standIns() {
+	export function standIns(): FarTrees {
 		const meshes: StandInMesh[] = [];
 		const loose: StandInBox[] = [];
 		let current: StandInMesh | undefined;
@@ -455,7 +531,6 @@ export namespace FoliageGrove {
 						addBox(pivot.mul(new CFrame(t.trunk.offset.mul(s))), t.trunk.size.mul(s), t.trunk.color);
 				}
 			},
-			/** Yields; parts are made into `parent` only while `alive` holds */
 			finish(parent: Instance, alive: () => boolean) {
 				for (const box of loose) boxPart(box, parent);
 
@@ -465,13 +540,8 @@ export namespace FoliageGrove {
 						continue;
 					}
 
-					// a part made from a mesh that is not centred on its bounding box is drawn shifted from where GetCenter puts it
-					const center = mesh.GetCenter();
-					for (const v of mesh.GetVertices()) mesh.SetPosition(v, mesh.GetPosition(v).sub(center));
-					const [ok, part] = pcall(meshPart, mesh);
-					if (!ok) {
-						mesh.Destroy();
-						$warn(`Stand-in mesh failed: ${part}`);
+					const part = scenePart(mesh, origin);
+					if (!part) {
 						for (const box of boxes) boxPart(box, parent);
 						continue;
 					}
@@ -480,20 +550,154 @@ export namespace FoliageGrove {
 						continue;
 					}
 
-					// the part's colour multiplies the vertex colours, and a new part is grey
-					part.Color = Color3.fromRGB(255, 255, 255);
-					part.Anchored = true;
-					part.CanCollide = false;
-					part.CanQuery = false;
-					part.CanTouch = false;
-					part.CastShadow = false;
-					part.CFrame = new CFrame(origin.add(center));
 					part.Parent = parent;
 				}
 			},
-			/** Frees the meshes of a chunk unloaded before `finish` */
 			discard() {
 				for (const { mesh } of meshes) mesh.Destroy();
+			},
+		};
+	}
+
+	/** Two crossed pictures per tree, one mesh per species; a species without a picture, or without mesh memory, keeps its boxes */
+	export function crossed(): FarTrees {
+		const boxes = standIns();
+		const meshes = new Map<Template, CrossedMesh>();
+		const failed = new Set<Template>();
+
+		return {
+			add(trees) {
+				for (const tree of trees) {
+					const t = template(tree.model);
+					if (!t?.sprite || failed.has(t)) {
+						boxes.add([tree]);
+						continue;
+					}
+
+					let entry = meshes.get(t);
+					if (!entry) {
+						const [created, mesh] = pcall(
+							() => AssetService.CreateEditableMesh() as EditableMesh | undefined,
+						);
+						if (!created || !mesh) {
+							failed.add(t);
+							boxes.add([tree]);
+							continue;
+						}
+
+						entry = { mesh, origin: tree.position, trees: [] };
+						meshes.set(t, entry);
+					}
+
+					const { mesh, origin, trees: added } = entry;
+					added.push(tree);
+					const { offset, size } = t.sprite;
+					const middle = treeFrame(tree, t)
+						.mul(new CFrame(offset.mul(tree.scale)))
+						.sub(origin);
+					const [ok] = pcall(() => addCrossedPlanes(mesh, middle, size.mul(tree.scale)));
+					if (ok) continue;
+
+					// out of editable-mesh memory partway through a tree
+					mesh.Destroy();
+					meshes.delete(t);
+					failed.add(t);
+					boxes.add(added);
+				}
+			},
+			finish(parent, alive) {
+				for (const [t, { mesh, origin, trees }] of meshes) {
+					if (!alive()) {
+						mesh.Destroy();
+						continue;
+					}
+
+					const part = scenePart(mesh, origin);
+					if (!part) {
+						boxes.add(trees);
+						continue;
+					}
+					if (!alive()) {
+						part.Destroy();
+						continue;
+					}
+
+					part.DoubleSided = true;
+					t.sprite!.surface.Clone().Parent = part;
+					part.Parent = parent;
+				}
+				boxes.finish(parent, alive);
+			},
+			discard() {
+				boxes.discard();
+				for (const [, { mesh }] of meshes) mesh.Destroy();
+			},
+		};
+	}
+
+	/** One picture per tree, turned to the camera by the engine and kept upright; a species without a picture keeps its boxes */
+	export function facing(): FarTrees {
+		const boxes = standIns();
+		let holder: Part | undefined;
+
+		return {
+			add(trees) {
+				for (const tree of trees) {
+					const t = template(tree.model);
+					if (!t?.sprite) {
+						boxes.add([tree]);
+						continue;
+					}
+
+					holder ??= Element.create("Part", {
+						Size: Vector3.one,
+						CFrame: new CFrame(tree.position),
+						Transparency: 1,
+						Anchored: true,
+						CanCollide: false,
+						CanQuery: false,
+						CanTouch: false,
+						CastShadow: false,
+					});
+					const { offset, size, image } = t.sprite;
+					const middle = treeFrame(tree, t)
+						.mul(new CFrame(offset.mul(tree.scale)))
+						.sub(holder.Position);
+					const half = (size.Y * tree.scale) / 2;
+					const width = size.X * tree.scale;
+					// a beam draws its picture from the first attachment down
+					const top = Element.create("Attachment", {
+						Position: middle.PointToWorldSpace(new Vector3(0, half, 0)),
+						Parent: holder,
+					});
+					const bottom = Element.create("Attachment", {
+						Position: middle.PointToWorldSpace(new Vector3(0, -half, 0)),
+						Parent: holder,
+					});
+					Element.create("Beam", {
+						Attachment0: top,
+						Attachment1: bottom,
+						Width0: width,
+						Width1: width,
+						FaceCamera: true,
+						Segments: 1,
+						Texture: image,
+						TextureMode: Enum.TextureMode.Stretch,
+						TextureLength: 1,
+						TextureSpeed: 0,
+						Transparency: new NumberSequence(0),
+						LightInfluence: 1,
+						Parent: holder,
+					});
+				}
+			},
+			finish(parent, alive) {
+				if (holder) holder.Parent = parent;
+				boxes.finish(parent, alive);
+			},
+			discard() {
+				boxes.discard();
+				holder?.Destroy();
 			},
 		};
 	}

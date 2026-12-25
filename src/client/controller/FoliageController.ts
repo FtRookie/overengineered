@@ -5,13 +5,17 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { GetUnloadables } from "shared/MapLoadingConfigurator";
 import { PerspectiveService } from "shared/PerspectiveService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
+import type { ChunkRenderer } from "client/terrain/ChunkLoader";
 
 const defaultRadius = 1500; // studs
 const defaultStandInRadius = 8000; // studs
 /** Trees are built ahead out to this multiple of their load radius, so coming into range only parents them */
 const preloadReach = 2;
+/** How far flat trees go, as multiples of the trees' load radius: two crossed pictures each, then one facing the camera */
+const spriteReach = { crossed: 2, facing: 4 } as const;
 /** Below this graphics level nothing past about 1,600 studs is drawn, and the trees themselves load out to 1,500 */
 const standInQuality = Enum.SavedQualitySetting.QualityLevel6.Value;
+const lowQualityReach = 1600; // studs
 /** How far trees load as full models at each Tree quality, as a multiple of the map's load radius */
 const qualityReach: { readonly [k in TerrainConfiguration["treeQuality"]]: number | "all" } = {
 	Low: 0.5,
@@ -34,7 +38,8 @@ export type LoadedTreeRegion = {
 /**
  * Loads trees round the camera from the regions in the map's unloadable that carries a `WorldSeed`, within its
  * `LoadRadius` scaled by the Tree quality setting, and boxes of their size beyond it out to its `StandInRadius` at
- * graphics levels that draw that far. At "giga" all of them are built as full models, nearest first, and stay.
+ * graphics levels that draw that far. Between the two, species whose model has a `Sprite` (a SurfaceAppearance with a
+ * picture of the tree) stand as two crossed pictures, then as one facing the camera. At "giga" all of them are built as full models, nearest first, and stay.
  * With no regions in the world, unloaded by the player or absent, there is no loader and no trees.
  *
  * The trees come from the last bake; after changing a region or the map, run this in Studio's command bar in Edit mode,
@@ -74,6 +79,8 @@ export class FoliageController extends HostedService {
 
 		const loadEveryTree = (renderers: FoliageRenderers) => {
 			renderers.preload.destroy();
+			renderers.crossed?.destroy();
+			renderers.facing?.destroy();
 			renderers.standIns.destroy();
 
 			let cancelled = false;
@@ -100,6 +107,20 @@ export class FoliageController extends HostedService {
 			const trees = new ChunkLoader(renderers.trees, treeRadius / 64);
 			const preload = new ChunkLoader(renderers.preload, (treeRadius * preloadReach) / 64);
 			const loaders = [trees, preload];
+			let covered = treeRadius;
+			const loadSprites = (renderer: ChunkRenderer<Folder> | undefined, reach: number) => {
+				if (!renderer) return;
+
+				const radius = loadedStandIns ? treeRadius * reach : math.min(treeRadius * reach, lowQualityReach);
+				if (radius <= covered) {
+					renderer.destroy();
+					return;
+				}
+				covered = radius;
+				loaders.push(new ChunkLoader(renderer, radius / 64));
+			};
+			loadSprites(renderers.crossed, spriteReach.crossed);
+			loadSprites(renderers.facing, spriteReach.facing);
 			if (loadedStandIns) {
 				const reachOut = typeIs(standInRadius, "number") ? standInRadius : defaultStandInRadius;
 				loaders.push(new ChunkLoader(renderers.standIns, reachOut / 64));

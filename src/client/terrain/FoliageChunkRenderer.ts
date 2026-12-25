@@ -12,9 +12,20 @@ const maxCachedTrees = 8000;
 /** Unused tree models kept per species for reuse, from chunks dropped out of the cache */
 const maxPooledPerSpecies = 400;
 
+/** One way of drawing a chunk's trees more cheaply than their models */
+type FarLevel = {
+	readonly root: Folder;
+	/** Chunks its loader has in range */
+	readonly active: Set<string>;
+	readonly folders: Map<string, Folder>;
+	/** Chunks whose folder holds every tree */
+	readonly built: Set<string>;
+};
+
 /**
- * Places the trees stored on the foliage regions round the camera, a chunk at a time, and boxes in their place
- * farther out. A chunk's boxes hide once its trees have all been placed and show again when the trees unload.
+ * Places the trees stored on the foliage regions round the camera, a chunk at a time, and cheaper ones in their place
+ * farther out: two crossed pictures per tree, then one picture facing the camera, then boxes. Of the levels a chunk
+ * has ready it shows only the finest.
  * Tree chunks are built ahead of time by the `preload` renderer and kept unparented once out of range, so coming
  * into range only parents them; when the cache is full the least recently used chunk's models go to a pool per
  * species, and new trees reuse those before cloning
@@ -24,6 +35,9 @@ export const FoliageChunkRenderer = (
 ): {
 	readonly trees: ChunkRenderer<Folder>;
 	readonly preload: ChunkRenderer<string>;
+	/** Absent when no species has a picture */
+	readonly crossed?: ChunkRenderer<Folder>;
+	readonly facing?: ChunkRenderer<Folder>;
 	readonly standIns: ChunkRenderer<Folder>;
 	/** Shows a chunk's trees wherever the camera is, until {@link release} is called as many times; does not wait for them */
 	readonly hold: (chunkX: number, chunkZ: number) => void;
@@ -68,18 +82,22 @@ export const FoliageChunkRenderer = (
 	}
 
 	const treeRoot = Element.create("Folder", { Name: "FoliageTrees", Parent: Workspace });
-	const standInRoot = Element.create("Folder", { Name: "FoliageStandIns", Parent: Workspace });
 	let destroyed = false;
 
 	/** Chunks whose trees are all placed and shown */
 	const treeChunks = new Set<string>();
-	/** Built stand-in folders, kept when their chunk leaves the stand-in range */
-	const standInChunks = new Map<string, Folder>();
-	const standInsBuilt = new Set<string>();
-	const standInsActive = new Set<string>();
-	const showStandIns = (key: string, show: boolean) => {
-		const folder = standInChunks.get(key);
-		if (folder) folder.Parent = show && standInsActive.has(key) ? standInRoot : undefined;
+	/** Finest first */
+	const farLevels: FarLevel[] = [];
+	const refreshFar = (key: string) => {
+		let covered = treeChunks.has(key);
+		for (const { root, active, folders, built } of farLevels) {
+			const folder = folders.get(key);
+			if (!folder) continue;
+
+			const show = !covered && built.has(key) && active.has(key);
+			folder.Parent = show ? root : undefined;
+			covered ||= show;
+		}
 	};
 
 	/** Calls `each` for every stored tree in the chunk within the frame budget; false if `alive` turned false while it waited */
@@ -144,9 +162,9 @@ export const FoliageChunkRenderer = (
 
 					moving.delete(entry);
 					if (entry.visible) {
-						// the boxes give way only once every tree of the chunk is in
+						// the cheaper ones give way only once every tree of the chunk is in
 						treeChunks.add(entry.key);
-						showStandIns(entry.key, false);
+						refreshFar(entry.key);
 					} else {
 						entry.view.Parent = undefined;
 					}
@@ -254,7 +272,7 @@ export const FoliageChunkRenderer = (
 		shown.delete(key);
 		lastUsed.set(key, os.clock());
 		treeChunks.delete(key);
-		showStandIns(key, true);
+		refreshFar(key);
 		const entry = built.get(key);
 		if (entry) setVisible(entry, false);
 	};
@@ -364,53 +382,78 @@ export const FoliageChunkRenderer = (
 		},
 	};
 
-	const standIns: ChunkRenderer<Folder> = {
-		chunkSize,
+	/** Levels are made finest first. With `keep`, chunks out of range stay built */
+	const newFarLevel = (name: string, draw: () => FoliageGrove.FarTrees, keep: boolean): ChunkRenderer<Folder> => {
+		const level: FarLevel = {
+			root: Element.create("Folder", { Name: name, Parent: Workspace }),
+			active: new Set(),
+			folders: new Map(),
+			built: new Set(),
+		};
+		farLevels.push(level);
+		const { root, active, folders, built } = level;
 
-		renderChunk(chunkX: number, chunkZ: number): Folder | undefined {
-			const key = `${chunkX},${chunkZ}`;
-			if (!byChunk.has(key)) return;
-
-			standInsActive.add(key);
-			const kept = standInChunks.get(key);
-			if (kept && standInsBuilt.has(key)) {
-				if (!treeChunks.has(key)) kept.Parent = standInRoot;
-				return kept;
+		const leave = (key: string) => {
+			active.delete(key);
+			if (!keep) {
+				folders.get(key)?.Destroy();
+				folders.delete(key);
+				built.delete(key);
 			}
+			refreshFar(key);
+		};
 
-			// built unparented, so its parent is no sign of whether the chunk was destroyed meanwhile
-			const folder = Element.create("Folder", { Name: key });
-			standInChunks.set(key, folder);
-			const alive = () => standInChunks.get(key) === folder;
-			const boxes = FoliageGrove.standIns();
-			if (!forEachTree(key, alive, (tree) => boxes.add(tree))) {
-				boxes.discard();
+		return {
+			chunkSize,
+
+			renderChunk(chunkX: number, chunkZ: number): Folder | undefined {
+				const key = `${chunkX},${chunkZ}`;
+				if (!byChunk.has(key)) return;
+
+				active.add(key);
+				const kept = folders.get(key);
+				if (kept && built.has(key)) {
+					refreshFar(key);
+					return kept;
+				}
+
+				// built unparented, so its parent is no sign of whether the chunk was destroyed meanwhile
+				const folder = Element.create("Folder", { Name: key });
+				folders.set(key, folder);
+				const alive = () => folders.get(key) === folder;
+				const drawn = draw();
+				if (!forEachTree(key, alive, (tree) => drawn.add(tree))) {
+					drawn.discard();
+					return folder;
+				}
+
+				drawn.finish(folder, alive);
+				if (!alive()) return folder;
+
+				built.add(key);
+				refreshFar(key);
 				return folder;
-			}
-
-			boxes.finish(folder, alive);
-			if (!alive()) return folder;
-
-			standInsBuilt.add(key);
-			if (standInsActive.has(key) && !treeChunks.has(key)) folder.Parent = standInRoot;
-			return folder;
-		},
-		destroyChunk(chunkX: number, chunkZ: number, folder: Folder): void {
-			standInsActive.delete(`${chunkX},${chunkZ}`);
-			folder.Parent = undefined;
-		},
-		unloadAll() {
-			standInsActive.clear();
-			for (const [, folder] of standInChunks) folder.Parent = undefined;
-		},
-		destroy() {
-			for (const [, folder] of standInChunks) folder.Destroy();
-			standInChunks.clear();
-			standInsBuilt.clear();
-			standInsActive.clear();
-			standInRoot.Destroy();
-		},
+			},
+			destroyChunk(chunkX: number, chunkZ: number): void {
+				leave(`${chunkX},${chunkZ}`);
+			},
+			unloadAll() {
+				for (const key of [...active]) leave(key);
+			},
+			destroy() {
+				for (const [, folder] of folders) folder.Destroy();
+				folders.clear();
+				built.clear();
+				active.clear();
+				root.Destroy();
+			},
+		};
 	};
+
+	const sprites = FoliageGrove.hasSprites(species);
+	const crossed = sprites ? newFarLevel("FoliageCrossed", FoliageGrove.crossed, false) : undefined;
+	const facing = sprites ? newFarLevel("FoliageFacing", FoliageGrove.facing, false) : undefined;
+	const standIns = newFarLevel("FoliageStandIns", FoliageGrove.standIns, true);
 
 	const chunks: (readonly [x: number, z: number])[] = [];
 	for (const [key] of byChunk) {
@@ -418,5 +461,5 @@ export const FoliageChunkRenderer = (
 		chunks.push([tonumber(x)!, tonumber(z)!]);
 	}
 
-	return { trees, preload, standIns, hold, release, isShown, chunks };
+	return { trees, preload, crossed, facing, standIns, hold, release, isShown, chunks };
 };
