@@ -27,10 +27,20 @@ const lampColor: { readonly [k in Route]: Color3 } = {
 	Diverge: Color3.fromRGB(255, 170, 40),
 };
 
+/** How see-through the drawn rails of the route the switch is not set for are */
+const unsetTransparency = 0.75;
+
+const routeText: { readonly [k in Route]: string } = {
+	Straight: "Switch: straight",
+	Diverge: "Switch: diverging",
+};
+
 type Zone = { readonly cframe: CFrame; readonly size: Vector3 };
 type TrackSwitch = {
 	readonly straight: readonly BasePart[];
 	readonly diverge: readonly BasePart[];
+	/** The drawn rails, one part per route */
+	readonly rails: { readonly [k in Route]?: BasePart };
 	readonly exits: { readonly [k in Route]: Zone };
 	readonly body: Zone;
 	readonly lamp: Part;
@@ -63,13 +73,15 @@ const setRoute = (sw: TrackSwitch, route: Route) => {
 	sw.route = route;
 	for (const part of sw.straight) part.CanCollide = route === "Straight";
 	for (const part of sw.diverge) part.CanCollide = route === "Diverge";
+	for (const [key, part] of pairs(sw.rails)) part.Transparency = key === route ? 0 : unsetTransparency;
 	sw.lamp.Color = lampColor[route];
-	sw.prompt.ObjectText = route === "Straight" ? "Switch: straight" : "Switch: diverging";
+	sw.prompt.ObjectText = routeText[route];
 };
 
 const build = (model: Model): TrackSwitch | undefined => {
 	const straight: BasePart[] = [];
 	const diverge: BasePart[] = [];
+	const rails: { [k in Route]?: BasePart } = {};
 	// the diverging rails' farthest pieces, one per side, mark the branch's exit
 	const last: { [k in "L" | "R"]?: { index: number; part: BasePart } } = {};
 
@@ -79,6 +91,9 @@ const build = (model: Model): TrackSwitch | undefined => {
 			straight.push(part);
 			continue;
 		}
+
+		if (part.Name.find("_Straight_Rails")[0] !== undefined) rails.Straight = part;
+		if (part.Name.find("_Diverge_Rails")[0] !== undefined) rails.Diverge = part;
 
 		const [side, index] = string.match(part.Name, "_Diverge_COL_([LR])(%d+)$");
 		if (side === undefined) continue;
@@ -134,6 +149,7 @@ const build = (model: Model): TrackSwitch | undefined => {
 	const sw: TrackSwitch = {
 		straight,
 		diverge,
+		rails,
 		exits: {
 			Straight: zoneAlong(toe.add(forward.mul(straightLength)), forward, up, Check.gap, Check.length),
 			Diverge: zoneAlong(branchFrom, branchDir, up, Check.gap, Check.length),
@@ -147,7 +163,12 @@ const build = (model: Model): TrackSwitch | undefined => {
 
 	prompt.Triggered.Connect(() => {
 		// interlocking: a switch with a train on it stays where it is
-		if (occupied(sw.body)) return;
+		if (occupied(sw.body)) {
+			prompt.ObjectText = "Something is on the switch";
+			task.delay(2, () => (prompt.ObjectText = routeText[sw.route]));
+			return;
+		}
+
 		setRoute(sw, sw.route === "Straight" ? "Diverge" : "Straight");
 	});
 
