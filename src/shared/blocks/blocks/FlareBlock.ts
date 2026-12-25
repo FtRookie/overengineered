@@ -38,7 +38,6 @@ const definition = {
 			displayName: "Heat",
 			tooltip: "Hotter is brighter to heat sensors, but burns out sooner",
 			unit: "Percentage",
-			connectorHidden: true,
 			types: {
 				number: {
 					config: 100,
@@ -50,6 +49,7 @@ const definition = {
 					},
 				},
 			},
+			connectorHidden: true,
 		},
 		flameColor: {
 			displayName: "Flame Color",
