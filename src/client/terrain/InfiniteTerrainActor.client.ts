@@ -402,8 +402,8 @@ if (actor) {
 		const endZ = startZ + chunkSize - 1;
 
 		const region = new Region3(
-			new Vector3(startX * 4, -300, startZ * 4),
-			new Vector3(endX * 4 + 4, 500, endZ * 4 + 4),
+			new Vector3(startX * 4, -1000 + GameDefinitions.HEIGHT_OFFSET, startZ * 4),
+			new Vector3(endX * 4 + 4, 2000 + GameDefinitions.HEIGHT_OFFSET, endZ * 4 + 4),
 		);
 
 		// written as > so a NaN size, which math.min can drop and which fails every comparison, is refused too
@@ -412,7 +412,7 @@ if (actor) {
 
 		debug.profilebegin("InfiniteTerrainActor - Unload");
 		terrain.FillBlock(region.CFrame, region.Size, Enum.Material.Air);
-		terrain.FindFirstChild(chunkX + "," + chunkZ)?.Destroy();
+		foliageFolder.FindFirstChild(chunkX + "," + chunkZ)?.Destroy();
 		debug.profileend();
 	});
 

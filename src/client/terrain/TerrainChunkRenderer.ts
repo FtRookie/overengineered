@@ -84,11 +84,6 @@ export const TerrainChunkRenderer = (
 			actor.Parent = folder;
 			actors.push(actor);
 		}
-
-		// block until every worker VM is bound, so round-robin dispatch never targets an unbound actor
-		while (readyCount < actorAmount) {
-			task.wait();
-		}
 	};
 	recreateActors();
 
@@ -151,9 +146,15 @@ export const TerrainChunkRenderer = (
 
 	return {
 		chunkSize: chunkSize * 4,
+		keepBehind: true,
 
 		renderChunk(chunkX: number, chunkZ: number): true {
 			if (isChunkOutsideTerrain(chunkX, chunkZ, chunkSize)) return true;
+
+			// Until every worker VM is bound, so round-robin dispatch never targets an unbound actor. Waited for here
+			// and not while the renderer is made: a terrain setting changed during that wait left two renderers
+			// writing the same chunks, or none.
+			while (readyCount < actorAmount && actors.size() > 0) task.wait();
 			actorSemaphore.wait();
 
 			// `wait` yields, and `abandon` wakes it precisely BECAUSE the actors are going away — so by

@@ -12,6 +12,8 @@ export interface ChunkGenerator {
 export interface ChunkRenderer<T = defined> {
 	readonly chunkSize: number;
 	readonly loadDistanceMultiplier?: number;
+	/** Forward loading leaves the chunks behind the camera in place until they are out of range */
+	readonly keepBehind?: boolean;
 
 	renderChunk(chunkX: number, chunkZ: number): T | undefined;
 	destroyChunk(chunkX: number, chunkZ: number, chunk: T): void;
@@ -262,6 +264,13 @@ export class ChunkLoader<T = defined> extends Component {
 
 		return true;
 	}
+	private shouldBeKept(chunkX: number, chunkZ: number, centerX: number, centerZ: number) {
+		if (!this.chunkRenderer.keepBehind) return this.shouldBeLoaded(chunkX, chunkZ, centerX, centerZ);
+
+		const dx = chunkX - centerX;
+		const dz = chunkZ - centerZ;
+		return dx * dx + dz * dz <= this.loadDistancePow;
+	}
 	private isTooHigh() {
 		return (PerspectiveService.cameraFocus()?.Y ?? -math.huge) >= this.maxVisibleHeight;
 	}
@@ -274,9 +283,7 @@ export class ChunkLoader<T = defined> extends Component {
 		for (const [chunkX, data] of pairs(this.loadedChunks)) {
 			for (const [chunkZ, _] of pairs(data)) {
 				if (this.loadedChunks[chunkX]?.[chunkZ]?.loading) continue; // renderChunk yields; the entry blocks a reload
-				if (this.shouldBeLoaded(chunkX, chunkZ, centerX, centerZ)) {
-					continue;
-				}
+				if (this.shouldBeKept(chunkX, chunkZ, centerX, centerZ)) continue;
 
 				this.unloadChunk(chunkX, chunkZ);
 				destroyed++;
