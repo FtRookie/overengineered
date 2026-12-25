@@ -1,6 +1,5 @@
 import { CollectionService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
-import { Element } from "engine/shared/Element";
 import { PerspectiveService } from "shared/PerspectiveService";
 
 type Route = "Straight" | "Diverge";
@@ -13,13 +12,6 @@ const Check = {
 	length: 20,
 	width: 6,
 	height: 8,
-} as const;
-
-const Lever = {
-	/** Studs out from the track centre, on the side away from the branch */
-	offset: 9,
-	distance: 12,
-	hold: 0.25,
 } as const;
 
 const lampColor: { readonly [k in Route]: Color3 } = {
@@ -43,7 +35,7 @@ type TrackSwitch = {
 	readonly rails: { readonly [k in Route]?: BasePart };
 	readonly exits: { readonly [k in Route]: Zone };
 	readonly body: Zone;
-	readonly lamp: Part;
+	readonly lamp: BasePart;
 	readonly prompt: ProximityPrompt;
 	route: Route;
 };
@@ -105,6 +97,10 @@ const build = (model: Model): TrackSwitch | undefined => {
 	}
 	if (straight.isEmpty() || !last.L || !last.R) return;
 
+	const lamp = model.FindFirstChild("TrackSwitchLamp");
+	const prompt = lamp?.FindFirstChildOfClass("ProximityPrompt");
+	if (!lamp?.IsA("BasePart") || !prompt) return;
+
 	const pivot = model.GetPivot();
 	const toe = pivot.Position;
 	const forward = pivot.ZVector; // a piece runs along its local +Z from the toe
@@ -119,31 +115,6 @@ const build = (model: Model): TrackSwitch | undefined => {
 	let branchDir = last.L.part.CFrame.LookVector.add(last.R.part.CFrame.LookVector).Unit;
 	if (branchDir.Dot(forward) < 0) branchDir = branchDir.mul(-1);
 	const branchFrom = new Vector3(branchEnd.X, toe.Y, branchEnd.Z);
-
-	// lever on the side away from the branch
-	const branchSide = math.sign(branchEnd.sub(toe).Dot(pivot.RightVector));
-	const leverAt = toe.add(pivot.RightVector.mul(-branchSide * Lever.offset)).add(up.mul(3));
-
-	// fixme: lamp and lever should be a Studio asset (signage from the modeller)
-	const lamp = Element.create("Part", {
-		Name: "TrackSwitchLamp",
-		Anchored: true,
-		CanCollide: false,
-		CanTouch: false,
-		CanQuery: false,
-		Material: Enum.Material.Neon,
-		Shape: Enum.PartType.Ball,
-		Size: Vector3.one.mul(0.8),
-		CFrame: new CFrame(leverAt),
-		Parent: Workspace,
-	});
-	const prompt = Element.create("ProximityPrompt", {
-		ActionText: "Throw switch",
-		HoldDuration: Lever.hold,
-		MaxActivationDistance: Lever.distance,
-		RequiresLineOfSight: false,
-		Parent: lamp,
-	});
 
 	const initial = model.GetAttribute("Route") === "Diverge" ? "Diverge" : "Straight";
 	const sw: TrackSwitch = {
@@ -218,13 +189,7 @@ export class TrackSwitchController extends HostedService {
 			checking = true;
 			task.defer(check);
 		};
-		const removed = (instance: Instance) => {
-			const sw = switches.get(instance);
-			if (!sw) return;
-
-			switches.delete(instance);
-			sw.lamp.Destroy();
-		};
+		const removed = (instance: Instance) => switches.delete(instance);
 
 		this.event.subscribeRegistration(() => {
 			for (const instance of CollectionService.GetTagged(TrackSwitchController.tag)) {
