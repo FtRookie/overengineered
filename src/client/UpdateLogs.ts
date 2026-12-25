@@ -46,6 +46,7 @@ const logs: PreProcess[] = [
 			- Added dynamically loading trees, with a quality setting
 			- Added streetlights, taxiway guard lights and Christmas runway lights
 			- Rail crossing gates close when a train is near
+			- The airport windsock shows your wind and gusts
 			- Sunlight shines through trees and clouds in rays
 			- Added the Phosphor: glows when a Laser pointer hits it, then fades
 			- Added the X-Ray Panel: see through it past your own build

@@ -12,7 +12,7 @@ const syncedGustMax = 40;
 const syncedGustRate = 6;
 
 /** This moment's gust, flat; zero between gusts */
-const gustAt = (config: PhysicsConfiguration["gust"]): Vector3 => {
+export const gustAt = (config: PhysicsConfiguration["gust"]): Vector3 => {
 	// math.noise returned 0 for every input near the raw server time (about 1.8e9), so the time is kept within a day
 	const now = Workspace.GetServerTimeNow() % 86400;
 	const strength = config.sync
