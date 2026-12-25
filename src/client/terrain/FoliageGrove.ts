@@ -240,6 +240,7 @@ export namespace FoliageGrove {
 		rayParams.IncludeInstances = [...ground, ...solid];
 		const solidParams = new OverlapParams();
 		solidParams.IncludeInstances = solid;
+		solidParams.ExcludeInstances = ground;
 		const corridorParams = new OverlapParams();
 		corridorParams.IncludeInstances = corridors;
 		const surfaceParams = new RaycastParams();
@@ -510,7 +511,7 @@ export namespace FoliageGrove {
 			solid.push(roads);
 			corridors.push(roads);
 		}
-		return { ground: groundOf(), solid, corridors, surfaces: surfacesOf() };
+		return { ground: [...groundOf(), ...lawnsOf(map)], solid, corridors, surfaces: surfacesOf() };
 	}
 
 	/** The baked island's visible surface pieces, named for their material */
@@ -520,6 +521,12 @@ export namespace FoliageGrove {
 			if (part.IsA("MeshPart") && part.Name.find("TerrainCollider")[0] !== 1) surfaces.push(part);
 		}
 		return surfaces;
+	}
+
+	/** The airport's lawns, parts laid over its paving */
+	function lawnsOf(map: Instance | undefined): Instance[] {
+		const landside = map?.FindFirstChild("Airport")?.FindFirstChild("Landside");
+		return (landside?.GetChildren() ?? []).filter((p) => p.IsA("BasePart") && p.Material === Enum.Material.Grass);
 	}
 
 	/** The triangle island when it is in the workspace, otherwise the baked island's collision pieces (its surface pieces collide roughly) */
