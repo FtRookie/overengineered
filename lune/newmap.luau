@@ -51,6 +51,7 @@ local PULLS = {
 	"StarterGui.BSOD",
 	"StarterGui.Interface",
 	"StarterGui.Popups",
+	"StarterGui.RideTimer",
 	"StarterGui.ScreenGui",
 	"StarterGui.Sounds",
 	"StarterGui.Tests",

@@ -29,11 +29,11 @@
       <string name="MarbleName">Marble</string>
       <string name="MetalName">Metal</string>
       <string name="MudName">Mud</string>
-      <string name="PavementName">Pavement</string>
+      <string name="PavementName">AIRPORT</string>
       <string name="PebbleName">Pebble</string>
       <string name="PlasterName">Plaster</string>
       <string name="PlasticName">Plastic</string>
-      <string name="RockName">Rock</string>
+      <string name="RockName">Damp Rocky Ground</string>
       <string name="RoofShinglesName">RoofShingles</string>
       <string name="RubberName">Rubber</string>
       <string name="SaltName">Salt</string>
@@ -51,5 +51,98 @@
       <string name="WoodName">Wood</string>
       <string name="WoodPlanksName">WoodPlanks</string>
     </Properties>
+    <Item class="MaterialVariant" referent="1">
+      <Properties>
+        <string name="Name">AIRPORT</string>
+        <token name="AlphaMode">3</token>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <token name="BaseMaterial">836</token>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://135455068005570</uri>
+        </Content>
+        <PhysicalProperties name="CustomPhysicalProperties">
+          <CustomPhysics>false</CustomPhysics>
+        </PhysicalProperties>
+        <Content name="EmissiveMaskContent">
+          <null>
+          </null>
+        </Content>
+        <float name="EmissiveStrength">1</float>
+        <Color3 name="EmissiveTint">
+          <R>1</R>
+          <G>1</G>
+          <B>1</B>
+        </Color3>
+        <token name="MaterialPattern">1</token>
+        <Content name="MetalnessMapContent">
+          <null>
+          </null>
+        </Content>
+        <Content name="NormalMapContent">
+          <null>
+          </null>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <null>
+          </null>
+        </Content>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <float name="StudsPerTile">200</float>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TexturePackContent">
+          <uri>rbxassetid://128623268200337</uri>
+        </Content>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="2">
+      <Properties>
+        <string name="Name">Damp Rocky Ground</string>
+        <token name="AlphaMode">3</token>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <token name="BaseMaterial">896</token>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://108666204231232</uri>
+        </Content>
+        <PhysicalProperties name="CustomPhysicalProperties">
+          <CustomPhysics>false</CustomPhysics>
+        </PhysicalProperties>
+        <Content name="EmissiveMaskContent">
+          <null>
+          </null>
+        </Content>
+        <float name="EmissiveStrength">1</float>
+        <Color3 name="EmissiveTint">
+          <R>1</R>
+          <G>1</G>
+          <B>1</B>
+        </Color3>
+        <token name="MaterialPattern">1</token>
+        <Content name="MetalnessMapContent">
+          <null>
+          </null>
+        </Content>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://11264830367</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <null>
+          </null>
+        </Content>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <float name="StudsPerTile">100</float>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TexturePackContent">
+          <uri>rbxassetid://136042871327911</uri>
+        </Content>
+      </Properties>
+    </Item>
   </Item>
 </roblox>
