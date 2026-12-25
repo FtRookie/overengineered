@@ -45,7 +45,7 @@ export namespace PartUtils {
 	export function switchDescendantsTransparency(model: Instance, transparency: number): void {
 		applyToAllDescendantsOfType("BasePart", model, (part) => {
 			if (part.HasTag(TagUtils.allTags.TRANSPARENT_MATERIAL)) {
-				switchOwnTransparency(part, transparency >= 1);
+				scaleOwnTransparency(part, 1 - transparency);
 				return;
 			}
 
@@ -54,20 +54,14 @@ export namespace PartUtils {
 	}
 
 	const ownTransparencyName = "OwnTransparency";
-	/** Hides a part that paint does not make see-through, or gives it back the transparency it had */
-	function switchOwnTransparency(part: BasePart, hidden: boolean): void {
-		const own = part.GetAttribute(ownTransparencyName);
-		if (hidden) {
-			if (own !== undefined || part.Transparency >= 1) return;
+	/** Makes a part that has its own transparency more see-through by the paint's alpha; alpha 1 gives its own back */
+	function scaleOwnTransparency(part: BasePart, alpha: number): void {
+		const stored = part.GetAttribute(ownTransparencyName);
+		const own = typeIs(stored, "number") ? stored : part.Transparency;
+		if (own >= 1) return;
 
-			part.SetAttribute(ownTransparencyName, part.Transparency);
-			part.Transparency = 1;
-			return;
-		}
-
-		if (!typeIs(own, "number")) return;
-		part.Transparency = own;
-		part.SetAttribute(ownTransparencyName, undefined);
+		part.SetAttribute(ownTransparencyName, alpha < 1 ? own : undefined);
+		part.Transparency = 1 - (1 - own) * alpha;
 	}
 
 	/** Moves all the parts by the same world-space offset and turn, in one engine call */
