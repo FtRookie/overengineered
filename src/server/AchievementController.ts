@@ -72,12 +72,17 @@ export class AchievementController extends HostedService {
 	/** Players in the update cutscene, which flies their character round the map */
 	private readonly inCutscene = new Set<Player>();
 
-	/** From the live session rather than the database, which is written once a minute; false until it loads */
+	/** From the live session, as the database is written once a minute; the build of a joining player loads before it */
 	completed(userId: number, achievementId: string): boolean {
-		return this.sessions.get(userId)?.get(achievementId)?.getData()?.completed === true;
+		const session = this.sessions.get(userId);
+		if (!session) {
+			return this.serverPlayersController.players.get(userId).achievements?.[achievementId]?.completed === true;
+		}
+
+		return session.get(achievementId)?.getData()?.completed === true;
 	}
 
-	constructor(@inject serverPlayersController: ServerPlayersController) {
+	constructor(@inject private readonly serverPlayersController: ServerPlayersController) {
 		super();
 
 		serverPlayersController.players.addRecoveryRebuilder((userId, row) => {
