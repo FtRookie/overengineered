@@ -264,11 +264,21 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 		let everything = false;
 		let queued = false;
 		let lastSent = -math.huge;
-		let suspended = false;
+		/** While drawing is suspended, 1 for every pixel drawn since */
+		let held: buffer | undefined;
+		/** Other players' screens are to be blanked while drawing is suspended */
+		let wipe = false;
 		const sendChanges = () => {
 			queued = false;
-			if (released || suspended || !picture || !flags) return;
+			if (released || !picture || !flags || (held && !wipe)) return;
 			lastSent = os.clock();
+			wipe = false;
+
+			if (held) {
+				const pixels = buffer.create(size * size * RGB);
+				events.draw.send({ block: this.instance, size, full: true, pixels });
+				return;
+			}
 
 			if (everything) {
 				const pixels = buffer.create(size * size * RGB);
@@ -289,7 +299,7 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 			table.clear(changed);
 		};
 		const queueSend = () => {
-			if (queued || suspended) return;
+			if (queued || (held && !wipe)) return;
 			queued = true;
 			task.delay(math.max(0, lastSent + CUSTOM_DISPLAY_INTERVAL - os.clock()), sendChanges);
 		};
@@ -326,9 +336,10 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 			const y = math.clamp(math.floor(posy), 0, size - 1);
 			// NaN passes the clamp
 			if (!(x >= 0 && y >= 0)) return;
-			if (!suspended) screen?.image.WritePixelsBuffer(new Vector2(x, y), Vector2.one, pixel);
-
 			const i = y * size + x;
+			if (held) buffer.writeu8(held, i, 1);
+			else screen?.image.WritePixelsBuffer(new Vector2(x, y), Vector2.one, pixel);
+
 			buffer.copy(picture, i * RGB, pixel, 0, RGB);
 			queueSend();
 			if (everything || buffer.readu8(flags, i) === 1) return;
@@ -346,8 +357,16 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 		this.onk(["reset"], ({ reset }) => {
 			if (!reset || !picture || !flags) return;
 
-			if (!suspended) screen?.image.WritePixelsBuffer(Vector2.zero, screen.image.Size, blank(size));
-			buffer.fill(picture, 0, 0);
+			screen?.image.WritePixelsBuffer(Vector2.zero, screen.image.Size, blank(size));
+			if (held) {
+				// what is being held back stays; everything it was drawn over goes
+				for (let i = 0; i < size * size; i++) {
+					if (buffer.readu8(held, i) === 0) buffer.fill(picture, i * RGB, 0, RGB);
+				}
+				wipe = true;
+			} else {
+				buffer.fill(picture, 0, 0);
+			}
 			everything = true;
 			table.clear(changed);
 			buffer.fill(flags, 0, 0);
@@ -355,9 +374,9 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 		});
 
 		this.onk(["suspendDraw"], ({ suspendDraw }) => {
-			if (suspendDraw === suspended) return;
-			suspended = suspendDraw;
-			if (suspended || !picture) return;
+			if (suspendDraw === (held !== undefined)) return;
+			held = suspendDraw ? buffer.create(size * size) : undefined;
+			if (held || !picture) return;
 
 			if (screen) {
 				const rgba = blank(size);
@@ -381,9 +400,9 @@ const page = BlockCreation.page((article) => {
 	article.addBody(
 		"While <b>Update</b> is true, the pixel at X and Y takes <b>Color</b> whenever X, Y, Color or Update changes. Color can be a color, or a vector with red, green and blue from 0 to 255.",
 	);
-	article.addBody("When <b>Reset</b> turns true, every pixel turns black.");
+	article.addBody("When <b>Reset</b> turns true, every pixel on the screen turns black.");
 	article.addBody(
-		"While <b>Suspend drawing</b> is true, the screen keeps showing what it had. Everything drawn in the meantime appears at once when it turns false.",
+		"While <b>Suspend drawing</b> is true, the screen keeps showing what it had. Everything drawn in the meantime appears at once when it turns false, even if <b>Reset</b> wiped the screen before that.",
 	);
 	article.addBody("Other players see the picture about once a second, as detailed as their Displays setting allows.");
 });
