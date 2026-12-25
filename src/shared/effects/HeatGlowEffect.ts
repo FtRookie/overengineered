@@ -55,7 +55,9 @@ export class HeatGlowEffect extends EffectBase<Args> {
 		super(creator, "heat_glow_effect");
 
 		if (RunService.IsClient()) {
-			CustomRemotes.damageSystem.broken.invoked.Connect((block) => this.removeBlock(block));
+			CustomRemotes.damageSystem.broken.invoked.Connect((block) => {
+				if (block) this.removeBlock(block);
+			});
 		}
 	}
 
