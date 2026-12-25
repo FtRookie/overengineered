@@ -4,8 +4,9 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { CustomRemotes, MAX_ERRORS_PER_BATCH } from "shared/Remotes";
 import type { SampleState, TelemetryFeature } from "shared/Remotes";
 
-/** Seconds errors are gathered before one batch goes to the server; repeats in it are counted */
+/** Seconds errors are gathered before one batch goes to the server; repeats in it are counted. The first goes sooner, for a player who leaves while loading */
 const ERROR_BATCH_DELAY = 30;
+const FIRST_ERROR_BATCH_DELAY = 5;
 /** Seconds between performance samples, and how long each one counts frames */
 const SAMPLE_INTERVAL = 60;
 const SAMPLE_DURATION = 5;
@@ -30,13 +31,14 @@ export class ClientTelemetry extends HostedService {
 		ClientTelemetry.sendSample?.();
 	}
 
-	constructor() {
-		super();
-
+	/** Called before anything loads, so an error while loading is reported too */
+	static watchErrors() {
 		const pending = new Map<string, { message: string; stack: string; count: number }>();
 		let scheduled = false;
+		let batchDelay = FIRST_ERROR_BATCH_DELAY;
 		const sendErrors = () => {
 			scheduled = false;
+			batchDelay = ERROR_BATCH_DELAY;
 			const batch: { message: string; stack: string; count: number }[] = [];
 			for (const [, error] of pending) batch.push(error);
 			pending.clear();
@@ -44,7 +46,7 @@ export class ClientTelemetry extends HostedService {
 			CustomRemotes.telemetry.errors.send(batch);
 		};
 
-		this.event.subscribe(ScriptContext.Error, (message, stack) => {
+		ScriptContext.Error.Connect((message, stack) => {
 			const key = `${message}\n${stack}`;
 			const existing = pending.get(key);
 			if (existing) existing.count++;
@@ -53,8 +55,12 @@ export class ClientTelemetry extends HostedService {
 
 			if (scheduled) return;
 			scheduled = true;
-			task.delay(ERROR_BATCH_DELAY, sendErrors);
+			task.delay(batchDelay, sendErrors);
 		});
+	}
+
+	constructor() {
+		super();
 
 		// frames are counted only while a sample runs, so nothing is connected every frame in between
 		const gameSettings = UserSettings().GetService("UserGameSettings");
