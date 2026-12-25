@@ -1,7 +1,6 @@
 import { RunService, ServerStorage, Workspace } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
-import { Objects } from "engine/shared/fixes/Objects";
 import { BlockWeldInitializer } from "shared/blocks/BlockWeldInitializer";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
@@ -18,6 +17,19 @@ import type { BuildingPlot } from "shared/building/BuildingPlot";
 const basicShapes: ReadonlySet<string> = new Set(["Balls", "Beams", "Cones", "Cylinders", "Trusses", "Wedges"]);
 /** Deprecated block id to how much the v36 conversion to its 1x1 base multiplied its scale by */
 const conversionRatios = new Map<string, Vector3>();
+
+/**
+ * Two parts with this many welds each are not welded to one another when `sharedWelds` other parts already join them: a
+ * pile of N overlapping blocks otherwise makes N²/2 welds, and one of 2,000 stopped every server it was loaded on
+ */
+const denseWelds = 64;
+const sharedWelds = 32;
+
+type PartWelds = {
+	/** Each part it is welded to, to the weld between them */
+	readonly others: Map<BasePart, WeldConstraint>;
+	count: number;
+};
 
 /** {@link PlotWelder} that automatically subscribes to {@link BuildingPlot} block changing */
 @injectable
@@ -71,7 +83,7 @@ export class AutoPlotWelder extends Component {
 @injectable
 export class PlotWelder extends Component {
 	readonly collidersParent: WorldModel;
-	private readonly weldCache = new Map<BasePart, WeldConstraint[]>();
+	private readonly weldCache = new Map<BasePart, PartWelds>();
 
 	constructor(
 		private readonly plot: BuildingPlot,
@@ -337,9 +349,8 @@ export class PlotWelder extends Component {
 				const anotherTargetPart = getTarget(anotherCollider);
 				if (!anotherTargetPart) continue;
 
-				if (weldedTo.has(anotherTargetPart)) {
-					continue;
-				}
+				if (weldedTo.has(anotherTargetPart)) continue;
+				if (this.isJoinedThroughOthers(targetPart, anotherTargetPart)) continue;
 				weldedTo.add(anotherTargetPart);
 
 				this.makeJoints(targetPart, anotherTargetPart);
@@ -401,29 +412,46 @@ export class PlotWelder extends Component {
 
 		weld.Parent = part0;
 
-		const c0 = this.weldCache.get(part0);
-		if (!c0) {
-			this.weldCache.set(part0, [weld]);
-			part0.Destroying.Connect(() => this.weldCache.delete(part0));
-		} else {
-			this.weldCache.set(part0, [...c0, weld]);
-		}
-
-		const c1 = this.weldCache.get(part1);
-		if (!c1) {
-			this.weldCache.set(part1, [weld]);
-			part1.Destroying.Connect(() => this.weldCache.delete(part1));
-		} else {
-			this.weldCache.set(part1, [...c1, weld]);
-		}
-
+		this.cacheWeld(part0, weld, part1);
+		this.cacheWeld(part1, weld, part0);
 		weld.Destroying.Connect(() => {
-			const c0 = this.weldCache.get(part0);
-			if (c0) this.weldCache.set(part0, c0.except([weld]));
-
-			const c1 = this.weldCache.get(part1);
-			if (c1) this.weldCache.set(part1, c1.except([weld]));
+			this.uncacheWeld(part0, weld, part1);
+			this.uncacheWeld(part1, weld, part0);
 		});
+	}
+	private cacheWeld(part: BasePart, weld: WeldConstraint, other: BasePart) {
+		const welds = this.weldCache.get(part);
+		if (welds) {
+			if (!welds.others.has(other)) welds.count++;
+			welds.others.set(other, weld);
+			return;
+		}
+
+		this.weldCache.set(part, { others: new Map([[other, weld]]), count: 1 });
+		part.Destroying.Connect(() => this.weldCache.delete(part));
+	}
+	private uncacheWeld(part: BasePart, weld: WeldConstraint, other: BasePart) {
+		const welds = this.weldCache.get(part);
+		if (welds?.others.get(other) !== weld) return;
+
+		welds.others.delete(other);
+		welds.count--;
+	}
+	private isJoinedThroughOthers(part0: BasePart, part1: BasePart): boolean {
+		const welds0 = this.weldCache.get(part0);
+		const welds1 = this.weldCache.get(part1);
+		if (!welds0 || !welds1 || welds0.count < denseWelds || welds1.count < denseWelds) return false;
+
+		let shared = 0;
+		for (const [other, weld0] of welds0.others) {
+			const weld1 = welds1.others.get(other);
+			// a destroyed weld stays listed until its Destroying signal, which can come later
+			if (!weld1 || !weld0.Parent || !weld1.Parent || !weld0.Enabled || !weld1.Enabled) continue;
+
+			shared++;
+			if (shared >= sharedWelds) return true;
+		}
+		return false;
 	}
 
 	unweld(model: BlockModel): Set<BasePart> {
@@ -461,8 +489,10 @@ export class PlotWelder extends Component {
 			.filter((value) => value.IsA("BasePart") && value.Name.lower() !== "colbox");
 		for (let i = 0; i < modelParts.size(); i++) {
 			const modelPart = modelParts[i] as BasePart;
-			const welds = this.weldCache.get(modelPart) ?? Objects.empty;
-			for (const weld of welds) {
+			const welds = this.weldCache.get(modelPart);
+			if (!welds) continue;
+
+			for (const [, weld] of welds.others) {
 				if ((weld.Part0?.IsDescendantOf(model) ?? true) && (weld.Part1?.IsDescendantOf(model) ?? true)) {
 					continue;
 				}
