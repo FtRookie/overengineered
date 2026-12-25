@@ -346,8 +346,10 @@ export class BlockGroupsController extends Component {
 				// the new group goes inside the deepest group holding every selected block, so blocks picked from
 				// Cannon make Cannon/Name; the open group holds them all whenever one is open
 				let around: string | undefined;
-				const groups = [...groupTool.selected.get()].map((block) => groupOf(block));
-				if (!groups.any((group) => group === undefined)) {
+				const selected = [...groupTool.selected.get()];
+				// an array of groups would end at the first undefined one
+				if (selected.all((block) => groupOf(block) !== undefined)) {
+					const groups = selected.map((block) => groupOf(block));
 					const first = BlockGroups.ancestry(groups[0]!);
 					for (const candidate of first) {
 						if (groups.all((group) => BlockGroups.isIn(group, candidate))) around = candidate;
