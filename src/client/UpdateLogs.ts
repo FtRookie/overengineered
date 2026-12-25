@@ -34,6 +34,17 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Paradise Island: Hour 2",
+		Date: "2026-12-25",
+		Content: `
+			- Big piles of overlapping blocks no longer freeze the server
+			- Phones run smoother and use less memory
+			- Added a setting to unload Classic terrain behind you, off by default
+			- Fixed water disappearing or having holes after changing its settings
+			- Fixed red trees, and trees far away now look like the ones up close
+		`,
+	},
+	{
 		Header: "Paradise Island",
 		Date: "2026-12-25",
 		Icon: "131377567787587",
