@@ -50,10 +50,14 @@ export const FoliageChunkRenderer = (
 	const chunkSize = 512;
 	/** Seconds of tree placement per frame; one tree takes about 0.3 ms on a desktop */
 	const frameBudget = 0.002;
+	/** One loader's share of the frame, kept from chunk to chunk so that several small chunks cannot each take a whole one */
+	type Lane = { readonly budget: number; deadline: number };
+	const newLane = (budget: number): Lane => ({ budget, deadline: 0 });
+	const treeLane = newLane(frameBudget);
 	/** Building ahead of the camera shares the frame, so it takes less of it */
-	const preloadBudget = 0.001;
+	const preloadLane = newLane(0.001);
 	/** Chunks held by name are wanted soon */
-	const heldBudget = 0.006;
+	const heldLane = newLane(0.006);
 
 	FoliageGrove.prepare(regions);
 	const species = FoliageGrove.speciesList(regions);
@@ -105,20 +109,19 @@ export const FoliageChunkRenderer = (
 		key: string,
 		alive: () => boolean,
 		each: (trees: readonly GroveTree[]) => void,
-		budget = frameBudget,
+		lane: Lane,
 	) => {
 		const list = byChunk.get(key);
 		if (!list) return true;
 
-		let deadline = os.clock() + budget;
 		for (let i = 0; i < list.ats.size(); i++) {
 			const tree = FoliageGrove.storedAt(list.datas[i], list.ats[i], species);
 			if (!tree) continue;
 
-			if (os.clock() > deadline) {
+			if (os.clock() > lane.deadline) {
 				task.wait();
 				if (!alive()) return false;
-				deadline = os.clock() + budget;
+				lane.deadline = os.clock() + lane.budget;
 			}
 			each([tree]);
 		}
@@ -140,6 +143,9 @@ export const FoliageChunkRenderer = (
 	const lastUsed = new Map<string, number>();
 	const shown = new Set<string>();
 	const wanted = new Set<string>();
+	/** Chunks the tree loader has in range, and how many times each chunk is held */
+	const inRange = new Set<string>();
+	const held = new Map<string, number>();
 	let cachedTrees = 0;
 	const pool = new Map<string, Model[]>();
 	const reuse = (model: string) => pool.get(model)?.pop();
@@ -181,6 +187,27 @@ export const FoliageChunkRenderer = (
 		startMover();
 	};
 
+	/** With `pooled`, its models are kept for reuse as far as the pool has room */
+	const drop = (entry: Built, pooled: boolean) => {
+		built.delete(entry.key);
+		lastUsed.delete(entry.key);
+		cachedTrees -= entry.count;
+		if (pooled) {
+			for (const model of entry.store.GetChildren()) {
+				if (!model.IsA("Model")) continue;
+
+				const list = pool.get(model.Name) ?? [];
+				if (list.size() < maxPooledPerSpecies) {
+					model.Parent = undefined;
+					list.push(model);
+					pool.set(model.Name, list);
+				}
+			}
+		}
+		entry.store.Destroy();
+		entry.view.Destroy();
+	};
+
 	const evict = () => {
 		while (cachedTrees > maxCachedTrees) {
 			let oldest: Built | undefined;
@@ -188,7 +215,8 @@ export const FoliageChunkRenderer = (
 			let oldestWanted = true;
 			for (const [key, at] of lastUsed) {
 				const entry = built.get(key);
-				if (!entry || shown.has(key) || moving.has(entry)) continue;
+				// one in range is evicted from under its own build otherwise, as it is shown only after it
+				if (!entry || shown.has(key) || inRange.has(key) || held.has(key) || moving.has(entry)) continue;
 
 				const isWanted = wanted.has(key);
 				if (isWanted === oldestWanted ? at < oldestAt : !isWanted) {
@@ -199,26 +227,12 @@ export const FoliageChunkRenderer = (
 			}
 			if (!oldest) return;
 
-			built.delete(oldest.key);
-			lastUsed.delete(oldest.key);
-			cachedTrees -= oldest.count;
-			for (const model of oldest.store.GetChildren()) {
-				if (!model.IsA("Model")) continue;
-
-				const list = pool.get(model.Name) ?? [];
-				if (list.size() < maxPooledPerSpecies) {
-					model.Parent = undefined;
-					list.push(model);
-					pool.set(model.Name, list);
-				}
-			}
-			oldest.store.Destroy();
-			oldest.view.Destroy();
+			drop(oldest, true);
 		}
 	};
 
 	/** The chunk's built trees, waiting in their store, building them first or waiting for a build already under way */
-	const build = (key: string, budget: number) => {
+	const build = (key: string, lane: Lane) => {
 		const existing = built.get(key);
 		if (existing) return existing;
 
@@ -238,7 +252,7 @@ export const FoliageChunkRenderer = (
 				FoliageGrove.place(tree, store, reuse);
 				count++;
 			},
-			budget,
+			lane,
 		);
 		building.delete(key);
 		if (!done || destroyed) {
@@ -254,11 +268,8 @@ export const FoliageChunkRenderer = (
 		return entry;
 	};
 
-	/** Chunks the tree loader has in range, and how many times each chunk is held */
-	const inRange = new Set<string>();
-	const held = new Map<string, number>();
-	const show = (key: string, budget: number) => {
-		const entry = build(key, budget);
+	const show = (key: string, lane: Lane) => {
+		const entry = build(key, lane);
 		if (!entry || (!inRange.has(key) && !held.has(key))) return;
 
 		shown.add(key);
@@ -275,6 +286,34 @@ export const FoliageChunkRenderer = (
 		refreshFar(key);
 		const entry = built.get(key);
 		if (entry) setVisible(entry, false);
+	};
+
+	/** Seconds after the last hold ends before its chunks are dropped, so the loaders have moved to the camera by then */
+	const trimDelay = 5;
+	let trimming = false;
+	const trim = () => {
+		if (trimming) return;
+
+		trimming = true;
+		task.delay(trimDelay, () => {
+			while (moving.size() > 0 && !destroyed) task.wait();
+			trimming = false;
+
+			const keys: string[] = [];
+			for (const [key] of built) keys.push(key);
+			let deadline = os.clock() + frameBudget;
+			for (const key of keys) {
+				if (destroyed || held.size() > 0) return;
+
+				const entry = built.get(key);
+				if (!entry || shown.has(key) || wanted.has(key) || inRange.has(key) || moving.has(entry)) continue;
+
+				drop(entry, false);
+				if (os.clock() < deadline) continue;
+				task.wait();
+				deadline = os.clock() + frameBudget;
+			}
+		});
 	};
 
 	/** Held chunks still to show, one at a time so that they share one frame budget */
@@ -295,7 +334,7 @@ export const FoliageChunkRenderer = (
 			while (!destroyed) {
 				const nextKey = holdQueue.shift();
 				if (nextKey === undefined) break;
-				if (held.has(nextKey)) show(nextKey, heldBudget);
+				if (held.has(nextKey)) show(nextKey, heldLane);
 			}
 			holder = undefined;
 		});
@@ -310,6 +349,7 @@ export const FoliageChunkRenderer = (
 		}
 
 		held.delete(key);
+		if (held.size() === 0) trim();
 		if (inRange.has(key)) return;
 		hide(key);
 		evict();
@@ -327,7 +367,7 @@ export const FoliageChunkRenderer = (
 			if (!byChunk.has(key)) return;
 
 			inRange.add(key);
-			return show(key, frameBudget);
+			return show(key, treeLane);
 		},
 		destroyChunk(chunkX: number, chunkZ: number): void {
 			const key = `${chunkX},${chunkZ}`;
@@ -366,7 +406,7 @@ export const FoliageChunkRenderer = (
 			if (!byChunk.has(key)) return;
 
 			wanted.add(key);
-			if (cachedTrees + byChunk.get(key)!.ats.size() <= maxCachedTrees) build(key, preloadBudget);
+			if (cachedTrees + byChunk.get(key)!.ats.size() <= maxCachedTrees) build(key, preloadLane);
 			return key;
 		},
 		destroyChunk(chunkX: number, chunkZ: number): void {
@@ -391,6 +431,7 @@ export const FoliageChunkRenderer = (
 			built: new Set(),
 		};
 		farLevels.push(level);
+		const lane = newLane(frameBudget);
 		const { root, active, folders, built } = level;
 
 		const leave = (key: string) => {
@@ -422,7 +463,7 @@ export const FoliageChunkRenderer = (
 				folders.set(key, folder);
 				const alive = () => folders.get(key) === folder;
 				const drawn = draw();
-				if (!forEachTree(key, alive, (tree) => drawn.add(tree))) {
+				if (!forEachTree(key, alive, (tree) => drawn.add(tree), lane)) {
 					drawn.discard();
 					return folder;
 				}

@@ -27,6 +27,8 @@ const Grow = {
 
 type Template = {
 	readonly model: Model;
+	/** The model as it is placed: without its picture, its parts anchored and touching nothing */
+	readonly placed: Model;
 	readonly height: number;
 	readonly crownRatio: number;
 	readonly pivotRotation: CFrame;
@@ -106,8 +108,18 @@ const template = (name: string): Template | undefined => {
 	const boxOffset = pivot.PointToObjectSpace(box.Position);
 	const surface = model.FindFirstChild(spriteName);
 	const image = surface?.IsA("SurfaceAppearance") ? surface.ColorMapContent.Uri : undefined;
+	const placed = model.Clone();
+	placed.FindFirstChild(spriteName)?.Destroy();
+	for (const part of placed.GetDescendants()) {
+		if (!part.IsA("BasePart")) continue;
+		part.Anchored = true;
+		part.CanCollide = false;
+		part.CanQuery = false;
+		part.CanTouch = false;
+	}
 	const made: Template = {
 		model,
+		placed,
 		height: size.Y,
 		crownRatio: math.max(size.X, size.Z) / size.Y / 2,
 		pivotRotation: pivot.sub(pivot.Position),
@@ -190,11 +202,20 @@ const meshPart = (mesh: EditableMesh) => {
 	return part;
 };
 
+/** Seconds of vertex moves per frame */
+const recentreBudget = 0.002;
 /** Yields; the mesh as a part standing where it was drawn round `origin`, not yet in the world */
 const scenePart = (mesh: EditableMesh, origin: Vector3) => {
 	// a part made from a mesh that is not centred on its bounding box is drawn shifted from where GetCenter puts it
 	const center = mesh.GetCenter();
-	for (const v of mesh.GetVertices()) mesh.SetPosition(v, mesh.GetPosition(v).sub(center));
+	let deadline = os.clock() + recentreBudget;
+	for (const v of mesh.GetVertices()) {
+		if (os.clock() > deadline) {
+			task.wait();
+			deadline = os.clock() + recentreBudget;
+		}
+		mesh.SetPosition(v, mesh.GetPosition(v).sub(center));
+	}
 	const [ok, part] = pcall(meshPart, mesh);
 	if (!ok) {
 		mesh.Destroy();
@@ -444,19 +465,7 @@ export namespace FoliageGrove {
 			const t = template(tree.model);
 			if (!t) continue;
 
-			// a reused model was placed by this function before, so its parts are already set up
-			let model = reuse?.(tree.model);
-			if (!model) {
-				model = t.model.Clone();
-				model.FindFirstChild(spriteName)?.Destroy();
-				for (const part of model.GetDescendants()) {
-					if (!part.IsA("BasePart")) continue;
-					part.Anchored = true;
-					part.CanCollide = false;
-					part.CanQuery = false;
-					part.CanTouch = false;
-				}
-			}
+			const model = reuse?.(tree.model) ?? t.placed.Clone();
 			model.ScaleTo(t.model.GetScale() * tree.scale);
 			model.PivotTo(treeFrame(tree, t));
 			model.Parent = parent;

@@ -1,6 +1,7 @@
 import { Workspace } from "@rbxts/services";
 import { ChunkLoader } from "client/terrain/ChunkLoader";
 import { FoliageChunkRenderer } from "client/terrain/FoliageChunkRenderer";
+import { InputController } from "engine/client/InputController";
 import { HostedService } from "engine/shared/di/HostedService";
 import { GetUnloadables } from "shared/MapLoadingConfigurator";
 import { PerspectiveService } from "shared/PerspectiveService";
@@ -16,6 +17,8 @@ const spriteReach = { crossed: 2, facing: 4 } as const;
 /** Below this graphics level nothing past about 1,600 studs is drawn, and the trees themselves load out to 1,500 */
 const standInQuality = Enum.SavedQualitySetting.QualityLevel6.Value;
 const lowQualityReach = 1600; // studs
+/** The trees past the pictures are thousands of meshes, too much for a phone at any graphics level */
+const isPhone = InputController.getPhysicalInputType() === "Touch";
 /** How far trees load as full models at each Tree quality, as a multiple of the map's load radius */
 const qualityReach: { readonly [k in TerrainConfiguration["treeQuality"]]: number | "all" } = {
 	Low: 0.5,
@@ -138,7 +141,7 @@ export class FoliageController extends HostedService {
 
 		const update = () => {
 			const live = regions.IsDescendantOf(Workspace) && regions.GetChildren().some((c) => c.IsA("BasePart"));
-			const withStandIns = gameSettings.SavedQualityLevel.Value >= standInQuality;
+			const withStandIns = !isPhone && gameSettings.SavedQualityLevel.Value >= standInQuality;
 			const chosen = quality.get();
 			const unchanged = withStandIns === loadedStandIns && chosen === loadedQuality;
 			if (live === (teardown !== undefined) && (!live || unchanged)) return;
@@ -177,27 +180,32 @@ export class FoliageController extends HostedService {
 	loadRegion(center: Vector3, radius = this.treeRadius): LoadedTreeRegion {
 		const region = { center, radius };
 		this.heldRegions.add(region);
+		// the caller asks whether it is loaded every frame, so the chunks are found once for each set of renderers
+		let foundIn: FoliageRenderers | undefined;
+		let found: FoliageRenderers["chunks"] = [];
+		const chunksOf = (renderers: FoliageRenderers) => {
+			if (renderers !== foundIn) {
+				foundIn = renderers;
+				found = this.chunksWithin(renderers, center, radius);
+			}
+			return found;
+		};
 		const renderers = this.renderers;
 		if (renderers) {
-			for (const [x, z] of this.chunksWithin(renderers, center, radius)) renderers.hold(x, z);
+			for (const [x, z] of chunksOf(renderers)) renderers.hold(x, z);
 		}
 
 		return {
 			isLoaded: () => {
 				const current = this.renderers;
-				return (
-					!current ||
-					this.chunksWithin(current, center, radius)
-						.filter(([x, z]) => !current.isShown(x, z))
-						.isEmpty()
-				);
+				return !current || chunksOf(current).all(([x, z]) => current.isShown(x, z));
 			},
 			release: () => {
 				if (!this.heldRegions.delete(region)) return;
 
 				const current = this.renderers;
 				if (!current) return;
-				for (const [x, z] of this.chunksWithin(current, center, radius)) current.release(x, z);
+				for (const [x, z] of chunksOf(current)) current.release(x, z);
 			},
 		};
 	}
