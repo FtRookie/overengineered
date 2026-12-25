@@ -686,19 +686,23 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 				control.text.value.set(pretty(ms));
 			});
 		}
+	}
 
-		{
-			//Beacon Block (Workaround)
-			const beaconBlockClass = BeaconBlock!.logic!.ctor;
+	/** Once per ride: a second marker for a beacon would leave the first on screen for good */
+	private addBeacons(machine: ClientMachine) {
+		//Beacon Block (Workaround)
+		const beaconBlockClass = BeaconBlock!.logic!.ctor;
 
-			const beacons = machine.blocks
-				.getAll()
-				.filter((c) => c instanceof beaconBlockClass) as unknown as readonly BeaconBlockLogic[];
+		const beacons = machine.blocks
+			.getAll()
+			.filter((c) => c instanceof beaconBlockClass) as unknown as readonly BeaconBlockLogic[];
 
-			for (const beacon of beacons) {
-				beacon.beaconInstance = new ManualBeacon(beacon.definition.input.text.displayName);
-				beacon.updateData(beacon.definition.input.text.displayName, true);
-			}
+		for (const beacon of beacons) {
+			// its marker goes when it is disabled, which has already happened or never will
+			if (!beacon.isEnabled()) continue;
+
+			beacon.beaconInstance = new ManualBeacon(beacon.definition.input.text.displayName);
+			beacon.updateData(beacon.definition.input.text.displayName, true);
 		}
 	}
 
@@ -812,6 +816,7 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		);
 
 		this.addMeters(machine);
+		this.addBeacons(machine);
 		this.initLogicController(machine, runLogic);
 		this.initAeroController(machine);
 	}

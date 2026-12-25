@@ -5,6 +5,7 @@ import { Component } from "engine/shared/component/Component";
 import { ComponentKeyedChildren } from "engine/shared/component/ComponentKeyedChildren";
 import { HostedService } from "engine/shared/di/HostedService";
 import { PlayerWatcher } from "engine/shared/PlayerWatcher";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { ReadonlyPlot } from "shared/building/ReadonlyPlot";
 
@@ -49,32 +50,21 @@ export class BeaconController extends HostedService {
 
 	private initializePlayerBeacons(): Component {
 		const component = new Component();
-		const playerBeacons = component.parent(new ComponentKeyedChildren<number, Beacon>());
+		const playerBeacons = component.parent(new ComponentKeyedChildren<Player, ManualBeacon>());
 
-		const createPlayerBeacon = (player: Player) => {
-			// task.spawn just in case of infinite wait for something
-			task.spawn(() => {
-				while (!player.Character) {
-					task.wait(0.1);
-				}
-
-				const humanoid = player.Character.WaitForChild("Humanoid") as Humanoid;
-				while (!humanoid.RootPart) {
-					task.wait(0.1);
-				}
-
-				playerBeacons.add(player.UserId, new Beacon(humanoid.RootPart, player.DisplayName));
-			});
-		};
-
+		// one per player for the whole stay: characters respawn and stream out, and the marker hides without one
 		const initPlayer = (player: Player) => {
 			if (player === LocalPlayer.player) return;
-			if (player.Character) createPlayerBeacon(player);
 
-			player.CharacterAdded.Connect(() => createPlayerBeacon(player));
-			player.CharacterRemoving.Connect(() => playerBeacons.remove(player.UserId));
+			const beacon = new ManualBeacon(player.DisplayName);
+			beacon.source = () => PerspectiveService.rootOf(player)?.Position;
+			playerBeacons.add(player, beacon);
 		};
 		this.event.subscribeCollectionAdded(PlayerWatcher.players, initPlayer, true);
+		this.event.subscribe(PlayerWatcher.players.collectionChanged, (change) => {
+			if (change.kind !== "remove") return;
+			for (const player of change.removed) playerBeacons.remove(player);
+		});
 
 		return component;
 	}
