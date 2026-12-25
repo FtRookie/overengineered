@@ -150,6 +150,8 @@ declare global {
 		readonly loadDistance: number;
 		readonly forwardLoading: boolean;
 		readonly culling: boolean;
+		/** Removes far Classic terrain and voxel water, which costs as much as generating it: the removal writes air */
+		readonly cullVoxels: boolean;
 		readonly snowOnly: boolean;
 		/** How much snow falls while {@link snowOnly} is on, as a multiple of the default; 0 stops it */
 		readonly snowfall: number;
@@ -585,6 +587,7 @@ export const PlayerConfigDefinition = {
 				loadDistance: 16 as number,
 				forwardLoading: false as boolean,
 				culling: true as boolean,
+				cullVoxels: false as boolean,
 				snowOnly: true as boolean,
 				snowfall: 1 as number,
 				snowFlakeSize: 1 as number,
