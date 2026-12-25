@@ -81,7 +81,10 @@ export class SharedPlot extends InstanceComponent<PlotModel> {
 		const deadline = os.clock() + timeout;
 		const blocks: BlockModel[] = [];
 		for (const uuid of uuids) {
-			const block = folder.WaitForChild(uuid, math.max(deadline - os.clock(), 0)) as BlockModel | undefined;
+			// WaitForChild throws on a timeout of 0
+			const left = deadline - os.clock();
+			const block = (left > 0 ? folder.WaitForChild(uuid, left) : folder.FindFirstChild(uuid)) as
+				BlockModel | undefined;
 			if (block) blocks.push(block);
 			else $warn(`Placed block ${uuid} did not arrive`);
 		}
