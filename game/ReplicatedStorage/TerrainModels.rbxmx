@@ -1211,7 +1211,7 @@
           <int name="SurfaceSlot">-1</int>
           <BinaryString name="Tags"></BinaryString>
           <Content name="TexturePackContent">
-            <uri>rbxassetid://127128207757512</uri>
+            <uri>rbxassetid://78496598792758</uri>
           </Content>
         </Properties>
       </Item>
@@ -8820,7 +8820,7 @@
           <int name="SurfaceSlot">-1</int>
           <BinaryString name="Tags"></BinaryString>
           <Content name="TexturePackContent">
-            <uri>rbxassetid://116699686715092</uri>
+            <uri>rbxassetid://107417565805827</uri>
           </Content>
         </Properties>
       </Item>
