@@ -8,6 +8,8 @@ export const RailCrossing = {
 	closed: "Closed",
 	/** The part of a gate that swings, placed upright, with its pivot on the hinge and X along the boom */
 	boom: "Boom",
+	/** The part of a gate that stands still, and rings */
+	post: "Post",
 	/** Whether a part of a line is the drawn rails of a track piece */
 	isRails: (part: Instance): part is BasePart => part.IsA("BasePart") && part.Name.find("_Rails")[0] !== undefined,
 } as const;
