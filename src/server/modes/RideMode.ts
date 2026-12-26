@@ -58,6 +58,7 @@ export class RideMode implements PlayModeBase {
 	 * seconds (measured in Studio)
 	 */
 	private loadSpawn(player: Player, key: SpawnPosition): Response<{ readonly parts: number }> {
+		if (!Workspace.StreamingEnabled) return { success: false, message: "Streaming is off" };
 		const position = typeIs(key, "string") ? getSpawnPosition(key)?.pos?.Position : undefined;
 		if (!position) return { success: false, message: "Unknown spawn position" };
 		if (os.clock() - (this.spawnFoci.get(player)?.at ?? -math.huge) < SPAWN_LOAD_INTERVAL) {
