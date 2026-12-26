@@ -34,6 +34,16 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Paradise Island Hotfixes 2",
+		Date: "2026-12-26",
+		Content: `
+			- GUI Switch: new Override input, true or false holds the switch there
+			- The survey slides in at the side instead of opening over the screen
+			- Moving thousands of blocks at once works, and no longer freezes the server
+			- Fixed building getting stuck until you rejoin after a very large move
+		`,
+	},
+	{
 		Header: "Paradise Island Hotfixes",
 		Date: "2026-12-25",
 		Content: `
