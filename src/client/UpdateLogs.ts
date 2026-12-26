@@ -34,18 +34,21 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
-		Header: "Paradise Island Hotfixes 2",
+		Header: "Paradise Playground",
 		Date: "2026-12-26",
 		Content: `
+			- New blocks: Mesh Grate, Grid Grate and Bar Grate
 			- GUI Switch: new Override input, true or false holds the switch there
 			- The survey slides in at the side instead of opening over the screen
 			- Moving thousands of blocks at once works, and no longer freezes the server
 			- Fixed building getting stuck until you rejoin after a very large move
+			- The aurora stays behind the mountains
 		`,
 	},
 	{
 		Header: "Paradise Island Hotfixes",
 		Date: "2026-12-25",
+		Icon: "131377567787587",
 		Content: `
 			- Big piles of overlapping blocks no longer freeze the server
 			- Phones run smoother and use less memory
