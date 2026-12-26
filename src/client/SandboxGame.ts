@@ -38,6 +38,7 @@ import { RankLabelController } from "client/controller/RankLabelController";
 import { RideTimerController } from "client/controller/RideTimerController";
 import { RulesPopupController } from "client/controller/RulesPopupController";
 import { SaveImportController } from "client/controller/SaveImportController";
+import { ShiftLockController } from "client/controller/ShiftLockController";
 import { SkyEffectsController } from "client/controller/SkyEffectsController";
 import { MusicController } from "client/controller/sound/MusicController";
 import { SoundMixer } from "client/controller/sound/SoundMixer";
@@ -210,6 +211,7 @@ export namespace SandboxGame {
 		builder.services.registerService(ToolController);
 
 		builder.services.registerService(FreecamController);
+		builder.services.registerService(ShiftLockController);
 		builder.services.registerService(GameEnvironmentController);
 		builder.services.registerService(WeatherController);
 		builder.services.registerService(EnvBlacklistsController);
