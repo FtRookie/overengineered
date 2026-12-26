@@ -11,6 +11,7 @@ import { SharedBuilding } from "shared/building/SharedBuilding";
 
 const err = (message: string): ErrorResponse => ({ success: false, message });
 const success: SuccessResponse = { success: true };
+const DESTROYED_PER_FRAME = 32;
 
 /** Building on a plot. */
 @injectable
@@ -84,13 +85,19 @@ export class BuildingPlot extends ReadonlyPlot {
 		return this.boundingBox.isBBInside(BB.fromModel(block));
 	}
 
-	/** Takes the plot down; a load still placing blocks stops at its next one */
-	unparent(): void {
+	/** Moves the blocks off the plot and into `parent`; a load still placing blocks stops at its next one */
+	release(parent: Instance): void {
 		this.released = true;
-		this.instance.Parent = undefined;
+		this.instance.Parent = parent;
 	}
+	/** Deletes the blocks a few a frame: a big build removed in one step froze every client for several frames. Yields */
 	destroy(): void {
 		BlockConfigStore.dropPlot(this.instance);
+
+		for (const [i, block] of ipairs(this.instance.GetChildren())) {
+			block.Destroy();
+			if (i % DESTROYED_PER_FRAME === 0) task.wait();
+		}
 		this.instance.Destroy();
 	}
 
