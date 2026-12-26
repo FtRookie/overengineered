@@ -84,8 +84,11 @@ export class PlayerSettingsKeybinds extends ConfigControlList {
 
 			rows.get(definition.action)?.setDescription(
 				`Default: ${readable(forDevice(definition.keys, dev))}` +
-					(clashes ? ". Roblox also uses this key for movement or the camera" : "") +
-					(needsShiftLock ? ". Turn on Shift Lock Switch in Roblox's settings to use this" : ""),
+					(needsShiftLock
+						? ". Turn on Shift Lock Switch in Roblox's settings to use this"
+						: clashes
+							? ". Roblox also uses this key for movement or the camera"
+							: ""),
 			);
 		};
 		const describeAll = () => {
