@@ -42,6 +42,9 @@ const comboOf = (combos: Combos, device: Device): readonly KeyCode[] => forDevic
 const sameCombo = (l: readonly KeyCode[], r: readonly KeyCode[]) =>
 	l.size() === r.size() && l.every((k, i) => k === r[i]);
 
+const gameSettings = UserSettings().GetService("UserGameSettings");
+const isShiftLockOff = () => gameSettings.ControlMode !== Enum.ControlMode.MouseLockSwitch;
+
 export class PlayerSettingsKeybinds extends ConfigControlList {
 	constructor(gui: ConfigControlListDefinition & ConfigControlTemplateList, value: ObservableValue<PlayerConfig>) {
 		super(gui);
@@ -77,9 +80,15 @@ export class PlayerSettingsKeybinds extends ConfigControlList {
 			const defaultCombo = comboOf(definition.keys, dev);
 			const clashes = !sameCombo(combo, defaultCombo) && combo.any((k) => ROBLOX_KEYS.has(k));
 
+			const needsShiftLock = definition.action === "camera_shiftlock" && dev === "keyboard" && isShiftLockOff();
+
 			rows.get(definition.action)?.setDescription(
 				`Default: ${readable(forDevice(definition.keys, dev))}` +
-					(clashes ? ". Roblox also uses this key for movement or the camera" : ""),
+					(needsShiftLock
+						? ". Turn on Shift Lock Switch in Roblox's settings to use this"
+						: clashes
+							? ". Roblox also uses this key for movement or the camera"
+							: ""),
 			);
 		};
 		const describeAll = () => {
@@ -256,5 +265,7 @@ export class PlayerSettingsKeybinds extends ConfigControlList {
 
 		this.event.subscribeObservable(search.text, refresh);
 		this.event.subscribeObservable(device, refresh, true);
+
+		this.event.subscribe(gameSettings.GetPropertyChangedSignal("ControlMode"), describeAll);
 	}
 }
