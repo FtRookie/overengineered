@@ -103,8 +103,8 @@ const Heat = {
 
 const Ignition = {
 	impulseFrames: 300, // heat landing at once: blasts, collisions, projectile hits
-	breakFrames: 60, // necessary for impact breaks
-	breakHeat: 3, // heat applied at epicenter, drops off with radius
+	breakFrames: 15, // necessary for impact breaks
+	breakHeat: 1, // heat applied at epicenter, drops off with radius
 	breakRadius: 4, // specifically for impact breaks
 } as const;
 
