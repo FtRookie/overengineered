@@ -1,15 +1,16 @@
 export class Lock {
-	private isInLock = false;
+	private holder?: thread;
 	private readonly waiting: thread[] = [];
 
 	execute<T>(func: () => T): T {
-		if (this.isInLock) {
+		// a holder stopped by the script timeout, or cancelled, dies without reaching the release below
+		if (this.holder && coroutine.status(this.holder) !== "dead") {
 			// the releasing thread hands the lock over still held, so a later caller cannot take it first
 			this.waiting.push(coroutine.running());
 			coroutine.yield();
 		}
 
-		this.isInLock = true;
+		this.holder = coroutine.running();
 		try {
 			return func();
 		} finally {
@@ -24,11 +25,12 @@ export class Lock {
 			// a waiter cancelled while queued is dead and never takes the lock
 			if (coroutine.status(waiter) === "dead") continue;
 
+			this.holder = waiter;
 			task.defer(waiter);
 			return;
 		}
 
-		this.isInLock = false;
+		this.holder = undefined;
 	}
 }
 
