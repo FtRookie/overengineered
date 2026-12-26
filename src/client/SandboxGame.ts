@@ -27,12 +27,14 @@ import { KeybindsController } from "client/controller/KeybindsController";
 import { LoadingController } from "client/controller/LoadingController";
 import { LocalPlayerController } from "client/controller/LocalPlayerController";
 import { MaksCubeSpin } from "client/controller/MaksCubeSpin";
+import { MapCrusherController } from "client/controller/MapCrusherController";
 import { NametagController } from "client/controller/NametagController";
 import { NightLightController } from "client/controller/NightLightController";
 import { ObstaclesController } from "client/controller/ObstaclesController";
 import { OtherPlayersController } from "client/controller/OtherPlayersController";
 import { PublicEffectsController } from "client/controller/PublicEffectsController";
 import { RagdollController } from "client/controller/RagdollController";
+import { RailClack } from "client/controller/RailClack";
 import { RailCrossingBooms } from "client/controller/RailCrossingBooms";
 import { RankLabelController } from "client/controller/RankLabelController";
 import { RideTimerController } from "client/controller/RideTimerController";
@@ -221,6 +223,7 @@ export namespace SandboxGame {
 			.registerService(SoundMixer) //
 			.autoInit();
 		builder.services.registerService(ObstaclesController);
+		builder.services.registerService(MapCrusherController);
 		builder.services.registerService(RankLabelController);
 		builder.services.registerService(RideTimerController);
 		builder.services.registerService(NametagController);
@@ -248,6 +251,7 @@ export namespace SandboxGame {
 		builder.services.registerService(FestiveLightController);
 		builder.services.registerService(TrackSwitchController);
 		builder.services.registerService(RailCrossingBooms);
+		builder.services.registerService(RailClack);
 		builder.services.registerService(FoliageController);
 		builder.services.registerService(MusicController);
 		builder.services.registerService(SpacialAudio);

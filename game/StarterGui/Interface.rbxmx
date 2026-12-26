@@ -106707,11 +106707,11 @@ If you have any problem, do not overwrite your slot in any case and let us know 
                       <O>0</O>
                     </UDim>
                     <UDim name="PaddingLeft">
-                      <S>0</S>
+                      <S>0.125</S>
                       <O>0</O>
                     </UDim>
                     <UDim name="PaddingRight">
-                      <S>0</S>
+                      <S>0.125</S>
                       <O>10</O>
                     </UDim>
                     <UDim name="PaddingTop">
@@ -106908,7 +106908,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
                       <float name="TextTransparency">0</float>
                       <token name="TextTruncate">0</token>
                       <bool name="TextWrapped">true</bool>
-                      <token name="TextXAlignment">2</token>
+                      <token name="TextXAlignment">0</token>
                       <token name="TextYAlignment">1</token>
                       <bool name="Visible">true</bool>
                       <int name="ZIndex">1</int>
@@ -107035,7 +107035,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
                       <float name="TextTransparency">0</float>
                       <token name="TextTruncate">0</token>
                       <bool name="TextWrapped">true</bool>
-                      <token name="TextXAlignment">2</token>
+                      <token name="TextXAlignment">0</token>
                       <token name="TextYAlignment">1</token>
                       <bool name="Visible">true</bool>
                       <int name="ZIndex">1</int>

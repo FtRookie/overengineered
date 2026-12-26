@@ -194,12 +194,7 @@ namespace Controllers {
 			);
 
 			this.editor = this.parent(
-				di.resolveForeignClass(BlockEditor, [
-					[...selected],
-					startMode,
-					plot.boundingBox,
-					tool.mode.editMode.get(),
-				]),
+				di.resolveForeignClass(BlockEditor, [[...selected], startMode, plot.boundingBox, tool.mode.editMode]),
 			);
 			this.editor.initializeGrids({
 				moveGrid: tool.mode.moveGrid,
@@ -386,7 +381,7 @@ namespace Controllers {
 			commitAction.initKeybind(keybinds.fromDefinition(editKeybinds.paste));
 
 			this.editor = this.parent(
-				di.resolveForeignClass(BlockEditor, [this.blocks, "move", plot.boundingBox, tool.mode.editMode.get()]),
+				di.resolveForeignClass(BlockEditor, [this.blocks, "move", plot.boundingBox, tool.mode.editMode]),
 			);
 			this.editor.initializeGrids({
 				moveGrid: tool.mode.moveGrid,

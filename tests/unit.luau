@@ -798,6 +798,29 @@ test("Lock skips a waiter cancelled while queued", function()
 	assertEq(table.concat(ran, ","), "C", "ran")
 end)
 
+test("Lock is free again once its holder has died without releasing it", function()
+	local lock = Lock.new()
+	local ran = {}
+	local holder = ltask.spawn(function()
+		lock:execute(function()
+			ltask.wait(10)
+		end)
+	end)
+	ltask.spawn(function()
+		lock:execute(function()
+			table.insert(ran, "queued")
+		end)
+	end)
+	ltask.cancel(holder)
+	ltask.spawn(function()
+		lock:execute(function()
+			table.insert(ran, "new")
+		end)
+	end)
+	ltask.wait(0.2)
+	assertEq(table.concat(ran, ","), "new,queued", "ran")
+end)
+
 --- courses --------------------------------------------------------------------------------------
 
 local triggers = assets.parse("./game/Workspace/Triggers.rbxmx")[1]

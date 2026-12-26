@@ -25,6 +25,18 @@ const conversionRatios = new Map<string, Vector3>();
 const denseWelds = 64;
 const sharedWelds = 32;
 
+/** Seconds a group move may weld before it lets a frame through; thousands of blocks at once hit the script timeout */
+const MOVE_SLICE = 0.01;
+/** Returns a function to call before each block, which waits a frame once the slice is used up */
+const slicer = () => {
+	let started = os.clock();
+	return () => {
+		if (os.clock() - started < MOVE_SLICE) return;
+		task.wait();
+		started = os.clock();
+	};
+};
+
 type PartWelds = {
 	/** Each part it is welded to, to the weld between them */
 	readonly others: Map<BasePart, WeldConstraint>;
@@ -57,14 +69,14 @@ export class AutoPlotWelder extends Component {
 		});
 
 		this.event.subscribe(plot.editOperation.executing, (arg) => {
+			const breathe = slicer();
 			for (const edit of arg) {
+				breathe();
 				welder.unweldFromOtherBlocks(edit.instance);
 			}
 		});
 		this.event.subscribe(plot.editOperation.executed, (arg) => {
-			for (const edit of arg) {
-				welder.moveCollisions(edit.instance, edit.instance.GetPivot());
-			}
+			welder.moveCollisions(arg.map((edit) => edit.instance));
 		});
 		this.event.subscribe(BlockConfigStore.changed, (folder, uuid) => {
 			if (folder !== plot.instance || uuid === undefined) return;
@@ -84,6 +96,9 @@ export class AutoPlotWelder extends Component {
 export class PlotWelder extends Component {
 	readonly collidersParent: WorldModel;
 	private readonly weldCache = new Map<BasePart, PartWelds>();
+	/** Each block by its regions: finding one by uuid searches the whole plot, 50 µs in one of 5,000 blocks */
+	private readonly blockByRegions = new Map<Instance, BlockModel>();
+	private readonly regionsByBlock = new Map<BlockModel, Model>();
 
 	constructor(
 		private readonly plot: BuildingPlot,
@@ -102,7 +117,7 @@ export class PlotWelder extends Component {
 		this.collidersParent.ClearAllChildren();
 	}
 	deleteWeld(block: BlockModel) {
-		this.collidersParent.FindFirstChild(BlockManager.manager.uuid.get(block))?.Destroy();
+		this.regionsByBlock.get(block)?.Destroy();
 	}
 
 	/**
@@ -308,13 +323,27 @@ export class PlotWelder extends Component {
 		const collider = PlotWelder.buildRegions(block, this.blockList);
 		if (!collider) return;
 
-		collider.Parent = this.collidersParent;
+		this.addRegions(collider, block);
 		this.weld(collider, block);
 	}
+	private addRegions(collider: Model, block: BlockModel) {
+		this.blockByRegions.set(collider, block);
+		this.regionsByBlock.set(block, collider);
+		collider.Destroying.Connect(() => {
+			this.blockByRegions.delete(collider);
+			// ignore if the block has newer regions, as this can run after they are added
+			if (this.regionsByBlock.get(block) === collider) this.regionsByBlock.delete(block);
+		});
+		collider.Parent = this.collidersParent;
+	}
 
-	private weld(colliders: Model, block: BlockModel) {
+	/** `later` holds the regions still to be welded, which weld to this block themselves when their turn comes */
+	private weld(colliders: Model, block: BlockModel, later?: ReadonlySet<Instance>) {
 		const getTarget = (collider: BasePart): BasePart | undefined => {
-			const targetBlock = this.plot.getBlock(collider.Parent!.Name as BlockUuid);
+			const regions = collider.Parent!;
+			const known = this.blockByRegions.get(regions);
+			const targetBlock =
+				known?.Parent === this.plot.instance ? known : this.plot.getBlock(regions.Name as BlockUuid);
 			let part: BasePart | undefined;
 
 			const targetstr = collider.GetAttribute("target") as string | undefined;
@@ -345,6 +374,7 @@ export class PlotWelder extends Component {
 
 			for (const anotherCollider of touchingWith) {
 				if (anotherCollider.IsDescendantOf(colliders)) continue;
+				if (later?.has(anotherCollider.Parent!)) continue;
 
 				const anotherTargetPart = getTarget(anotherCollider);
 				if (!anotherTargetPart) continue;
@@ -373,29 +403,53 @@ export class PlotWelder extends Component {
 		}
 	}
 
-	moveCollisions(block: BlockModel, newpivot: CFrame) {
-		const child = this.collidersParent.FindFirstChild(BlockManager.manager.uuid.get(block)) as Model | undefined;
-		if (!child) throw "what";
+	/** Welds blocks again where they now stand: all their regions move first, so none is welded to a place just left. Yields */
+	moveCollisions(blocks: readonly BlockModel[]) {
+		const breathe = slicer();
 
+		const later = new Set<Instance>();
+		for (const block of blocks) {
+			breathe();
+			// ignore if it was deleted during a wait
+			const child = this.regionsByBlock.get(block);
+			if (!child) continue;
+
+			this.unweldFromOtherBlocks(block);
+			later.add(this.moveRegions(block, child));
+		}
+
+		for (const block of blocks) {
+			breathe();
+			const child = this.regionsByBlock.get(block);
+			// ignore if it was deleted or already welded again during a wait
+			if (!child || !later.delete(child)) continue;
+
+			this.weld(child, block, later);
+		}
+	}
+	private moveRegions(block: BlockModel, regions: Model): Model {
 		const info = this.blockList.blocks[BlockManager.manager.id.get(block)]!;
-		if (info.weldRegionsOf) return this.reweld(block);
+		if (info.weldRegionsOf) {
+			regions.Destroy();
+			const rebuilt = PlotWelder.buildRegions(block, this.blockList)!;
+			this.addRegions(rebuilt, block);
+			return rebuilt;
+		}
 
-		this.unweldFromOtherBlocks(block);
-		child.PivotTo(newpivot);
+		regions.PivotTo(block.GetPivot());
 		PlotWelder.scaleWeldColliders(
-			child,
+			regions,
 			PlotWelder.originalRegions(block, info, this.blockList),
 			block,
 			info,
 			this.blockList,
 		);
-
-		this.weld(child, block);
+		return regions;
 	}
 
 	/** Builds the block's regions again from scratch, for a block whose definition works them out from the block itself */
 	reweld(block: BlockModel) {
-		const child = this.collidersParent.FindFirstChild(BlockManager.manager.uuid.get(block));
+		const child = this.regionsByBlock.get(block);
 		if (!child) return;
 
 		this.unweldFromOtherBlocks(block);

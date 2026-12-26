@@ -249,6 +249,9 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 			const cullTerrain = this.addToggle("Cull distant terrain") //
 				.setDescription("Unload far triangle chunks: less memory, but less smooth")
 				.initToObjectPart(value, ["environment", "terrain", "culling"]);
+			const cullVoxels = this.addToggle("Unload terrain behind you") //
+				.setDescription("Remove far voxel terrain and water: less memory, more lag while moving")
+				.initToObjectPart(value, ["environment", "terrain", "cullVoxels"]);
 
 			const triangleResolution = this.addSlider("Resolution", { min: 1, max: 16, step: 1 }) //
 				.initToObjectPart(value, ["environment", "terrain", "resolution"]);
@@ -413,12 +416,15 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 
 			this.event.subscribeObservable(
 				terrain,
-				({ kind, snowOnly, override }) => {
+				({ kind, snowOnly, override, water }) => {
 					const isTriangle = kind === "Triangle";
 					const isFlat = kind === "Flat";
 					loadDistance.setVisibleAndEnabled(kind !== "Void");
 					forwardLoading.setVisibleAndEnabled(kind !== "Void");
 					cullTerrain.setVisibleAndEnabled(isTriangle);
+					cullVoxels.setVisibleAndEnabled(
+						kind === "Classic" || (!water.simple && (kind === "Water" || (isTriangle && water.enabled))),
+					);
 					terrainShape.setVisibleAndEnabled(isTriangle || kind === "Classic");
 
 					triangleResolution.setVisibleAndEnabled(isTriangle);

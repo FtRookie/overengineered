@@ -126,6 +126,27 @@ const beams: BlockBuildersWithoutIdAndDefaults = {
 	},
 };
 
+const grates: BlockBuildersWithoutIdAndDefaults = {
+	meshgrate: {
+		displayName: "Mesh Grate",
+		description: "A fence that is lying down",
+		weldRegionsSource: BlockCreation.WeldRegions.fAutomatic("cube"),
+		search: { partialAliases: ["grating", "wire", "fence", "net"] },
+	},
+	gridgrate: {
+		displayName: "Grid Grate",
+		description: "Do not drop your keys here",
+		weldRegionsSource: BlockCreation.WeldRegions.fAutomatic("cube"),
+		search: { partialAliases: ["grating", "walkway", "floor"] },
+	},
+	bargrate: {
+		displayName: "Bar Grate",
+		description: "Goes well with a drain, or a prison",
+		weldRegionsSource: BlockCreation.WeldRegions.fAutomatic("cube"),
+		search: { partialAliases: ["grating", "drain", "vent", "grille"] },
+	},
+};
+
 const cornerWedges: BlockBuildersWithoutIdAndDefaults = {
 	concavecornerwedge: {
 		displayName: "Concave Corner Wedge",
@@ -808,6 +829,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 	...blocks,
 	...balls,
 	...beams,
+	...grates,
 	...cornerWedges,
 	...cones,
 	...cylinders,

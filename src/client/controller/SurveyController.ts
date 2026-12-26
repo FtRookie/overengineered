@@ -1,9 +1,12 @@
-import { SurveyPopup } from "client/gui/popup/SurveyPopup";
+import { SurveyToast } from "client/gui/SurveyToast";
 import { updateLogs } from "client/UpdateLogs";
+import { Interface } from "engine/client/gui/Interface";
+import { InstanceComponent } from "engine/shared/component/InstanceComponent";
 import { HostedService } from "engine/shared/di/HostedService";
 import type { PopupController } from "client/gui/PopupController";
 import type { PlayModeController } from "client/modes/PlayModeController";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
+import type { Theme } from "client/Theme";
 import type { TutorialsService } from "client/tutorial/TutorialService";
 import type { TutorialService } from "client/tutorial2/TutorialService";
 
@@ -18,14 +21,19 @@ const CHECK_INTERVAL = 30;
  */
 @injectable
 export class SurveyController extends HostedService {
+	private readonly toasts;
+
 	constructor(
 		@inject playerData: PlayerDataStorage,
 		@inject popupController: PopupController,
-		@inject playModes: PlayModeController,
+		@inject private readonly playModes: PlayModeController,
+		@inject private readonly theme: Theme,
 		@inject tutorials: TutorialService,
 		@inject oldTutorials: TutorialsService,
 	) {
 		super();
+
+		this.toasts = this.parent(new InstanceComponent(Interface.getInterface<{ Floating: GuiObject }>().Floating));
 
 		const update = updateLogs[0]?.Header;
 		const asked = () => {
@@ -56,9 +64,16 @@ export class SurveyController extends HostedService {
 
 					stopped = true;
 					playerData.sendPlayerDataValue("survey", update);
-					popupController.showPopup(new SurveyPopup(popupController));
+					this.show();
 				});
 			});
 		});
+	}
+
+	/** Only visible in build mode: a ride started meanwhile puts it aside until it ends */
+	show() {
+		const toast = this.toasts.parent(new SurveyToast(this.theme));
+		const mode = this.playModes.playmode.subscribe((mode) => toast.setVisibleAndEnabled(mode === "build"), true);
+		toast.onDestroy(() => mode.Disconnect());
 	}
 }

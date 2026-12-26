@@ -1421,7 +1421,36 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="Decal" referent="17">
+      <Item class="WeldConstraint" referent="17">
+        <Properties>
+          <string name="Name">WeldConstraint</string>
+          <BinaryString name="AttributesSerialize"></BinaryString>
+          <CoordinateFrame name="CFrame0">
+            <X>0.057891846</X>
+            <Y>-0.00390625</Y>
+            <Z>0.0029296875</Z>
+            <R00>-0.99999976</R00>
+            <R01>-0.00062686874</R01>
+            <R02>-0.00041195969</R02>
+            <R10>-0.00041195916</R10>
+            <R11>-0.0000009594012</R11>
+            <R12>1</R12>
+            <R20>-0.00062686903</R20>
+            <R21>0.9999999</R21>
+            <R22>0.00000070115686</R22>
+          </CoordinateFrame>
+          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+          <Ref name="Part0Internal">16</Ref>
+          <Ref name="Part1Internal">4</Ref>
+          <bool name="DefinesCapabilities">false</bool>
+          <BinaryString name="SerializedOverrides">
+          </BinaryString>
+          <int64 name="SourceAssetId">-1</int64>
+          <int name="State">3</int>
+          <BinaryString name="Tags"></BinaryString>
+        </Properties>
+      </Item>
+      <Item class="Decal" referent="18">
         <Properties>
           <string name="Name">Electronic circuit pattern</string>
           <BinaryString name="AttributesSerialize"></BinaryString>
@@ -1480,35 +1509,6 @@
             <Y>1</Y>
           </Vector2>
           <int name="ZIndex">1</int>
-        </Properties>
-      </Item>
-      <Item class="WeldConstraint" referent="18">
-        <Properties>
-          <string name="Name">WeldConstraint</string>
-          <BinaryString name="AttributesSerialize"></BinaryString>
-          <CoordinateFrame name="CFrame0">
-            <X>0.057891846</X>
-            <Y>-0.00390625</Y>
-            <Z>0.0029296875</Z>
-            <R00>-0.99999976</R00>
-            <R01>-0.00062686874</R01>
-            <R02>-0.00041195969</R02>
-            <R10>-0.00041195916</R10>
-            <R11>-0.0000009594012</R11>
-            <R12>1</R12>
-            <R20>-0.00062686903</R20>
-            <R21>0.9999999</R21>
-            <R22>0.00000070115686</R22>
-          </CoordinateFrame>
-          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <Ref name="Part0Internal">16</Ref>
-          <Ref name="Part1Internal">4</Ref>
-          <bool name="DefinesCapabilities">false</bool>
-          <BinaryString name="SerializedOverrides">
-          </BinaryString>
-          <int64 name="SourceAssetId">-1</int64>
-          <int name="State">3</int>
-          <BinaryString name="Tags"></BinaryString>
         </Properties>
       </Item>
     </Item>

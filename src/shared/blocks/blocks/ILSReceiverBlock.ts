@@ -190,7 +190,7 @@ export const ILSReceiverBlock = {
 	displayName: "ILS Receiver",
 	limit: 200,
 	description: "Shows how far a plane is off a runway's centreline and glide path",
-	search: { partialAliases: ["instrument landing", "localizer", "glideslope", "autoland"] },
+	search: { partialAliases: ["instrument landing", "localizer", "glideslope", "autoland", "autopilot"] },
 	logic: { definition, ctor: Logic },
 	page,
 	modelSource: {

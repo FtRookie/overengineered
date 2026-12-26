@@ -31,6 +31,9 @@ export class ChunkLoader<T = defined> extends Component {
 	/** Minimum destroyed per frame before the time budget is consulted, so the fill loop can't outpace the sweep and leak Instances. */
 	private static readonly unloadMinPerFrame = 8;
 
+	/** Loads around this point instead of the camera's focus while set */
+	static center: Vector3 | undefined;
+
 	private loadedChunks: Record<number, Record<number, { chunk?: T; loading?: true }>> = {};
 	private radiusLoaded = 0;
 	/** Chunks started since the current fill began; reported with the fill time. */
@@ -98,8 +101,9 @@ export class ChunkLoader<T = defined> extends Component {
 	setForwardLoading(forwardLoading: boolean) {
 		this.forwardLoading = forwardLoading;
 	}
-	/** Enable/disable the distance-based unload sweep. Off leaves already-generated chunks in place. */
+	/** Enable/disable unloading by distance and by height. Off leaves already-generated chunks in place. */
 	setCulling(culling: boolean) {
+		if (culling && !this.culling) this.unloadPending = true;
 		this.culling = culling;
 	}
 
@@ -139,24 +143,26 @@ export class ChunkLoader<T = defined> extends Component {
 			}
 
 			if (this.isTooHigh()) {
-				for (const [x, c] of pairs(this.loadedChunks)) {
-					for (const [y] of pairs(c)) {
-						this.unloadChunk(x, y);
-					}
+				if (this.culling) {
+					for (const [x, c] of pairs(this.loadedChunks)) {
+						for (const [y] of pairs(c)) {
+							this.unloadChunk(x, y);
+						}
 
-					task.wait();
+						task.wait();
+					}
 				}
 
 				do {
 					task.wait();
 				} while (this.isTooHigh());
 
-				// Everything above was just unloaded, so rebuild from ring 0; otherwise the radius still reads "filled" and nothing reloads.
+				// What was unloaded above is rebuilt from ring 0; otherwise the radius still reads "filled" and nothing reloads.
 				beginFill();
 				continue;
 			}
 
-			let pos = PerspectiveService.cameraFocus() ?? Vector3.zero;
+			let pos = ChunkLoader.center ?? PerspectiveService.cameraFocus() ?? Vector3.zero;
 			if (pos.X !== pos.X || pos.Y !== pos.Y || pos.Z !== pos.Z) {
 				// nan
 				pos = Vector3.zero;

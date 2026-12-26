@@ -9,7 +9,6 @@ import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
 import { IDEPopup } from "client/gui/popup/IDEPopup";
 import { PlayerReportPopup } from "client/gui/popup/PlayerReportPopup";
-import { SurveyPopup } from "client/gui/popup/SurveyPopup";
 import { TextCopyPopup } from "client/gui/popup/TextCopyPopup";
 import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
 import { RulesPopup } from "client/gui/RulesGui";
@@ -33,6 +32,7 @@ import {
 	BlockLogicValueResults,
 	LogicValueStorageContainer,
 } from "shared/blockLogic/BlockLogicValueStorage";
+import { ButtonPresses } from "shared/blocks/blocks/grouped/ButtonBlocks";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
@@ -42,6 +42,7 @@ import { TestFramework } from "shared/test/TestFramework";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { SaveImportController } from "client/controller/SaveImportController";
 import type { SkyEffectsController, SkyEffectsForce } from "client/controller/SkyEffectsController";
+import type { SurveyController } from "client/controller/SurveyController";
 import type { CursorFilter } from "client/CursorService";
 import type { GraphController } from "client/gui/graph/GraphController";
 import type { HelpArticle } from "client/gui/help/HelpArticle";
@@ -145,6 +146,10 @@ export class AgentClientCommands extends HostedService {
 		>();
 
 		const container = AgentCalls.create(this, "AgentClient", {
+			// changes the player's own settings as the settings menu does, saved to their account: put them back afterwards
+			settings: (config: PartialThrough<PlayerConfig>) => {
+				playerData.sendPlayerConfig(config);
+			},
 			state: () => ({
 				mode: playModes.playmode.get() ?? "none",
 				inputType: InputController.inputType.get(),
@@ -153,9 +158,11 @@ export class AgentClientCommands extends HostedService {
 					Players.LocalPlayer.Character?.FindFirstChildOfClass("Humanoid")?.SeatPart?.GetFullName() ?? "no",
 				blocks: plot().getBlocks().size(),
 			}),
-			// what the Run button does; refused while its action is disabled, as in tutorial mode
-			ride: () => {
+			// what the Run button does, from the spawn position with that key; refused while its action is disabled, as in
+			// tutorial mode
+			ride: (spawn?: string) => {
 				if (!buildingMode.runAction.canExecute.get()) throw "Run is disabled right now";
+				buildingMode.spawnPosition.set(spawn ?? "plot");
 				buildingMode.runAction.execute();
 				return "ride requested";
 			},
@@ -1170,6 +1177,33 @@ export class AgentClientCommands extends HostedService {
 				graphs.visible.set(true);
 				return group.id;
 			},
+			// a graph of one block output, bound as the graph window's output picker binds it
+			graphOutput: (arg: { readonly uuid: string; readonly output: string }) => {
+				const graphs = di.resolve<GraphController>();
+				const group = graphs.store.addGroup("Agent");
+				const output = graphs.store.bindOutput(group, arg.uuid as BlockUuid, arg.output, arg.output, 1);
+				group.y.push(output.id);
+				graphs.visible.set(true);
+				return group.id;
+			},
+			// each graphed output's sample count, gaps and highest value
+			graphSamples: () =>
+				di
+					.resolve<GraphController>()
+					.store.groups.get()
+					.flatmap((g) => [...g.outputs])
+					.map((o) => ({
+						name: o.name,
+						count: o.count,
+						gaps: o.gaps.filter((gap) => gap).size(),
+						max: math.max(0, ...o.c0),
+					})),
+			// presses or releases a button block in ride mode, with a ray straight down onto it in place of the cursor's
+			pressBlock: (arg: { readonly uuid: string; readonly up?: boolean }) => {
+				if (arg.up) return ButtonPresses.release();
+				const position = blockNamed(arg.uuid).GetPivot().Position;
+				ButtonPresses.press(new Ray(position.add(new Vector3(0, 10, 0)), Vector3.yAxis.mul(-1)));
+			},
 			// opens a group as its eye button does; no name closes it
 			openGroup: (name?: string) => {
 				const started = os.clock();
@@ -1441,9 +1475,9 @@ export class AgentClientCommands extends HostedService {
 				const validated = slotRemotes.importSlotValidate.send({ payloadString: code });
 				return validated.success ? { validates: true, blocks: validated.issues } : validated.message;
 			},
-			// the survey popup the survey controller shows after a while of play, without the wait
+			// the survey toast the survey controller shows after a while of play, without the wait
 			showSurvey: () => {
-				popupController.showPopup(new SurveyPopup(popupController));
+				di.resolve<SurveyController>().show();
 				return "shown";
 			},
 			// the bug report popup Settings opens

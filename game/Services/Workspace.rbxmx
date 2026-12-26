@@ -5,6 +5,7 @@
       <float name="AirDensity">0.1</float>
       <float name="AirTurbulenceIntensity">0</float>
       <bool name="AllowThirdPartySales">false</bool>
+      <BinaryString name="AttributesSerialize">AQAAAA8AAABDdXRzY2VuZVByZXZpZXcDAA==</BinaryString>
       <token name="AuthorityMode">1</token>
       <bool name="AutoSimulate">true</bool>
       <token name="AvatarUnificationMode">0</token>
@@ -92,7 +93,7 @@
       <int64 name="SourceAssetId">-1</int64>
       <token name="StreamOutBehavior">2</token>
       <bool name="StreamingAdaptiveRadius">false</bool>
-      <bool name="StreamingEnabled">true</bool>
+      <bool name="StreamingEnabled">false</bool>
       <token name="StreamingIntegrityMode">1</token>
       <int name="StreamingMinRadius">64</int>
       <int name="StreamingTargetRadius">2048</int>

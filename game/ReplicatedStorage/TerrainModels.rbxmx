@@ -1174,12 +1174,12 @@
           <BinaryString name="AttributesSerialize"></BinaryString>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
           <Color3 name="Color">
-            <R>1</R>
-            <G>1</G>
-            <B>1</B>
+            <R>0.8</R>
+            <G>0.715</G>
+            <B>0.67</B>
           </Color3>
           <Content name="ColorMapContent">
-            <uri>rbxassetid://91900563509643</uri>
+            <uri>rbxassetid://87513455242141</uri>
           </Content>
           <Content name="EmissiveMaskContent">
             <null>
@@ -1211,7 +1211,7 @@
           <int name="SurfaceSlot">-1</int>
           <BinaryString name="Tags"></BinaryString>
           <Content name="TexturePackContent">
-            <uri>rbxassetid://129703448420369</uri>
+            <uri>rbxassetid://78496598792758</uri>
           </Content>
         </Properties>
       </Item>
@@ -8783,12 +8783,12 @@
           <BinaryString name="AttributesSerialize"></BinaryString>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
           <Color3 name="Color">
-            <R>1</R>
-            <G>1</G>
-            <B>1</B>
+            <R>0.86</R>
+            <G>0.82</G>
+            <B>0.8</B>
           </Color3>
           <Content name="ColorMapContent">
-            <uri>rbxassetid://91805688033282</uri>
+            <uri>rbxassetid://100753821683358</uri>
           </Content>
           <Content name="EmissiveMaskContent">
             <null>
@@ -8820,7 +8820,7 @@
           <int name="SurfaceSlot">-1</int>
           <BinaryString name="Tags"></BinaryString>
           <Content name="TexturePackContent">
-            <uri>rbxassetid://98926614196514</uri>
+            <uri>rbxassetid://107417565805827</uri>
           </Content>
         </Properties>
       </Item>

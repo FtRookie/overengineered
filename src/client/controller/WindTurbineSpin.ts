@@ -21,7 +21,7 @@ const Turbine = {
 	/** Radians between the directions of the two turbines furthest apart */
 	yawSpread: math.rad(5),
 	/** Studs from the camera past which it holds still */
-	range: 6000,
+	range: 10000,
 	checkInterval: 1,
 } as const;
 

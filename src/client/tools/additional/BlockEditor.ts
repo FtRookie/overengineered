@@ -43,6 +43,9 @@ interface EditingBlock {
 	readonly origModel: BlockModel;
 	readonly origLocation: CFrame;
 	readonly origScale: Vector3;
+	/** Where the block was when the handles last got their axes; `reposition` works from here, undo from `orig` */
+	baseLocation: CFrame;
+	baseScale: Vector3;
 }
 interface Editing {
 	readonly blocks: readonly EditingBlock[];
@@ -162,8 +165,8 @@ const reposition = (editing: Editing, originalBB: BB, currentBB: BB) => {
 	const locations: CFrame[] = [];
 	const scales: Vector3[] = [];
 
-	for (const { origLocation, origScale } of editing.blocks) {
-		const localToOriginalLocation = originalBB.center.ToObjectSpace(origLocation);
+	for (const { baseLocation, baseScale } of editing.blocks) {
+		const localToOriginalLocation = originalBB.center.ToObjectSpace(baseLocation);
 
 		const newloc = currentBB.center.ToWorldSpace(
 			localToOriginalLocation.Rotation.add(localToOriginalLocation.Position.mul(scalediff)),
@@ -171,10 +174,10 @@ const reposition = (editing: Editing, originalBB: BB, currentBB: BB) => {
 
 		let newscale: Vector3;
 		if (almostSame(scalediff.X, scalediff.Y) && almostSame(scalediff.Y, scalediff.Z)) {
-			newscale = origScale.mul(scalediff.X);
+			newscale = baseScale.mul(scalediff.X);
 		} else {
-			newscale = origScale.mul(
-				originalBB.center.ToObjectSpace(origLocation).Rotation.PointToObjectSpace(scalediff).Abs(),
+			newscale = baseScale.mul(
+				originalBB.center.ToObjectSpace(baseLocation).Rotation.PointToObjectSpace(scalediff).Abs(),
 			);
 		}
 
@@ -492,8 +495,8 @@ class RotateComponent extends Component implements EditComponent {
 
 		// the blocks' average position, in the selection's own space as it was before editing
 		let average = Vector3.zero;
-		for (const { origLocation } of editing.blocks) {
-			average = average.add(originalBB.center.PointToObjectSpace(origLocation.Position));
+		for (const { baseLocation } of editing.blocks) {
+			average = average.add(originalBB.center.PointToObjectSpace(baseLocation.Position));
 		}
 		average = average.div(math.max(editing.blocks.size(), 1));
 
@@ -915,7 +918,7 @@ export class BlockEditor extends Component {
 		blocks: readonly BlockModel[],
 		startMode: EditMode,
 		bounds: BB,
-		editMode: "global" | "local",
+		editMode: ReadonlyObservableValue<"global" | "local">,
 		@inject keybinds: Keybinds,
 		@inject blockList: BlockList,
 		@inject playerData: PlayerDataStorage,
@@ -1009,11 +1012,15 @@ export class BlockEditor extends Component {
 			const origModel = blockList.blocks[BlockManager.manager.id.get(b)]!.model;
 			const scale = b.PrimaryPart!.Size.div(origModel.PrimaryPart!.Size);
 
+			const location = b.GetPivot();
+
 			return {
 				block: b,
 				origModel,
-				origLocation: b.GetPivot(),
+				origLocation: location,
 				origScale: scale,
+				baseLocation: location,
+				baseScale: scale,
 			};
 		});
 		this.editing = {
@@ -1146,9 +1153,13 @@ export class BlockEditor extends Component {
 			return Enum.ContextActionResult.Sink;
 		};
 
-		const bb = BB.fromModels(blocks, editMode === "global" ? bounds.center.Rotation : undefined);
-		handles.PivotTo(bb.center);
-		handles.Size = bb.originalSize;
+		let bb: BB;
+		const alignHandles = () => {
+			bb = BB.fromModels(blocks, editMode.get() === "global" ? bounds.center.Rotation : undefined);
+			handles.PivotTo(bb.center);
+			handles.Size = bb.originalSize;
+		};
+		alignHandles();
 
 		const modes: { readonly [k in EditMode]: () => Component } = {
 			move: () => di.resolveForeignClass(MoveComponent, [handles, this.editing, bb, this.moveGrid]),
@@ -1171,6 +1182,19 @@ export class BlockEditor extends Component {
 			this._errors.addSource(child.error);
 		});
 		this.event.subscribeObservable(this.currentMode, (mode) => container.set(modes[mode]()), true);
+		this.event.subscribeObservable(editMode, () => {
+			for (const b of editBlocks) {
+				if (!b.block.PrimaryPart) continue;
+
+				b.baseLocation = b.block.GetPivot();
+				b.baseScale = b.block.PrimaryPart.Size.div(b.origModel.PrimaryPart!.Size);
+			}
+			this.editing.applied = undefined;
+
+			container.clear();
+			alignHandles();
+			container.set(modes[this.currentMode.get()]());
+		});
 	}
 
 	initializeGrids(grids: {

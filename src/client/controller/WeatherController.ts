@@ -1,5 +1,6 @@
-import { Lighting, ReplicatedStorage, RunService, SoundService, Workspace } from "@rbxts/services";
+import { CollectionService, Lighting, ReplicatedStorage, RunService, SoundService, Workspace } from "@rbxts/services";
 import { nightSnowFogColor, snowFogColor } from "client/AtmosphereService";
+import { CollisionDetailController } from "client/terrain/CollisionDetailController";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Component } from "engine/shared/component/Component";
 import { Instances } from "engine/shared/fixes/Instances";
@@ -339,8 +340,22 @@ export class WeatherController extends Component {
 			ground ??= (island?.GetDescendants() ?? [])
 				.filter((d): d is BasePart => d.IsA("BasePart") && d.Name.find("TerrainCollider_")[0] === 1)
 				.map((part) => ({ part, physics: part.CustomPhysicalProperties }));
+			const coarse = new Map<string, BasePart>();
 			for (const { part, physics } of ground) {
 				part.CustomPhysicalProperties = snow ? snowGround : physics;
+				coarse.set(part.Name, part);
+			}
+			// a detailed tile copies the grip of the collider it replaces only as it switches on
+			for (const model of CollectionService.GetTagged(CollisionDetailController.tag)) {
+				for (const tile of model.GetDescendants()) {
+					if (!tile.IsA("BasePart")) continue;
+
+					const replaces = tile.GetAttribute("Replaces");
+					if (!typeIs(replaces, "string")) continue;
+
+					const replaced = coarse.get(replaces.split(",")[0]);
+					if (replaced) tile.CustomPhysicalProperties = replaced.CustomPhysicalProperties;
+				}
 			}
 		};
 

@@ -47,7 +47,25 @@ export class CutsceneStreamingController extends HostedService {
 				points.push(value);
 			}
 			if (points.isEmpty()) return clear(player);
-			if (used.has(player) || points.size() > Limits.points) return;
+			if (points.size() > Limits.points) return;
+
+			const held = foci.get(player);
+			if (held) {
+				// a later list only drops points
+				const left: BasePart[] = [];
+				for (const part of held) {
+					if (points.any((point) => point.sub(part.Position).Magnitude < 1)) {
+						left.push(part);
+						continue;
+					}
+
+					player.RemoveReplicationFocus(part);
+					part.Destroy();
+				}
+				foci.set(player, left);
+				return;
+			}
+			if (used.has(player)) return;
 
 			used.add(player);
 			const parts = points.map((point) => {
@@ -66,9 +84,7 @@ export class CutsceneStreamingController extends HostedService {
 				return part;
 			});
 			foci.set(player, parts);
-			task.delay(Limits.lifetime, () => {
-				if (foci.get(player) === parts) clear(player);
-			});
+			task.delay(Limits.lifetime, () => clear(player));
 		});
 
 		this.event.subscribe(Players.PlayerRemoving, (player) => {

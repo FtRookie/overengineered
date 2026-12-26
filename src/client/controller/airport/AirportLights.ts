@@ -44,6 +44,24 @@ const today = DateTime.now().ToLocalTime();
 export type AirportLight = {
 	readonly position: Vector3;
 	readonly size: number; // studs
+	/** Enlarges the drawn glow, past the pixel limits too, so it stands out at any distance; 1 without */
+	readonly glowScale?: number;
+	/** Slides a gradient down over the glow, tinted by `color`; none without */
+	readonly wipe?: {
+		/** From the top down */
+		readonly colors: ColorSequence;
+		/** 0 shows only the last colour, 1 only the first; `step` changes it */
+		amount: number;
+	};
+	/** Draws the glow over the scene, so the ground does not cut it off; `step` then has to dim it where the lamp is hidden */
+	readonly onTop?: boolean;
+	/** A second, fainter glow around the first, to tell the light apart from the others; none without */
+	readonly halo?: {
+		/** Diameter as a multiple of the glow's */
+		readonly scale: number;
+		/** 0 to 1, times the light's own */
+		readonly brightness: number;
+	};
 	readonly facing?: Vector3; // world; none for an omnidirectional light
 	color: Color3;
 	readonly backColor?: Color3; // seen from behind a facing light, which is dark there without it
@@ -62,6 +80,9 @@ const shownPosition: Vector3[] = [];
 const shownSize: number[] = [];
 const shownColor: Color3[] = [];
 const shownTransparency: number[] = [];
+const shownOnTop: boolean[] = [];
+const gradients: { [k in number]?: UIGradient } = {};
+const shownWipe: { [k in number]?: number } = {};
 let shown = 0;
 
 let stepping: RBXScriptConnection | undefined;
@@ -84,7 +105,15 @@ const stopRendering = () => {
 	hideFrom(0);
 };
 
-const show = (i: number, position: Vector3, size: number, color: Color3, transparency: number) => {
+const show = (
+	i: number,
+	position: Vector3,
+	size: number,
+	color: Color3,
+	transparency: number,
+	onTop: boolean,
+	wipe: AirportLight["wipe"],
+) => {
 	let label = labels[i];
 	if (!label) {
 		anchor ??= Element.create("Part", {
@@ -133,6 +162,26 @@ const show = (i: number, position: Vector3, size: number, color: Color3, transpa
 		shownTransparency[i] = transparency;
 		label.ImageTransparency = transparency;
 	}
+	if (onTop !== shownOnTop[i]) {
+		shownOnTop[i] = onTop;
+		billboards[i].AlwaysOnTop = onTop;
+	}
+	if (wipe?.amount !== shownWipe[i]) {
+		shownWipe[i] = wipe?.amount;
+
+		let gradient = gradients[i];
+		if (wipe && !gradient) {
+			gradient = Element.create("UIGradient", { Rotation: 90, Parent: label });
+			gradients[i] = gradient;
+		}
+		if (gradient) {
+			gradient.Enabled = wipe !== undefined;
+			if (wipe) {
+				gradient.Color = wipe.colors;
+				gradient.Offset = new Vector2(0, wipe.amount * 2 - 1);
+			}
+		}
+	}
 	if (i >= shown) billboards[i].Enabled = true;
 };
 
@@ -177,10 +226,30 @@ const render = (dt: number) => {
 		const [, onScreen] = camera.WorldToViewportPoint(light.position);
 		if (!onScreen) continue;
 
-		const size = math.round(math.clamp((light.size * Glow.scale * focal) / depth, Glow.minPixels, Glow.maxPixels));
+		const size = math.round(
+			math.clamp((light.size * Glow.scale * focal) / depth, Glow.minPixels, Glow.maxPixels) *
+				(light.glowScale ?? 1),
+		);
 		// the glow is a flat card at the lamp, so it is drawn its own radius nearer the camera, clear of the lamp's part
-		const radius = (size / 2) * (depth / focal);
-		show(count, light.position.add(to.mul(radius / distance)), size, color, 1 - intensity);
+		const onTop = light.onTop ?? false;
+		let radius = (size / 2) * (depth / focal);
+		if (light.halo) {
+			const haloSize = math.round(size * light.halo.scale);
+			const haloRadius = (haloSize / 2) * (depth / focal);
+			show(
+				count,
+				light.position.add(to.mul(haloRadius / distance)),
+				haloSize,
+				color,
+				1 - intensity * light.halo.brightness,
+				onTop,
+				light.wipe,
+			);
+			count++;
+			// the glow goes in front of its halo
+			radius += haloRadius;
+		}
+		show(count, light.position.add(to.mul(radius / distance)), size, color, 1 - intensity, onTop, light.wipe);
 		count++;
 	}
 	hideFrom(count);

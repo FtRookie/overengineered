@@ -1,6 +1,4 @@
-import { Players } from "@rbxts/services";
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
-import { PlayerRank } from "engine/shared/PlayerRank";
 import type {
 	ConfigControlListDefinition,
 	ConfigControlTemplateList,
@@ -100,25 +98,23 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 				.setDescription("Northern lights on clear nights with Snow on");
 		}
 
-		if (PlayerRank.isDev(Players.LocalPlayer)) {
-			this.addCategory("Sky (developers only)");
-			{
-				this.addToggle("Sun halo") //
-					.initToObjectPart(value, ["graphics", "halo"])
-					.setDescription("A ring around the sun in cold or thin cloud");
+		this.addCategory("Sky");
+		{
+			this.addToggle("Sun halo") //
+				.initToObjectPart(value, ["graphics", "halo"])
+				.setDescription("A ring around the sun in cold or thin cloud");
 
-				this.addToggle("Rainbow") //
-					.initToObjectPart(value, ["graphics", "rainbow"])
-					.setDescription("Opposite a low sun after rain");
+			this.addToggle("Rainbow") //
+				.initToObjectPart(value, ["graphics", "rainbow"])
+				.setDescription("Opposite a low sun after rain");
 
-				this.addToggle("Milky Way") //
-					.initToObjectPart(value, ["graphics", "milkyWay"])
-					.setDescription("On clear nights");
+			this.addToggle("Milky Way") //
+				.initToObjectPart(value, ["graphics", "milkyWay"])
+				.setDescription("On clear nights");
 
-				this.addToggle("Distance haze") //
-					.initToObjectPart(value, ["graphics", "haze"])
-					.setDescription("Far land fades toward the sky by day");
-			}
+			this.addToggle("Distance haze") //
+				.initToObjectPart(value, ["graphics", "haze"])
+				.setDescription("Far land fades toward the sky by day");
 		}
 
 		this.addCategory("Logic");

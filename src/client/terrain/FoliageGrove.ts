@@ -45,7 +45,8 @@ type Template = {
 	readonly trunk?: { readonly offset: Vector3; readonly size: Vector3; readonly color: Color3 };
 	/**
 	 * The model's `Sprite` child: a picture of the whole model from its front, filling its bounding box, for the flat
-	 * trees. A SurfaceAppearance, as a script cannot give one its picture, only clone it
+	 * trees. A SurfaceAppearance, as a script cannot give one its picture, only clone it; its Color was measured to
+	 * bring the picture to the full model's brightness
 	 */
 	readonly sprite?: {
 		readonly surface: SurfaceAppearance;
@@ -55,6 +56,8 @@ type Template = {
 	};
 };
 const spriteName = "Sprite";
+/** By day a beam draws a picture about twice as bright as the crossed planes do (measured) */
+const beamTint = Color3.fromRGB(195, 195, 210);
 const defaultStandInColor = Color3.fromRGB(58, 84, 46);
 const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(
 	(i) => new Vector3(i % 2 === 0 ? -1 : 1, i % 4 < 2 ? -1 : 1, i < 4 ? -1 : 1),
@@ -674,7 +677,8 @@ export namespace FoliageGrove {
 						CanTouch: false,
 						CastShadow: false,
 					});
-					const { offset, size, image } = t.sprite;
+					const { offset, size, image, surface } = t.sprite;
+					const tint = surface.Color;
 					const middle = treeFrame(tree, t)
 						.mul(new CFrame(offset.mul(tree.scale)))
 						.sub(holder.Position);
@@ -697,8 +701,9 @@ export namespace FoliageGrove {
 						FaceCamera: true,
 						Segments: 1,
 						Texture: image,
-						// by day a beam draws the picture about twice as bright as the crossed planes do (measured)
-						Color: new ColorSequence(Color3.fromRGB(195, 195, 210)),
+						Color: new ColorSequence(
+							new Color3(tint.R * beamTint.R, tint.G * beamTint.G, tint.B * beamTint.B),
+						),
 						TextureMode: Enum.TextureMode.Stretch,
 						TextureLength: 1,
 						TextureSpeed: 0,

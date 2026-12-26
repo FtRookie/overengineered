@@ -540,6 +540,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		page: civilPage,
 		heat,
 		logic: civilLogic,
+		mirror: { behaviour: "offset180" },
 		search,
 	},
 	jetenginemilitaryold: {
@@ -558,6 +559,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		page: militaryPage,
 		heat,
 		logic: militaryLogic,
+		mirror: { behaviour: "offset180" },
 		search,
 	},
 };

@@ -1,6 +1,5 @@
 import { CollectionService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
-import { Element } from "engine/shared/Element";
 import { PerspectiveService } from "shared/PerspectiveService";
 
 type Route = "Straight" | "Diverge";
@@ -15,25 +14,28 @@ const Check = {
 	height: 8,
 } as const;
 
-const Lever = {
-	/** Studs out from the track centre, on the side away from the branch */
-	offset: 9,
-	distance: 12,
-	hold: 0.25,
-} as const;
-
 const lampColor: { readonly [k in Route]: Color3 } = {
 	Straight: Color3.fromRGB(235, 235, 235),
 	Diverge: Color3.fromRGB(255, 170, 40),
+};
+
+/** How see-through the drawn rails of the route the switch is not set for are */
+const unsetTransparency = 0.75;
+
+const routeText: { readonly [k in Route]: string } = {
+	Straight: "Switch: straight",
+	Diverge: "Switch: diverging",
 };
 
 type Zone = { readonly cframe: CFrame; readonly size: Vector3 };
 type TrackSwitch = {
 	readonly straight: readonly BasePart[];
 	readonly diverge: readonly BasePart[];
+	/** The drawn rails, one part per route */
+	readonly rails: { readonly [k in Route]?: BasePart };
 	readonly exits: { readonly [k in Route]: Zone };
 	readonly body: Zone;
-	readonly lamp: Part;
+	readonly lamp: BasePart;
 	readonly prompt: ProximityPrompt;
 	route: Route;
 };
@@ -63,13 +65,15 @@ const setRoute = (sw: TrackSwitch, route: Route) => {
 	sw.route = route;
 	for (const part of sw.straight) part.CanCollide = route === "Straight";
 	for (const part of sw.diverge) part.CanCollide = route === "Diverge";
+	for (const [key, part] of pairs(sw.rails)) part.Transparency = key === route ? 0 : unsetTransparency;
 	sw.lamp.Color = lampColor[route];
-	sw.prompt.ObjectText = route === "Straight" ? "Switch: straight" : "Switch: diverging";
+	sw.prompt.ObjectText = routeText[route];
 };
 
 const build = (model: Model): TrackSwitch | undefined => {
 	const straight: BasePart[] = [];
 	const diverge: BasePart[] = [];
+	const rails: { [k in Route]?: BasePart } = {};
 	// the diverging rails' farthest pieces, one per side, mark the branch's exit
 	const last: { [k in "L" | "R"]?: { index: number; part: BasePart } } = {};
 
@@ -80,6 +84,9 @@ const build = (model: Model): TrackSwitch | undefined => {
 			continue;
 		}
 
+		if (part.Name.find("_Straight_Rails")[0] !== undefined) rails.Straight = part;
+		if (part.Name.find("_Diverge_Rails")[0] !== undefined) rails.Diverge = part;
+
 		const [side, index] = string.match(part.Name, "_Diverge_COL_([LR])(%d+)$");
 		if (side === undefined) continue;
 
@@ -89,6 +96,10 @@ const build = (model: Model): TrackSwitch | undefined => {
 		if (!last[key] || n > last[key]!.index) last[key] = { index: n, part };
 	}
 	if (straight.isEmpty() || !last.L || !last.R) return;
+
+	const lamp = model.FindFirstChild("TrackSwitchLamp");
+	const prompt = lamp?.FindFirstChildOfClass("ProximityPrompt");
+	if (!lamp?.IsA("BasePart") || !prompt) return;
 
 	const pivot = model.GetPivot();
 	const toe = pivot.Position;
@@ -105,35 +116,11 @@ const build = (model: Model): TrackSwitch | undefined => {
 	if (branchDir.Dot(forward) < 0) branchDir = branchDir.mul(-1);
 	const branchFrom = new Vector3(branchEnd.X, toe.Y, branchEnd.Z);
 
-	// lever on the side away from the branch
-	const branchSide = math.sign(branchEnd.sub(toe).Dot(pivot.RightVector));
-	const leverAt = toe.add(pivot.RightVector.mul(-branchSide * Lever.offset)).add(up.mul(3));
-
-	// fixme: lamp and lever should be a Studio asset (signage from the modeller)
-	const lamp = Element.create("Part", {
-		Name: "TrackSwitchLamp",
-		Anchored: true,
-		CanCollide: false,
-		CanTouch: false,
-		CanQuery: false,
-		Material: Enum.Material.Neon,
-		Shape: Enum.PartType.Ball,
-		Size: Vector3.one.mul(0.8),
-		CFrame: new CFrame(leverAt),
-		Parent: Workspace,
-	});
-	const prompt = Element.create("ProximityPrompt", {
-		ActionText: "Throw switch",
-		HoldDuration: Lever.hold,
-		MaxActivationDistance: Lever.distance,
-		RequiresLineOfSight: false,
-		Parent: lamp,
-	});
-
 	const initial = model.GetAttribute("Route") === "Diverge" ? "Diverge" : "Straight";
 	const sw: TrackSwitch = {
 		straight,
 		diverge,
+		rails,
 		exits: {
 			Straight: zoneAlong(toe.add(forward.mul(straightLength)), forward, up, Check.gap, Check.length),
 			Diverge: zoneAlong(branchFrom, branchDir, up, Check.gap, Check.length),
@@ -147,7 +134,12 @@ const build = (model: Model): TrackSwitch | undefined => {
 
 	prompt.Triggered.Connect(() => {
 		// interlocking: a switch with a train on it stays where it is
-		if (occupied(sw.body)) return;
+		if (occupied(sw.body)) {
+			prompt.ObjectText = "Something is on the switch";
+			task.delay(2, () => (prompt.ObjectText = routeText[sw.route]));
+			return;
+		}
+
 		setRoute(sw, sw.route === "Straight" ? "Diverge" : "Straight");
 	});
 
@@ -197,13 +189,7 @@ export class TrackSwitchController extends HostedService {
 			checking = true;
 			task.defer(check);
 		};
-		const removed = (instance: Instance) => {
-			const sw = switches.get(instance);
-			if (!sw) return;
-
-			switches.delete(instance);
-			sw.lamp.Destroy();
-		};
+		const removed = (instance: Instance) => switches.delete(instance);
 
 		this.event.subscribeRegistration(() => {
 			for (const instance of CollectionService.GetTagged(TrackSwitchController.tag)) {

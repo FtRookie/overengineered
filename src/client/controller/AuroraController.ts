@@ -161,6 +161,19 @@ const EndOn = {
 } as const;
 
 /**
+ * Rays low in the sky are drawn at this distance and larger to match: the same picture from the camera, but behind the
+ * mountains instead of in front of them
+ */
+const Behind = {
+	distance: 25000,
+	/** The furthest that may be, as a share of the fog's end: the fog hides the mountains beyond it too */
+	fogShare: 0.25,
+	/** Height of a ray's foot over its distance, under which it is moved fully and over which not at all */
+	low: 0.5,
+	high: 0.8,
+} as const;
+
+/**
  * The direction a ray climbs, per stud of height: along the Earth's magnetic field, which at auroral latitudes dips
  * about 13° from the vertical, leaning south (+Z here, toward the camera from the bands in the north) as it rises. Rays
  * parallel to it meet in perspective near the zenith.
@@ -207,14 +220,14 @@ const layers = [
  */
 const Glow = {
 	beams: 32,
-	radius: 12000,
-	from: -800,
-	to: 14000,
+	radius: 25000,
+	from: -1700,
+	to: 29000,
 	/** Just over 1: beams that only meet leave dark seams between them */
 	overlap: 1.004,
 	color: new ColorSequence(Color3.fromRGB(20, 35, 120), Color3.fromRGB(20, 40, 110)),
 	transparency: new NumberSequence(1, 0.45),
-	brightness: 2,
+	brightness: 2.4,
 	/** Least change of brightness worth writing to every beam of it */
 	brightnessStep: 0.01,
 } as const;
@@ -267,6 +280,8 @@ type AuroraRay = {
 	readonly leastBase: number;
 	/** Where its band's line passes, before the ray's scatter, in studs east (X) and south (Y) of the camera */
 	line: Vector2;
+	/** How many times larger and further away it is drawn, for {@link Behind} */
+	scale: number;
 	shown: boolean;
 };
 
@@ -451,6 +466,7 @@ export class AuroraController extends HostedService {
 					rise: endOn * math.max(0, distance * math.tan(math.rad(EndOn.elevation)) - band.base),
 					leastBase: Ray.leastBase + endOn * EndOn.leastBase,
 					line: Vector2.zero,
+					scale: 1,
 					shown: true,
 				});
 			}
@@ -480,6 +496,8 @@ export class AuroraController extends HostedService {
 			this.surges[b] = math.clamp(math.noise(t / 25, b * 4.3, 0.7) * 3 - 0.3, 0, 1);
 		}
 
+		const fogEnd = Lighting.FogEnd;
+		const behind = math.min(Behind.distance, fogEnd * Behind.fogShare);
 		// all of them on the first frame
 		const stride = this.frame === 0 ? 1 : Ray.updateFrames;
 		const offset = this.frame % stride;
@@ -553,12 +571,22 @@ export class AuroraController extends HostedService {
 			}
 			if (!shown) continue;
 
+			const away = flat.Magnitude;
+			const low = math.clamp((Behind.high - base / away) / (Behind.high - Behind.low), 0, 1);
+			const scale = 1 + math.max(0, behind / away - 1) * low;
+			ray.scale = scale;
 			for (let l = 0; l < layers.size(); l++) {
 				const layer = layers[l];
 				const [bottom, top] = ray.ends[l];
-				bottom.Position = foot.add(fieldLine.mul(layer.from * height));
-				top.Position = foot.add(fieldLine.mul(layer.to * height));
-				ray.beams[l].Brightness = brightness * (layer.brightness + layer.surge * this.surges[ray.band]);
+				const from = foot.add(fieldLine.mul(layer.from * height));
+				const to = foot.add(fieldLine.mul(layer.to * height));
+				bottom.Position = from.mul(scale);
+				top.Position = to.mul(scale);
+				// the fog dims it by its distance, so what the move adds to that is made up for
+				const distance = from.add(to).Magnitude / 2;
+				const clearer = math.max(0.1, 1 - distance / fogEnd) / math.max(0.1, 1 - (distance * scale) / fogEnd);
+				ray.beams[l].Brightness =
+					brightness * clearer * (layer.brightness + layer.surge * this.surges[ray.band]);
 			}
 		}
 
@@ -576,7 +604,7 @@ export class AuroraController extends HostedService {
 		const between = this.rays[to].line.sub(this.rays[from].line).div(to - from);
 		const distance = math.sqrt(ray.line.Magnitude ** 2 + bands[ray.band].base ** 2);
 		const gap = math.max(math.abs(between.Cross(ray.line.Unit)), distance * Ray.leastGap);
-		const width = gap * Ray.overlap * ray.widthScale;
+		const width = gap * Ray.overlap * ray.widthScale * ray.scale;
 		for (const beam of ray.beams) {
 			beam.Width0 = width;
 			beam.Width1 = width;

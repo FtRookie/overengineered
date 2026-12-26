@@ -26,8 +26,6 @@ type Crossing = {
 	on: ReadonlyMap<BasePart, OnTrack>;
 };
 
-const isRails = (part: Instance): part is BasePart => part.IsA("BasePart") && part.Name.find("_Rails")[0] !== undefined;
-
 /** Closes each rail crossing while a build is travelling along the track near it */
 @injectable
 export class RailCrossingController extends HostedService {
@@ -35,7 +33,7 @@ export class RailCrossingController extends HostedService {
 		super();
 
 		const lines = CollectionService.GetTagged(RailCrossing.railsTag).map((line) =>
-			line.GetDescendants().filter(isRails),
+			line.GetDescendants().filter(RailCrossing.isRails),
 		);
 		const newCrossing = (model: Model): Crossing => {
 			const centre = model.GetPivot().Position;

@@ -3,6 +3,7 @@ import { Colors } from "engine/shared/Colors";
 import { Element } from "engine/shared/Element";
 import { BlockLogic } from "shared/blockLogic/BlockLogic";
 import { inferEnumLogicType } from "shared/blockLogic/BlockLogicTypes";
+import { isCustomBlockLogicValueResult } from "shared/blockLogic/BlockLogicValueStorage";
 import { ConfigSequences } from "shared/blockLogic/ConfigSequences";
 import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
@@ -420,6 +421,7 @@ const definitionSwitch = {
 	inputOrder: [
 		"visible",
 		"startState",
+		"override",
 		"rounding",
 		"position",
 		"size",
@@ -445,6 +447,11 @@ const definitionSwitch = {
 				bool: { config: false },
 			},
 			connectorHidden: true,
+		},
+		override: {
+			displayName: "Override",
+			tooltip: "True or false holds the switch there. Without a value, it works normally.",
+			types: BlockConfigDefinitions.any,
 		},
 		rounding: {
 			displayName: "Rounding",
@@ -1451,18 +1458,19 @@ class GuiSwitchLogic extends GuiLogic<typeof definitionSwitch, SwitchGui> {
 		if (!RunService.IsClient()) return;
 
 		const track = this.gui;
+		/** Kept while overridden, to return to afterwards */
 		let state = false;
+		let override: boolean | undefined;
 		let thumbColor: ConfigSequences.ColorValue = definitionSwitch.input.thumbColor.types.color.config;
 		let trackColor: ConfigSequences.ColorValue = definitionSwitch.input.trackColor.types.color.config;
 		let tweens: readonly Tween[] = [];
 		const paint = (animate = false) => {
 			for (const tween of tweens) tween.Cancel();
-			tweens = setSwitchState(track, state, thumbColor, trackColor, animate);
+			tweens = setSwitchState(track, override ?? state, thumbColor, trackColor, animate);
 		};
-		const apply = (on: boolean, animate = false) => {
-			state = on;
+		const apply = (animate = false) => {
 			paint(animate);
-			this.output.state.set("bool", on);
+			this.output.state.set("bool", override ?? state);
 		};
 
 		// registered before the start state so its first paint uses the configured colors
@@ -1471,14 +1479,33 @@ class GuiSwitchLogic extends GuiLogic<typeof definitionSwitch, SwitchGui> {
 			trackColor = inputs.trackColor;
 			paint();
 		});
-		this.onkFirstInputs(["startState"], ({ startState }) => apply(startState));
+		// not onk, which does not report an input losing its value
+		this.onTicc((ctx) => {
+			const input = this.input.override.get(ctx);
+			const value =
+				!isCustomBlockLogicValueResult(input) && typeIs(input.value, "boolean") ? input.value : undefined;
+			if (value === override) return;
+
+			override = value;
+			apply(true);
+		});
+		// after the override, so that a switch overridden from the start does not slide there
+		this.onkFirstInputs(["startState"], ({ startState }) => {
+			state = startState;
+			apply();
+		});
 		this.onk(
 			["thumbTransparency"],
 			({ thumbTransparency }) => (track.Thumb.BackgroundTransparency = thumbTransparency),
 		);
 		this.onk(["trackTransparency"], ({ trackTransparency }) => (track.BackgroundTransparency = trackTransparency));
 
-		track.Activated.Connect(() => apply(!state, true));
+		track.Activated.Connect(() => {
+			if (override !== undefined) return;
+
+			state = !state;
+			apply(true);
+		});
 	}
 }
 const previewSwitch = BlockCreation.preview(
@@ -1487,9 +1514,10 @@ const previewSwitch = BlockCreation.preview(
 	(gui, config) => {
 		const def = definitionSwitch.input;
 		previewShared(gui, config, definitionSwitch);
+		const override = config.override?.type === "bool" ? (config.override.config as boolean) : undefined;
 		setSwitchState(
 			gui,
-			BlockCreation.defaultIfWiredUnset(config.startState, def.startState.types.bool.config),
+			override ?? BlockCreation.defaultIfWiredUnset(config.startState, def.startState.types.bool.config),
 			BlockCreation.defaultIfWiredUnset(config.thumbColor, def.thumbColor.types.color.config),
 			BlockCreation.defaultIfWiredUnset(config.trackColor, def.trackColor.types.color.config),
 		);

@@ -2404,7 +2404,41 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="Decal" referent="48">
+      <Item class="FileMesh" referent="48">
+        <Properties>
+          <string name="Name">Mesh</string>
+          <BinaryString name="AttributesSerialize"></BinaryString>
+          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+          <Content name="MeshContent">
+            <uri>rbxassetid://5276376752</uri>
+          </Content>
+          <Vector3 name="Offset">
+            <X>0</X>
+            <Y>0</Y>
+            <Z>0</Z>
+          </Vector3>
+          <bool name="DefinesCapabilities">false</bool>
+          <Vector3 name="Scale">
+            <X>101000</X>
+            <Y>120000</Y>
+            <Z>101000</Z>
+          </Vector3>
+          <BinaryString name="SerializedOverrides">
+          </BinaryString>
+          <int64 name="SourceAssetId">-1</int64>
+          <BinaryString name="Tags"></BinaryString>
+          <Content name="TextureContent">
+            <null>
+            </null>
+          </Content>
+          <Vector3 name="VertexColor">
+            <X>1</X>
+            <Y>1</Y>
+            <Z>1</Z>
+          </Vector3>
+        </Properties>
+      </Item>
+      <Item class="Decal" referent="49">
         <Properties>
           <string name="Name">Decal</string>
           <BinaryString name="AttributesSerialize"></BinaryString>
@@ -2463,40 +2497,6 @@
             <Y>1</Y>
           </Vector2>
           <int name="ZIndex">1</int>
-        </Properties>
-      </Item>
-      <Item class="FileMesh" referent="49">
-        <Properties>
-          <string name="Name">Mesh</string>
-          <BinaryString name="AttributesSerialize"></BinaryString>
-          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <Content name="MeshContent">
-            <uri>rbxassetid://5276376752</uri>
-          </Content>
-          <Vector3 name="Offset">
-            <X>0</X>
-            <Y>0</Y>
-            <Z>0</Z>
-          </Vector3>
-          <bool name="DefinesCapabilities">false</bool>
-          <Vector3 name="Scale">
-            <X>101000</X>
-            <Y>120000</Y>
-            <Z>101000</Z>
-          </Vector3>
-          <BinaryString name="SerializedOverrides">
-          </BinaryString>
-          <int64 name="SourceAssetId">-1</int64>
-          <BinaryString name="Tags"></BinaryString>
-          <Content name="TextureContent">
-            <null>
-            </null>
-          </Content>
-          <Vector3 name="VertexColor">
-            <X>1</X>
-            <Y>1</Y>
-            <Z>1</Z>
-          </Vector3>
         </Properties>
       </Item>
     </Item>

@@ -12,6 +12,7 @@ declare global {
 		readonly index: number;
 		readonly order: number | undefined;
 		readonly saveTime: number | undefined;
+		readonly savedAt?: number; // the save's own savedAt; unset when last saved by an older version
 		readonly size?: number; // char size
 		readonly stored?: number; // zstd bytes
 		readonly compressed?: boolean; // the backend holds it as zstd; unset when not known

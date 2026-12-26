@@ -44,8 +44,8 @@ export class ManualBeacon extends Component {
 	showUpDistance = 30;
 
 	position = Vector3.zero;
-	/** Read each frame before rendering, for a beacon that follows an instance */
-	source?: PVInstance;
+	/** Read each frame before rendering, for a beacon that follows something; it hides while this gives nothing */
+	source?: () => Vector3 | undefined;
 
 	// last values written, so an unchanged frame writes nothing; nothing else writes these properties
 	private shownTransparency?: number;
@@ -100,7 +100,11 @@ export class ManualBeacon extends Component {
 	}
 
 	render(from: Vector3, view: () => LuaTuple<[Camera, Vector2]>) {
-		if (this.source) this.position = this.source.GetPivot().Position;
+		if (this.source) {
+			const position = this.source();
+			if (!position) return this.setTransparency(1);
+			this.position = position;
+		}
 
 		const distance = this.position.sub(from).Magnitude;
 		if (!distance) return;
@@ -173,6 +177,6 @@ export class Beacon extends InstanceComponent<PVInstance> {
 		super(part);
 
 		const beacon = this.parent(new ManualBeacon(name));
-		beacon.source = part;
+		beacon.source = () => part.GetPivot().Position;
 	}
 }

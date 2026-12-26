@@ -126,7 +126,7 @@ of six wheels to their axle faces; each asset keeps its previous regions in a `W
 |---|---|
 | `STATIC_MATERIAL` | Painting leaves the part's material. For accent materials that survive a repaint: the servo's and motor's Metal connectors carry it, without `STATIC_COLOR` |
 | `STATIC_COLOR` | Painting leaves the part's colour |
-| `TRANSPARENT` | Material and transparency changes skip the part, and the build ghost keeps its transparency. Added automatically to every part with Transparency 1 |
+| `TRANSPARENT` | Material and transparency changes skip the part, except that a paint Alpha below 1 scales the part's own opacity, and the build ghost keeps its transparency. Added automatically to every part with Transparency 1 |
 | `NONCOLLIDABLE` | The block collision toggle (`recollide`) leaves the part. Added automatically to every part with CanCollide off |
 | `ANCHORED` | The part stays anchored when ride mode unanchors the block |
 | `BUILDONLY` | The server destroys the part when a ride starts, for every player (`ServerPartUtils.destroyBuildOnly`); the plot rebuild on ride end brings it back. For build-time markers such as the Flat seat's and Control Surface's direction arrows. Weld nothing structural to such a part |

@@ -2023,7 +2023,22 @@
           <bool name="Visible">false</bool>
         </Properties>
       </Item>
-      <Item class="SurfaceGui" referent="24">
+      <Item class="NoCollisionConstraint" referent="24">
+        <Properties>
+          <string name="Name">NoCollisionConstraint</string>
+          <BinaryString name="AttributesSerialize"></BinaryString>
+          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+          <bool name="Enabled">true</bool>
+          <Ref name="Part0">22</Ref>
+          <Ref name="Part1">17</Ref>
+          <bool name="DefinesCapabilities">false</bool>
+          <BinaryString name="SerializedOverrides">
+          </BinaryString>
+          <int64 name="SourceAssetId">-1</int64>
+          <BinaryString name="Tags"></BinaryString>
+        </Properties>
+      </Item>
+      <Item class="SurfaceGui" referent="25">
         <Properties>
           <string name="Name">SurfaceGui</string>
           <bool name="Active">true</bool>
@@ -2061,7 +2076,7 @@
           <token name="ZIndexBehavior">1</token>
           <float name="ZOffset">0</float>
         </Properties>
-        <Item class="ImageLabel" referent="25">
+        <Item class="ImageLabel" referent="26">
           <Properties>
             <string name="Name">Forward</string>
             <bool name="Active">true</bool>
@@ -2163,21 +2178,6 @@
             <int name="ZIndex">1</int>
           </Properties>
         </Item>
-      </Item>
-      <Item class="NoCollisionConstraint" referent="26">
-        <Properties>
-          <string name="Name">NoCollisionConstraint</string>
-          <BinaryString name="AttributesSerialize"></BinaryString>
-          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <bool name="Enabled">true</bool>
-          <Ref name="Part0">22</Ref>
-          <Ref name="Part1">17</Ref>
-          <bool name="DefinesCapabilities">false</bool>
-          <BinaryString name="SerializedOverrides">
-          </BinaryString>
-          <int64 name="SourceAssetId">-1</int64>
-          <BinaryString name="Tags"></BinaryString>
-        </Properties>
       </Item>
     </Item>
   </Item>

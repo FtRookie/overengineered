@@ -2,6 +2,7 @@ import { ContentProvider, Lighting, Players, RunService, TweenService, Workspace
 import { Freecam } from "client/Freecam";
 import { SceneRunner, SceneStep } from "client/scene/SceneRunner";
 import { Interface } from "engine/client/gui/Interface";
+import { InputController } from "engine/client/InputController";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
@@ -13,10 +14,31 @@ import type { FoliageController } from "client/controller/FoliageController";
 import type { MusicController } from "client/controller/sound/MusicController";
 import type { PopupController } from "client/gui/PopupController";
 
-export type CutsceneShot = {
+/** One picture of a title; its place in the whole title is in fractions of the title's size */
+type TitlePart = {
+	readonly image: string;
+	readonly center: Vector2;
+	readonly size: Vector2;
+};
+/** A title in the middle of the screen: `text` fades in from left to right, then `icon` from the bottom up */
+export type CutsceneTitle = {
+	/** Fraction of the screen's width */
+	readonly width: number;
+	/** Width over height */
+	readonly aspectRatio: number;
+	readonly icon: TitlePart;
+	readonly text: TitlePart;
+};
+
+type CutsceneView = {
 	readonly position: Vector3;
 	/** Degrees, as Studio shows a camera's rotation: pitch, yaw, roll */
 	readonly rotation: Vector3;
+};
+/** A view the camera passes `at` this fraction of a move, 0 to 1 */
+type CutsceneWaypoint = CutsceneView & { readonly at: number };
+
+export type CutsceneShot = CutsceneView & {
 	readonly fieldOfView: number;
 	/** Hours, 0 to 24 */
 	readonly timeOfDay: number;
@@ -24,20 +46,28 @@ export type CutsceneShot = {
 	readonly travel?: number;
 	/** How the move here from the previous shot speeds up and slows down; Sine by default */
 	readonly easing?: Enum.EasingStyle;
+	/** Views the move here passes without stopping, in order; its yaw goes from one number to the next, never round past 180 */
+	readonly through?: readonly CutsceneWaypoint[];
 	/** Jumps straight here instead of moving from the previous shot; the first shot always does */
 	readonly cut?: boolean;
 	/** Seconds of a fade through black into this shot, half out and half in; jumps here as {@link cut} does */
 	readonly transition?: number;
 	/** Seconds the camera stays here */
 	readonly hold?: number;
+	/** Seconds of the move here still left when the hold begins; the camera moves on under the hold, title and fade */
+	readonly moveOn?: number;
+	/** Fades in as the hold begins and out after it, before the next shot or the fade to black */
+	readonly title?: CutsceneTitle;
 	/** Read on the last shot only: seconds of a fade to black after its hold, before the player is given back */
 	readonly fadeOut?: number;
 };
 
 const defaults = { travel: 6, hold: 0.5 } as const;
 
+const isPhone = InputController.getPhysicalInputType() === "Touch";
+
 const Loading = {
-	/** Seconds to wait at most for the island's meshes to load, and for the shots' trees and surroundings after that */
+	/** Seconds the first shot waits at most for the island's meshes and the shots' trees and surroundings */
 	limit: 40,
 	/** Seconds the camera spends under black at each shot it will jump to, so what that shot shows is asked for early */
 	visit: 1,
@@ -51,11 +81,28 @@ const Loading = {
 	arrival: 0.5,
 	/** What a shot looks at is streamed in round points this far ahead, along these directions in degrees either side */
 	distances: [2500, 5000, 7500],
+	/** On a phone only the nearest: all of them hold most of the map in memory at once */
+	touchDistances: [2500],
 	spread: [-25, 0, 25],
 	/** Points closer together than this are streamed in once */
 	spacing: 2000,
 	/** At most this many points; the server refuses more */
 	points: 64,
+	/** Shown on the black screen until the first shot */
+	message: "Please be patient, game assets are loading",
+	/** Added under it, except on a phone */
+	qualityHint: "\nFor best experience, turn up your game quality",
+} as const;
+
+const Title = {
+	/** Seconds the text takes to fade in, then the wait before the icon, then the icon's fade in */
+	text: 1.2,
+	pause: 0.5,
+	icon: 1.6,
+	/** Seconds both take to fade out after the shot's hold */
+	out: 0.6,
+	/** Width of the fade's soft edge, as a fraction of the picture */
+	edge: 0.3,
 } as const;
 
 /**
@@ -71,27 +118,38 @@ type PlayerModule = {
 };
 const cameraRenderStep = "cameraRenderUpdate";
 
-const frameOf = (shot: CutsceneShot) =>
-	new CFrame(shot.position).mul(
-		CFrame.fromOrientation(math.rad(shot.rotation.X), math.rad(shot.rotation.Y), math.rad(shot.rotation.Z)),
-	);
+const frameOf = ({ position, rotation }: CutsceneView) =>
+	new CFrame(position).mul(CFrame.fromOrientation(math.rad(rotation.X), math.rad(rotation.Y), math.rad(rotation.Z)));
 
+type ViewPoint = {
+	readonly point: Vector3;
+	/** 1-based number of the last shot that looks near it */
+	lastShot: number;
+};
 /** Points covering what the shots look at, at most one per {@link Loading.spacing} studs and {@link Loading.points} in all */
-const viewPoints = (shots: readonly CutsceneShot[]): Vector3[] => {
-	const cells = new Set<string>();
-	const points: Vector3[] = [];
-	for (const shot of shots) {
-		const look = frameOf(shot).LookVector;
-		for (const degrees of Loading.spread) {
-			const direction = CFrame.Angles(0, math.rad(degrees), 0).VectorToWorldSpace(look);
-			for (const distance of Loading.distances) {
+const viewPoints = (shots: readonly CutsceneShot[]): readonly ViewPoint[] => {
+	const cells = new Map<string, ViewPoint>();
+	const points: ViewPoint[] = [];
+	// the nearest of every shot first, so that the limit leaves out no shot
+	const distances: readonly number[] = isPhone ? Loading.touchDistances : Loading.distances;
+	for (const distance of distances) {
+		for (const [i, shot] of ipairs(shots)) {
+			const look = frameOf(shot).LookVector;
+			for (const degrees of Loading.spread) {
+				const direction = CFrame.Angles(0, math.rad(degrees), 0).VectorToWorldSpace(look);
 				const point = shot.position.add(direction.mul(distance));
 				const cell = point.div(Loading.spacing);
 				const key = `${math.round(cell.X)},${math.round(cell.Y)},${math.round(cell.Z)}`;
-				if (cells.has(key) || points.size() >= Loading.points) continue;
+				const existing = cells.get(key);
+				if (existing) {
+					existing.lastShot = math.max(existing.lastShot, i);
+					continue;
+				}
+				if (points.size() >= Loading.points) continue;
 
-				cells.add(key);
-				points.push(point);
+				const viewPoint: ViewPoint = { point, lastShot: i };
+				cells.set(key, viewPoint);
+				points.push(viewPoint);
 			}
 		}
 	}
@@ -141,6 +199,30 @@ const catmullRom = (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: numbe
 		)
 		.mul(0.5);
 
+/** The view at `alpha` on a smooth curve through `path`, whose speed does not jump at its points however uneven they are */
+const viewAlong = (path: readonly CutsceneWaypoint[], alpha: number): CFrame => {
+	const last = path.size() - 1;
+	let i = 0;
+	while (i < last - 1 && alpha > path[i + 1].at) i++;
+	const span = path[i + 1].at - path[i].at;
+	const t = (alpha - path[i].at) / span;
+
+	const curve = (key: "position" | "rotation") => {
+		const speed = (j: number) => path[j + 1][key].sub(path[j][key]).div(path[j + 1].at - path[j].at);
+		const speedAt = (j: number) => {
+			if (j === 0) return speed(0);
+			if (j === last) return speed(last - 1);
+			return speed(j - 1).Lerp(speed(j), (path[j].at - path[j - 1].at) / (path[j + 1].at - path[j - 1].at));
+		};
+		const eased = t * t * (3 - 2 * t);
+		return path[i][key]
+			.Lerp(path[i + 1][key], eased)
+			.add(speedAt(i).mul(span * t * (1 - t) * (1 - t)))
+			.sub(speedAt(i + 1).mul(span * t * t * (1 - t)));
+	};
+	return frameOf({ position: curve("position"), rotation: curve("rotation") });
+};
+
 /** The time of day `alpha` of the way from `from` to `to`, going forward round the clock */
 const timeBetween = (from: number, to: number, alpha: number) => (from + ((to - from) % 24) * alpha) % 24;
 
@@ -158,20 +240,21 @@ export class Cutscene extends Component {
 	private readonly screen: ScreenGui;
 	private readonly black: Frame;
 
-	/** Loads the island's surface meshes, which every shot shows, for at most {@link Loading.limit} seconds */
+	private static surfaces?: { loaded: boolean };
+	/** Starts loading the island's surface meshes, which every shot shows; the first shot waits for them */
 	static prepare(): void {
-		const deadline = os.clock() + Loading.limit;
-		const surfaces: Instance[] = [];
-		for (const part of Workspace.FindFirstChild("IslandMesh")?.GetDescendants() ?? []) {
-			if (part.IsA("MeshPart") && part.Transparency < 1) surfaces.push(part);
-		}
+		if (Cutscene.surfaces) return;
 
-		let loaded = false;
+		const state = { loaded: false };
+		Cutscene.surfaces = state;
 		task.spawn(() => {
+			const surfaces: Instance[] = [];
+			for (const part of Workspace.WaitForChild("IslandMesh", Loading.limit)?.GetDescendants() ?? []) {
+				if (part.IsA("MeshPart") && part.Transparency < 1) surfaces.push(part);
+			}
 			pcall(() => ContentProvider.PreloadAsync(surfaces));
-			loaded = true;
+			state.loaded = true;
 		});
-		while (!loaded && os.clock() < deadline) task.wait();
 	}
 
 	/**
@@ -197,7 +280,7 @@ export class Cutscene extends Component {
 		musicController.stopAll();
 		const cutscene = new Cutscene(
 			shots,
-			() => trees.all((region) => region.isLoaded()),
+			() => Cutscene.surfaces?.loaded === true && trees.all((region) => region.isLoaded()),
 			() => musicController.playBuildingTrack(music),
 		);
 		cutscene.enable();
@@ -240,7 +323,11 @@ export class Cutscene extends Component {
 		RunService.UnbindFromRenderStep(cameraRenderStep);
 		controls.Disable();
 
-		CustomRemotes.cutsceneFocus.send(viewPoints(shots));
+		const points = viewPoints(shots);
+		CustomRemotes.cutsceneFocus.send(points.map((p) => p.point));
+		/** Stops streaming round what only the shots before this one looked at */
+		const dropPassed = (shot: number) =>
+			CustomRemotes.cutsceneFocus.send(points.filter((p) => p.lastShot >= shot).map((p) => p.point));
 		this.onDestroy(() => CustomRemotes.cutsceneFocus.send([]));
 
 		const guis = [Interface.getInterface(), Interface.getUnscaled(), Interface.getPopupUI()];
@@ -292,6 +379,7 @@ export class Cutscene extends Component {
 			BackgroundTransparency: 0,
 			BorderSizePixel: 0,
 			Size: UDim2.fromScale(1, 1),
+			ZIndex: 10,
 		});
 		const screen = Element.create("ScreenGui", {
 			Name: "Cutscene",
@@ -301,6 +389,20 @@ export class Cutscene extends Component {
 			Parent: Players.LocalPlayer.WaitForChild("PlayerGui"),
 		});
 		black.Parent = screen;
+		const message = Element.create("TextLabel", {
+			AnchorPoint: new Vector2(0.5, 0.5),
+			BackgroundTransparency: 1,
+			FontFace: Element.newFont(Enum.Font.Ubuntu, Enum.FontWeight.Bold),
+			LineHeight: 1.4,
+			Position: UDim2.fromScale(0.5, 0.5),
+			Size: UDim2.fromScale(0.9, 0.5),
+			Text: isPhone ? Loading.message : Loading.message + Loading.qualityHint,
+			TextColor3: new Color3(1, 1, 1),
+			TextSize: 28,
+			TextWrapped: true,
+			ZIndex: black.ZIndex + 1,
+			Parent: screen,
+		});
 		this.screen = screen;
 		this.black = black;
 		const fade = (scope: Component, seconds: number, toBlack: boolean) =>
@@ -310,6 +412,71 @@ export class Cutscene extends Component {
 				(alpha) => (black.BackgroundTransparency = toBlack ? 1 - alpha : alpha),
 				Enum.EasingStyle.Linear,
 			);
+
+		const createTitle = ({ width, aspectRatio, icon, text }: CutsceneTitle) => {
+			const frame = Element.create("Frame", {
+				AnchorPoint: new Vector2(0.5, 0.5),
+				BackgroundTransparency: 1,
+				Position: UDim2.fromScale(0.5, 0.5),
+				Size: UDim2.fromScale(width, 1),
+				Visible: false,
+			});
+			Element.create("UIAspectRatioConstraint", { AspectRatio: aspectRatio, Parent: frame });
+			const picture = (part: TitlePart) =>
+				Element.create("ImageLabel", {
+					AnchorPoint: new Vector2(0.5, 0.5),
+					BackgroundTransparency: 1,
+					Image: part.image,
+					Position: UDim2.fromScale(part.center.X, part.center.Y),
+					Size: UDim2.fromScale(part.size.X, part.size.Y),
+					Parent: frame,
+				});
+			const iconLabel = picture(icon);
+			const textLabel = picture(text);
+
+			const half = Title.edge / 2;
+			const transparency = new NumberSequence([
+				new NumberSequenceKeypoint(0, 0),
+				new NumberSequenceKeypoint(0.5 - half, 0),
+				new NumberSequenceKeypoint(0.5 + half, 1),
+				new NumberSequenceKeypoint(1, 1),
+			]);
+			// this far either way, the whole picture is past the soft edge
+			const reach = 0.5 + half;
+			/** Hides the picture until the returned function moves the edge along `direction`, by an alpha of 0 to 1 */
+			const reveal = (label: ImageLabel, direction: Vector2) => {
+				const gradient = Element.create("UIGradient", {
+					Rotation: math.deg(math.atan2(direction.Y, direction.X)),
+					Transparency: transparency,
+					Parent: label,
+				});
+				const move = (alpha: number) => (gradient.Offset = direction.mul(reach * (2 * alpha - 1)));
+				move(0);
+				return move;
+			};
+			const revealText = reveal(textLabel, new Vector2(1, 0));
+			const revealIcon = reveal(iconLabel, new Vector2(0, -1));
+
+			frame.Parent = screen;
+			this.onDestroy(() => frame.Destroy());
+			task.spawn(() => pcall(() => ContentProvider.PreloadAsync([iconLabel, textLabel])));
+
+			return {
+				fadeIn: () => {
+					frame.Visible = true;
+					const showIcon = () => this.runner.tween(this, Title.icon, revealIcon, Enum.EasingStyle.Sine);
+					const pause = () => this.runner.tween(this, Title.pause, () => {}, undefined, undefined, showIcon);
+					this.runner.tween(this, Title.text, revealText, Enum.EasingStyle.Sine, undefined, pause);
+				},
+				fadeOut: () =>
+					this.runner.tween(
+						this,
+						Title.out,
+						(alpha) => (iconLabel.ImageTransparency = textLabel.ImageTransparency = alpha),
+						Enum.EasingStyle.Linear,
+					),
+			};
+		};
 
 		const show = (frame: CFrame, fov: number, time: number) => {
 			PerspectiveService.moveCamera(camera, frame, frame);
@@ -346,6 +513,12 @@ export class Cutscene extends Component {
 					SceneStep.once(() => {
 						show(to, shot.fieldOfView, shot.timeOfDay);
 						fade(this, Loading.fadeIn, false);
+						this.runner.tween(
+							this,
+							Loading.fadeIn,
+							(alpha) => (message.TextTransparency = alpha),
+							Enum.EasingStyle.Linear,
+						);
 						onShown();
 					}),
 				);
@@ -356,12 +529,14 @@ export class Cutscene extends Component {
 				this.runner.add(
 					SceneStep.once(() => {
 						show(to, shot.fieldOfView, shot.timeOfDay);
+						dropPassed(i);
 						fade(this, half, false);
 					}),
 				);
 			} else if (!shot.cut) {
 				const start = frameOf(from);
 				const travel = shot.travel ?? defaults.travel;
+				const moveOn = shot.moveOn ?? 0;
 				// moves that run on into each other with no hold between follow one smooth curve through their points
 				const before = shots[i - 3];
 				const after = shots[i];
@@ -373,38 +548,49 @@ export class Cutscene extends Component {
 					after && movedInto(after, false) && (shot.hold ?? defaults.hold) === 0
 						? after.position
 						: shot.position;
+				const path = shot.through && [{ ...from, at: 0 }, ...shot.through, { ...shot, at: 1 }];
 				this.runner.add({
 					begin: (scope) =>
 						this.runner.tween(
-							scope,
+							moveOn > 0 ? this : scope,
 							travel,
 							(alpha) =>
 								show(
-									new CFrame(catmullRom(p0, from.position, shot.position, p3, alpha)).mul(
-										start.Lerp(to, alpha).Rotation,
-									),
+									path
+										? viewAlong(path, alpha)
+										: new CFrame(catmullRom(p0, from.position, shot.position, p3, alpha)).mul(
+												start.Lerp(to, alpha).Rotation,
+											),
 									from.fieldOfView + (shot.fieldOfView - from.fieldOfView) * alpha,
 									timeBetween(from.timeOfDay, shot.timeOfDay, alpha),
 								),
 							shot.easing ?? Enum.EasingStyle.Sine,
 							Enum.EasingDirection.InOut,
 						),
-					done: (elapsed) => elapsed >= travel,
+					done: (elapsed) => elapsed >= travel - moveOn,
 				});
 			} else {
-				this.runner.add(SceneStep.once(() => show(to, shot.fieldOfView, shot.timeOfDay)));
+				this.runner.add(
+					SceneStep.once(() => {
+						show(to, shot.fieldOfView, shot.timeOfDay);
+						dropPassed(i);
+					}),
+				);
 			}
 
 			// ipairs counts from 1, so shots[i] is the shot after this one; before a jump there, the character goes ahead
 			const upcoming = shots[i];
 			const jumpsNext = upcoming !== undefined && (upcoming.cut || upcoming.transition !== undefined);
 			const hold = shot.hold ?? defaults.hold;
+			const title = shot.title && createTitle(shot.title);
 			this.runner.add({
 				begin: () => {
+					title?.fadeIn();
 					if (jumpsNext) ahead = frameOf(upcoming);
 				},
 				done: (elapsed) => elapsed >= hold,
 			});
+			if (title) this.runner.add({ begin: title.fadeOut, done: (elapsed) => elapsed >= Title.out });
 			previous = shot;
 		}
 

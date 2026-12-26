@@ -1,4 +1,4 @@
-import { Players } from "@rbxts/services";
+import { Players, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
@@ -20,6 +20,7 @@ const Foci = {
 export class BuildStreamingController extends HostedService {
 	constructor(@inject playModes: PlayModeController, @inject players: ServerPlayersController) {
 		super();
+		if (!Workspace.StreamingEnabled) return;
 
 		const foci = new Map<Player, BasePart[]>();
 		let loop: SignalConnection | undefined;

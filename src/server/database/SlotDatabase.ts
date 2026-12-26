@@ -11,7 +11,13 @@ import { GameDefinitions } from "shared/data/GameDefinitions";
 import { CustomRemotes } from "shared/Remotes";
 import { SlotsMeta } from "shared/SlotsMeta";
 import type { DatabaseBackend } from "engine/server/backend/DatabaseBackend";
-import type { ExternalRead, ExternalSave, ExternalWrite, MigrationResponse } from "server/database/ExternalDatabase";
+import type {
+	ExternalRead,
+	ExternalSaveRead,
+	ExternalWrite,
+	MigrationResponse,
+	RowHashes,
+} from "server/database/ExternalDatabase";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { LatestSerializedBlocks } from "shared/building/BlocksSerializer";
 
@@ -50,6 +56,9 @@ const Compressor = {
 	startDelay: 60, // seconds after joining
 	interval: 15, // seconds between slots
 } as const;
+
+/** Older versions listed only when the write finished, so up to a slow write later than the save's own time */
+const saveTimeSlack = 15_000; // milliseconds
 
 const mb = (size: number) => string.format("%.1f", size / 1_048_576);
 
@@ -90,10 +99,10 @@ export class SlotDatabase {
 	 */
 	private readonly slotLocks = new KeyedLock<string>();
 	/**
-	 * Per slot, the hash of its row upstairs as this server last read or wrote it, sent as every write's ifUnchanged:
-	 * the backend refuses the write if anything (another server, the bot) wrote the row since
+	 * Per slot, the hashes of its rows upstairs as this server last read or wrote them, sent as every write's
+	 * ifUnchanged: a backend refuses the write if anything (another server, the bot) wrote its row since
 	 */
-	private readonly upstreamHashes = new Map<string, string>();
+	private readonly upstreamHashes = new Map<string, RowHashes>();
 	/** Held per player from the storage check until the save lands, so saves of two slots cannot both pass the cap */
 	private readonly storageLocks = new KeyedLock<number>();
 
@@ -221,18 +230,37 @@ export class SlotDatabase {
 		return this.slotLocks.execute(`${userId}_${index}`, func);
 	}
 
-	/** Records the row as just read upstairs, `undefined` being no row, for the next write's ifUnchanged */
-	private sawUpstream(userId: number, index: number, read: ExternalSave | undefined) {
-		this.upstreamHashes.set(`${userId}_${index}`, ExternalDatabase.hashOf(read?.text ?? ""));
+	/**
+	 * Every read of a slot upstairs. A backend that was down missed the saves made meanwhile, so when it is the only one
+	 * answering, its copy counts only if the slot list knows of no newer save
+	 */
+	private readUpstream(userId: number, index: number): ExternalSaveRead {
+		const read = ExternalDatabase.GetSave([userId, index]);
+		if (!read.ok || !read.partial) return read;
+
+		const slot = this.getMeta(userId).find((s) => s.index === index);
+		if (!slot) return read;
+
+		const listed = math.max(slot.savedAt ?? 0, (slot.saveTime ?? 0) - saveTimeSlack);
+		const queued = this.blocksdb.get([userId, index]);
+		const newest = math.max(read.value?.blocks.savedAt ?? 0, queued.savedAt ?? 0);
+		const missing = read.value === undefined && slot.blocks > 0 && queued.blocks.isEmpty();
+		if (newest >= listed && !missing) return read;
+
+		return { ok: false, error: "The newest copy of this slot is in a database that does not answer" };
+	}
+	/** Records the rows as just read upstairs, for the next write's ifUnchanged */
+	private sawUpstream(userId: number, index: number, hashes: RowHashes) {
+		this.upstreamHashes.set(`${userId}_${index}`, hashes);
 	}
 	private wroteUpstream(userId: number, index: number, written: ExternalWrite) {
 		const key = `${userId}_${index}`;
 		// unknown after a refusal, a failure that may have landed anyway, or a backend that returns no hash
-		if (written.ok && written.hash !== undefined) this.upstreamHashes.set(key, written.hash);
+		if (written.ok && written.hashes !== undefined) this.upstreamHashes.set(key, written.hashes);
 		else this.upstreamHashes.delete(key);
 	}
 	/** ifUnchanged for a write to the slot, reading the row first if this server never saw it */
-	private expectedUpstream(userId: number, index: number): string | undefined {
+	private expectedUpstream(userId: number, index: number): RowHashes | "unread" | undefined {
 		if (!ExternalDatabase.checksWrites()) return;
 
 		const key = `${userId}_${index}`;
@@ -242,7 +270,7 @@ export class SlotDatabase {
 			// either side of a write), and no condition would let this write over whatever is there. This one
 			// matches no row, so the write is refused and settled by a re-read
 			if (!read.ok) return "unread";
-			this.sawUpstream(userId, index, read.value);
+			this.sawUpstream(userId, index, read.hashes);
 		}
 
 		return this.upstreamHashes.get(key);
@@ -321,15 +349,15 @@ export class SlotDatabase {
 		const stored = this.blocksdb.get([userId, index]);
 		if (datastoreOnlySlots.has(index)) return { ok: true, value: stored.blocks.size() > 0 ? stored : undefined };
 
-		const external = ExternalDatabase.GetSave([userId, index]);
+		const external = this.readUpstream(userId, index);
 		if (!external.ok) return { ok: false, error: external.error };
 
 		return { ok: true, value: newerCopy(external.value?.blocks, stored) };
 	}
 	private resolveExternal(userId: number, index: number): ExternalRead<LatestSerializedBlocks> {
-		const external = ExternalDatabase.GetSave([userId, index]);
+		const external = this.readUpstream(userId, index);
 		if (!external.ok) return { ok: false, error: external.error };
-		this.sawUpstream(userId, index, external.value);
+		this.sawUpstream(userId, index, external.hashes);
 
 		const stored = this.blocksdb.get([userId, index]);
 		const newer = newerCopy(external.value?.blocks, stored);
@@ -411,9 +439,9 @@ export class SlotDatabase {
 		if (datastoreOnlySlots.has(index)) return { ok: false, error: "NotExportable" };
 		if (this.pendingSync.has(`${userId}_${index}`)) return { ok: false, error: "StillSyncing" };
 
-		const external = ExternalDatabase.GetSave([userId, index]);
+		const external = this.readUpstream(userId, index);
 		if (!external.ok) return { ok: false, error: "Unreachable" };
-		this.sawUpstream(userId, index, external.value);
+		this.sawUpstream(userId, index, external.hashes);
 
 		const stored = this.blocksdb.get([userId, index]);
 		const hasStored = stored.blocks.size() > 0 || stored.savedAt !== undefined;
@@ -504,9 +532,9 @@ export class SlotDatabase {
 	}
 
 	private compressSlot(userId: number, index: number) {
-		const read = ExternalDatabase.GetSave([userId, index]);
+		const read = this.readUpstream(userId, index);
 		if (!read.ok) return;
-		this.sawUpstream(userId, index, read.value);
+		this.sawUpstream(userId, index, read.hashes);
 		if (read.value === undefined) return;
 
 		// Zstd already: a save since, or another server, wrote it
@@ -522,8 +550,13 @@ export class SlotDatabase {
 
 		// conditional on the row as read: a save landing first refuses this write, and the save stands
 		const json = BlocksSerializer.objectToJson(read.value.blocks);
-		const ifUnchanged = ExternalDatabase.hashOf(read.value.text);
-		const written = ExternalDatabase.SaveSlot(userId, { index, blocks: json, blob, zstdOnly: true, ifUnchanged });
+		const written = ExternalDatabase.SaveSlot(userId, {
+			index,
+			blocks: json,
+			blob,
+			zstdOnly: true,
+			ifUnchanged: read.hashes,
+		});
 		this.wroteUpstream(userId, index, written);
 		if (!written.ok) return;
 
@@ -558,9 +591,9 @@ export class SlotDatabase {
 		// The queued copy is not automatically the winner: a newer save may have landed upstairs since, from
 		// this server or another. Blindly pushing would overwrite it — and a queued tombstone would erase a
 		// slot the player has since rebuilt. Same rule as a read.
-		const external = ExternalDatabase.GetSave([userId, index]);
+		const external = this.readUpstream(userId, index);
 		if (!external.ok) return "queued"; // still down — leave it queued and retry on the next tick
-		this.sawUpstream(userId, index, external.value);
+		this.sawUpstream(userId, index, external.hashes);
 
 		const stored = this.blocksdb.get([userId, index]);
 
@@ -615,7 +648,8 @@ export class SlotDatabase {
 		SlotsMeta.set(meta, {
 			...slot,
 			blocks: blocks.blocks.size(),
-			saveTime: DateTime.now().UnixTimestampMillis,
+			saveTime: blocks.savedAt ?? DateTime.now().UnixTimestampMillis,
+			savedAt: blocks.savedAt,
 			size: measured?.characters ?? slot.size,
 			stored: measured?.stored ?? slot.stored,
 			compressed,
@@ -755,6 +789,7 @@ export class SlotDatabase {
 			size: SlotsMeta.get(meta, index).size,
 			stored: SlotsMeta.get(meta, index).stored,
 			compressed: SlotsMeta.get(meta, index).compressed,
+			savedAt: SlotsMeta.get(meta, index).savedAt,
 			order: SlotsMeta.get(meta, index).order,
 			index,
 		});

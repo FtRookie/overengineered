@@ -1,7 +1,6 @@
-import { Lighting, Players, RunService, Workspace } from "@rbxts/services";
+import { Lighting, RunService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Element } from "engine/shared/Element";
-import { PlayerRank } from "engine/shared/PlayerRank";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { PerspectiveService } from "shared/PerspectiveService";
 import type { AtmosphereService } from "client/AtmosphereService";
@@ -149,7 +148,7 @@ const around = (centre: Vector3, angle: number, radius: number) => {
 const studsAcross = (degrees: number) => 2 * Sky.distance * math.tan(math.rad(degrees) / 2);
 const ramp = (x: number, from: number, to: number) => math.clamp((x - from) / (to - from), 0, 1);
 
-/** Painted ice halos, rainbows and the Milky Way, and haze over far land; shown to developers only while tuned */
+/** Painted ice halos, rainbows and the Milky Way, and haze over far land */
 @injectable
 export class SkyEffectsController extends HostedService {
 	/** Strengths that replace what the sky would show, for tuning */
@@ -169,8 +168,6 @@ export class SkyEffectsController extends HostedService {
 		@inject private readonly aurora: AuroraController,
 	) {
 		super();
-
-		if (!PlayerRank.isDev(Players.LocalPlayer)) return;
 
 		const check = () => {
 			if (this.isDestroyed()) return;

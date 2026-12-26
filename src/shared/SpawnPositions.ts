@@ -1,4 +1,6 @@
 import { RunService, Workspace } from "@rbxts/services";
+import { GameDefinitions } from "shared/data/GameDefinitions";
+import { GameEnvironment } from "shared/data/GameEnvironment";
 
 /** A key from {@link getSpawnPositions} */
 export type SpawnPosition = string;
@@ -12,12 +14,16 @@ export type SpawnPositionDefinition = {
 	readonly onRails?: boolean;
 };
 
+/** Studs around a spawn away from the plot that have to be there before the build is moved to it */
+export const SPAWN_LOAD_RADIUS = 700;
+
 const cf = (x: number, y: number, z: number, yrot?: number) => {
 	return new CFrame(x, y, z).ToWorldSpace(CFrame.fromOrientation(0, math.rad(yrot ?? 0), 0));
 };
 
 const fixedPositions: readonly (readonly [key: SpawnPosition, position: SpawnPositionDefinition])[] = [
 	["plot", { name: "Plot" }],
+	["space", { name: "Space", pos: cf(50, GameEnvironment.ZeroGravityHeight + GameDefinitions.HEIGHT_OFFSET, 894) }],
 ];
 
 let clientPositions: typeof fixedPositions | undefined;

@@ -43,7 +43,7 @@ export class WeldVisualizer extends Component {
 			CanTouch: false,
 			CastShadow: false,
 
-			Material: Enum.Material.Neon,
+			Material: Enum.Material.SmoothPlastic,
 			Transparency: 0.2,
 			Shape: Enum.PartType.Cylinder,
 			Color: Colors.red,
@@ -60,6 +60,10 @@ export class WeldVisualizer extends Component {
 			Parent: Interface.getInterface(),
 		});
 		ComponentInstance.init(this, this.viewportFrame);
+
+		// beside the Blocks folder: everything inside it is taken for a block
+		const regionsFolder = Element.create("Folder", { Name: "WeldRegions", Parent: parent.Parent });
+		this.onDestroy(() => regionsFolder.Destroy());
 
 		const startFrame = () => {
 			for (const item of this.rendered) {
@@ -124,11 +128,12 @@ export class WeldVisualizer extends Component {
 					part.Material = Enum.Material.SmoothPlastic;
 					part.Color = Colors.green;
 					part.Transparency = 0;
+					part.Anchored = true;
 					part.CanCollide = false;
 					part.CanQuery = false;
 					part.CanTouch = false;
 					part.CastShadow = false;
-					part.Parent = this.viewportFrame;
+					part.Parent = regionsFolder;
 					this.regions.push(part);
 				}
 				model.Destroy();

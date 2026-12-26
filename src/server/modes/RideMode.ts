@@ -8,7 +8,7 @@ import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { SlotsMeta } from "shared/SlotsMeta";
-import { getSpawnPosition } from "shared/SpawnPositions";
+import { getSpawnPosition, SPAWN_LOAD_RADIUS } from "shared/SpawnPositions";
 import { PartUtils } from "shared/utils/PartUtils";
 import type { ServerSlotRequestController } from "server/building/ServerSlotRequestController";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
@@ -22,11 +22,15 @@ import type { SpawnPosition } from "shared/SpawnPositions";
 
 // height to place the HumanoidRootPart above a target so the character doesn't clip into it
 const hrpHeightOffset = 2;
-/** Seconds a ride waits at most for the player to receive the map around a spawn away from the plot */
-const STREAM_AHEAD_TIMEOUT = 3;
+/** Seconds the map around a spawn stays streamed to the player: their loading, then the character arriving there */
+const SPAWN_FOCUS_LIFETIME = 30;
+/** Seconds between two spawn loads of one player */
+const SPAWN_LOAD_INTERVAL = 1;
 
 @injectable
 export class RideMode implements PlayModeBase {
+	private readonly spawnFoci = new Map<Player, { readonly part: BasePart; readonly at: number }>();
+
 	constructor(
 		@inject private readonly serverControllers: ServerPlayersController,
 		@inject private readonly blockList: BlockList,
@@ -36,6 +40,50 @@ export class RideMode implements PlayModeBase {
 		@inject private readonly damage: ServerBlockDamageController,
 	) {
 		CustomRemotes.modes.ride.teleportOnSeat.invoked.Connect(this.sit.bind(this));
+		CustomRemotes.modes.ride.loadSpawn.subscribe((player, pos) => this.loadSpawn(player, pos));
+		Players.PlayerRemoving.Connect((player) => this.dropSpawnFocus(player));
+	}
+
+	private dropSpawnFocus(player: Player) {
+		const focus = this.spawnFoci.get(player);
+		if (!focus) return;
+
+		this.spawnFoci.delete(player);
+		player.RemoveReplicationFocus(focus.part);
+		focus.part.Destroy();
+	}
+
+	/**
+	 * A focus, as RequestStreamAroundAsync returns before the map has arrived and the client drops it again within
+	 * seconds (measured in Studio)
+	 */
+	private loadSpawn(player: Player, key: SpawnPosition): Response<{ readonly parts: number }> {
+		if (!Workspace.StreamingEnabled) return { success: false, message: "Streaming is off" };
+		const position = typeIs(key, "string") ? getSpawnPosition(key)?.pos?.Position : undefined;
+		if (!position) return { success: false, message: "Unknown spawn position" };
+		if (os.clock() - (this.spawnFoci.get(player)?.at ?? -math.huge) < SPAWN_LOAD_INTERVAL) {
+			return { success: false, message: "Too many requests" };
+		}
+
+		this.dropSpawnFocus(player);
+		const part = Element.create("Part", {
+			Name: "SpawnFocus",
+			Anchored: true,
+			CanCollide: false,
+			CanQuery: false,
+			CanTouch: false,
+			Transparency: 1,
+			Size: Vector3.one,
+			Position: position,
+			Parent: Workspace,
+		});
+		player.AddReplicationFocus(part);
+		this.spawnFoci.set(player, { part, at: os.clock() });
+		task.delay(SPAWN_FOCUS_LIFETIME, () => {
+			if (this.spawnFoci.get(player)?.part === part) this.dropSpawnFocus(player);
+		});
+
+		return { success: true, parts: Workspace.GetPartBoundsInRadius(position, SPAWN_LOAD_RADIUS).size() };
 	}
 
 	// potentially redundant now
@@ -149,24 +197,12 @@ export class RideMode implements PlayModeBase {
 		}
 
 		// lastRun stays in the datastore, so entering ride mode costs no HTTP round trip.
-		const snapshot = () => {
-			this.slots.setBlocks(
-				player.UserId,
-				SlotsMeta.lastRunSlotIndex,
-				BlocksSerializer.serializeToObject(controller.blocks),
-			);
-			playerController.slotRequests.copyLayoutTo(SlotsMeta.lastRunSlotIndex);
-		};
-		snapshot();
-
-		if (spawnPosition && Workspace.StreamingEnabled) {
-			// a save on leaving or an autosave during this wait copies lastRun; the plot can still be edited until it ends
-			pcall(() => player.RequestStreamAroundAsync(spawnPosition.Position, STREAM_AHEAD_TIMEOUT));
-			if (player.Parent !== Players || playerController.slotRequests.isRebuilding()) {
-				return { success: false, message: "The build changed, ride again" };
-			}
-			snapshot();
-		}
+		this.slots.setBlocks(
+			player.UserId,
+			SlotsMeta.lastRunSlotIndex,
+			BlocksSerializer.serializeToObject(controller.blocks),
+		);
+		playerController.slotRequests.copyLayoutTo(SlotsMeta.lastRunSlotIndex);
 
 		const blocksChildren = controller.blocks.getBlocks();
 

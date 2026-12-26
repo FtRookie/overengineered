@@ -8,6 +8,9 @@ import { BuildingPlot } from "shared/building/BuildingPlot";
 import { AutoPlotWelder } from "shared/building/PlotWelder";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
+/** Holds the builds of players who left until they are deleted, so their plots are free at once */
+const leavingBuilds = Element.create("Folder", { Name: "LeavingBuilds", Parent: Workspace });
+
 @injectable
 export class ServerPlotController extends Component {
 	readonly blocks;
@@ -91,7 +94,9 @@ export class ServerPlotController extends Component {
 			plot.isolationMode.set(undefined);
 
 			plot.instance.FindFirstChild(ServerPartUtils.mechanismRopesName)?.Destroy();
-			this.blocks.unparent();
+			// a build left in ride mode would fall and drive on without its owner
+			ServerPartUtils.switchDescendantsAnchor(this.blocks.instance, true);
+			this.blocks.release(leavingBuilds);
 			task.delay(1, () => this.blocks.destroy());
 		});
 	}

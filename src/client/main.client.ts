@@ -1,4 +1,5 @@
 import { ContentProvider, Players, ReplicatedStorage, RunService } from "@rbxts/services";
+import { ClientTelemetry } from "client/ClientTelemetry";
 import { LoadingController } from "client/controller/LoadingController";
 import { BSOD } from "client/gui/BSOD";
 import { SandboxGame } from "client/SandboxGame";
@@ -11,6 +12,8 @@ task.spawn(() => {
 	const terrainModels = ReplicatedStorage.FindFirstChild("TerrainModels");
 	if (terrainModels) ContentProvider.PreloadAsync(terrainModels.GetDescendants());
 });
+
+ClientTelemetry.watchErrors();
 
 const host = LoadingController.run("Initializing", () => {
 	Interface.getInterface<{ Version: TextLabel }>().Version.Text =

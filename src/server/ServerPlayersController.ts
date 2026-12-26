@@ -279,6 +279,17 @@ export class ServerPlayersController extends HostedService {
 					return { success: false, message: "you are LITERALLY offline" };
 				}
 
+				let row: PlayerDatabaseData;
+				try {
+					row = players.get(playerId);
+				} catch (err) {
+					if (!t.typeCheck(err, PlayerBanned)) return { success: false, message: tostring(err) };
+					return {
+						success: false,
+						message: `${playerId} is banned (${err.reason}), and their saves can't be opened until they are unbanned`,
+					};
+				}
+
 				const scope = di.beginScope((builder) => {
 					builder.registerSingletonValue(asPlayerId(playerId));
 				});
@@ -303,7 +314,7 @@ export class ServerPlayersController extends HostedService {
 				return {
 					success: true,
 					remotes: spdrc.remotesFolder,
-					data: toDataResponse(players.get(playerId) ?? {}),
+					data: toDataResponse(row),
 				};
 			}),
 		);

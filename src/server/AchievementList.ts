@@ -1447,8 +1447,11 @@ class AchievementEveryMaterial extends Achievement {
 		const check = () => this.set({ progress: materialBlocks.size() });
 		const rescan = () => {
 			materialBlocks.clear();
-			const blocks = plots.getPlotComponentByOwnerID(player.UserId).getBlocks();
-			for (const block of blocks) add(block);
+			// a slot load can finish after the player has left and the plot is no longer theirs
+			const plot = plots.tryGetPlotByOwnerID(player.UserId);
+			if (!plot) return;
+
+			for (const block of plot.getBlocks()) add(block);
 			check();
 		};
 

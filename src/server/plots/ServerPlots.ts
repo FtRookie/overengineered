@@ -1,3 +1,4 @@
+import { Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { t } from "engine/shared/t";
 import { PlotsFloatingImageController } from "server/plots/PlotsFloatingImageController";
@@ -13,6 +14,15 @@ export class ServerPlots extends HostedService {
 		super();
 
 		this.parent(new PlotsFloatingImageController(plots));
+
+		// removing anything under a Persistent model takes the engine longer the more it holds, 2.7 ms with 4,000 blocks
+		// against 0.02 ms, streaming or not (measured in Studio)
+		if (!Workspace.StreamingEnabled) {
+			const folder = Workspace.WaitForChild("Plots");
+			for (const model of [folder, ...folder.GetChildren()]) {
+				(model as Model).ModelStreamingMode = Enum.ModelStreamingMode.Default;
+			}
+		}
 
 		const initializeSpawnLocation = (plot: SharedPlot) => {
 			const spawnLocation = new Instance("SpawnLocation");

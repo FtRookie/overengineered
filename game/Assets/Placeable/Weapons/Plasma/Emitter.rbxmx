@@ -657,7 +657,7 @@
             <G>1</G>
             <B>1</B>
           </Color3>
-          <token name="Face">0</token>
+          <token name="Face">5</token>
           <Content name="MetalnessMapContent">
             <null>
             </null>
@@ -666,7 +666,7 @@
             <null>
             </null>
           </Content>
-          <float name="OffsetStudsU">6</float>
+          <float name="OffsetStudsU">0</float>
           <float name="OffsetStudsV">0</float>
           <token name="ResampleMode">0</token>
           <float name="Rotation">0</float>
@@ -722,7 +722,7 @@
             <G>1</G>
             <B>1</B>
           </Color3>
-          <token name="Face">5</token>
+          <token name="Face">3</token>
           <Content name="MetalnessMapContent">
             <null>
             </null>
@@ -731,7 +731,7 @@
             <null>
             </null>
           </Content>
-          <float name="OffsetStudsU">0</float>
+          <float name="OffsetStudsU">2</float>
           <float name="OffsetStudsV">0</float>
           <token name="ResampleMode">0</token>
           <float name="Rotation">0</float>
@@ -852,7 +852,7 @@
             <G>1</G>
             <B>1</B>
           </Color3>
-          <token name="Face">3</token>
+          <token name="Face">0</token>
           <Content name="MetalnessMapContent">
             <null>
             </null>
@@ -861,7 +861,7 @@
             <null>
             </null>
           </Content>
-          <float name="OffsetStudsU">2</float>
+          <float name="OffsetStudsU">6</float>
           <float name="OffsetStudsV">0</float>
           <token name="ResampleMode">0</token>
           <float name="Rotation">0</float>
