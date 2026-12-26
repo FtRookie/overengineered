@@ -19,6 +19,8 @@ import type { RideTimerBoard } from "shared/Remotes";
 
 /** A board template's rows are a twentieth of its list each, so twenty fill it */
 const BOARD_SIZE = 20;
+/** Rows in view at once: a template's list is twice as tall as its window */
+const BOARD_ROWS_IN_VIEW = 10;
 /**
  * One board is read again this often, in turn. A server may call GetSortedAsync 5 times a minute plus 2 per player
  * (Creator Docs, data store limits), so 4 a minute fits a lone player; new records do not wait for it, see
@@ -142,10 +144,14 @@ const boardFiller = (part: BasePart) => {
 	return (board: Board) => {
 		for (const row of rows) row.Destroy();
 		rows = [];
-		if (board.unavailable && board.entries.isEmpty()) addRow(1, "", "No times on this server yet", "");
+		if (board.entries.isEmpty()) {
+			addRow(1, "", board.unavailable ? "No times on this server yet" : "No times yet", "");
+		}
 		board.entries.forEach((entry, i) =>
 			addRow(i + 1, tostring(i + 1), entry.name, Strings.stopwatchTime(entry.ms / 1000)),
 		);
+		// zooming with the mouse wheel over a board scrolls it, which hid a short list above the window
+		if (list.IsA("ScrollingFrame")) list.ScrollingEnabled = rows.size() > BOARD_ROWS_IN_VIEW;
 	};
 };
 
@@ -296,13 +302,14 @@ export class RideTimerController extends HostedService {
 				const { store, course, boosted } = ladder;
 				let best = ms;
 				// undefined leaves a faster stored time as it is
-				const [ok] = pcall(() =>
+				const [ok, err] = pcall(() =>
 					store?.UpdateAsync(keyOf(player.UserId), (old) => {
 						best = old !== undefined && old <= ms ? old : ms;
 						return best === ms ? ms : undefined;
 					}),
 				);
 				const saved = ok && store !== undefined;
+				if (!saved) $warn(`${course.name} time of ${player.UserId} not saved: ${ok ? "no data store" : err}`);
 				// a global board does not show a time that was not saved
 				if (saved || !ladder.loaded) {
 					const isNew = addTime(ladder, player.UserId, player.Name, best);
