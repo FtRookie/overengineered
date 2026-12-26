@@ -62,8 +62,24 @@ export class RailClack extends HostedService {
 
 		const templates = ReplicatedStorage.Assets.Sounds.Rail.GetChildren() as Sound[];
 		const rails = new OverlapParams();
-		const anyRails = new OverlapParams();
-		anyRails.MaxParts = 1;
+		/** Where the track pieces are; they never move, so one that streams out is kept */
+		const pieces = new Set<Vector3>();
+		const addLine = (line: Instance) => {
+			const add = (part: Instance) => {
+				if (RailCrossing.isRails(part)) pieces.add(part.Position);
+			};
+			this.event.subscribe(line.DescendantAdded, add);
+			for (const part of line.GetDescendants()) add(part);
+		};
+		this.event.subscribe(CollectionService.GetInstanceAddedSignal(RailCrossing.railsTag), addLine);
+		for (const line of CollectionService.GetTagged(RailCrossing.railsTag)) addLine(line);
+		const isNearRails = (position: Vector3) => {
+			for (const piece of pieces) {
+				if (piece.sub(position).Magnitude < Clack.range + Clack.joint) return true;
+			}
+			return false;
+		};
+
 		let axles: ReadonlyMap<BasePart, Axle> = new Map();
 
 		const newAxle = (wheel: BasePart, velocity: Vector3, near: Axle | undefined): Axle => {
@@ -158,10 +174,8 @@ export class RailClack extends HostedService {
 			const camera = PerspectiveService.cameraPosition();
 			if (!camera) return track(new Map());
 
-			const lines = CollectionService.GetTagged(RailCrossing.railsTag);
-			anyRails.IncludeInstances = lines;
 			// a build can hold thousands of cylinders, so they are only gone through beside a railway
-			if (Workspace.GetPartBoundsInRadius(camera, Clack.range, anyRails).isEmpty()) return track(new Map());
+			if (!isNearRails(camera)) return track(new Map());
 
 			const found: { readonly wheel: BasePart; readonly velocity: Vector3; readonly distance: number }[] = [];
 			for (const model of CollectionService.GetTagged(Clack.tag)) {
@@ -186,7 +200,7 @@ export class RailClack extends HostedService {
 			}
 			if (found.isEmpty()) return track(new Map());
 
-			rails.IncludeInstances = lines;
+			rails.IncludeInstances = CollectionService.GetTagged(RailCrossing.railsTag);
 
 			const tracked = new Map<BasePart, Axle>();
 			for (const { wheel, velocity } of found.sort((left, right) => left.distance < right.distance)) {
