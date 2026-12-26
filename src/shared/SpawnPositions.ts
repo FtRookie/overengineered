@@ -1,4 +1,6 @@
 import { RunService, Workspace } from "@rbxts/services";
+import { GameDefinitions } from "shared/data/GameDefinitions";
+import { GameEnvironment } from "shared/data/GameEnvironment";
 
 /** A key from {@link getSpawnPositions} */
 export type SpawnPosition = string;
@@ -21,7 +23,7 @@ const cf = (x: number, y: number, z: number, yrot?: number) => {
 
 const fixedPositions: readonly (readonly [key: SpawnPosition, position: SpawnPositionDefinition])[] = [
 	["plot", { name: "Plot" }],
-	["space", { name: "Space", pos: cf(50, 26411, 894) }],
+	["space", { name: "Space", pos: cf(50, GameEnvironment.ZeroGravityHeight + GameDefinitions.HEIGHT_OFFSET, 894) }],
 ];
 
 let clientPositions: typeof fixedPositions | undefined;
