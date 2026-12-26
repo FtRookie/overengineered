@@ -27,6 +27,7 @@ import { KeybindsController } from "client/controller/KeybindsController";
 import { LoadingController } from "client/controller/LoadingController";
 import { LocalPlayerController } from "client/controller/LocalPlayerController";
 import { MaksCubeSpin } from "client/controller/MaksCubeSpin";
+import { MapCrusherController } from "client/controller/MapCrusherController";
 import { NametagController } from "client/controller/NametagController";
 import { NightLightController } from "client/controller/NightLightController";
 import { ObstaclesController } from "client/controller/ObstaclesController";
@@ -220,6 +221,7 @@ export namespace SandboxGame {
 			.registerService(SoundMixer) //
 			.autoInit();
 		builder.services.registerService(ObstaclesController);
+		builder.services.registerService(MapCrusherController);
 		builder.services.registerService(RankLabelController);
 		builder.services.registerService(RideTimerController);
 		builder.services.registerService(NametagController);
