@@ -21,6 +21,7 @@ const cf = (x: number, y: number, z: number, yrot?: number) => {
 
 const fixedPositions: readonly (readonly [key: SpawnPosition, position: SpawnPositionDefinition])[] = [
 	["plot", { name: "Plot" }],
+	["space", { name: "Space", pos: cf(50, 26411, 894) }],
 ];
 
 let clientPositions: typeof fixedPositions | undefined;
