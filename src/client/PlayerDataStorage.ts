@@ -31,7 +31,8 @@ export class PlayerDataStorage {
 	static forPlayer(playerId: number) {
 		const result = sendAdminCommand("dataFor", playerId);
 		if (!result.success) {
-			throw `Error while initializing the game: ${result.message}`;
+			LogControl.instance.addLine(result.message, Colors.red);
+			return;
 		}
 
 		const playerRemotes = PlayerDataRemotes.createPlayer(result.remotes);

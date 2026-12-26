@@ -478,6 +478,8 @@ class DeveloperManageDataTab extends ConfigControlList {
 					adminPopup.destroy();
 					const val = pid.get();
 					const pds = PlayerDataStorage.forPlayer(getNumberID(val));
+					if (!pds) return;
+
 					const scope = di.beginScope((builder) => {
 						builder.registerSingletonValue(pds);
 					});
