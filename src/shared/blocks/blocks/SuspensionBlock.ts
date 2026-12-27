@@ -149,7 +149,7 @@ class Logic extends InstanceBlockLogic<typeof definition, SuspensionModel> {
 				spring.Stiffness = stiffness * scale;
 				spring.FreeLength = len;
 				spring.MaxLength = len * 2;
-				spring.MinLength = 0.1;
+				spring.MinLength = len * 0.1;
 			},
 		);
 	}
@@ -172,7 +172,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Length");
 		article.addBody(
-			"<b>Free Length</b> is the spring's resting length in studs. It stretches to at most twice that, and compresses down to 0.1 studs.",
+			"<b>Free Length</b> is the spring's resting length in studs. It stretches to at most twice that, and compresses down to a tenth of it.",
 		);
 		article.addHeader("Strength");
 		article.addBody("<b>Stiffness</b> sets how hard the spring pushes back when it is squeezed or stretched.");

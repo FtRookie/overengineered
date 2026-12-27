@@ -63,6 +63,7 @@ const logs: PreProcess[] = [
 			- Synced gusts are half as strong
 			- Fixed wind pushing harder in some directions
 			- Fixed radars giving wrong positions for some blocks
+			- Suspension compresses to a tenth of its length at any size
 		`,
 	},
 	{
