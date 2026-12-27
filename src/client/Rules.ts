@@ -23,6 +23,6 @@ export const rules = [
 	},
 	{
 		header: "Do not exploit or cheat",
-		text: "No modified clients, scripts or injected code, Permanent Ban",
+		text: "No modified clients, injected tools, or autobuild: Permanent Ban",
 	},
 ] satisfies readonly Rule[];
