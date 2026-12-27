@@ -64,6 +64,7 @@ const logs: PreProcess[] = [
 			- Fixed wind pushing harder in some directions
 			- Fixed radars giving wrong positions for some blocks
 			- Suspension compresses to a tenth of its length at any size
+			- Simple Water is solid and shiny instead of see-through
 		`,
 	},
 	{

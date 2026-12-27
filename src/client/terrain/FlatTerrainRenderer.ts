@@ -16,7 +16,7 @@ type config = {
 	readonly snowOnly: boolean;
 	readonly isLava: boolean;
 	readonly override: TerrainConfiguration["override"];
-	/** Draws see-through water of this color with its top at `level` studs above sea level, which nothing collides with */
+	/** Draws water of this color with its top at `level` studs above sea level, which nothing collides with */
 	readonly water?: { readonly color: Color3; readonly level: number };
 };
 /**
@@ -56,9 +56,8 @@ export const FlatTerrainRenderer = (
 		part.Size = new Vector3(max.X - min.X, thickness, max.Y - min.Y);
 
 		if (water) {
-			part.Material = Enum.Material.SmoothPlastic;
+			part.Material = Enum.Material.Foil;
 			part.Color = water.color;
-			part.Transparency = 0.5;
 			part.CanCollide = false;
 			part.CanTouch = false;
 			part.CanQuery = false;
