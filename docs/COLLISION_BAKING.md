@@ -20,7 +20,7 @@ Give every face of the surface its own closed convex block inside a single mesh,
 - A block is the face on top, a copy of it below as the floor, and walls between them. Neighbouring blocks share walls.
   Keep those inner walls: without them the decomposition strayed by up to 3.8.
 - Terrain: drop the floor to 10 under the lowest point of the tile, so nothing fast falls through.
-- Make parts as large as the limits allow, for fewer joints: 2,048 studs on every axis, height and floor included, and
+- Make parts as large as the limits allow, except beside mountain roads (below), for fewer joints: 2,048 studs on every axis, height and floor included, and
   20,000 triangles.
 - Join neighbouring coplanar triangles into convex polygons first (within 0.03). This nearly halves the blocks.
 - Cost: about 0.6 KB of physics memory per block, measured in Studio. An old 500-stud tile cost about 3.7 KB.
@@ -32,6 +32,21 @@ Give every face of the surface its own closed convex block inside a single mesh,
   line **in 3D** (not only seen from above, or cliffs are damaged) and start the triangles from a corner that gives none.
 - **Slivers under about half a stud wide.** Widen them within their own plane.
 - **Faces that point down** (overhangs, tunnel ceilings). A block under a tunnel roof fills the tunnel. Skip those tiles.
+
+## Mountain ground is cut into smaller parts
+
+Large parts are slow to touch on steep ground. Measured on 2026-12-27 with a 472-part car driving up the Turnpike: with
+2,000-stud ground parts a physics step took 10 to 23 ms at seven spots, with peaks of 64. With small ones it took 7 to 17,
+with peaks of 29. On gentle ground, and for the road parts, the size made no difference.
+
+- The 58 ground parts along the Turnpike, Touge, Summit and Gallery roads are therefore cut into 1,836 (`_a<n>` names):
+  up to about 62,500 square studs of real surface near a road and 250,000 further away. Cut by surface, not by footprint:
+  a cliff has up to 22 times more surface than its footprint.
+- Only regroup the existing blocks. The surface then stays the same and there are no new edges.
+- Leave the older `_fix` and `_gap` parts and the `Tunable` ones whole. Their blocks are not clean and cutting opened holes.
+- **Any regrouping can lose blocks without an error**, mostly in parts of over 100 blocks. Check the middle of every top
+  triangle after publishing, not a sample. Take a lost block out into its own part with `Hull` collision, which is exact for
+  one convex block, and check again: the published part can lose a block that the local one kept.
 
 ## Roads: dipped, overlapping ends
 

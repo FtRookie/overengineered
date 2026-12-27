@@ -67,6 +67,7 @@ const logs: PreProcess[] = [
 			- Simple Water is solid and shiny instead of see-through
 			- Grass on the island has a new look
 			- Air Rings Easy now starts at the low ring near the plots
+			- Less lag when driving on the mountain roads
 		`,
 	},
 	{
