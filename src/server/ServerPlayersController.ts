@@ -1,4 +1,4 @@
-import { Debris, MessagingService, Players, RunService, ServerStorage } from "@rbxts/services";
+import { MessagingService, Players, RunService, ServerStorage } from "@rbxts/services";
 import { ComponentKeyedChildren } from "engine/shared/component/ComponentKeyedChildren";
 import { HostedService } from "engine/shared/di/HostedService";
 import { KeyedLock, Lock } from "engine/shared/fixes/Lock";
@@ -10,12 +10,12 @@ import { AdminCommands } from "server/BanAdminExploiter";
 import { ServerSlotRequestController } from "server/building/ServerSlotRequestController";
 import { ExternalDatabase, PlayerBan, PlayerBanned } from "server/database/ExternalDatabase";
 import { ServerError } from "server/database/PlayerDatabase";
+import { Fling } from "server/Fling";
 import { Kafka } from "server/kafka/Kafka";
 import { asPlayerId } from "server/PlayerId";
 import { ServerPlayerController } from "server/ServerPlayerController";
 import { ServerPlayerDataRemotesController } from "server/ServerPlayerDataRemotesController";
 import { Smite } from "server/Smite";
-import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { AchievementController } from "server/AchievementController";
@@ -29,41 +29,10 @@ import type { PlayerInitResponse } from "shared/Remotes";
 
 const PENDING_TOPIC = "PENDING"; // Another server wrote this player id's row upstream; whoever holds them pulls it
 
-/** Studs per second; the admin panel's own limit, enforced here since the request comes from a client */
-const maxFlingSpeed = 1000;
-/** Radians per second of tumble a fling adds */
-const flingSpin = 15;
 /** How long the server sees a banned player charred before the ban removes them */
 const smiteBeforeBanSeconds = 2;
 /** One ban at a time per target: a ban yields between the smite and BanAsync */
 const banLocks = new KeyedLock<number>();
-// "Gravity Coil" by MoltricDev, free on the Creator Store
-const boingSoundId = "rbxassetid://138993406050782";
-
-/**
- * Throws a player at `speed` along a random heading, between 30° and 75° above the horizontal so it never points
- * down, with a random spin, and plays a boing from them. Their client sets the velocity: Creator Docs say a server
- * script may impulse a part its player owns automatically, but in a Studio test three server impulses on an
- * automatically owned character moved it nowhere.
- */
-const fling = (player: Player, root: BasePart, speed: number) => {
-	const heading = math.random() * math.pi * 2;
-	const elevation = math.rad(30 + math.random() * 45);
-	const direction = new Vector3(
-		math.cos(heading) * math.cos(elevation),
-		math.sin(elevation),
-		math.sin(heading) * math.cos(elevation),
-	);
-	const spinAxis = new Vector3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5).Unit;
-
-	CustomRemotes.chat.flung.send(player, { velocity: direction.mul(speed), spin: spinAxis.mul(flingSpin) });
-
-	const boing = new Instance("Sound");
-	boing.SoundId = boingSoundId;
-	boing.Parent = root;
-	boing.Play();
-	Debris.AddItem(boing, 5);
-};
 
 const secondsToText = (msuntil: number): string => {
 	const intervals = [
@@ -426,10 +395,7 @@ export class ServerPlayersController extends HostedService {
 				const player = Players.GetPlayerByUserId(plrID);
 				if (!player) return { success: false, message: `${plrID} is not on this server` };
 
-				const root = PerspectiveService.rootOf(player);
-				if (!root) return { success: false, message: `${player.Name} has no character` };
-
-				fling(player, root, math.clamp(speed, 0, maxFlingSpeed));
+				if (!Fling.fling(player, speed)) return { success: false, message: `${player.Name} has no character` };
 				return { success: true };
 			}),
 		);

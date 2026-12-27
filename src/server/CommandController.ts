@@ -7,6 +7,7 @@ import { t } from "engine/shared/t";
 import { AdminCommands } from "server/BanAdminExploiter";
 import { LagScore } from "server/blocks/LagScore";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
+import { Fling } from "server/Fling";
 import { Kafka } from "server/kafka/Kafka";
 import { Smite } from "server/Smite";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
@@ -99,6 +100,7 @@ const kickArgs = t.interface({
 	reason: t.string.orUndefined(),
 });
 const smiteArgs = t.interface({ userId: t.number });
+const flingArgs = t.interface({ userId: t.number, speed: t.number });
 const messageArgs = t.interface({ userId: t.number, text: t.string });
 const grantArgs = t.interface({
 	userId: t.number,
@@ -396,6 +398,20 @@ export class CommandController extends HostedService {
 				if (!Smite.smite(player)) return { outcome: "Refused", response: `${player.Name} has no character` };
 
 				return { outcome: "Success", response: `Smote ${player.Name}` };
+			}),
+
+			fling: withArgs(flingArgs, (args) => {
+				if (args.speed !== args.speed) return { outcome: "Fail", response: "invalid speed" };
+				const player = Players.GetPlayerByUserId(args.userId);
+				if (player === undefined) return { outcome: "Nothing" };
+				if (PlayerRank.isDevById(args.userId) || PlayerRank.isModById(args.userId)) {
+					return { outcome: "Refused", response: "staff" };
+				}
+				if (!Fling.fling(player, args.speed)) {
+					return { outcome: "Refused", response: `${player.Name} has no character` };
+				}
+
+				return { outcome: "Success", response: `Flung ${player.Name}` };
 			}),
 
 			message: withArgs(messageArgs, (args) => {
