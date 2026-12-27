@@ -827,6 +827,21 @@ export class ServerBlockDamageController extends HostedService {
 		RemoteEvents.Burn.send(this.getDamageableOf(block).ignitableParts());
 	}
 
+	/** Breaks a block of a player in ride mode whatever health it has left, without heating what is round it */
+	breakBlock(block: BlockModel) {
+		if (!block.IsDescendantOf(Workspace) || !this.canDamage(block, undefined)) return;
+
+		const health = this.health.get(block) ?? this.initHealth(block);
+		if (health === undefined || health <= 0) return;
+
+		this.health.set(block, 0);
+		this.getDamageableOf(block).broadcastBroken();
+		const prevSuppress = this.suppressBreakHeat;
+		this.suppressBreakHeat = true;
+		this.forceBreakBlock(block);
+		this.suppressBreakHeat = prevSuppress;
+	}
+
 	private forceBreakBlock(block: Instance) {
 		if ((this.health.get(block) ?? 0) <= 0) this.brokenAt.set(block, os.clock());
 

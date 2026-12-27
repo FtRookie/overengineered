@@ -1,10 +1,10 @@
 /**
  * A timed course: its markers are the `trigger<n>` parts in `Workspace.Triggers.<folder>`, run from `trigger00` to the
  * last one, or the other way when `reversed`; the `penalty<n>` parts in the folder are its corner cuts. A course's key
- * in {@link Courses} names its data stores (`RideTimes_<key>_Boosted` / `_Unboosted`), so renaming one starts it afresh
+ * in {@link Courses} names its data stores (`RideTimes_<key>_Boosted_W<week>` / `_Unboosted_W<week>`), so renaming one starts it afresh
  */
 export type CourseDefinition = {
-	/** Shown on its leaderboards: "Global <title> - Boosted" */
+	/** Shown on its leaderboards: "Weekly <title> - Boosted" */
 	readonly title: string;
 	readonly folder: string;
 	readonly reversed?: boolean;
@@ -24,7 +24,7 @@ export type CourseDefinition = {
 	/** The parts in `Workspace.Map.Unloadables.Leaderboards` showing each category's best times */
 	readonly boards?: { readonly boosted?: string; readonly unboosted?: string };
 	/**
-	 * One part showing every run's best times, headed "Global <title>", for a course nobody can finish without a thrust
+	 * One part showing every run's best times, headed "Weekly <title>", for a course nobody can finish without a thrust
 	 * block: its runs are all boosted
 	 */
 	readonly board?: string;

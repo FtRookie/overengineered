@@ -21,6 +21,9 @@ export class PlayerSettingsControls extends ConfigControlList {
 			this.addToggle("Despawn upon death")
 				.setDescription("Return to build mode when you die in ride mode")
 				.initToObjectPart(value, ["character", "despawnOnDeath"]);
+			this.addToggle("Break build upon death")
+				.setDescription("Every block of your build breaks off when you die in ride mode")
+				.initToObjectPart(value, ["character", "breakOnDeath"]);
 		}
 
 		this.addCategory("Ragdoll");

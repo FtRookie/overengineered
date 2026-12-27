@@ -1,3 +1,4 @@
+import { Workspace } from "@rbxts/services";
 import { MultiBlockConfigControl } from "client/gui/BlockConfigControls";
 import { ToggleControl } from "client/gui/controls/ToggleControl";
 import { LogControl } from "client/gui/static/LogControl";
@@ -19,6 +20,8 @@ import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { BlockWireManager } from "shared/blockLogic/BlockWireManager";
 import { BlockManager } from "shared/building/BlockManager";
 import { Colors } from "shared/Colors";
+import { CustomRemotes } from "shared/Remotes";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { ToggleControlDefinition } from "client/gui/controls/ToggleControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -30,8 +33,15 @@ import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { BlockLogicBothDefinitions } from "shared/blockLogic/BlockLogic";
 import type { LogicPreview } from "shared/blocks/Block";
+import type { SharedPlot } from "shared/building/SharedPlot";
 
 const selectKeybind = Keybinds.registerDefinition("config_select", ["Config tool", "Equip"], []);
+
+type EnteredImage = {
+	readonly key: string;
+	readonly value: string | number;
+	readonly blocks: BlockModel[];
+};
 
 namespace Scene {
 	const configKeybinds = {
@@ -44,7 +54,7 @@ namespace Scene {
 	@injectable
 	export class ConfigToolScene extends Component {
 		readonly configContainer;
-		private readonly configParent;
+		private readonly configParent: ComponentChild<MultiBlockConfigControl>;
 		private readonly copiedConfig = new ObservableValue<[BlockId, PlacedBlockConfig] | undefined>(undefined);
 
 		constructor(
@@ -66,7 +76,7 @@ namespace Scene {
 				Header: GuiObject & { Copy: GuiButton; Paste: GuiButton; Reset: GuiButton; Quantity: TextLabel };
 			};
 			this.configContainer = this.parentGui(this.mainScreen.registerLeft<cc>("Config"));
-			this.configParent = this.configContainer.parent(new ComponentChild(true));
+			this.configParent = this.configContainer.parent(new ComponentChild<MultiBlockConfigControl>(true));
 
 			const copyAction = () => {
 				const blockmodel = selected.get().first();
@@ -286,8 +296,10 @@ namespace Scene {
 					const selected = this.tool.selected.get();
 					$log(`Sending (${selected.size()}) block config values ${JSON.serialize(asMap(config).values())}`);
 
+					const plot = this.tool.targetPlot.get();
+					const images = this.enteredImages([...selected], onedef, config as never);
 					const response = this.clientBuilding.updateConfigOperation.execute({
-						plot: this.tool.targetPlot.get(),
+						plot,
 						configs: selected.map(
 							(b) =>
 								({
@@ -299,6 +311,11 @@ namespace Scene {
 					if (!response.success) {
 						LogControl.instance.addLine(response.message, Colors.red);
 						this.updateConfigs([...selected]);
+						return;
+					}
+
+					for (const image of images) {
+						task.spawn(() => this.resolveImage(plot, image));
 					}
 				});
 			} catch (err) {
@@ -309,6 +326,75 @@ namespace Scene {
 			// shown only once filled: shown first, a list taller than the panel took no mouse input, so the wheel did not
 			// scroll it, until it was hidden and shown again
 			gui.Visible = true;
+		}
+
+		/** The image inputs that `config` is about to change, read before it is applied */
+		private enteredImages(
+			blocks: readonly BlockModel[],
+			definitions: BlockLogicBothDefinitions["input"],
+			config: { readonly [k in BlockUuid]: PlacedBlockConfig },
+		): readonly EnteredImage[] {
+			const result: EnteredImage[] = [];
+			for (const [key, definition] of pairs(definitions)) {
+				for (const block of blocks) {
+					const entered = config[BlockManager.manager.uuid.get(block)]?.[key];
+					if (!entered || (entered.type !== "string" && entered.type !== "number")) continue;
+
+					const def = definition.types[entered.type];
+					if (!def?.imageId) continue;
+
+					const value = entered.config;
+					if (value === "" || value === def.config) continue;
+					if (value === BlockManager.manager.config.get(block)?.[key]?.config) continue;
+
+					const same = result.find((r) => r.key === key && r.value === value);
+					if (same) same.blocks.push(block);
+					else result.push({ key: key as string, value, blocks: [block] });
+				}
+			}
+
+			return result;
+		}
+
+		/** Swaps an entered decal id or link for its image's id. The selection may change while the server answers */
+		private resolveImage(plot: SharedPlot, { key, value, blocks }: EnteredImage) {
+			const id = AssetUtils.idOf(value) ?? (typeIs(value, "string") ? AssetUtils.idInLink(value) : undefined);
+			if (id === undefined) {
+				LogControl.instance.addLine("That is not an image ID", Colors.yellow);
+				return;
+			}
+
+			const found = CustomRemotes.imageId.send(id);
+			if (!found.success) {
+				LogControl.instance.addLine(found.message, Colors.yellow);
+				return;
+			}
+
+			const image = typeIs(value, "number") ? found.id : tostring(found.id);
+			if (image === value) return;
+
+			const configs = blocks
+				.filter(
+					(b) => b.IsDescendantOf(Workspace) && BlockManager.manager.config.get(b)?.[key]?.config === value,
+				)
+				.map((block) => {
+					const cfg = BlockManager.manager.config.get(block)!;
+					return { block, cfg: { ...cfg, [key]: { ...cfg[key], config: image } } as PlacedBlockConfig };
+				});
+			if (configs.size() === 0) return;
+
+			const response = this.clientBuilding.updateConfigOperation.execute({ plot, configs });
+			if (!response.success) {
+				LogControl.instance.addLine(response.message, Colors.yellow);
+				return;
+			}
+
+			this.configParent
+				.get()
+				?.replaceConfigs(
+					key,
+					asObject(configs.mapToMap((c) => $tuple(BlockManager.manager.uuid.get(c.block), c.cfg[key]))),
+				);
 		}
 	}
 }

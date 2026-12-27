@@ -38,8 +38,10 @@ const recordMessage = t.interface({
 	name: t.string,
 	ms: t.number,
 	jobId: t.string,
+	week: t.number,
 });
 type RecordMessage = t.Infer<typeof recordMessage>;
+const lostMessage = t.interface({ startedAt: t.number, seconds: t.number });
 /**
  * A marker touched again this soon after it counted is the same pass through it: every body part touches it as the
  * character passes through
@@ -49,10 +51,16 @@ const DEFAULT_CUT_PENALTY = 5;
 const DEFAULT_BOUNDS_RADIUS = 300;
 /** A clean run this close to the course's teleported time is reported */
 const TELEPORT_MARGIN_SECONDS = 5;
+/** A clean run whose client reported more than this share of it as lost to slow physics is reported */
+const SUSPECT_LOST_SHARE = 0.25;
 /** How long a run may stay out of bounds before it is cancelled */
 const OUT_OF_BOUNDS_SECONDS = 10;
 /** How often the runners' positions are checked against the bounds */
 const BOUNDS_CHECK_SECONDS = 0.2;
+
+const WEEK_SECONDS = 7 * 24 * 60 * 60;
+/** Weeks since Monday 5 January 1970: every server moves to the next at the same moment, Monday 00:00 UTC */
+const currentWeek = () => math.floor((Workspace.GetServerTimeNow() - 4 * 24 * 60 * 60) / WEEK_SECONDS);
 
 type Course = {
 	readonly name: string;
@@ -74,12 +82,14 @@ type Course = {
 	readonly suspectSeconds: number;
 };
 type BoardTime = { readonly name: string; readonly ms: number; readonly at: number };
-/** A course's leaderboard for one category: builds with a thrust block, or without */
+/** A course's leaderboard for one category, builds with a thrust block or without, over one week */
 type Ladder = {
 	readonly course: Course;
 	readonly boosted: boolean;
+	/** The week shown, see {@link currentWeek}; a new one starts the ladder empty with its own store */
+	week: number;
 	/** Each player's best time in milliseconds, keyed `User_<UserId>`; undefined where data stores are unavailable */
-	readonly store: OrderedDataStore | undefined;
+	store: OrderedDataStore | undefined;
 	/** The best times known here, by user id: this server's own until `loaded` */
 	times: Map<number, BoardTime>;
 	/** The store has been read */
@@ -97,6 +107,8 @@ type Run = {
 	cuts: number;
 	/** Seconds the cuts add to the time */
 	penalty: number;
+	/** Seconds the runner's physics fell behind real time, which the time leaves out; reported by their client */
+	lost: number;
 	/** The penalty parts already counted against this run, each only once */
 	readonly penaltiesHit: Set<BasePart>;
 	/** When the runner last went out of bounds; undefined while in bounds */
@@ -170,8 +182,11 @@ const inBounds = ({ points, boundsRadius, laps }: Course, at: Vector3) => {
  * A corner cut is a touch of a part named `penalty<n>` in the course's folder, which adds n seconds the first time in a
  * run and nothing after, or a marker skipped, or a lap line crossed before the lap's last marker, each adding the
  * course's cut penalty. More cuts than its limit void the run. Only runs without cuts are kept, across servers, in an
- * ordered data store per course and category: boosted when the build has a thrust block (Movement › Propulsion) as it
- * crosses the first marker, unboosted otherwise.
+ * ordered data store per course, category and week, so the boards start empty every Monday 00:00 UTC: boosted when the
+ * build has a thrust block (Movement › Propulsion) as it crosses the first marker, unboosted otherwise.
+ *
+ * The time is that of the runner's physics: a client simulates at most 1/15 s a frame, so below 15 frames a second its
+ * build moves in slow motion, and the seconds it falls behind are left out.
  *
  * Markers and corner cuts count only for a player in the Driver seat of their own build.
  *
@@ -228,10 +243,31 @@ export class RideTimerController extends HostedService {
 			for (const draw of draws) draw(board);
 		};
 
+		const storeOf = ({ name }: Course, boosted: boolean, week: number): OrderedDataStore | undefined => {
+			const [ok, store] = pcall(() =>
+				DataStoreService.GetOrderedDataStore(`RideTimes_${name}_${boosted ? "Boosted" : "Unboosted"}_W${week}`),
+			);
+			return ok ? store : undefined;
+		};
+
+		/** Empties the ladder when a new week has begun */
+		const startWeek = (ladder: Ladder) => {
+			const week = currentWeek();
+			if (ladder.week === week) return;
+
+			ladder.week = week;
+			ladder.store = storeOf(ladder.course, ladder.boosted, week);
+			ladder.times = new Map();
+			ladder.loaded = false;
+			for (const [, known] of bests) known.delete(ladder);
+			drawBoard(ladder);
+		};
+
 		/** Reads the ladder's best times from the store; a failed read keeps the ones already known */
 		const readBoard = (ladder: Ladder) =>
 			boardLock.execute(ladder, () => {
-				const [ok, page] = pcall(() => ladder.store?.GetSortedAsync(true, BOARD_SIZE).GetCurrentPage());
+				const { store, week } = ladder;
+				const [ok, page] = pcall(() => store?.GetSortedAsync(true, BOARD_SIZE).GetCurrentPage());
 				if (!ok || !page) return;
 
 				const stored = new Map<number, number>();
@@ -250,6 +286,7 @@ export class RideTimerController extends HostedService {
 					if (named) for (const info of infos) names.set(info.Id, info.Username);
 				}
 
+				if (ladder.week !== week) return;
 				const times = new Map<number, BoardTime>();
 				for (const [id, ms] of stored) times.set(id, { name: names.get(id) ?? `#${id}`, ms, at: 0 });
 				for (const [id, known] of ladder.times) {
@@ -276,9 +313,9 @@ export class RideTimerController extends HostedService {
 			const known = bests.get(player)?.get(ladder);
 			if (known !== undefined) return known === false ? undefined : known;
 
-			const store = ladder.store;
+			const { store, week } = ladder;
 			const [ok, value] = pcall(() => store?.GetAsync(keyOf(player.UserId)));
-			if (player.Parent !== Players) return;
+			if (player.Parent !== Players || ladder.week !== week) return;
 			if (!ok || !store) return ladder.times.get(player.UserId)?.ms;
 
 			const best = typeIs(value, "number") ? value : undefined;
@@ -288,6 +325,7 @@ export class RideTimerController extends HostedService {
 
 		const sendBoard = (player: Player, ladder: Ladder) =>
 			task.spawn(() => {
+				startWeek(ladder);
 				if (!ladder.loaded) readBoard(ladder);
 				if (player.Parent !== Players) return;
 
@@ -299,7 +337,8 @@ export class RideTimerController extends HostedService {
 
 		const record = (player: Player, ladder: Ladder, ms: number) =>
 			task.spawn(() => {
-				const { store, course, boosted } = ladder;
+				startWeek(ladder);
+				const { store, course, boosted, week } = ladder;
 				let best = ms;
 				// undefined leaves a faster stored time as it is
 				const [ok, err] = pcall(() =>
@@ -310,6 +349,7 @@ export class RideTimerController extends HostedService {
 				);
 				const saved = ok && store !== undefined;
 				if (!saved) $warn(`${course.name} time of ${player.UserId} not saved: ${ok ? "no data store" : err}`);
+				if (ladder.week !== week) return;
 				// a global board does not show a time that was not saved
 				if (saved || !ladder.loaded) {
 					const isNew = addTime(ladder, player.UserId, player.Name, best);
@@ -321,6 +361,7 @@ export class RideTimerController extends HostedService {
 							name: player.Name,
 							ms,
 							jobId: game.JobId,
+							week,
 						};
 						const [sent, err] = pcall(() =>
 							MessagingService.PublishAsync(RECORD_TOPIC, JSON.serialize(message)),
@@ -429,7 +470,8 @@ export class RideTimerController extends HostedService {
 
 			runs.delete(player);
 			finishes.set(player, { course, at: now });
-			const elapsed = now - run.startedAt + run.penalty;
+			const real = now - run.startedAt;
+			const elapsed = real - run.lost + run.penalty;
 			const ms = math.floor(elapsed * 1000 + 0.5);
 			CustomRemotes.rideTimer.finished.send(player, { course: course.name, ms, cuts: run.cuts });
 			this._finished.Fire(player, course.name, ms, run.cuts);
@@ -443,6 +485,13 @@ export class RideTimerController extends HostedService {
 					player.UserId,
 					"course_time",
 					`${course.name}: ${ms} ms, floor ${course.suspectSeconds * 1000}`,
+				);
+			}
+			if (run.lost > real * SUSPECT_LOST_SHARE) {
+				Kafka.reportSuspicion(
+					player.UserId,
+					"course_lost_time",
+					`${course.name}: ${ms} ms, and ${math.floor(run.lost * 1000)} ms lost`,
 				);
 			}
 			record(player, run.ladder, ms);
@@ -489,6 +538,7 @@ export class RideTimerController extends HostedService {
 					passedFirstAt: now,
 					cuts: 0,
 					penalty: 0,
+					lost: 0,
 					penaltiesHit: new Set(),
 					outSince: undefined,
 				};
@@ -561,10 +611,9 @@ export class RideTimerController extends HostedService {
 				suspectSeconds: definition.teleportSeconds + TELEPORT_MARGIN_SECONDS,
 			};
 			const ladderFor = (boosted: boolean): Ladder => {
-				const [ok, store] = pcall(() =>
-					DataStoreService.GetOrderedDataStore(`RideTimes_${name}_${boosted ? "Boosted" : "Unboosted"}`),
-				);
-				return { course, boosted, store: ok ? store : undefined, times: new Map(), loaded: false };
+				const week = currentWeek();
+				const store = storeOf(course, boosted, week);
+				return { course, boosted, week, store, times: new Map(), loaded: false };
 			};
 			ladders.set(course, { boosted: ladderFor(true), unboosted: ladderFor(false) });
 
@@ -579,7 +628,7 @@ export class RideTimerController extends HostedService {
 
 				const header = boardPart.FindFirstChild("Header", true);
 				if (header?.IsA("TextLabel")) {
-					header.Text = `Global ${definition.title}${category}`;
+					header.Text = `Weekly ${definition.title}${category}`;
 				}
 				const pair = ladders.get(course)!;
 				physicalBoards.getOrSet(boosted ? pair.boosted : pair.unboosted, () => []).push(fill);
@@ -619,6 +668,7 @@ export class RideTimerController extends HostedService {
 		if (shown.size() > 0) {
 			let turn = 0;
 			this.event.loop(REREAD_SECONDS, () => {
+				for (const ladder of shown) startWeek(ladder);
 				reread(shown[turn]);
 				turn = (turn + 1) % shown.size();
 			});
@@ -636,13 +686,27 @@ export class RideTimerController extends HostedService {
 
 						for (const [course, pair] of ladders) {
 							if (course.name !== data.course) continue;
-							addTime(data.boosted ? pair.boosted : pair.unboosted, data.userId, data.name, data.ms);
+
+							const ladder = data.boosted ? pair.boosted : pair.unboosted;
+							startWeek(ladder);
+							if (ladder.week === data.week) addTime(ladder, data.userId, data.name, data.ms);
 						}
 					}),
 				);
 				if (!ok) $warn(`Records from other servers show only when a board is read again: ${result}`);
 			});
 		}
+
+		this.event.subscribe(CustomRemotes.rideTimer.lost.invoked, (player, data) => {
+			if (!t.typeCheck(data, lostMessage)) return;
+
+			const run = runs.get(player);
+			if (!run || run.startedAt !== data.startedAt) return;
+
+			// only ever up, and never more than the run has lasted; false for NaN
+			const real = Workspace.GetServerTimeNow() - run.startedAt;
+			if (data.seconds > run.lost && data.seconds < real) run.lost = data.seconds;
+		});
 
 		this.event.subscribe(playModes.playerModeChanged, (player, mode) => {
 			if (mode === "ride" || !runs.has(player)) return;

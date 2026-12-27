@@ -5,8 +5,8 @@ import { MirrorVisualizer } from "client/controller/MirrorVisualizer";
 import { plotRaycastParams } from "client/CursorService";
 import { Freecam } from "client/Freecam";
 import { MirrorEditorControl } from "client/gui/buildmode/MirrorEditorControl";
-import { SwitchControl } from "client/gui/controls/SwitchControl";
 import { SavePopup } from "client/gui/popup/SavePopup";
+import { SpawnMapPopup } from "client/gui/popup/SpawnMapPopup";
 import { Scene } from "client/gui/Scene";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ActionController } from "client/modes/build/ActionController";
@@ -37,7 +37,6 @@ import { Element } from "engine/shared/Element";
 import { EventHandler } from "engine/shared/event/EventHandler";
 import { NumberObservableValue } from "engine/shared/event/NumberObservableValue";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
-import { Instances } from "engine/shared/fixes/Instances";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
@@ -46,9 +45,8 @@ import { SharedPlot } from "shared/building/SharedPlot";
 import { Colors } from "shared/Colors";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { SharedRagdoll } from "shared/SharedRagdoll";
-import { getSpawnPosition, getSpawnPositions } from "shared/SpawnPositions";
+import { getSpawnPosition } from "shared/SpawnPositions";
 import type { MirrorEditorControlDefinition } from "client/gui/buildmode/MirrorEditorControl";
-import type { SwitchControlDefinition } from "client/gui/controls/SwitchControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { PopupController } from "client/gui/PopupController";
 import type { WindowPositionController } from "client/gui/WindowPositions";
@@ -81,8 +79,6 @@ const buildModeKeybinds = {
 
 // height to place the HumanoidRootPart above a target so the character doesn't clip into it
 const hrpHeightOffset = 3;
-/** Seconds the spawn list waits for the map's spawn positions, which streaming sends after the game has loaded */
-const SPAWN_POSITIONS_TIMEOUT = 30;
 
 // studs between the inner edges of the two rails, and across one
 const railGauge = 5.75;
@@ -133,6 +129,7 @@ export class BuildingModeScene extends Scene {
 		@inject theme: Theme,
 		@inject windowPositions: WindowPositionController,
 		@inject keybinds: Keybinds,
+		@inject popupController: PopupController,
 	) {
 		super();
 
@@ -152,36 +149,6 @@ export class BuildingModeScene extends Scene {
 			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 
 		{
-			type gui = GuiObject & {
-				readonly TextLabel: TextLabel;
-				readonly Control: {
-					readonly Switch: GuiObject & {
-						readonly Control: SwitchControlDefinition;
-					};
-				};
-			};
-			const template = Instances.waitForChild<gui>(Interface.getInterface(), "Floating", "Switch");
-			const gui = template.Clone();
-			gui.Parent = template.Parent;
-			gui.Visible = false;
-			gui.TextLabel.Text = "CHOOSE SPAWN";
-
-			const contol = this.parent(new Control(gui));
-			windowPositions.attach(contol.event, gui.TextLabel, gui, "SpawnPositions", {
-				// scale-sized window, so the resize offset rides on top of the scale base: a negative min lets it shrink below that base
-				min: new Vector2(-500, -500),
-				edges: { top: false },
-			});
-			task.spawn(() => {
-				if (!game.IsLoaded()) game.Loaded.Wait();
-				Workspace.WaitForChild("SpawnPositions", SPAWN_POSITIONS_TIMEOUT);
-				if (this.isDestroyed()) return;
-
-				const sw = contol.parent(new SwitchControl(gui.Control.Switch.Control, getSpawnPositions()));
-				sw.value.set(mode.spawnPosition.get());
-				sw.value.subscribe((v) => mode.spawnPosition.set(v));
-			});
-
 			const ghost = {
 				Anchored: true,
 				CanCollide: false,
@@ -236,11 +203,23 @@ export class BuildingModeScene extends Scene {
 				for (const { part } of rails) part.Destroy();
 			});
 
-			this.onDisable(() => contol.hide());
+			let map: SpawnMapPopup | undefined;
+			const close = () => {
+				if (map && !map.isDestroying()) map.hideThenDestroy();
+				map = undefined;
+			};
+			this.onDisable(close);
 
-			const toggle = this.parent(new Action(() => contol.setVisibleAndEnabled(!contol.isInstanceVisible())));
+			const toggle = this.parent(
+				new Action(() => {
+					if (map && !map.isDestroying() && map.isEnabled()) return close();
+
+					map = new SpawnMapPopup(mode.spawnPosition, mode.targetPlot.get().origin.Position, mode.runAction);
+					popupController.showPopup(map);
+				}),
+			);
 			toggle.initKeybind(keybinds.fromDefinition(buildModeKeybinds.spawn));
-			const runtp = this.parent(mainScreen.top.main.addButton("Teleport", { iconId: 134399639839028 }))
+			this.parent(mainScreen.top.main.addButton("Teleport", { iconId: 134399639839028 }))
 				.subscribeToAction(toggle)
 				.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 		}

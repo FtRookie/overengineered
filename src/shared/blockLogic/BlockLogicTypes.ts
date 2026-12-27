@@ -104,8 +104,13 @@ export namespace BlockLogicTypes {
 			readonly step?: number;
 		};
 		readonly sequence?: ConfigSequenceShape;
+		/** As on {@link String} */
+		readonly imageId?: boolean;
 	};
-	export type String = BCPrimitive<string>;
+	export type String = BCPrimitive<string> & {
+		/** The value names an image: a decal id or a link entered in the config tool is replaced by its image's id */
+		readonly imageId?: boolean;
+	};
 	export type Key = BCPrimitive<string>;
 	export type Vec3 = BCPrimitive<Vector3> & {
 		/** Config only: the input holds a list of Vector3 edited as rows, never a wire. Its `config` is that list. */

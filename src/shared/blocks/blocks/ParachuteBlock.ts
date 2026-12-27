@@ -47,7 +47,7 @@ const definition = {
 		canopyImage: {
 			displayName: "Canopy Image",
 			tooltip: "Image ID to cover the canopy, in place of Canopy Color. Empty for none",
-			types: { string: { config: "" } },
+			types: { string: { config: "", imageId: true } },
 			connectorHidden: true,
 		},
 	},

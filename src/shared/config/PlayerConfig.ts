@@ -146,7 +146,7 @@ declare global {
 		readonly resolution: number;
 		readonly foliage: boolean;
 		/** How far the map's trees load as full models; "giga" loads all of them */
-		readonly treeQuality: "Low" | "Medium" | "High" | "Ultra" | "giga";
+		readonly treeQuality: "Off" | "Low" | "Medium" | "High" | "Ultra" | "giga";
 		readonly loadDistance: number;
 		readonly forwardLoading: boolean;
 		readonly culling: boolean;
@@ -214,6 +214,8 @@ declare global {
 		readonly advanced_aerodynamics: boolean;
 		readonly windVelocity: Vector3;
 		readonly gust: {
+			/** Off means no gusts at all, synced ones included */
+			readonly enabled: boolean;
 			/** The same drifting gusts as everyone else, instead of the two values below */
 			readonly sync: boolean;
 			/** Peak gust speed in studs per second; 0 for none */
@@ -246,6 +248,7 @@ declare global {
 		readonly jumpPower: number;
 		readonly mortality: boolean;
 		readonly despawnOnDeath: boolean;
+		readonly breakOnDeath: boolean;
 		readonly ragdoll: RagdollConfiguration;
 	};
 	type PlotConfiguration = {
@@ -326,6 +329,8 @@ declare global {
 		readonly mapUnload: MapUnloadConfiguration;
 		readonly terrain: TerrainConfiguration;
 		readonly physics: PhysicsConfiguration;
+		/** The suspension test's bumps as the JSON its panel shows; empty for the defaults */
+		readonly suspensionTest: string;
 	};
 
 	namespace PlayerConfigTypes {
@@ -423,6 +428,7 @@ export const PlayerConfigDefinition = {
 			jumpPower: 50 as number,
 			mortality: false as boolean,
 			despawnOnDeath: true as boolean,
+			breakOnDeath: false as boolean,
 			ragdoll: {
 				autoFall: true as boolean,
 				triggerByKey: false as boolean,
@@ -566,6 +572,7 @@ export const PlayerConfigDefinition = {
 				simplified_aerodynamics: true as boolean,
 				windVelocity: Vector3.zero,
 				gust: {
+					enabled: false as boolean,
 					sync: false as boolean,
 					strength: 0 as number,
 					frequency: 6 as number,
@@ -577,6 +584,7 @@ export const PlayerConfigDefinition = {
 					blockMinimalDamageThreshold: 15 as number, // in percents
 				},
 			},
+			suspensionTest: "" as string,
 			mapUnload: asObject(GetUnloadables().mapToMap((e) => $tuple(e.Name, true))), // i3ym
 			terrain: {
 				kind: "Classic" as TerrainConfiguration["kind"],
@@ -615,8 +623,8 @@ export const PlayerConfigDefinition = {
 					color: { color: Color3.fromRGB(192, 192, 192), alpha: 1 },
 				},
 				water: {
-					enabled: false as boolean,
-					simple: false as boolean,
+					enabled: true as boolean,
+					simple: true as boolean,
 					color: { color: new Color3(0.078431375, 0.54901963, 0.6), alpha: 0.1 },
 					reflectance: 0.5 as number,
 					waveSize: 0.15 as number,

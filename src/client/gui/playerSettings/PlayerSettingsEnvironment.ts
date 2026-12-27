@@ -483,6 +483,7 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 				);
 				const localTreeQuality = new ObservableValue(configTreeQuality.get());
 				this.addSwitch<TerrainConfiguration["treeQuality"]>("Tree quality", [
+					["Off", { description: "No trees at all" }],
 					["Low", { description: "Full trees out to half the usual distance" }],
 					["Medium", { description: "Full trees out to the usual distance" }],
 					["High", { description: "Full trees out to twice the usual distance" }],

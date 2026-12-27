@@ -311,12 +311,12 @@ export type RideTimerRun = {
 	/** The build had a thrust block as it crossed the first marker; boosted and unboosted runs have separate leaderboards */
 	readonly boosted: boolean;
 };
-/** A course's all-time best times, fastest first */
+/** A course's best times this week, fastest first */
 export type RideTimerBoard = {
 	readonly course: string;
 	readonly boosted: boolean;
 	readonly entries: readonly { readonly name: string; readonly ms: number }[];
-	/** The receiving player's best, in milliseconds */
+	/** The receiving player's best this week, in milliseconds */
 	readonly own?: number;
 	/** The saved times could not be read, as in Studio for a place that was never published: these are this server's own */
 	readonly unavailable?: boolean;
@@ -388,6 +388,8 @@ export const CustomRemotes = {
 			Response
 		>("player_report_submit"),
 	},
+	/** The image an id entered as a texture stands for: a decal's image, or the id itself when it already is one */
+	imageId: new C2S2CRemoteFunction<number, Response<{ readonly id: number }>>("image_id"),
 	/** What a client reports about itself (`ClientTelemetry`); the server checks and budgets every one */
 	telemetry: {
 		/** Script errors, merged on the client and sent at most once per batch */
@@ -468,7 +470,7 @@ export const CustomRemotes = {
 		),
 		isAfk: new C2SRemoteEvent<boolean>("pl_achs_isAfk"),
 	},
-	/** The trigger course timer; the server times every run from its own trigger touches */
+	/** The trigger course timer; the server times every run from its own trigger touches, less the runner's `lost` */
 	rideTimer: {
 		/** A run started, passed a marker, began a lap or was given a corner cut */
 		run: new S2CRemoteEvent<RideTimerRun>("ride_timer_run", "RemoteEvent"),
@@ -490,6 +492,8 @@ export const CustomRemotes = {
 			"RemoteEvent",
 		),
 		board: new S2CRemoteEvent<RideTimerBoard>("ride_timer_board", "RemoteEvent"),
+		/** Seconds the runner's physics has fallen behind real time since the run that began at `startedAt` */
+		lost: new C2SRemoteEvent<{ readonly startedAt: number; readonly seconds: number }>("ride_timer_lost"),
 	},
 
 	damageSystem: {

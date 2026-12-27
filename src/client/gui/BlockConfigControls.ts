@@ -1209,6 +1209,8 @@ namespace ControllableControls {
 class ConfigAutoValueWrapper extends Control<ConfigValueWrapperDefinition> {
 	private readonly _submitted = new ArgsSignal<[config: BlocksConfigPart]>();
 	readonly submitted = this._submitted.asReadonly();
+	/** Shows values changed from elsewhere, without submitting them */
+	readonly setConfigs: (configs: BlocksConfigPart) => void;
 
 	constructor(
 		gui: ConfigValueWrapperDefinition,
@@ -1723,6 +1725,11 @@ class ConfigAutoValueWrapper extends Control<ConfigValueWrapperDefinition> {
 
 		this.event.subscribeObservable(selectedType, reload);
 		this.onEnable(reload);
+
+		this.setConfigs = (newConfigs) => {
+			configs = newConfigs;
+			reload();
+		};
 	}
 }
 
@@ -1739,6 +1746,7 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 	readonly submitted = this._submitted.asReadonly();
 
 	private readonly children;
+	private readonly wrappers = new Map<string, ConfigAutoValueWrapper>();
 	private configs: BlocksConfig;
 	private readonly recreate: () => void;
 
@@ -1786,6 +1794,8 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 						wireTypes,
 					]),
 				);
+
+				this.wrappers.set(k, wrapper);
 
 				if (definition.group) {
 					grouped.set(wrapper, definition.group);
@@ -1850,6 +1860,14 @@ export class MultiBlockConfigControl extends Control implements Controls.Args {
 	submitSibling(key: string, configs: BlocksConfigPart): void {
 		this.configs = map(this.configs, (c, uuid) => ({ ...c, [key]: configs[uuid] }));
 		this._submitted.Fire(this.configs);
+	}
+	/** Takes in values the blocks were given from elsewhere, so the next submit does not send the old ones */
+	replaceConfigs(key: string, configs: BlocksConfigPart): void {
+		if (this.isDestroying()) return;
+		if (!asMap(this.configs).any((uuid) => uuid in configs)) return;
+
+		this.configs = map(this.configs, (c, uuid) => (uuid in configs ? { ...c, [key]: configs[uuid] } : c));
+		this.wrappers.get(key)?.setConfigs(map(this.configs, (c) => c[key]));
 	}
 	refresh(): void {
 		if (this.isDestroying()) return;

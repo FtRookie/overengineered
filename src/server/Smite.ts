@@ -12,11 +12,11 @@ const boltSeconds = 0.4;
 const charred = Color3.fromRGB(0, 0, 0);
 
 // fixme: placeholder bolt built from parts; should be a Studio asset
-const strikeBolt = (target: Vector3) => {
+const strikeBolt = (target: Vector3, start?: Vector3) => {
 	const bolt = new Instance("Model");
 	bolt.Name = "SmiteBolt";
 
-	let from = target.add(new Vector3(math.random(-20, 20), boltHeight, math.random(-20, 20)));
+	let from = start ?? target.add(new Vector3(math.random(-20, 20), boltHeight, math.random(-20, 20)));
 	for (let i = 1; i <= boltSegments; i++) {
 		const along = target.Lerp(from, 1 - i / boltSegments);
 		const to = i === boltSegments ? target : along.add(new Vector3(math.random(-4, 4), 0, math.random(-4, 4)));
@@ -41,13 +41,13 @@ const strikeBolt = (target: Vector3) => {
 };
 
 export namespace Smite {
-	/** Strikes the player's character with lightning, strips its accessories and clothing, chars its body black and kills it; seen by everyone */
-	export function smite(player: Player): boolean {
+	/** Strikes the player's character with lightning, strips its accessories and clothing, chars its body black and kills it; seen by everyone. The bolt comes from `boltStart`, or from the sky above */
+	export function smite(player: Player, boltStart?: Vector3): boolean {
 		const character = player.Character;
 		const root = PerspectiveService.rootOf(player);
 		if (!character || !root) return false;
 
-		strikeBolt(root.Position);
+		strikeBolt(root.Position, boltStart);
 
 		const thunder = Element.create("Sound", {
 			SoundId: thunderSoundId,

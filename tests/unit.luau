@@ -821,6 +821,42 @@ test("Lock is free again once its holder has died without releasing it", functio
 	assertEq(table.concat(ran, ","), "new,queued", "ran")
 end)
 
+-- the engine's limit, measured in Studio: a thread deferred past 80 deep is never resumed. Lune has no limit
+test("Lock serves a queue longer than the engine's limit on nested defers", function()
+	local depth = 0
+	local engineTask = setmetatable({
+		defer = function(thread)
+			local nested = depth + 1
+			if nested > 80 then return end
+			ltask.defer(function()
+				depth = nested
+				coroutine.resume(thread)
+				depth = 0
+			end)
+		end,
+	}, { __index = ltask })
+
+	local previous = task
+	task = engineTask
+	local lock = Lock.new()
+	local order = {}
+	for i = 1, 300 do
+		ltask.spawn(function()
+			lock:execute(function()
+				if i == 1 then ltask.wait(0.02) end
+				table.insert(order, i)
+			end)
+		end)
+	end
+	ltask.wait(0.5)
+	task = previous
+
+	assertEq(#order, 300, "served")
+	for i, served in order do
+		assertEq(served, i, "order")
+	end
+end)
+
 --- courses --------------------------------------------------------------------------------------
 
 local triggers = assets.parse("./game/Workspace/Triggers.rbxmx")[1]
@@ -908,6 +944,55 @@ for folder in courseFolders do
 		assertTrue(last < limit, string.format("%s is %.0f studs from the one before", markers[#markers].Name, last))
 	end)
 end
+
+--- formulas -------------------------------------------------------------------------------------
+
+test("a formula cannot reach strings, tables or fields", function()
+	local env = rbxRequire("out/shared/utils/FunctionEnvironment").FunctionEnvironment
+	for _, formula in
+		{
+			"x ** 2",
+			"i == 2",
+			"Cylinder",
+			'"Box"',
+			"if i % 2 == 0 then Box else 'Cylinder'",
+			"(i-1)%4+1",
+			".5x + 2.5e-3 - -x",
+			"sum(function(k) local y = k; return y * 2 end, 1, x)",
+		}
+	do
+		assertEq(env.findForbidden(formula), nil, formula)
+	end
+	for _, formula in
+		{
+			"Cylinder:rep(1e9)",
+			"(Cylinder).rep(Cylinder, 1e9)",
+			"Cylinder.\nrep",
+			"Cylinder.--\nrep(Cylinder, 9)",
+			'"Box"["rep"]',
+			"Cylinder[1]",
+			'Cylinder.."a"',
+			"x .. x",
+			"`{x}{x}`",
+			"{x}",
+			"[[Box]]",
+			'"\\u{48}"',
+			"'\"Box\"'",
+			"...",
+		}
+	do
+		assertTrue(env.findForbidden(formula) ~= nil, formula)
+	end
+end)
+
+test("a series that starts too high to count from is refused", function()
+	local base = rbxRequire("out/shared/utils/FunctionEnvironment").FunctionEnvironment.baseEnv
+	for _, from in { 2 ^ 53, -2 ^ 53, math.huge, -math.huge } do
+		assertTrue(not pcall(base.sum, math.sin, from, from), "sum from " .. from)
+		assertTrue(not pcall(base.prod, math.sin, from, from), "prod from " .. from)
+	end
+	assertEq(base.sum(math.abs, 1, 4), 10, "sum of 1 to 4")
+end)
 
 --- spawn positions ------------------------------------------------------------------------------
 

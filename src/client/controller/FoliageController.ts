@@ -20,7 +20,7 @@ const lowQualityReach = 1600; // studs
 /** The trees past the pictures are thousands of meshes, too much for a phone at any graphics level */
 const isPhone = InputController.getPhysicalInputType() === "Touch";
 /** How far trees load as full models at each Tree quality, as a multiple of the map's load radius */
-const qualityReach: { readonly [k in TerrainConfiguration["treeQuality"]]: number | "all" } = {
+const qualityReach: { readonly [k in Exclude<TerrainConfiguration["treeQuality"], "Off">]: number | "all" } = {
 	Low: 0.5,
 	Medium: 1,
 	High: 2,
@@ -43,7 +43,7 @@ export type LoadedTreeRegion = {
  * `LoadRadius` scaled by the Tree quality setting, and boxes of their size beyond it out to its `StandInRadius` at
  * graphics levels that draw that far. Between the two, species whose model has a `Sprite` (a SurfaceAppearance with a
  * picture of the tree) stand as two crossed pictures, then as one facing the camera. At "giga" all of them are built as full models, nearest first, and stay.
- * With no regions in the world, unloaded by the player or absent, there is no loader and no trees.
+ * At "Off", or with no regions in the world, unloaded by the player or absent, there is no loader and no trees.
  *
  * The trees come from the last bake; after changing a region or the map, run this in Studio's command bar in Edit mode,
  * then save the place ({@link FoliageGrove.bake}):
@@ -140,9 +140,12 @@ export class FoliageController extends HostedService {
 		};
 
 		const update = () => {
-			const live = regions.IsDescendantOf(Workspace) && regions.GetChildren().some((c) => c.IsA("BasePart"));
-			const withStandIns = !isPhone && gameSettings.SavedQualityLevel.Value >= standInQuality;
 			const chosen = quality.get();
+			const live =
+				chosen !== "Off" &&
+				regions.IsDescendantOf(Workspace) &&
+				regions.GetChildren().some((c) => c.IsA("BasePart"));
+			const withStandIns = !isPhone && gameSettings.SavedQualityLevel.Value >= standInQuality;
 			const unchanged = withStandIns === loadedStandIns && chosen === loadedQuality;
 			if (live === (teardown !== undefined) && (!live || unchanged)) return;
 

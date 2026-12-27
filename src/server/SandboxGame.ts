@@ -10,6 +10,7 @@ import { AnnouncementController } from "server/AnnouncementController";
 import { AvatarReskinController } from "server/AvatarReskinController";
 import { BadgeController } from "server/BadgeController";
 import { ServerBlockLogicController } from "server/blocks/ServerBlockLogicController";
+import { ImageIdController } from "server/building/ImageIdController";
 import { BuildStreamingController } from "server/BuildStreamingController";
 import { CommandController } from "server/CommandController";
 import { CutsceneStreamingController } from "server/CutsceneStreamingController";
@@ -18,6 +19,7 @@ import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { PlayerDatabase } from "server/database/PlayerDatabase";
 import { SlotDatabase } from "server/database/SlotDatabase";
 import { KafkaController } from "server/kafka/KafkaController";
+import { MapCrusherController } from "server/MapCrusherController";
 import { PlayModeController as PlayModeController } from "server/modes/PlayModeController";
 import { MortalityController } from "server/MortalityController";
 import { UnreliableRemoteController } from "server/network/event/UnreliableRemoteHandler";
@@ -29,6 +31,7 @@ import { RideTimerController } from "server/RideTimerController";
 import { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import { ServerEffectCreator } from "server/ServerEffectCreator";
 import { ServerPlayersController } from "server/ServerPlayersController";
+import { SmiteCloudController } from "server/SmiteCloudController";
 import { SpreadingFireController } from "server/SpreadingFireController";
 import { getFallbackStaff } from "server/StaffFallback";
 import { studioTestSettings } from "server/StudioConfig";
@@ -158,7 +161,10 @@ export namespace SandboxGame {
 		builder.services.registerService(BadgeController);
 		builder.services.registerService(CutsceneStreamingController);
 		builder.services.registerService(RailCrossingController);
+		builder.services.registerService(SmiteCloudController);
+		builder.services.registerService(MapCrusherController);
 		builder.services.registerService(BuildStreamingController);
+		builder.services.registerService(ImageIdController);
 
 		// the client half is `AgentClientCommands`
 		if (AgentMode) builder.services.registerService(AgentCommands);

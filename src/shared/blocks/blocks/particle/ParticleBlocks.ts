@@ -352,6 +352,7 @@ namespace ParticleCreator {
 	const stringIdType = {
 		string: {
 			config: defaultParticleID,
+			imageId: true,
 		},
 	};
 

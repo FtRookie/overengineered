@@ -8,11 +8,13 @@ import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
 /** Peak speed and gusts a minute of the synced gusts, which every client works out from the server's clock */
-const syncedGustMax = 40;
+const syncedGustMax = 20;
 const syncedGustRate = 6;
 
 /** This moment's gust, flat; zero between gusts */
 export const gustAt = (config: PhysicsConfiguration["gust"]): Vector3 => {
+	if (!config.enabled) return Vector3.zero;
+
 	// math.noise returned 0 for every input near the raw server time (about 1.8e9), so the time is kept within a day
 	const now = Workspace.GetServerTimeNow() % 86400;
 	const strength = config.sync
@@ -77,15 +79,15 @@ export class GameEnvironmentController extends Component {
 				}
 
 				wind = new Vector3(wind.X, 0, wind.Z).add(gust);
-				const max = wind.div(10);
+				const max = wind.div(10).Abs();
 
 				const apply = (part: BasePart, wind: Vector3) => {
 					// per axis in plain numbers: this runs for every part of the build every tick
 					const delta = wind.sub(part.AssemblyLinearVelocity);
 					const signX = math.sign(wind.X);
 					const signZ = math.sign(wind.Z);
-					const x = math.min(math.abs(delta.X), max.X) * math.sign(delta.X) * signX;
-					const z = math.min(math.abs(delta.Z), max.Z) * math.sign(delta.Z) * signZ;
+					const x = math.min(math.abs(delta.X), max.X) * math.sign(delta.X);
+					const z = math.min(math.abs(delta.Z), max.Z) * math.sign(delta.Z);
 
 					part.ApplyImpulse(new Vector3(math.sign(x) === signX ? x : 0, 0, math.sign(z) === signZ ? z : 0));
 				};

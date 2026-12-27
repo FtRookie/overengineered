@@ -2,14 +2,11 @@ import { CollectionService, RunService, Workspace } from "@rbxts/services";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
 import { BlockManager } from "shared/building/BlockManager";
+import { MapCrusher } from "shared/MapCrusher";
 import type { BlockDamageController } from "engine/shared/BlockDamageController";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
 const Crusher = {
-	/** On the model of a crusher */
-	tag: "MapCrusher",
-	/** Its anchored rollers, side by side, which turn about their own X */
-	roller: "Roller",
 	/** Radians a second */
 	speed: 0.8,
 	/** Share of the way to a new speed covered each second */
@@ -50,9 +47,14 @@ type Roller = {
 	readonly direction: number;
 };
 
+const isOnDoor = (door: BasePart, position: Vector3) => {
+	const at = door.CFrame.PointToObjectSpace(position);
+	return at.Y > 0 && math.abs(at.X) < door.Size.X / 2 && math.abs(at.Z) < door.Size.Z / 2;
+};
+
 /** The first and second roller across turn towards each other, as do the third and fourth, and so on */
 const findRollers = (crusher: Instance, homes: Map<BasePart, CFrame>): Roller[] => {
-	const parts = crusher.GetChildren().filter((c): c is BasePart => c.Name === Crusher.roller && c.IsA("BasePart"));
+	const parts = crusher.GetChildren().filter((c): c is BasePart => c.Name === MapCrusher.roller && c.IsA("BasePart"));
 	if (parts.isEmpty()) return [];
 
 	const axis = parts[0].CFrame.XVector;
@@ -83,6 +85,7 @@ export class MapCrusherController extends HostedService {
 
 		const homes = new Map<BasePart, CFrame>();
 		let near: Roller[] = [];
+		let nearDoors: BasePart[] = [];
 		let speed = 0;
 		let angle = 0;
 
@@ -116,6 +119,9 @@ export class MapCrusherController extends HostedService {
 			for (const { part: roller, home } of near) {
 				const size = roller.Size.add(Vector3.one.mul(Grind.reach * 2));
 				for (const part of Workspace.GetPartBoundsInBox(home, size, own)) {
+					// the doors lie within reach of the rollers
+					if (nearDoors.any((door) => isOnDoor(door, part.Position))) continue;
+
 					if (character && part.IsDescendantOf(character)) {
 						hit.add(part);
 						continue;
@@ -185,15 +191,23 @@ export class MapCrusherController extends HostedService {
 			if (!camera) return stop();
 
 			const rollers: Roller[] = [];
-			for (const crusher of CollectionService.GetTagged(Crusher.tag)) {
+			const doors: BasePart[] = [];
+			for (const crusher of CollectionService.GetTagged(MapCrusher.tag)) {
+				const before = rollers.size();
 				for (const roller of findRollers(crusher, homes)) {
 					if (camera.CFrame.Position.sub(roller.home.Position).Magnitude < Crusher.range)
 						rollers.push(roller);
+				}
+				if (rollers.size() === before) continue;
+
+				for (const part of crusher.GetChildren()) {
+					if (part.Name === MapCrusher.trapdoor && part.IsA("BasePart")) doors.push(part);
 				}
 			}
 			if (rollers.isEmpty()) return stop();
 
 			near = rollers;
+			nearDoors = doors;
 			turning ??= RunService.PreSimulation.Connect(turn);
 		});
 	}

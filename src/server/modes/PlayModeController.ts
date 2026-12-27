@@ -54,6 +54,7 @@ export class PlayModeController extends HostedService {
 		const initCharacterDeath = async (plr: Player, character: Model) => {
 			(character.WaitForChild("Humanoid") as Humanoid).Died.Once(async () => {
 				const prev = this.getPlayerMode(plr);
+				if (prev === "ride") return mortality.breakBuild(plr);
 				if (prev !== "build" && prev !== undefined) return;
 
 				this.changeModeForPlayer(plr, undefined);

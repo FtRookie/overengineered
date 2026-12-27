@@ -62,8 +62,7 @@ lost and leaves a hole.
   `InsertService:LoadAsset`. It needs no turn, unlike an uploaded GLB.
 - Place new parts beside the old ones with `CanCollide` off, check them, then swap in one step.
 - Copy `CollisionGroup`, `CustomPhysicalProperties`, attributes, tags and `Locked` from the part being replaced. Keep the
-  `TerrainCollider_` name prefix: snow grip and foliage find ground colliders by it. `TerrainDetail` tiles name the
-  colliders they replace in their `Replaces` attribute.
+  `TerrainCollider_` name prefix: snow grip and foliage find ground colliders by it.
 
 ## Merged visible props (fences, barriers)
 

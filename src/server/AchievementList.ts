@@ -1,5 +1,7 @@
-import { BadgeService, Players, Workspace } from "@rbxts/services";
+import { BadgeService, Players, RunService, Workspace } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
+import { Element } from "engine/shared/Element";
+import { ArgsSignal } from "engine/shared/event/Signal";
 import { Instances } from "engine/shared/fixes/Instances";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
 import { Objects } from "engine/shared/fixes/Objects";
@@ -9,6 +11,7 @@ import { WingBlocks } from "shared/blocks/blocks/grouped/WingsBlocks";
 import { LogicOverclockBlock } from "shared/blocks/blocks/LogicOverclockBlock";
 import { LuaCircuitBlock } from "shared/blocks/blocks/LuaCircuitBlock";
 import { MassSensorBlock } from "shared/blocks/blocks/MassSensorBlock";
+import { PublicEffects } from "shared/blocks/PublicEffects";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedPlots } from "shared/building/SharedPlots";
@@ -18,6 +21,7 @@ import { GameEnvironment } from "shared/data/GameEnvironment";
 import { Donations } from "shared/Donations";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
+import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import { PartUtils } from "shared/utils/PartUtils";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { AchievementClass, BaseAchievementStats } from "server/Achievement";
@@ -1132,52 +1136,129 @@ class AchievementFindUFO extends AchievementFindGetNearObject {
 	}
 }
 
-// I would not be surprised if the name gets changed (I couldent think of anything else that fits)
+const findCee = () => mapObject<Model>("Cargo Port", "Props", "Cee");
+
+const CEE_HOME_RADIUS = 20; // studs
+const CEE_FALLEN_HEIGHT = 1; // studs below where Cee stands; a shove along the ledge lowers them by about half
+/** Cee is only watched this long after a touch, and from leaving the crane until put back */
+const CEE_WATCH_SECONDS = 3;
+const CEE_FLOAT_HEIGHT = 3; // studs, a swimmer's root part stays above the surface
+const CEE_WET_SECONDS = 5;
+const CEE_SCREAM_ID = "rbxassetid://114649226298771";
+/** The last of the three screams in the audio, in seconds */
+const CEE_SCREAM_REGION = new NumberRange(6.1, 8.1);
+const CEE_SCREAM_FULL_VOLUME = 60; // studs
+/** Until Cee is put back after leaving the crane without reaching the water: destroyed, carried off or on the quay */
+const CEE_LOST_SECONDS = 30;
+
+/** Fired with the player who touched Cee last, themselves or with their build, once Cee is in the water */
+let ceeSplashed: ArgsSignal<[player: Player]> | undefined;
+/** Starts watching Cee on the first call; one for the whole server, as every player pushes the same one */
+const watchCee = (): ArgsSignal<[player: Player]> => {
+	if (ceeSplashed) return ceeSplashed;
+
+	const splashed = (ceeSplashed = new ArgsSignal<[player: Player]>());
+	let cee = findCee()!;
+	const template = cee.Clone();
+	const props = cee.Parent;
+	const home = cee.PrimaryPart!.Position;
+
+	let lastTouch: Player | undefined;
+	let lastTouchAt = 0;
+	let watching: RBXScriptConnection | undefined;
+	let secondsAway = 0;
+	let wet = false;
+	let screamed = false;
+	let scream: Sound | undefined;
+
+	const listen = () => {
+		for (const part of cee.GetDescendants()) {
+			if (!part.IsA("BasePart")) continue;
+
+			part.Touched.Connect((hit) => {
+				if (wet) return;
+
+				const block = BlockManager.tryGetBlockModelByPart(hit);
+				const owner = block && PublicEffects.ownerOf(block);
+				const character = hit.FindFirstAncestorWhichIsA("Model");
+				const player =
+					(owner !== undefined ? Players.GetPlayerByUserId(owner) : undefined) ??
+					(character && Players.GetPlayerFromCharacter(character));
+				if (!player) return;
+
+				lastTouch = player;
+				lastTouchAt = os.clock();
+				// made on the first touch rather than the fall, so every client has loaded the audio by then
+				scream ??= Element.create("Sound", {
+					SoundId: CEE_SCREAM_ID,
+					PlaybackRegionsEnabled: true,
+					PlaybackRegion: CEE_SCREAM_REGION,
+					Volume: 1,
+					RollOffMinDistance: CEE_SCREAM_FULL_VOLUME,
+					Parent: cee.PrimaryPart,
+				});
+				watching ??= RunService.PostSimulation.Connect(watch);
+			});
+		}
+	};
+
+	const watch = (delta: number) => {
+		const root = cee.PrimaryPart;
+		const position = root?.Position;
+		if (!screamed && root && root.Position.Y < home.Y - CEE_FALLEN_HEIGHT) {
+			screamed = true;
+			scream?.Play();
+		}
+		if (!screamed && position && position.sub(home).Magnitude < CEE_HOME_RADIUS) {
+			secondsAway = 0;
+			if (os.clock() - lastTouchAt < CEE_WATCH_SECONDS) return;
+
+			watching?.Disconnect();
+			watching = undefined;
+			return;
+		}
+
+		secondsAway += delta;
+		if (!wet && position && position.Y < TerrainDataInfo.waterLevel + CEE_FLOAT_HEIGHT) {
+			wet = true;
+			secondsAway = 0;
+			if (lastTouch?.Parent) splashed.Fire(lastTouch);
+		}
+		if (secondsAway < (wet ? CEE_WET_SECONDS : CEE_LOST_SECONDS)) return;
+
+		watching?.Disconnect();
+		watching = undefined;
+		cee.Destroy();
+		cee = template.Clone();
+		cee.Parent = props;
+		lastTouch = undefined;
+		secondsAway = 0;
+		wet = false;
+		screamed = false;
+		scream = undefined;
+		listen();
+	};
+	listen();
+
+	return splashed;
+};
+
 @injectable
-class BonkBonkByeBye extends Achievement {
-	static readonly available = () => mapObject("Big John", "maxwell") !== undefined;
+class AchievementPushCee extends Achievement {
+	static readonly available = () => ceeSplashed !== undefined || findCee() !== undefined;
 
 	constructor(@inject player: Player) {
 		super(player, {
-			id: "MAXWELL_BONK",
-			name: "Cat-astrophe",
-			description: "Knock Maxwell off Big John, how rude >:(",
-			imageID: "136757634650350",
+			id: "CEE_SPLASH",
+			name: "Lost at Cee",
+			description: "Push Cee off the port crane into the water, how rude >:(",
+			imageID: "137225554885751",
 			hidden: true,
 		});
 
-		// Maxwell not important enough for a capital name???
-		const maxwell = mapObject<MeshPart>("Big John", "maxwell");
-		if (!maxwell) return;
-
-		// keep track of the last player that touched maxwell
-		let maxtag = maxwell.FindFirstChild("MaxwellPlayerTag") as IntValue;
-		if (!maxtag) {
-			// create it
-			maxtag = new Instance("IntValue");
-			maxtag.Name = "MaxwellPlayerTag";
-			maxtag.Parent = maxwell;
-		}
-
-		this.event.subscribe(maxwell.Touched, (hitPart) => {
-			const character = hitPart.FindFirstAncestorWhichIsA("Model");
-			if (!character) return;
-			const plr = Players.GetPlayerFromCharacter(character);
-			// check if player exists
-			if (plr && plr.UserId === player.UserId) {
-				maxtag.Value = plr.UserId;
-			}
-		});
-
-		this.event.subscribe(Achievement.sampled, () => {
-			if (!maxwell) return;
-
-			// this is how the game triggers *the screaming*
-			// (slightly increased to make sure its falling)
-			if (maxwell.AssemblyLinearVelocity.Magnitude > 20) {
-				if (maxtag.Value !== player.UserId) return;
-				this.set({ completed: true });
-			}
+		this.event.subscribe(watchCee(), (pusher) => {
+			if (pusher !== player) return;
+			this.set({ completed: true });
 		});
 	}
 }
@@ -1603,7 +1684,7 @@ export const allAchievements: readonly AchievementClass[] = [
 	AchievementBreakSomething,
 	AchievementFindBanana,
 	AchievementFindUFO,
-	BonkBonkByeBye,
+	AchievementPushCee,
 
 	AchievementCentrifuge30seconds,
 	AchievementCentrifuge20seconds,

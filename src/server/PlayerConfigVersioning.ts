@@ -613,9 +613,35 @@ const v30: UpdatablePlayerConfigVersion<PlayerConfigV30, PlayerConfigV29> = {
 	},
 };
 
+// gust.enabled is three levels deep, where addDefaults does not reach (see v28)
+type PlayerConfigV31 = PlayerConfig & { readonly version: number };
+const v31: UpdatablePlayerConfigVersion<PlayerConfigV31, PlayerConfigV30> = {
+	version: 31,
+
+	update(prev: Partial<PlayerConfigV30>): Partial<PlayerConfigV31> {
+		const physics = prev.environment?.physics;
+		if (!physics?.gust) return { ...prev, version: this.version };
+
+		return {
+			...prev,
+			version: this.version,
+			environment: {
+				...prev.environment!,
+				physics: {
+					...physics,
+					gust: {
+						...physics.gust,
+						enabled: physics.gust.enabled ?? PlayerConfigDefinition.environment.config.physics.gust.enabled,
+					},
+				},
+			},
+		};
+	},
+};
+
 const versions = [
 	...([v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15] as const),
-	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30] as const),
+	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 

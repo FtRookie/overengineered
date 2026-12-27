@@ -5,6 +5,7 @@ import { CharacterJoints } from "shared/SharedRagdoll";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { Damageable, ServerBlockDamageController } from "server/ServerBlockDamageController";
+import type { SharedPlots } from "shared/building/SharedPlots";
 
 // Placeholder flesh profile
 const FLESH_MATERIAL = GameMaterials.plastic;
@@ -13,6 +14,8 @@ const LIMB_HEALTH = 100;
 const DETACH_OVERKILL = LIMB_HEALTH * 5;
 /** Roblox's own regen rate, 1% of MaxHealth a second, which the empty Health script below switches off. */
 const LIMB_REGEN_PER_SECOND = LIMB_HEALTH * 0.01;
+/** Blocks of a dead player's build broken each frame: every one is a remote to every player */
+const BREAKS_PER_FRAME = 50;
 
 /** A character limb as a Damageable: damage pipeline treats it exactly like a block. */
 class LimbDamageable implements Damageable {
@@ -104,6 +107,7 @@ export class MortalityController extends HostedService {
 	constructor(
 		@inject private readonly damage: ServerBlockDamageController,
 		@inject private readonly playerDatabase: PlayerDatabase,
+		@inject private readonly plots: SharedPlots,
 	) {
 		super();
 
@@ -170,6 +174,17 @@ export class MortalityController extends HostedService {
 		this.mortals.delete(character);
 
 		entry.humanoid.Health = entry.humanoid.MaxHealth;
+	}
+
+	/** Breaks every block of the build of a player who died in ride mode, if they have that turned on; yields */
+	breakBuild(player: Player) {
+		if (!(this.playerDatabase.get(player.UserId).settings?.character?.breakOnDeath ?? false)) return;
+
+		const blocks = this.plots.tryGetPlotByOwnerID(player.UserId)?.getBlocks() ?? [];
+		blocks.forEach((block, i) => {
+			if (i > 0 && i % BREAKS_PER_FRAME === 0) task.wait();
+			this.damage.breakBlock(block);
+		});
 	}
 
 	private forget(character: Model) {

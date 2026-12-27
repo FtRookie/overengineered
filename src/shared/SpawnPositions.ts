@@ -6,6 +6,8 @@ import { GameEnvironment } from "shared/data/GameEnvironment";
 export type SpawnPosition = string;
 export type SpawnPositionDefinition = {
 	readonly name: string;
+	/** A few words about the place, shown when it is chosen */
+	readonly description?: string;
 	/** Where the centre of the plot's building area goes; the plot itself when unset */
 	readonly pos?: CFrame;
 	/** The room there, X and Z along the plot's; unset when it was not measured */
@@ -22,17 +24,25 @@ const cf = (x: number, y: number, z: number, yrot?: number) => {
 };
 
 const fixedPositions: readonly (readonly [key: SpawnPosition, position: SpawnPositionDefinition])[] = [
-	["plot", { name: "Plot" }],
-	["space", { name: "Space", pos: cf(50, GameEnvironment.ZeroGravityHeight + GameDefinitions.HEIGHT_OFFSET, 894) }],
+	["plot", { name: "Plot", description: "Home sweet home" }],
+	[
+		"space",
+		{
+			name: "Space",
+			description: "So we're skipping the journey then?",
+			pos: cf(50, GameEnvironment.ZeroGravityHeight + GameDefinitions.HEIGHT_OFFSET, 894),
+		},
+	],
 ];
 
 let clientPositions: typeof fixedPositions | undefined;
 
 /**
- * The fixed positions, then every part in `Workspace.SpawnPositions`: its name is the key, its `Display` attribute the
- * shown name, a `TrainSpawn` tag puts it on rails, and the part stands for the plot's building area. A client has all the
- * parts once the game has loaded and the model has arrived, which streaming sends whole but later; it then reads them
- * once and deletes them. The server keeps them for the players who join later
+ * The fixed positions, then every part in `Workspace.SpawnPositions`: its name is the key, its `display` attribute the
+ * shown name, its `description` attribute the text about it, a `TrainSpawn` tag puts it on rails, and the part stands
+ * for the plot's building area. A client has all the parts once the game has loaded and the model has arrived, which
+ * streaming sends whole but later; it then reads them once and deletes them. The server keeps them for the players who
+ * join later
  */
 export const getSpawnPositions = (): typeof fixedPositions => {
 	if (clientPositions) return clientPositions;
@@ -42,13 +52,15 @@ export const getSpawnPositions = (): typeof fixedPositions => {
 	for (const part of folder?.GetChildren() ?? []) {
 		if (!part.IsA("BasePart")) continue;
 
-		const name = (part.GetAttribute("Display") as string | undefined) ?? part.Name;
+		const name = (part.GetAttribute("display") as string | undefined) ?? part.Name;
 		if (positions.some(([key, position]) => key === part.Name || position.name === name)) {
-			$warn(`Skipped the spawn position '${part.Name}' (${name}): another has its name or Display`);
+			$warn(`Skipped the spawn position '${part.Name}' (${name}): another has its name or display`);
 			continue;
 		}
 
-		positions.push([part.Name, { name, pos: part.CFrame, size: part.Size, onRails: part.HasTag("TrainSpawn") }]);
+		const description = part.GetAttribute("description") as string | undefined;
+		const onRails = part.HasTag("TrainSpawn");
+		positions.push([part.Name, { name, description, pos: part.CFrame, size: part.Size, onRails }]);
 	}
 
 	if (folder && RunService.IsClient() && game.IsLoaded()) {

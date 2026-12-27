@@ -1,6 +1,10 @@
+/** Each handoff defers from the thread the last one deferred, and past 80 deep the engine drops the thread unresumed */
+const maxDeferredHandoffs = 40;
+
 export class Lock {
 	private holder?: thread;
 	private readonly waiting: thread[] = [];
+	private handoffs = 0;
 
 	execute<T>(func: () => T): T {
 		// a holder stopped by the script timeout, or cancelled, dies without reaching the release below
@@ -26,7 +30,9 @@ export class Lock {
 			if (coroutine.status(waiter) === "dead") continue;
 
 			this.holder = waiter;
-			task.defer(waiter);
+			this.handoffs++;
+			if (this.handoffs % maxDeferredHandoffs === 0) task.delay(0, waiter);
+			else task.defer(waiter);
 			return;
 		}
 

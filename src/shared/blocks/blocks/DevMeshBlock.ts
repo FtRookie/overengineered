@@ -25,6 +25,7 @@ const definition = {
 			types: {
 				string: {
 					config: "",
+					imageId: true,
 				},
 			},
 		},

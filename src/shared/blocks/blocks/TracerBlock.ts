@@ -106,6 +106,7 @@ const definition = {
 			types: {
 				string: {
 					config: "6586510550",
+					imageId: true,
 				},
 			},
 			connectorHidden: true,

@@ -976,6 +976,7 @@ The game's palette (accent shades and backgrounds) and the nine base colours wit
 Asset ids as players type them, turned into a number before they reach other players: `idOf` accepts digits, bare or after `rbxassetid://`, and returns undefined for anything else; `tId` is the matching validator for a synchronizer payload.
 
 - `AssetUtils.idOf(value: string | number | undefined): number | undefined`
+- `AssetUtils.idInLink(link: string): number | undefined`
 - `AssetUtils.uri(id: number): string`
 - `const AssetUtils.tId: RealT.Type<number, unknown>`
 
@@ -1038,6 +1039,7 @@ The sandboxed environment for player-written maths in the Function block and `Ma
 - `FunctionEnvironment.baseEnv.tau: number`
 - `FunctionEnvironment.baseEnv.noise(x: number, y?: number, z?: number): number`
 - `FunctionEnvironment.baseEnv.clamp(n: number, min: number, max: number): number`
+- `FunctionEnvironment.findForbidden(formula: string): string | undefined` — what a formula may not contain
 - `FunctionEnvironment.createSafeEnv(): {}`
 
 ### `shared/utils/ImplicitMultiplication.ts`

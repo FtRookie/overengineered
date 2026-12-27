@@ -36,13 +36,30 @@ const logs: PreProcess[] = [
 	{
 		Header: "Paradise Playground",
 		Date: "2026-12-26",
+		Icon: "131377567787587",
 		Content: `
 			- New blocks: Mesh Grate, Grid Grate and Bar Grate
-			- GUI Switch: new Override input, true or false holds the switch there
-			- The survey slides in at the side instead of opening over the screen
-			- Moving thousands of blocks at once works, and no longer freezes the server
-			- Fixed building getting stuck until you rejoin after a very large move
-			- The aurora stays behind the mountains
+			- New block: GUI Dial
+			- GUI Switch: new Override input
+			- GUI Slider: fixed start values above 1 being lost
+			- The survey now opens at the side of the screen
+			- Moving thousands of blocks no longer freezes the server
+			- Fixed building getting stuck after a very large move
+			- Aurora stays above the mountains
+			- Course leaderboards reset every Monday
+			- Course times no longer count lag
+			- Texture and image fields accept decal IDs and links
+			- Choose your spawn on a map
+			- Trees can be turned off
+			- New setting: Break build upon death
+			- New cloud, do not go under it
+			- New suspension test with bumps you can customize
+			- The crusher has trapdoors and a lever
+			- Replaced a broken hidden achievement
+			- New setting: Gusts, off by default
+			- Synced gusts are half as strong
+			- Fixed wind pushing harder in some directions
+			- Fixed radars giving wrong positions for some blocks
 		`,
 	},
 	{
@@ -81,6 +98,7 @@ const logs: PreProcess[] = [
 		Header: "Paradise Island",
 		Date: "2026-12-25",
 		Icon: "131377567787587",
+		Effect: "Halo",
 		Content: `
 			- <b>Complete Map Overhaul!</b>
 			- Courses are timed, with a leaderboard for each

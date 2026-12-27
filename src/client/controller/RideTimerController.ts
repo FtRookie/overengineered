@@ -15,6 +15,9 @@ const CUT_FLASH_RATE = 5;
 /** How many times a second the time turns red while out of bounds */
 const OUT_OF_BOUNDS_FLASH_RATE = 8;
 
+/** The physics has to fall this much further behind before the server is told */
+const LOST_STEP_SECONDS = 0.01;
+
 const white = new Color3(1, 1, 1);
 const gold = Color3.fromRGB(255, 209, 82);
 const orange = Color3.fromRGB(255, 150, 60);
@@ -146,12 +149,25 @@ export class RideTimerController extends HostedService {
 		let flashUntil = 0;
 		/** When the server cancels the run if the player stays out of bounds; undefined while in bounds */
 		let cancelsAt: number | undefined;
+		/** When the physics step after the run's start ended, and the time simulated since */
+		let simulatedFrom: number | undefined;
+		let simulated = 0;
+		/** Seconds the physics has fallen behind real time in this run, as last sent */
+		let lost = 0;
 
-		const step = () => {
+		const step = (dt: number) => {
+			if (simulatedFrom === undefined) simulatedFrom = os.clock();
+			else simulated += dt;
+			const behind = os.clock() - simulatedFrom - simulated;
+			if (behind - lost >= LOST_STEP_SECONDS && runStartedAt !== undefined) {
+				lost = behind;
+				CustomRemotes.rideTimer.lost.send({ startedAt: runStartedAt, seconds: lost });
+			}
+
 			const now = Workspace.GetServerTimeNow();
 			const at = LocalPlayer.rootPart.get()?.Position;
 			// 100% only once the server has the finish
-			showTime(now - countFrom);
+			showTime(now - countFrom - lost);
 			write(info.Percent, route && at ? `${math.min(math.floor(progress(at, route) * 100), 99)}%` : "");
 			const out = cancelsAt !== undefined ? `  OUT ${math.max(0, math.ceil(cancelsAt - now))}` : "";
 			write(info.Details, details + out);
@@ -187,6 +203,9 @@ export class RideTimerController extends HostedService {
 			if (!sameRun) {
 				cancelsAt = undefined;
 				flashUntil = 0;
+				simulatedFrom = undefined;
+				simulated = 0;
+				lost = 0;
 			}
 
 			current = run.course;
@@ -207,7 +226,7 @@ export class RideTimerController extends HostedService {
 			baseColor = run.cuts > 0 ? orange : white;
 			timer.Visible = true;
 
-			stepping ??= RunService.PreRender.Connect(step);
+			stepping ??= RunService.PostSimulation.Connect(step);
 		});
 		this.event.subscribe(CustomRemotes.rideTimer.bounds.invoked, (data) => {
 			if (data.course !== current || runStartedAt === undefined) return;

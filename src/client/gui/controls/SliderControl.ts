@@ -26,6 +26,8 @@ export interface SliderControlConfig {
 	readonly inputStep?: number;
 	/** The knob sits within the track: its edge, not its centre, reaches each end */
 	readonly withinTrack?: boolean;
+	/** Where the pointer is in the pixels of the slider's own gui, for one that is not on the screen */
+	readonly pointer?: () => Vector2;
 }
 
 /** Control that represents a number via a slider. */
@@ -83,12 +85,15 @@ class _SliderControl<TAllowNull extends boolean = false> extends PartialControl<
 	private subscribeMovement() {
 		const eh = new EventHandler();
 		let startpos: number | undefined;
+		const pointer =
+			this.config.pointer ??
+			(() => new Vector2(Players.LocalPlayer.GetMouse().X, Players.LocalPlayer.GetMouse().Y));
 
 		const moveMouse = () => {
 			if (startpos === undefined) return;
 
 			if (this.progressBar.vertical) {
-				const y = this.parts.Hitbox.AbsoluteSize.Y - Players.LocalPlayer.GetMouse().Y;
+				const y = this.parts.Hitbox.AbsoluteSize.Y - pointer().Y;
 
 				let value =
 					((y - startpos) / this.parts.Hitbox.AbsoluteSize.Y) * this.value.getRange() + this.value.min;
@@ -97,7 +102,7 @@ class _SliderControl<TAllowNull extends boolean = false> extends PartialControl<
 				this.value.set(value);
 				this._moved.Fire(math.clamp(value, this.config.min, this.config.max));
 			} else {
-				const x = Players.LocalPlayer.GetMouse().X;
+				const x = pointer().X;
 
 				let value =
 					((x - startpos) / this.parts.Hitbox.AbsoluteSize.X) * this.value.getRange() + this.value.min;

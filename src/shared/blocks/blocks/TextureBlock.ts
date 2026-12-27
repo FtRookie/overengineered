@@ -16,8 +16,8 @@ const definition = {
 		assetid: {
 			displayName: "Texture ID",
 			types: {
-				string: { config: "8508980527" },
-				number: { config: 8508980527 },
+				string: { config: "8508980527", imageId: true },
+				number: { config: 8508980527, imageId: true },
 			},
 		},
 		stretch: {

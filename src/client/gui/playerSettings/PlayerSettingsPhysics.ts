@@ -94,7 +94,10 @@ export class PlayerSettingsPhysics extends ConfigControlList {
 
 		this.addCategory("Gusts");
 		{
-			this.addToggle("Sync") //
+			this.addToggle("Gusts") //
+				.setDescription("Bursts of wind that push your build and character")
+				.initToObjectPart(value, ["environment", "physics", "gust", "enabled"]);
+			const sync = this.addToggle("Sync") //
 				.setDescription("The same gusts as other players")
 				.initToObjectPart(value, ["environment", "physics", "gust", "sync"]);
 			const strength = this.addSlider("Strength", { min: 0, max: 200, inputStep: 1 }) //
@@ -107,8 +110,10 @@ export class PlayerSettingsPhysics extends ConfigControlList {
 			this.event.subscribeObservable(
 				value,
 				({ environment }) => {
-					strength.setVisibleAndEnabled(!environment.physics.gust.sync);
-					frequency.setVisibleAndEnabled(!environment.physics.gust.sync);
+					const { enabled, sync: synced } = environment.physics.gust;
+					sync.setVisibleAndEnabled(enabled);
+					strength.setVisibleAndEnabled(enabled && !synced);
+					frequency.setVisibleAndEnabled(enabled && !synced);
 				},
 				true,
 			);

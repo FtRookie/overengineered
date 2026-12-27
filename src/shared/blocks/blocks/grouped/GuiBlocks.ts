@@ -153,7 +153,7 @@ const definitionImage = {
 		image: {
 			displayName: "Image ID",
 			types: {
-				string: { config: "17407819496" },
+				string: { config: "17407819496", imageId: true },
 			},
 		},
 		position: {
@@ -452,6 +452,7 @@ const definitionSwitch = {
 			displayName: "Override",
 			tooltip: "True or false holds the switch there. Without a value, it works normally.",
 			types: BlockConfigDefinitions.any,
+			configHidden: true,
 		},
 		rounding: {
 			displayName: "Rounding",
@@ -814,6 +815,149 @@ const definitionSlider = {
 	},
 } satisfies BlockLogicFullBothDefinitions;
 
+const definitionDial = {
+	inputOrder: [
+		"visible",
+		"min",
+		"max",
+		"step",
+		"startValue",
+		"springBack",
+		"sweep",
+		"position",
+		"size",
+		"anchor",
+		"notchWidth",
+		"notchColor",
+		"notchTransparency",
+		"image",
+		"dialColor",
+		"dialTransparency",
+		"zIndex",
+	],
+	input: {
+		visible: {
+			displayName: "Visible",
+			types: {
+				bool: { config: true },
+			},
+		},
+		min: {
+			displayName: "Min",
+			types: {
+				number: { config: 0 },
+			},
+		},
+		max: {
+			displayName: "Max",
+			types: {
+				number: { config: 1 },
+			},
+		},
+		step: {
+			displayName: "Step",
+			tooltip: "Snaps the value to multiples of this; 0 turns freely.",
+			types: {
+				number: { config: 0 },
+			},
+		},
+		startValue: {
+			displayName: "Start Value",
+			tooltip: "The value when the ride starts, and the one it springs back to.",
+			types: {
+				number: { config: 0 },
+			},
+			connectorHidden: true,
+		},
+		springBack: {
+			displayName: "Spring Back",
+			tooltip: "Returns to the start value when released.",
+			types: BlockConfigDefinitions.bool,
+			connectorHidden: true,
+		},
+		sweep: {
+			displayName: "Sweep",
+			tooltip: "How far it turns from the minimum to the maximum, centered on up.",
+			unit: "degrees",
+			types: {
+				number: { config: 270, clamp: { showAsSlider: true, min: 10, max: 360, step: 1 } },
+			},
+		},
+		position: {
+			displayName: "Position",
+			unit: "Relative Vector3 (0-1)",
+			types: {
+				vector3: { config: new Vector3(0.5, 0.5) },
+			},
+		},
+		size: {
+			displayName: "Size",
+			tooltip: "The dial's diameter.",
+			unit: "relative to screen height",
+			types: {
+				number: { config: 0.2 },
+			},
+		},
+		anchor: {
+			displayName: "Anchor",
+			unit: "Relative Vector3 (0-1)",
+			types: {
+				vector3: { config: new Vector3(0.5, 0.5) },
+			},
+		},
+		notchWidth: {
+			displayName: "Notch Width",
+			unit: "relative to the diameter",
+			types: {
+				number: { config: 0.06, clamp: { showAsSlider: true, min: 0, max: 1, step: 0.01 } },
+			},
+		},
+		notchColor: {
+			displayName: "Notch Color",
+			types: {
+				color: { config: Colors.white },
+			},
+		},
+		notchTransparency: {
+			displayName: "Notch Transparency",
+			types: {
+				number: { config: 0 },
+			},
+		},
+		image: {
+			displayName: "Image",
+			tooltip: "Image ID that turns in place of the notch. Leave empty for the notch.",
+			types: {
+				string: { config: "", imageId: true },
+			},
+		},
+		dialColor: {
+			displayName: "Dial Color",
+			types: {
+				color: { config: Colors.black },
+			},
+		},
+		dialTransparency: {
+			displayName: "Dial Transparency",
+			types: {
+				number: { config: 0 },
+			},
+		},
+		zIndex: {
+			displayName: "Z Index",
+			types: {
+				number: { config: 0 },
+			},
+		},
+	},
+	output: {
+		value: {
+			displayName: "Value",
+			types: ["number"],
+		},
+	},
+} satisfies BlockLogicFullBothDefinitions;
+
 const definitionJoystick = {
 	inputOrder: [
 		"visible",
@@ -871,7 +1015,7 @@ const definitionJoystick = {
 			displayName: "Knob Image",
 			tooltip: "Image ID drawn on the knob, over its color. Leave empty for none.",
 			types: {
-				string: { config: "" },
+				string: { config: "", imageId: true },
 			},
 		},
 		baseColor: {
@@ -1062,7 +1206,7 @@ const sharedSetters = (gui: GuiObject, definition: BlockLogicFullBothDefinitions
 	for (const [key, set] of pairs(all)) {
 		const def = definition.input[key];
 		if (!def) continue;
-		// the Joystick's size is a single number it applies itself
+		// the Joystick's and the Dial's size is a diameter they apply themselves
 		if (key === "size" && !def.types.vector3) continue;
 
 		setters.set(key, set);
@@ -1161,6 +1305,13 @@ const bindDrag = (gui: GuiObject, moved: (position: Vector2) => void, released: 
 };
 
 const fractionOf = (value: number, min: number, max: number) => (max === min ? 0 : (value - min) / (max - min));
+/** `value` held between `min` and `max`, either way round, and on a multiple of `step` from `min` */
+const snap = (value: number, min: number, max: number, step: number) => {
+	const low = math.min(min, max);
+	const high = math.max(min, max);
+	const held = math.clamp(value, low, high);
+	return step > 0 ? math.clamp(min + math.round((held - min) / step) * step, low, high) : held;
+};
 
 //
 
@@ -1514,10 +1665,9 @@ const previewSwitch = BlockCreation.preview(
 	(gui, config) => {
 		const def = definitionSwitch.input;
 		previewShared(gui, config, definitionSwitch);
-		const override = config.override?.type === "bool" ? (config.override.config as boolean) : undefined;
 		setSwitchState(
 			gui,
-			override ?? BlockCreation.defaultIfWiredUnset(config.startState, def.startState.types.bool.config),
+			BlockCreation.defaultIfWiredUnset(config.startState, def.startState.types.bool.config),
 			BlockCreation.defaultIfWiredUnset(config.thumbColor, def.thumbColor.types.color.config),
 			BlockCreation.defaultIfWiredUnset(config.trackColor, def.trackColor.types.color.config),
 		);
@@ -1661,28 +1811,24 @@ class GuiSliderLogic extends GuiLogic<typeof definitionSlider, SliderGui> {
 		let value = startValue;
 
 		const set = (v: number) => {
-			const low = math.min(min, max);
-			const high = math.max(min, max);
-			let snapped = math.clamp(v, low, high);
-			if (step > 0) snapped = math.clamp(min + math.round((snapped - min) / step) * step, low, high);
-
-			value = snapped;
+			value = snap(v, min, max, step);
 			setSliderThumb(track, fractionOf(value, min, max), vertical, inside);
 			this.output.value.set("number", value);
 		};
 
+		this.onk(["min", "max", "step"], (inputs) => {
+			min = inputs.min;
+			max = inputs.max;
+			step = inputs.step;
+			set(value);
+		});
+		// after the range, which holds the start value within it
 		this.onkFirstInputs(["startValue", "springBack", "vertical", "thumbInside"], (inputs) => {
 			startValue = inputs.startValue;
 			springBack = inputs.springBack;
 			vertical = inputs.vertical;
 			inside = inputs.thumbInside;
 			set(startValue);
-		});
-		this.onk(["min", "max", "step"], (inputs) => {
-			min = inputs.min;
-			max = inputs.max;
-			step = inputs.step;
-			set(value);
 		});
 		this.onk(["thumbColor"], ({ thumbColor }) => (track.Thumb.BackgroundColor3 = thumbColor));
 		this.onk(
@@ -1750,9 +1896,169 @@ const previewSlider = BlockCreation.preview(
 
 //
 
-type JoystickGui = Frame & { Knob: ImageLabel };
+type DialGui = Frame & { Face: ImageLabel & { Notch: Frame } };
 
-const knobImageOf = (id: string) => (id === "" ? "" : `rbxassetid://${id}`);
+const imageOf = (id: string) => (id === "" ? "" : `rbxassetid://${id}`);
+/**
+ * `size` as a share of the screen's height. Measured in Studio: the screen's UIScale multiplies a RelativeYY size, so
+ * it is divided back out
+ */
+const setDiameter = (gui: GuiObject, size: number) => {
+	const scale = gui.FindFirstAncestorWhichIsA("LayerCollector")?.FindFirstChildOfClass("UIScale")?.Scale ?? 1;
+	gui.Size = new UDim2(size / scale, 0, size / scale, 0);
+};
+
+const createDial = (Name: string, Parent: Instance): DialGui => {
+	const dial = Element.create("Frame", {
+		Name,
+		Active: true,
+		SizeConstraint: Enum.SizeConstraint.RelativeYY,
+		BorderSizePixel: 0,
+		Parent,
+	});
+	const face = Element.create("ImageLabel", {
+		Name: "Face",
+		ScaleType: Enum.ScaleType.Fit,
+		Size: new UDim2(1, 0, 1, 0),
+		BackgroundTransparency: 1,
+		BorderSizePixel: 0,
+		Parent: dial,
+	});
+	const notch = Element.create("Frame", {
+		Name: "Notch",
+		AnchorPoint: new Vector2(0.5, 0),
+		Position: new UDim2(0.5, 0, 0.06, 0),
+		BorderSizePixel: 0,
+		Parent: face,
+	});
+	for (const round of [dial, face, notch]) {
+		Element.create("UICorner", { CornerRadius: new UDim(0.5, 0), Parent: round });
+	}
+
+	return dial as DialGui;
+};
+/** `fraction` 0-1 of the way through `sweep` degrees, the middle pointing up */
+const setDialTurn = (gui: DialGui, fraction: number, sweep: number) =>
+	(gui.Face.Rotation = (math.clamp(fraction, 0, 1) - 0.5) * sweep);
+const setNotchWidth = (gui: DialGui, width: number) => (gui.Face.Notch.Size = new UDim2(width, 0, 0.3, 0));
+const setDialImage = (gui: DialGui, id: string) => {
+	gui.Face.Image = imageOf(id);
+	gui.Face.Notch.Visible = id === "";
+};
+@injectable
+class GuiDialLogic extends GuiLogic<typeof definitionDial, DialGui> {
+	constructor(block: BlockLogicArgs, @inject screen: MainScreenLayout) {
+		super(definitionDial, block, screen, createDial);
+		if (!RunService.IsClient()) return;
+
+		const dial = this.gui;
+		let min = definitionDial.input.min.types.number.config;
+		let max = definitionDial.input.max.types.number.config;
+		let step = definitionDial.input.step.types.number.config;
+		let sweep = definitionDial.input.sweep.types.number.config;
+		let startValue = definitionDial.input.startValue.types.number.config;
+		let springBack = false;
+		let value = startValue;
+
+		const set = (v: number) => {
+			value = snap(v, min, max, step);
+			setDialTurn(dial, fractionOf(value, min, max), sweep);
+			this.output.value.set("number", value);
+		};
+
+		this.onk(["min", "max", "step", "sweep"], (inputs) => {
+			min = inputs.min;
+			max = inputs.max;
+			step = inputs.step;
+			sweep = inputs.sweep;
+			set(value);
+		});
+		// after the range, which holds the start value within it
+		this.onkFirstInputs(["startValue", "springBack"], (inputs) => {
+			startValue = inputs.startValue;
+			springBack = inputs.springBack;
+			set(startValue);
+		});
+		this.onk(["size"], ({ size }) => setDiameter(dial, size));
+		this.onk(["notchWidth"], ({ notchWidth }) => setNotchWidth(dial, notchWidth));
+		this.onk(["notchColor"], ({ notchColor }) => (dial.Face.Notch.BackgroundColor3 = notchColor));
+		this.onk(
+			["notchTransparency"],
+			({ notchTransparency }) => (dial.Face.Notch.BackgroundTransparency = notchTransparency),
+		);
+		this.onk(["image"], ({ image }) => setDialImage(dial, image));
+		this.onk(["dialColor"], ({ dialColor }) => (dial.BackgroundColor3 = dialColor));
+		this.onk(["dialTransparency"], ({ dialTransparency }) => (dial.BackgroundTransparency = dialTransparency));
+
+		/** The pointer's angle around the center when it last moved; undefined between drags */
+		let lastAngle: number | undefined;
+		/** 0-1 through the sweep, before the step snaps it, so that slow turns add up */
+		let turned = 0;
+		const unbind = bindDrag(
+			dial,
+			(pointer) => {
+				const offset = pointer.sub(dial.AbsolutePosition.add(dial.AbsoluteSize.div(2)));
+				// this close to the center, a pixel swings the angle
+				if (offset.Magnitude < dial.AbsoluteSize.X * 0.05) return;
+
+				const angle = math.deg(math.atan2(offset.X, -offset.Y));
+				if (lastAngle === undefined) {
+					lastAngle = angle;
+					turned = fractionOf(value, min, max);
+					return;
+				}
+
+				// the short way round, as the angle jumps from 180 to -180 at the bottom
+				const delta = ((angle - lastAngle + 180) % 360) - 180;
+				lastAngle = angle;
+				turned = math.clamp(turned + delta / sweep, 0, 1);
+				set(min + turned * (max - min));
+			},
+			() => {
+				lastAngle = undefined;
+				if (springBack) set(startValue);
+			},
+		);
+		this.onDisable(unbind);
+	}
+}
+const previewDial = BlockCreation.preview(
+	definitionDial,
+	(parent) => createDial("BlockGuiPreview", parent),
+	(gui, config) => {
+		const def = definitionDial.input;
+		previewShared(gui, config, definitionDial);
+		setDiameter(gui, BlockCreation.defaultIfWiredUnset(config.size, def.size.types.number.config));
+		setDialTurn(
+			gui,
+			fractionOf(
+				BlockCreation.defaultIfWiredUnset(config.startValue, def.startValue.types.number.config),
+				BlockCreation.defaultIfWiredUnset(config.min, def.min.types.number.config),
+				BlockCreation.defaultIfWiredUnset(config.max, def.max.types.number.config),
+			),
+			BlockCreation.defaultIfWiredUnset(config.sweep, def.sweep.types.number.config),
+		);
+		setNotchWidth(gui, BlockCreation.defaultIfWiredUnset(config.notchWidth, def.notchWidth.types.number.config));
+		gui.Face.Notch.BackgroundColor3 = BlockCreation.defaultIfWiredUnset(
+			config.notchColor,
+			def.notchColor.types.color.config,
+		);
+		gui.Face.Notch.BackgroundTransparency = BlockCreation.defaultIfWiredUnset(
+			config.notchTransparency,
+			def.notchTransparency.types.number.config,
+		);
+		setDialImage(gui, BlockCreation.defaultIfWiredUnset(config.image, def.image.types.string.config));
+		gui.BackgroundColor3 = BlockCreation.defaultIfWiredUnset(config.dialColor, def.dialColor.types.color.config);
+		gui.BackgroundTransparency = BlockCreation.defaultIfWiredUnset(
+			config.dialTransparency,
+			def.dialTransparency.types.number.config,
+		);
+	},
+);
+
+//
+
+type JoystickGui = Frame & { Knob: ImageLabel };
 
 /** The knob's diameter as a share of the base's */
 const knobShare = 0.45;
@@ -1784,11 +2090,6 @@ const createJoystick = (Name: string, Parent: Instance): JoystickGui => {
 
 	return base as JoystickGui;
 };
-/** Measured in Studio: the screen's UIScale multiplies a RelativeYY size, so it is divided back out */
-const setJoystickSize = (gui: JoystickGui, size: number) => {
-	const scale = gui.FindFirstAncestorWhichIsA("LayerCollector")?.FindFirstChildOfClass("UIScale")?.Scale ?? 1;
-	gui.Size = new UDim2(size / scale, 0, size / scale, 0);
-};
 @injectable
 class GuiJoystickLogic extends GuiLogic<typeof definitionJoystick, JoystickGui> {
 	constructor(block: BlockLogicArgs, @inject screen: MainScreenLayout) {
@@ -1808,10 +2109,10 @@ class GuiJoystickLogic extends GuiLogic<typeof definitionJoystick, JoystickGui> 
 		};
 		set(Vector2.zero);
 
-		this.onk(["size"], ({ size }) => setJoystickSize(base, size));
+		this.onk(["size"], ({ size }) => setDiameter(base, size));
 		this.onk(["knobColor"], ({ knobColor }) => (base.Knob.BackgroundColor3 = knobColor));
 		this.onk(["knobTransparency"], ({ knobTransparency }) => (base.Knob.BackgroundTransparency = knobTransparency));
-		this.onk(["knobImage"], ({ knobImage }) => (base.Knob.Image = knobImageOf(knobImage)));
+		this.onk(["knobImage"], ({ knobImage }) => (base.Knob.Image = imageOf(knobImage)));
 		this.onk(["baseColor"], ({ baseColor }) => (base.BackgroundColor3 = baseColor));
 		this.onk(["baseTransparency"], ({ baseTransparency }) => (base.BackgroundTransparency = baseTransparency));
 
@@ -1837,7 +2138,7 @@ const previewJoystick = BlockCreation.preview(
 	(gui, config) => {
 		const def = definitionJoystick.input;
 		previewShared(gui, config, definitionJoystick);
-		setJoystickSize(gui, BlockCreation.defaultIfWiredUnset(config.size, def.size.types.number.config));
+		setDiameter(gui, BlockCreation.defaultIfWiredUnset(config.size, def.size.types.number.config));
 		gui.Knob.BackgroundColor3 = BlockCreation.defaultIfWiredUnset(
 			config.knobColor,
 			def.knobColor.types.color.config,
@@ -1846,7 +2147,7 @@ const previewJoystick = BlockCreation.preview(
 			config.knobTransparency,
 			def.knobTransparency.types.number.config,
 		);
-		gui.Knob.Image = knobImageOf(
+		gui.Knob.Image = imageOf(
 			BlockCreation.defaultIfWiredUnset(config.knobImage, def.knobImage.types.string.config),
 		);
 		gui.BackgroundColor3 = BlockCreation.defaultIfWiredUnset(config.baseColor, def.baseColor.types.color.config);
@@ -2025,6 +2326,14 @@ export const GuiBlocks = [
 		description: "Places a slider on your screen that outputs a number",
 		logic: { definition: definitionSlider, ctor: GuiSliderLogic, preview: previewSlider },
 		modelSource: model("SLIDER"),
+	},
+	{
+		...BlockCreation.defaults,
+		id: "guidial",
+		displayName: "GUI Dial",
+		description: "Places a dial on your screen that you turn to output a number",
+		logic: { definition: definitionDial, ctor: GuiDialLogic, preview: previewDial },
+		modelSource: model("DIAL"),
 	},
 	{
 		...BlockCreation.defaults,

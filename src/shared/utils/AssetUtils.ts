@@ -15,6 +15,15 @@ export namespace AssetUtils {
 		return id !== undefined && isId(id) ? id : undefined;
 	}
 
+	/** The id in a Roblox link: a store or creations page, or an `asset/?id=` address */
+	export function idInLink(link: string): number | undefined {
+		if (!link.lower().match("roblox%.com/")[0]) return undefined;
+
+		const [query] = link.match("[?&]id=(%d+)");
+		const [path] = link.match("/(%d+)");
+		return idOf((query ?? path) as string | undefined);
+	}
+
 	export function uri(id: number): string {
 		return `rbxassetid://${id}`;
 	}
