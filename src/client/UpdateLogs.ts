@@ -65,6 +65,7 @@ const logs: PreProcess[] = [
 			- Fixed radars giving wrong positions for some blocks
 			- Suspension compresses to a tenth of its length at any size
 			- Simple Water is solid and shiny instead of see-through
+			- Grass on the island has a new look
 		`,
 	},
 	{
