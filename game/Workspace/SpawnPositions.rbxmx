@@ -73,7 +73,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>4417.1406</X>
-          <Y>-16346.645</Y>
+          <Y>-16347.645</Y>
           <Z>-315.87555</Z>
           <R00>0.19080895</R00>
           <R01>0</R01>
@@ -141,7 +141,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>146</X>
-          <Y>1</Y>
+          <Y>3</Y>
           <Z>61</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -559,7 +559,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>10778.006</X>
-          <Y>-16348</Y>
+          <Y>-16347.5</Y>
           <Z>4571.502</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -627,7 +627,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>2</Y>
           <Z>328</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -886,13 +886,13 @@
           <Y>-15107.892</Y>
           <Z>-7148.648</Z>
           <R00>0.49999982</R00>
-          <R01>-0</R01>
+          <R01>0</R01>
           <R02>0.8660255</R02>
           <R10>0</R10>
           <R11>1</R11>
           <R12>0</R12>
           <R20>-0.8660256</R20>
-          <R21>-0</R21>
+          <R21>0</R21>
           <R22>0.49999976</R22>
         </CoordinateFrame>
         <bool name="CanCollide">false</bool>
@@ -951,7 +951,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>3</Y>
           <Z>384</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -1113,7 +1113,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>3</Y>
           <Z>384</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -1531,7 +1531,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>10778.006</X>
-          <Y>-16348</Y>
+          <Y>-16347.5</Y>
           <Z>3291.502</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -1599,7 +1599,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>2</Y>
           <Z>328</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -1693,7 +1693,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>-1471.6536</X>
-          <Y>-16202.012</Y>
+          <Y>-16218.012</Y>
           <Z>-87.94986</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -1855,7 +1855,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>-1415.1007</X>
-          <Y>-14313.322</Y>
+          <Y>-14313.822</Y>
           <Z>-13369.563</Z>
           <R00>0.452053</R00>
           <R01>-0.019710524</R01>
@@ -1923,7 +1923,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>300</X>
-          <Y>1</Y>
+          <Y>2</Y>
           <Z>105</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -2503,7 +2503,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>-2023.994</X>
-          <Y>-16348</Y>
+          <Y>-16347.5</Y>
           <Z>4571.502</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -2571,7 +2571,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>2</Y>
           <Z>328</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -2665,16 +2665,16 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>-3577.0547</X>
-          <Y>-16348</Y>
+          <Y>-16347.5</Y>
           <Z>11704.554</Z>
           <R00>-0.25881916</R00>
-          <R01>-0</R01>
+          <R01>0</R01>
           <R02>-0.9659258</R02>
           <R10>0</R10>
           <R11>1</R11>
           <R12>-0</R12>
           <R20>0.9659258</R20>
-          <R21>-0</R21>
+          <R21>0</R21>
           <R22>-0.25881916</R22>
         </CoordinateFrame>
         <bool name="CanCollide">false</bool>
@@ -2733,7 +2733,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>2</Y>
           <Z>328</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -2827,7 +2827,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>-877</X>
-          <Y>-16330.5</Y>
+          <Y>-16331.5</Y>
           <Z>-1359.3333</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -2895,7 +2895,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>100</X>
-          <Y>1</Y>
+          <Y>3</Y>
           <Z>60</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -2988,12 +2988,12 @@
         <token name="BottomSurface">0</token>
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
-          <X>7840.438</X>
-          <Y>-16095.893</Y>
-          <Z>-18520.008</Z>
+          <X>7840.437</X>
+          <Y>-16095.393</Y>
+          <Z>-18519.996</Z>
           <R00>1</R00>
           <R01>-0.0011766715</R01>
-          <R02>-0</R02>
+          <R02>0</R02>
           <R10>0.0011764946</R10>
           <R11>0.9999329</R11>
           <R12>-0.011562749</R12>
@@ -3057,7 +3057,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>2</Y>
           <Z>40</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -3475,7 +3475,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>-2023.994</X>
-          <Y>-16348</Y>
+          <Y>-16347.5</Y>
           <Z>3291.502</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -3543,7 +3543,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>2</Y>
           <Z>328</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -3637,16 +3637,16 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>-1369.8446</X>
-          <Y>-16348</Y>
+          <Y>-16347.5</Y>
           <Z>3467.136</Z>
           <R00>0.25881916</R00>
-          <R01>-0</R01>
+          <R01>0</R01>
           <R02>0.9659258</R02>
           <R10>0</R10>
           <R11>1</R11>
-          <R12>-0</R12>
+          <R12>0</R12>
           <R20>-0.9659258</R20>
-          <R21>-0</R21>
+          <R21>0</R21>
           <R22>0.25881916</R22>
         </CoordinateFrame>
         <bool name="CanCollide">false</bool>
@@ -3705,7 +3705,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>2</Y>
           <Z>328</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -3799,7 +3799,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>20206</X>
-          <Y>-9823.1875</Y>
+          <Y>-9824.1875</Y>
           <Z>-7359</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -3867,7 +3867,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>3</Y>
           <Z>328</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -3964,13 +3964,13 @@
           <Y>-16347.826</Y>
           <Z>-79.0199</Z>
           <R00>0.9972502</R00>
-          <R01>-0</R01>
+          <R01>0</R01>
           <R02>0.07410822</R02>
           <R10>0</R10>
           <R11>1</R11>
-          <R12>-0</R12>
+          <R12>0</R12>
           <R20>-0.07410822</R20>
-          <R21>-0</R21>
+          <R21>0</R21>
           <R22>0.9972502</R22>
         </CoordinateFrame>
         <bool name="CanCollide">false</bool>
@@ -4029,7 +4029,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>512</X>
-          <Y>1</Y>
+          <Y>3</Y>
           <Z>40</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
@@ -4123,7 +4123,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>-683</X>
-          <Y>-16346.5</Y>
+          <Y>-16347.5</Y>
           <Z>-3013</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -4191,7 +4191,7 @@
         <token name="shape">1</token>
         <Vector3 name="size">
           <X>256</X>
-          <Y>1</Y>
+          <Y>3</Y>
           <Z>40</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>

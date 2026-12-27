@@ -1039,7 +1039,7 @@ The sandboxed environment for player-written maths in the Function block and `Ma
 - `FunctionEnvironment.baseEnv.tau: number`
 - `FunctionEnvironment.baseEnv.noise(x: number, y?: number, z?: number): number`
 - `FunctionEnvironment.baseEnv.clamp(n: number, min: number, max: number): number`
-- `FunctionEnvironment.findForbidden(formula: string): string | undefined` — what a formula may not contain
+- `FunctionEnvironment.findForbidden(formula: string): string | undefined`
 - `FunctionEnvironment.createSafeEnv(): {}`
 
 ### `shared/utils/ImplicitMultiplication.ts`
