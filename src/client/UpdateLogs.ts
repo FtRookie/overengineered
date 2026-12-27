@@ -52,6 +52,7 @@ const logs: PreProcess[] = [
 			- Choose your spawn on a map
 			- Trees can be turned off
 			- New setting: Break build upon death
+			- The shift lock key can be changed in Keybinds
 			- New cloud, do not go under it
 			- New suspension test with bumps you can customize
 			- The crusher has trapdoors and a lever
