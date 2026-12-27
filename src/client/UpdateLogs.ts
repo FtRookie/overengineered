@@ -66,6 +66,7 @@ const logs: PreProcess[] = [
 			- Suspension compresses to a tenth of its length at any size
 			- Simple Water is solid and shiny instead of see-through
 			- Grass on the island has a new look
+			- Air Rings Easy now starts at the low ring near the plots
 		`,
 	},
 	{
