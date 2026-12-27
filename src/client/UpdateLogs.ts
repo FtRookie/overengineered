@@ -51,6 +51,7 @@ const logs: PreProcess[] = [
 			- Texture and image fields accept decal IDs and links
 			- Choose your spawn on a map
 			- Trees can be turned off
+			- Added bushes and ferns, and trees vary in color
 			- New setting: Break build upon death
 			- The shift lock key can be changed in Keybinds
 			- New cloud, do not go under it

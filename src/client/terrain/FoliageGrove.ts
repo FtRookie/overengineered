@@ -1,5 +1,6 @@
 import { AssetService, ReplicatedStorage, Workspace } from "@rbxts/services";
 import { Element } from "engine/shared/Element";
+import { GameDefinitions } from "shared/data/GameDefinitions";
 
 export type GroveTree = {
 	readonly model: string;
@@ -23,8 +24,24 @@ const Grow = {
 	trunkMin: 4,
 	/** Crown clearance from railways and roads, over the crown estimated from the model's bounding box */
 	crownMargin: 1.3,
+	/** A tree this tall gives shade, from this share of its crown radius to that one */
+	shadeTree: 60,
+	shadeFrom: 0.35,
+	shadeTo: 1.8,
+	/** How much smaller a plant is at the top of its climate */
+	coldShrink: 0.5,
 } as const;
 
+type Climate = {
+	/** Altitude in studs: it gets rarer and smaller from `ThinsFrom` up, and there is none from `MaxHeight` */
+	readonly maxHeight: number;
+	readonly thinsFrom: number;
+	/** Studs kept from snow and from sand */
+	readonly snowClearance: number;
+	readonly sandClearance: number;
+	/** Grows only beside a tall tree */
+	readonly shaded: boolean;
+};
 type Template = {
 	readonly model: Model;
 	/** The model as it is placed: without its picture, its parts anchored and touching nothing */
@@ -44,6 +61,15 @@ type Template = {
 	readonly substitution?: string;
 	readonly trunk?: { readonly offset: Vector3; readonly size: Vector3; readonly color: Color3 };
 	/**
+	 * The model's `NearOnly` attribute: too small to be drawn as anything but the full model. It is undergrowth, grown
+	 * once every tree stands
+	 */
+	readonly nearOnly: boolean;
+	/** Where the model can live, from its attributes of the same names; undefined without a `MaxHeight` */
+	readonly climate?: Climate;
+	/** The colour of the model's leaves, set when its `VariedColor` attribute is: each plant then gets one of `shades` */
+	readonly leafColor?: Color3;
+	/**
 	 * The model's `Sprite` child: a picture of the whole model from its front, filling its bounding box, for the flat
 	 * trees. A SurfaceAppearance, as a script cannot give one its picture, only clone it; its Color was measured to
 	 * bring the picture to the full model's brightness
@@ -56,6 +82,13 @@ type Template = {
 	};
 };
 const spriteName = "Sprite";
+/** Few, as parts are drawn together only while their surfaces are equal */
+const shades = [
+	new Color3(1, 1, 1),
+	new Color3(0.84, 0.94, 0.8),
+	new Color3(1, 0.93, 0.76),
+	new Color3(0.8, 0.84, 0.76),
+] as const;
 /** By day a beam draws a picture about twice as bright as the crossed planes do (measured) */
 const beamTint = Color3.fromRGB(195, 195, 210);
 const defaultStandInColor = Color3.fromRGB(58, 84, 46);
@@ -95,6 +128,31 @@ const splitStandIn = (model: Model, pivot: CFrame, boxOffset: Vector3, size: Vec
 		},
 	};
 };
+const leafSurfaces = (model: Model) =>
+	model
+		.GetDescendants()
+		.filter(
+			(d): d is SurfaceAppearance =>
+				d.IsA("SurfaceAppearance") &&
+				d.Parent!.IsA("BasePart") &&
+				d.Parent.GetAttribute("StandInPart") !== "Trunk",
+		);
+const climateOf = (model: Model): Climate | undefined => {
+	const studs = (name: string) => {
+		const value = model.GetAttribute(name);
+		return typeIs(value, "number") ? value : undefined;
+	};
+	const maxHeight = studs("MaxHeight");
+	if (maxHeight === undefined) return;
+
+	return {
+		maxHeight,
+		thinsFrom: math.min(studs("ThinsFrom") ?? maxHeight, maxHeight),
+		snowClearance: studs("SnowClearance") ?? 0,
+		sandClearance: studs("SandClearance") ?? 0,
+		shaded: model.GetAttribute("Shaded") === true,
+	};
+};
 const templates = new Map<string, Template>();
 const template = (name: string): Template | undefined => {
 	const cached = templates.get(name);
@@ -111,6 +169,7 @@ const template = (name: string): Template | undefined => {
 	const boxOffset = pivot.PointToObjectSpace(box.Position);
 	const surface = model.FindFirstChild(spriteName);
 	const image = surface?.IsA("SurfaceAppearance") ? surface.ColorMapContent.Uri : undefined;
+	const varied = model.GetAttribute("VariedColor") === true;
 	const placed = model.Clone();
 	placed.FindFirstChild(spriteName)?.Destroy();
 	for (const part of placed.GetDescendants()) {
@@ -131,6 +190,9 @@ const template = (name: string): Template | undefined => {
 		standInColor: typeIs(color, "Color3") ? color : defaultStandInColor,
 		growsOn: typeIs(growsOn, "string") ? growsOn : undefined,
 		substitution: typeIs(substitution, "string") ? substitution : undefined,
+		nearOnly: model.GetAttribute("NearOnly") === true,
+		climate: climateOf(model),
+		leafColor: varied ? leafSurfaces(model)[0]?.Color : undefined,
 		...splitStandIn(model, pivot, boxOffset, size),
 		sprite:
 			surface?.IsA("SurfaceAppearance") && image !== undefined
@@ -319,7 +381,10 @@ export namespace FoliageGrove {
 	}
 
 	/** Trees already grown, by 64-stud cell, so trees of neighbouring regions keep their spacing from each other */
-	export type Spacing = { readonly cells: Map<string, { x: number; z: number; crown: number }[]>; maxCrown: number };
+	export type Spacing = {
+		readonly cells: Map<string, { x: number; z: number; crown: number; tall: boolean }[]>;
+		maxCrown: number;
+	};
 	export function spacing(): Spacing {
 		return { cells: new Map(), maxCrown: 0 };
 	}
@@ -327,7 +392,8 @@ export namespace FoliageGrove {
 	/**
 	 * Where a region's trees stand on this map; the same region, seed and map always give the same trees. With `blend`,
 	 * each tree is shifted from its spot in the region by a Gaussian offset of that many studs, so the regions' trees
-	 * thin out past their edges and neighbouring regions fade into each other
+	 * thin out past their edges and neighbouring regions fade into each other. `undergrowth` grows the `NearOnly` models
+	 * instead of the trees
 	 */
 	export function grow(
 		region: BasePart,
@@ -338,9 +404,10 @@ export namespace FoliageGrove {
 		surfaces: Instance[],
 		taken: Spacing = spacing(),
 		blend = 0,
+		undergrowth = false,
 	): GroveTree[] {
 		const seed = region.GetAttribute("Seed");
-		const random = new Random(worldSeed * 100003 + (typeIs(seed, "number") ? seed : 0));
+		const random = new Random(worldSeed * 100003 + (typeIs(seed, "number") ? seed : 0) + (undergrowth ? 50021 : 0));
 
 		const rayParams = new RaycastParams();
 		rayParams.IncludeInstances = [...ground, ...solid];
@@ -375,7 +442,19 @@ export namespace FoliageGrove {
 		const trees: GroveTree[] = [];
 		const cellSize = 64;
 		const cellOf = (x: number, z: number) => `${math.floor(x / cellSize)},${math.floor(z / cellSize)}`;
-		const clearOf = (x: number, z: number, crown: number) => {
+		const isNear = (position: Vector3, material: string, radius: number) => {
+			if (radius <= 0) return false;
+			for (let i = 0; i < 16; i++) {
+				const angle = (i * math.pi) / 8;
+				const reach = i % 2 === 0 ? radius : radius / 2;
+				if (surfaceAt(position.add(new Vector3(math.cos(angle), 0, math.sin(angle)).mul(reach))) === material)
+					return true;
+			}
+			return false;
+		};
+		/** `shaded` plants may stand under a tall tree's crown, and have to stand by one */
+		const clearOf = (x: number, z: number, crown: number, shaded = false) => {
+			let inShade = !shaded;
 			const reach = math.ceil((crown + taken.maxCrown) / cellSize);
 			const cx = math.floor(x / cellSize);
 			const cz = math.floor(z / cellSize);
@@ -384,20 +463,24 @@ export namespace FoliageGrove {
 					for (const p of taken.cells.get(`${cx + dx},${cz + dz}`) ?? []) {
 						const ox = p.x - x;
 						const oz = p.z - z;
-						if (ox * ox + oz * oz < (p.crown + crown) * (p.crown + crown)) return false;
+						const distance = math.sqrt(ox * ox + oz * oz);
+						if (shaded && p.tall) {
+							if (distance < p.crown * Grow.shadeFrom + crown) return false;
+							if (distance < p.crown * Grow.shadeTo + crown) inShade = true;
+						} else if (distance < p.crown + crown) return false;
 					}
 				}
 			}
-			return true;
+			return inShade;
 		};
 
 		for (const species of speciesOf(region)) {
 			const t = template(species.name);
-			if (!t) continue;
+			if (!t || t.nearOnly !== undergrowth) continue;
 
 			for (let n = 0; n < species.count; n++) {
-				const height = species.height * random.NextNumber(1 - Grow.heightJitter, 1 + Grow.heightJitter);
-				const crown = height * t.crownRatio;
+				const fullHeight = species.height * random.NextNumber(1 - Grow.heightJitter, 1 + Grow.heightJitter);
+				const crown = fullHeight * t.crownRatio;
 				const yaw = random.NextNumber(0, math.pi * 2);
 
 				for (let attempt = 0; attempt < Grow.tries; attempt++) {
@@ -411,7 +494,7 @@ export namespace FoliageGrove {
 						oz += r * math.sin(angle);
 					}
 					const at = region.CFrame.PointToWorldSpace(new Vector3(ox, 0, oz));
-					if (!clearOf(at.X, at.Z, crown)) continue;
+					if (!clearOf(at.X, at.Z, crown, t.climate?.shaded)) continue;
 
 					const hit = Workspace.Raycast(
 						at.add(new Vector3(0, Grow.rayUp, 0)),
@@ -420,6 +503,18 @@ export namespace FoliageGrove {
 					);
 					// standing on a road, a rail or any other map part is not ground
 					if (!hit || !isGround(hit.Instance)) continue;
+					let height = fullHeight;
+					if (t.climate) {
+						const { maxHeight, thinsFrom, snowClearance, sandClearance } = t.climate;
+						const altitude = hit.Position.Y - GameDefinitions.HEIGHT_OFFSET;
+						if (altitude >= maxHeight) continue;
+
+						const cold = math.max(0, (altitude - thinsFrom) / math.max(1, maxHeight - thinsFrom));
+						if (random.NextNumber() < cold) continue;
+						if (isNear(hit.Position, "Snow", snowClearance)) continue;
+						if (isNear(hit.Position, "Sand", sandClearance)) continue;
+						height *= 1 - cold * Grow.coldShrink;
+					}
 					let grown = species.name;
 					let grownHeight = t.height;
 					if (t.growsOn !== undefined && surfaceAt(hit.Position) !== t.growsOn) {
@@ -450,7 +545,7 @@ export namespace FoliageGrove {
 
 					const key = cellOf(at.X, at.Z);
 					const cell = taken.cells.get(key) ?? [];
-					cell.push({ x: at.X, z: at.Z, crown });
+					cell.push({ x: at.X, z: at.Z, crown, tall: height >= Grow.shadeTree });
 					taken.cells.set(key, cell);
 					taken.maxCrown = math.max(taken.maxCrown, crown);
 					trees.push({ model: grown, position: hit.Position, yaw, scale: height / grownHeight });
@@ -471,6 +566,13 @@ export namespace FoliageGrove {
 			const model = reuse?.(tree.model) ?? t.placed.Clone();
 			model.ScaleTo(t.model.GetScale() * tree.scale);
 			model.PivotTo(treeFrame(tree, t));
+			if (t.leafColor) {
+				const { R, G, B } = t.leafColor;
+				// the yaw is stored as one of 256 steps, so its remainder is as good as random and never changes
+				const shade = shades[math.round((tree.yaw / (math.pi * 2)) * 256) % shades.size()];
+				const color = new Color3(R * shade.R, G * shade.G, B * shade.B);
+				for (const surface of leafSurfaces(model)) surface.Color = color;
+			}
 			model.Parent = parent;
 		}
 	}
@@ -540,7 +642,7 @@ export namespace FoliageGrove {
 			add(trees: readonly GroveTree[]) {
 				for (const tree of trees) {
 					const t = template(tree.model);
-					if (!t) continue;
+					if (!t || t.nearOnly) continue;
 
 					// the boxes are oriented like the pivot, and ScaleTo scales about the pivot
 					const pivot = treeFrame(tree, t);
@@ -836,7 +938,8 @@ export namespace FoliageGrove {
 	 *
 	 * The regions are the `Grove` blocks in `Workspace.Map.Unloadables.Trees`: `Count_<model>` is how many trees of a
 	 * model from `ReplicatedStorage.TerrainModels` to grow, `Height_<model>` their average height in studs, and `Seed`
-	 * picks the layout. The `Trees` attribute is the packed result, not for editing by hand.
+	 * picks the layout. A model's `VariedColor` attribute shades its plants differently, and `NearOnly` leaves them out of
+	 * the distance. The `Trees` attribute is the packed result, not for editing by hand.
 	 *
 	 * After changing the map or a region, run this in Studio's command bar in Edit mode, then save the place:
 	 * ```lua
@@ -854,16 +957,23 @@ export namespace FoliageGrove {
 		const species: string[] = [];
 		const taken = spacing();
 
+		const seed = typeIs(worldSeed, "number") ? worldSeed : 0;
+		const spread = typeIs(blend, "number") ? blend : defaultBlend;
+		const grown = new Map<BasePart, GroveTree[]>();
 		let count = 0;
-		for (const region of regions.GetChildren()) {
-			if (!region.IsA("BasePart")) continue;
+		for (const undergrowth of [false, true]) {
+			for (const region of regions.GetChildren()) {
+				if (!region.IsA("BasePart")) continue;
 
-			const seed = typeIs(worldSeed, "number") ? worldSeed : 0;
-			const spread = typeIs(blend, "number") ? blend : defaultBlend;
-			const trees = grow(region, seed, ground, solid, corridors, surfaces, taken, spread);
-			region.SetAttribute("Trees", encode(trees, species));
-			count += trees.size();
-			task.wait();
+				const plants = grown.getOrSet(region, () => []);
+				for (const plant of grow(region, seed, ground, solid, corridors, surfaces, taken, spread, undergrowth))
+					plants.push(plant);
+				task.wait();
+			}
+		}
+		for (const [region, plants] of grown) {
+			region.SetAttribute("Trees", encode(plants, species));
+			count += plants.size();
 		}
 		regions.SetAttribute("Species", species.join(","));
 		return count;
