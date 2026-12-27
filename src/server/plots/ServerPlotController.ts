@@ -3,6 +3,7 @@ import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { DevShapeMeshes } from "server/blocks/DevShapeMeshes";
+import { SpurGearController } from "server/blocks/SpurGearController";
 import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { BuildingPlot } from "shared/building/BuildingPlot";
 import { AutoPlotWelder } from "shared/building/PlotWelder";
@@ -86,6 +87,7 @@ export class ServerPlotController extends Component {
 
 		this.parent(di.resolveForeignClass(AutoPlotWelder, [this.blocks]));
 		this.parent(new DevShapeMeshes(this.blocks));
+		this.parent(new SpurGearController(this.blocks));
 
 		this.onDestroy(() => {
 			spawn.Enabled = false;

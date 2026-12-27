@@ -2209,10 +2209,42 @@ const v49: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeo
 	},
 };
 
+// Spur gears now start one stud thick. Preserve the physical thickness of existing builds.
+const v50: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeof v49> = {
+	version: 50,
+
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV9>): SerializedBlocks<SerializedBlockV9> {
+		const oldThickness = new Vector3(1, 1, 0.5);
+		return {
+			version: this.version,
+			blocks: prev.blocks.map((block) =>
+				block.id === "spurgear" ? { ...block, scale: (block.scale ?? Vector3.one).mul(oldThickness) } : block,
+			),
+		};
+	},
+};
+
+// Convert the old center-hole toggle once, keeping the chosen diameter for open gears.
+const v51: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeof v50> = {
+	version: 51,
+	upgradeFrom(prev: SerializedBlocks<SerializedBlockV9>): SerializedBlocks<SerializedBlockV9> {
+		return {
+			version: this.version,
+			blocks: prev.blocks.map((block) => {
+				if (block.id !== "spurgear" || block.config?.hole?.type !== "bool") return block;
+				const { hole, ...config } = block.config;
+				const size = config.holeSize?.type === "number" ? config.holeSize.config : 0.08;
+				const diameter = hole.config ? size : 0;
+				return { ...block, config: { ...config, holeSize: { type: "number", config: diameter } } };
+			}),
+		};
+	},
+};
+
 const versions = [
 	...([v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20] as const),
 	...([v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37] as const),
-	...([v38, v39, v40, v41, v42, v43, v44, v45, v46, v47, v48, v49] as const),
+	...([v38, v39, v40, v41, v42, v43, v44, v45, v46, v47, v48, v49, v50, v51] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 
