@@ -19,6 +19,7 @@ import { PlayerRank } from "engine/shared/PlayerRank";
 import { Colors } from "shared/Colors";
 import { CustomRemotes, sendAdminCommand } from "shared/Remotes";
 import { TestFramework } from "shared/test/TestFramework";
+import type { FoliageController } from "client/controller/FoliageController";
 import type {
 	ConfigControlListDefinition,
 	ConfigControlTemplateList,
@@ -450,6 +451,13 @@ class DeveloperSwitchesTab extends ConfigControlList {
 					this.addToggle("Fly / Noclip")
 						.setDescription("Fly through everything. WASD and E/Q move, Shift speeds up, Ctrl slows")
 						.initToObservable(fly.enabled);
+				}
+
+				const foliage = di.tryResolve<FoliageController>();
+				if (foliage) {
+					this.addToggle("Collidable trees")
+						.setDescription("Trees you run into fall over flat. Only you see it")
+						.initToObservable(foliage.collidableTrees);
 				}
 			}
 			this.event.subscribeObservable(adminGui.avatarMimic, (s) =>

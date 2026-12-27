@@ -1,12 +1,17 @@
-import { Workspace } from "@rbxts/services";
+import { RunService, Workspace } from "@rbxts/services";
 import { ChunkLoader } from "client/terrain/ChunkLoader";
 import { FoliageChunkRenderer } from "client/terrain/FoliageChunkRenderer";
+import { FoliageGrove } from "client/terrain/FoliageGrove";
 import { InputController } from "engine/client/InputController";
+import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
+import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { GetUnloadables } from "shared/MapLoadingConfigurator";
 import { PerspectiveService } from "shared/PerspectiveService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { ChunkRenderer } from "client/terrain/ChunkLoader";
+import type { GroveTree } from "client/terrain/FoliageGrove";
+import type { SharedPlot } from "shared/building/SharedPlot";
 
 const defaultRadius = 1500; // studs
 const defaultStandInRadius = 8000; // studs
@@ -27,6 +32,20 @@ const qualityReach: { readonly [k in Exclude<TerrainConfiguration["treeQuality"]
 	Ultra: 4,
 	giga: "all",
 };
+
+const Fall = {
+	/** Studs around the player in which trees can be knocked over */
+	reach: 128,
+	/** Studs a second a part has to move at to knock one over, faster than a walk */
+	minSpeed: 25,
+	/** Seconds a tree 100 studs tall takes to fall; the others by the root of their height */
+	seconds: 1.1,
+	/** How far a tree comes up again once down, as a share of the fall, and for how many seconds */
+	bounce: 0.06,
+	bounceSeconds: 0.3,
+	/** How far up the tree the slope it falls on is looked for, as a share of its height */
+	slopeAt: 0.6,
+} as const;
 
 type FoliageRenderers = ReturnType<typeof FoliageChunkRenderer>;
 
@@ -56,9 +75,14 @@ export class FoliageController extends HostedService {
 	private renderers: FoliageRenderers | undefined;
 	/** How far round the camera trees load as full models now */
 	private treeRadius = defaultRadius;
+	/** Whether the player's build and character knock over the trees they run into, on this client only */
+	readonly collidableTrees = new ObservableValue<boolean>(false);
 	private readonly heldRegions = new Set<{ readonly center: Vector3; readonly radius: number }>();
 
-	constructor(@inject playerData: PlayerDataStorage) {
+	constructor(
+		@inject playerData: PlayerDataStorage,
+		@inject private readonly plot: SharedPlot,
+	) {
 		super();
 
 		// the unloadables list is read before the player's settings take any of them out of the world
@@ -174,6 +198,89 @@ export class FoliageController extends HostedService {
 		this.event.subscribe(regions.ChildRemoved, update);
 		this.onDestroy(() => teardown?.());
 		update();
+
+		let stopKnocking: (() => void) | undefined;
+		this.event.subscribeObservable(this.collidableTrees, (on) => {
+			stopKnocking?.();
+			stopKnocking = on ? this.knockTrees() : undefined;
+		});
+		this.onDestroy(() => stopKnocking?.());
+	}
+
+	/** Knocks over trees until the returned function is called, which stands them all back up */
+	private knockTrees() {
+		task.spawn(FoliageGrove.prepareFalling);
+
+		const own = new OverlapParams();
+		const ground = new RaycastParams();
+		ground.RespectCanCollide = true;
+		let falling: { readonly tree: FoliageGrove.FallingTree; readonly seconds: number; age: number }[] = [];
+
+		const knock = (renderers: FoliageRenderers, tree: GroveTree, height: number, velocity: Vector3) => {
+			const flat = new Vector3(velocity.X, 0, velocity.Z);
+			if (flat.Magnitude < 1) return;
+
+			const direction = flat.Unit;
+			const hit = Workspace.Raycast(
+				tree.position.add(direction.mul(height * Fall.slopeAt)).add(new Vector3(0, height, 0)),
+				new Vector3(0, -height * 2, 0),
+				ground,
+			);
+			const along = hit ? hit.Position.sub(tree.position).Unit : direction;
+			const fallen = FoliageGrove.falling(tree, along, hit?.Normal ?? Vector3.yAxis);
+			if (!fallen) return;
+
+			fallen.pose(0, 0);
+			if (!renderers.fell(tree, fallen.root)) {
+				fallen.root.Destroy();
+				return;
+			}
+			falling.push({ tree: fallen, seconds: Fall.seconds * math.sqrt(height / 100), age: 0 });
+		};
+
+		const step = RunService.Heartbeat.Connect((dt) => {
+			falling = falling.filter((f) => {
+				if (!f.tree.root.IsDescendantOf(Workspace)) return false;
+
+				f.age += dt;
+				const fallen = math.min(f.age / f.seconds, 1) ** 2;
+				const bounce = math.clamp((f.age - f.seconds) / Fall.bounceSeconds, 0, 1);
+				f.tree.pose(fallen - Fall.bounce * math.sin(bounce * math.pi), fallen);
+				return bounce < 1;
+			});
+
+			const renderers = this.renderers;
+			const root = LocalPlayer.rootPart.get();
+			const character = LocalPlayer.character.get();
+			if (!renderers || !root || !character) return;
+
+			const blocks = this.plot.instance.FindFirstChild("Blocks");
+			const include = blocks ? [character, blocks] : [character];
+			own.IncludeInstances = include;
+			ground.ExcludeInstances = include;
+
+			// what passed the trunk since the last step is ahead of it by now
+			const travel = root.AssemblyLinearVelocity.mul(new Vector3(dt, 0, dt));
+			for (const tree of renderers.standingNear(root.Position, Fall.reach)) {
+				const trunk = FoliageGrove.trunkOf(tree)!;
+				const middle = tree.position.add(new Vector3(0, trunk.height / 2, 0));
+				const size = new Vector3(trunk.width, trunk.height, trunk.width + travel.Magnitude);
+				const frame =
+					travel.Magnitude > 0.01 ? CFrame.lookAlong(middle.add(travel.div(2)), travel) : new CFrame(middle);
+				for (const part of Workspace.GetPartBoundsInBox(frame, size, own)) {
+					const velocity = part.GetVelocityAtPosition(part.Position);
+					if (velocity.Magnitude < Fall.minSpeed) continue;
+
+					knock(renderers, tree, trunk.height, velocity);
+					break;
+				}
+			}
+		});
+
+		return () => {
+			step.Disconnect();
+			this.renderers?.standUp();
+		};
 	}
 
 	/**

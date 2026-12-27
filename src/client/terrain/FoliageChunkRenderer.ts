@@ -44,6 +44,14 @@ export const FoliageChunkRenderer = (
 	readonly release: (chunkX: number, chunkZ: number) => void;
 	/** Whether every tree of the chunk is shown; true for one without trees */
 	readonly isShown: (chunkX: number, chunkZ: number) => boolean;
+	/** The trees shown as full models, and still standing, with their trunk within `radius` of `center` seen from above */
+	readonly standingNear: (center: Vector3, radius: number) => readonly GroveTree[];
+	/**
+	 * Takes a tree of {@link standingNear} out of the world and puts `fallen` there in its place, until its chunk is next
+	 * hidden or {@link standUp} is called; false if it is not there to be taken
+	 */
+	readonly fell: (tree: GroveTree, fallen: Instance) => boolean;
+	readonly standUp: () => void;
 	/** Every chunk that has trees, by its chunk coordinates */
 	readonly chunks: readonly (readonly [x: number, z: number])[];
 } => {
@@ -62,6 +70,7 @@ export const FoliageChunkRenderer = (
 	FoliageGrove.prepare(regions);
 	const species = FoliageGrove.speciesList(regions);
 
+	const keyAt = (x: number, z: number) => `${math.floor(x / chunkSize)},${math.floor(z / chunkSize)}`;
 	// each tree goes to the chunk it stands in, whatever the size of its region
 	const byChunk = new Map<string, { readonly datas: buffer[]; readonly ats: number[] }>();
 	const bytes = FoliageGrove.storedTreeBytes;
@@ -74,7 +83,7 @@ export const FoliageChunkRenderer = (
 		for (let at = 0; at + bytes <= buffer.len(data); at += bytes) {
 			const x = buffer.readf32(data, at);
 			const z = buffer.readf32(data, at + 8);
-			const key = `${math.floor(x / chunkSize)},${math.floor(z / chunkSize)}`;
+			const key = keyAt(x, z);
 			let list = byChunk.get(key);
 			if (!list) {
 				list = { datas: [], ats: [] };
@@ -187,6 +196,66 @@ export const FoliageChunkRenderer = (
 		startMover();
 	};
 
+	// ---- fallen trees. A fallen tree's model waits in its chunk's store, so hiding the chunk keeps it with the others and
+	// showing it again stands it back up
+	const fallen = new Map<string, Folder>();
+	const standing = new Map<string, GroveTree[]>();
+	const forgetFallen = (key: string) => {
+		fallen.get(key)?.Destroy();
+		fallen.delete(key);
+		standing.delete(key);
+	};
+	const standingIn = (key: string) => {
+		const known = standing.get(key);
+		if (known) return known;
+
+		const trees: GroveTree[] = [];
+		const list = byChunk.get(key);
+		for (let i = 0; i < (list?.ats.size() ?? 0); i++) {
+			const tree = FoliageGrove.storedAt(list!.datas[i], list!.ats[i], species);
+			if (tree && FoliageGrove.trunkOf(tree)) trees.push(tree);
+		}
+		standing.set(key, trees);
+		return trees;
+	};
+	const standingNear = (center: Vector3, radius: number) => {
+		const near: GroveTree[] = [];
+		for (let x = math.floor((center.X - radius) / chunkSize); x * chunkSize <= center.X + radius; x++) {
+			for (let z = math.floor((center.Z - radius) / chunkSize); z * chunkSize <= center.Z + radius; z++) {
+				const key = `${x},${z}`;
+				if (!treeChunks.has(key)) continue;
+
+				for (const tree of standingIn(key)) {
+					const [dx, dz] = [tree.position.X - center.X, tree.position.Z - center.Z];
+					if (dx * dx + dz * dz <= radius * radius) near.push(tree);
+				}
+			}
+		}
+		return near;
+	};
+	const fell = (tree: GroveTree, instance: Instance) => {
+		const key = keyAt(tree.position.X, tree.position.Z);
+		const entry = built.get(key);
+		if (!entry || !treeChunks.has(key) || moving.has(entry)) return false;
+
+		const model = entry.view.GetChildren().find((m) => FoliageGrove.isModelOf(m, tree));
+		if (!model) return false;
+
+		model.Parent = entry.store;
+		const trees = standingIn(key);
+		trees.remove(trees.indexOf(tree));
+		instance.Parent = fallen.getOrSet(key, () => Element.create("Folder", { Name: "Fallen", Parent: treeRoot }));
+		return true;
+	};
+	const standUp = () => {
+		for (const key of [...fallen].map(([key]) => key)) {
+			forgetFallen(key);
+			const entry = built.get(key);
+			if (entry && shown.has(key)) setVisible(entry, true);
+		}
+		standing.clear();
+	};
+
 	/** With `pooled`, its models are kept for reuse as far as the pool has room */
 	const drop = (entry: Built, pooled: boolean) => {
 		built.delete(entry.key);
@@ -283,6 +352,7 @@ export const FoliageChunkRenderer = (
 		shown.delete(key);
 		lastUsed.set(key, os.clock());
 		treeChunks.delete(key);
+		forgetFallen(key);
 		refreshFar(key);
 		const entry = built.get(key);
 		if (entry) setVisible(entry, false);
@@ -502,5 +572,5 @@ export const FoliageChunkRenderer = (
 		chunks.push([tonumber(x)!, tonumber(z)!]);
 	}
 
-	return { trees, preload, crossed, facing, standIns, hold, release, isShown, chunks };
+	return { trees, preload, crossed, facing, standIns, hold, release, isShown, standingNear, fell, standUp, chunks };
 };

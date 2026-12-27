@@ -89,6 +89,11 @@ const shades = [
 	new Color3(1, 0.93, 0.76),
 	new Color3(0.8, 0.84, 0.76),
 ] as const;
+/** `color` in the tree's own shade: its yaw is one of 256 steps, whose remainder is as good as random and never changes */
+const shaded = ({ R, G, B }: Color3, tree: GroveTree) => {
+	const shade = shades[math.round((tree.yaw / (math.pi * 2)) * 256) % shades.size()];
+	return new Color3(R * shade.R, G * shade.G, B * shade.B);
+};
 /** By day a beam draws a picture about twice as bright as the crossed planes do (measured) */
 const beamTint = Color3.fromRGB(195, 195, 210);
 const defaultStandInColor = Color3.fromRGB(58, 84, 46);
@@ -325,6 +330,42 @@ const addCrossedPlanes = (mesh: EditableMesh, frame: CFrame, size: Vector3) => {
 			mesh.SetFaceNormals(face, [normal, normal, normal]);
 		}
 	}
+};
+
+/** Studs the two pictures of a tree lying down are kept off the ground, and off each other */
+const lyingLift = 0.4;
+const lyingGap = 0.1;
+/** A picture's upright panel, one stud each way, for {@link FoliageGrove.falling} to clone */
+let panel: MeshPart | undefined;
+const makePanel = () => {
+	const mesh = AssetService.CreateEditableMesh();
+	const uvs = [new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0), new Vector2(0, 0)].map((uv) =>
+		mesh.AddUV(uv),
+	);
+	for (const side of [1, -1]) {
+		// halfway between up and outwards: lit alike standing and lying, where the panel's own up is level
+		const normal = mesh.AddNormal(new Vector3(0, 1, side).Unit);
+		const vertices = [
+			[-0.5, -0.5],
+			[0.5, -0.5],
+			[0.5, 0.5],
+			[-0.5, 0.5],
+		].map(([x, y]) => mesh.AddVertex(new Vector3(x, y, side / 2)));
+		for (const [i, j, k] of side === 1
+			? [
+					[0, 1, 2],
+					[0, 2, 3],
+				]
+			: [
+					[2, 1, 0],
+					[3, 2, 0],
+				]) {
+			const face = mesh.AddTriangle(vertices[i], vertices[j], vertices[k]);
+			mesh.SetFaceUVs(face, [uvs[i], uvs[j], uvs[k]]);
+			mesh.SetFaceNormals(face, [normal, normal, normal]);
+		}
+	}
+	return scenePart(mesh, Vector3.zero);
 };
 
 /** Studs of Gaussian spread round each region when baking, unless the regions' `BlendRadius` says otherwise */
@@ -567,10 +608,7 @@ export namespace FoliageGrove {
 			model.ScaleTo(t.model.GetScale() * tree.scale);
 			model.PivotTo(treeFrame(tree, t));
 			if (t.leafColor) {
-				const { R, G, B } = t.leafColor;
-				// the yaw is stored as one of 256 steps, so its remainder is as good as random and never changes
-				const shade = shades[math.round((tree.yaw / (math.pi * 2)) * 256) % shades.size()];
-				const color = new Color3(R * shade.R, G * shade.G, B * shade.B);
+				const color = shaded(t.leafColor, tree);
 				for (const surface of leafSurfaces(model)) surface.Color = color;
 			}
 			model.Parent = parent;
@@ -751,6 +789,85 @@ export namespace FoliageGrove {
 			discard() {
 				boxes.discard();
 				for (const [, { mesh }] of meshes) mesh.Destroy();
+			},
+		};
+	}
+
+	/** Makes what {@link falling} needs; yields the first time */
+	export function prepareFalling() {
+		panel ??= makePanel();
+	}
+
+	/** The tree's height, and how thick its trunk is; undefined if it has no picture to fall as */
+	export function trunkOf(tree: GroveTree): { readonly height: number; readonly width: number } | undefined {
+		const t = template(tree.model);
+		if (!t?.sprite) return;
+		return { height: t.height * tree.scale, width: (t.trunk?.size.X ?? 0) * tree.scale };
+	}
+
+	/** Whether this model is the one `place` made for the tree */
+	export function isModelOf(model: Instance, tree: GroveTree): model is Model {
+		return (
+			model.IsA("Model") &&
+			model.Name === tree.model &&
+			model.GetPivot().Position.sub(tree.position).Magnitude < 0.1
+		);
+	}
+
+	export type FallingTree = {
+		readonly root: Folder;
+		/** `fallen` from 0, standing, to 1, on the ground; `folded` from 0, the pictures crossed, to 1, in one plane */
+		pose(fallen: number, folded: number): void;
+	};
+	/**
+	 * The tree as its two crossed pictures, to be laid along `along`, a unit vector on a slope facing `normal`. Undefined
+	 * for a species without a picture, or before {@link prepareFalling} is done
+	 */
+	export function falling(tree: GroveTree, along: Vector3, normal: Vector3): FallingTree | undefined {
+		const t = template(tree.model);
+		if (!t?.sprite || !panel) return;
+
+		const { offset, size, surface } = t.sprite;
+		const middle = treeFrame(tree, t).mul(new CFrame(offset.mul(tree.scale)));
+		// both frames stand at the foot, X across the fall and Y up the trunk
+		const across = Vector3.yAxis.Cross(along).Unit;
+		const up = middle.YVector;
+		const right = across.sub(up.mul(across.Dot(up))).Unit;
+		const standing = CFrame.fromMatrix(tree.position, right, up);
+		const lying = CFrame.fromMatrix(tree.position, along.Cross(normal.mul(-1)).Unit, along);
+
+		const center = standing.PointToObjectSpace(middle.Position);
+		const color = t.leafColor ? shaded(surface.Color, tree) : surface.Color;
+		const root = Element.create("Folder", { Name: tree.model });
+		const panels = [
+			{ side: middle.XVector, width: size.X },
+			{ side: middle.ZVector, width: size.Z },
+		].map(({ side, width }, i) => {
+			const part = panel!.Clone();
+			part.Size = new Vector3(width * tree.scale, size.Y * tree.scale, 0.05);
+			const picture = surface.Clone();
+			picture.Color = color;
+			picture.Parent = part;
+			part.Parent = root;
+
+			// each picture folds the short way, and may end up mirrored
+			const facing = standing.VectorToObjectSpace(side);
+			let turn = math.atan2(-facing.Z, facing.X);
+			if (turn > math.pi / 2) turn -= math.pi;
+			else if (turn < -math.pi / 2) turn += math.pi;
+			return { part, turn, lift: lyingLift + lyingGap * i };
+		});
+
+		return {
+			root,
+			pose(fallen, folded) {
+				const frame = standing.Lerp(lying, fallen);
+				const apart = 1 - folded;
+				for (const { part, turn, lift } of panels) {
+					part.CFrame = frame
+						.mul(new CFrame(center.X * apart, center.Y, center.Z * apart - lift * folded))
+						.mul(CFrame.Angles(0, turn * apart, 0));
+				}
 			},
 		};
 	}
