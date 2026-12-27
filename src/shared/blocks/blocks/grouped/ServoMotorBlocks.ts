@@ -128,7 +128,7 @@ export const servoDefinition = {
 						showAsSlider: true,
 						max: 600,
 						min: 0,
-						step: 0.001,
+						step: 0.0001,
 					},
 				},
 			},
