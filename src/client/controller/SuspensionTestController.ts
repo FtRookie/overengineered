@@ -34,12 +34,14 @@ const modes = [
 /** One bump, and the gap after it */
 type Bump = {
 	readonly shape: ShapeName;
+	/** Across the lane; staggered, each side has half of it */
+	readonly width: number;
 	readonly height: number;
 	readonly length: number;
 	readonly gap: number;
 	readonly stagger: boolean;
 };
-const bumpKeys = ["shape", "height", "length", "gap", "stagger"] as const satisfies readonly (keyof Bump)[];
+const bumpKeys = ["shape", "width", "height", "length", "gap", "stagger"] as const satisfies readonly (keyof Bump)[];
 type BumpKey = (typeof bumpKeys)[number];
 
 type Config = Bump & {
@@ -48,23 +50,27 @@ type Config = Bump & {
 	/** What each parameter is in Lua mode: a formula of `x` or `i`, both the number of the bump from 1 */
 	readonly lua: { readonly [k in BumpKey]: string };
 };
-type NumberKey = "height" | "length" | "gap" | "bumps";
+type NumberKey = "width" | "height" | "length" | "gap" | "bumps";
 
 const defaults: Config = {
 	mode: "simple",
 	shape: "Cylinder",
+	width: 32,
 	height: 1,
 	length: 2,
 	gap: 10,
 	bumps: 10,
 	stagger: false,
-	lua: { shape: "Cylinder", height: "1", length: "2", gap: "10", stagger: "false" },
+	lua: { shape: "Cylinder", width: "32", height: "1", length: "2", gap: "10", stagger: "false" },
 };
 
 /** Studs of concrete from the first bump on; the bumps that do not fit on it are left out */
 const laneLength = 1024;
+/** The concrete is 256 studs wide, and the control panel stands on its edge */
+const maxWidth = 224;
 
 const limits: { readonly [k in NumberKey]: { readonly min: number; readonly max: number; readonly step: number } } = {
+	width: { min: 1, max: maxWidth, step: 1 },
 	height: { min: 0.1, max: 6, step: 0.1 },
 	length: { min: 1, max: 20, step: 0.1 },
 	gap: { min: 0, max: 24, step: 0.1 },
@@ -72,6 +78,7 @@ const limits: { readonly [k in NumberKey]: { readonly min: number; readonly max:
 };
 /** A growing formula is stopped only by the largest size a part can have and the lane; a bump with no height is left out */
 const luaLimits = {
+	width: { min: 0.5, max: maxWidth },
 	height: { min: 0, max: 2048 },
 	length: { min: 0.5, max: laneLength },
 	gap: { min: 0, max: laneLength },
@@ -80,7 +87,7 @@ const luaLimits = {
 const luaTimeout = 0.5;
 
 /** In the order the panel lists them */
-const rowKeys = ["mode", "shape", "height", "length", "gap", "bumps", "stagger"] as const;
+const rowKeys = ["mode", "shape", "width", "height", "length", "gap", "bumps", "stagger"] as const;
 
 /** What the server lets a saved text be */
 const maxJsonLength = 1000;
@@ -110,13 +117,15 @@ const decode = (text: string, current: Config): Config | undefined => {
 
 	const mode = modes.find(([name]) => name === (sent.mode ?? current.mode))?.[0];
 	const shape = shapeNames.find((name) => name === (sent.shape ?? current.shape));
+	const width = number("width");
 	const height = number("height");
 	const length = number("length");
 	const gap = number("gap");
 	const bumps = number("bumps");
 	const stagger = sent.stagger ?? current.stagger;
 	if (mode === undefined || shape === undefined || !typeIs(stagger, "boolean")) return undefined;
-	if (height === undefined || length === undefined || gap === undefined || bumps === undefined) return undefined;
+	if (width === undefined || height === undefined || length === undefined) return undefined;
+	if (gap === undefined || bumps === undefined) return undefined;
 
 	const sentLua = sent.lua ?? {};
 	if (!typeIs(sentLua, "table")) return undefined;
@@ -126,6 +135,7 @@ const decode = (text: string, current: Config): Config | undefined => {
 	return {
 		mode,
 		shape,
+		width,
 		height,
 		length,
 		gap,
@@ -189,7 +199,7 @@ const evaluateLua = ({ lua, bumps }: Config): Evaluated => {
 		if (!typeIs(values.stagger, "boolean")) {
 			return { success: false, message: `stagger of bump ${i} is not true or false` };
 		}
-		for (const key of ["height", "length", "gap"] as const) {
+		for (const key of ["width", "height", "length", "gap"] as const) {
 			const value = values[key];
 			if (typeIs(value, "number") && value === value) continue;
 			return { success: false, message: `${key} of bump ${i} is not a number` };
@@ -199,6 +209,7 @@ const evaluateLua = ({ lua, bumps }: Config): Evaluated => {
 			math.clamp(values[key] as number, luaLimits[key].min, luaLimits[key].max);
 		list.push({
 			shape,
+			width: number("width"),
 			height: number("height"),
 			length: number("length"),
 			gap: number("gap"),
@@ -212,8 +223,8 @@ const evaluateLua = ({ lua, bumps }: Config): Evaluated => {
 const evaluate = (config: Config): Evaluated => {
 	if (config.mode === "lua") return evaluateLua(config);
 
-	const { shape, height, length, gap, stagger } = config;
-	const bump: Bump = { shape, height, length, gap, stagger };
+	const { shape, width, height, length, gap, stagger } = config;
+	const bump: Bump = { shape, width, height, length, gap, stagger };
 	return { success: true, bumps: new Array<Bump>(config.bumps, bump) };
 };
 
@@ -222,7 +233,6 @@ const createBumps = (test: Instance, shapes: Instance) => {
 	const first = shapes.WaitForChild(shapeNames[0]) as BasePart;
 	// the middle of the lane on the ground, at the first bump; +Z leads away from the panel
 	const start = first.CFrame.mul(new CFrame(0, -first.Size.Y / 2, 0));
-	const width = first.Size.X;
 
 	let placed: { readonly shape: ShapeName; readonly part: BasePart }[] = [];
 
@@ -245,7 +255,7 @@ const createBumps = (test: Instance, shapes: Instance) => {
 		};
 
 		let front = bumps.isEmpty() ? 0 : -bumps[0].length / 2;
-		for (const { shape, height, length, gap, stagger } of bumps) {
+		for (const { shape, width, height, length, gap, stagger } of bumps) {
 			const pitch = length + gap;
 			const z = front + length / 2;
 			front += pitch;
@@ -333,7 +343,7 @@ class SuspensionTestPanel extends Control<PanelDefinition> {
 		this.event.subscribeObservable(config, ({ shape }) => shapeList.selectedItem.set(shape), true);
 		this.event.subscribe(shapeList.submitted, (shape) => change({ shape }));
 
-		for (const key of ["height", "length", "gap", "bumps"] as const) {
+		for (const key of ["width", "height", "length", "gap", "bumps"] as const) {
 			const frame = addRow(sliderTemplate(), key, key === "bumps" ? undefined : "simple");
 			const slider = this.parent(
 				new SliderControl(frame.Control, { ...limits[key], pointer }, { TextBox: frame.ManualControl }),
