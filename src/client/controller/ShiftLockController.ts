@@ -8,42 +8,41 @@ const shiftLockKeybind = Keybinds.registerDefinition(
 	[["LeftShift"], ["RightShift"]],
 );
 
-const gameSettings = UserSettings().GetService("UserGameSettings");
-const isShiftLockAvailable = () =>
-	gameSettings.ControlMode === Enum.ControlMode.MouseLockSwitch &&
-	gameSettings.ComputerMovementMode !== Enum.ComputerMovementMode.ClickToMove;
+type MouseLockController = {
+	/** Whether the player's Roblox settings allow the lock */
+	readonly enabled: boolean;
+	OnMouseLockToggled(this: MouseLockController): void;
+};
 
 @injectable
 export class ShiftLockController extends HostedService {
 	constructor(@inject keybinds: Keybinds) {
 		super();
 
-		const { keys } = keybinds.fromDefinition(shiftLockKeybind);
+		const registration = keybinds.fromDefinition(shiftLockKeybind);
 
 		task.spawn(() => {
+			const { activeMouseLockController: mouseLock } = LocalPlayer.getPlayerModule().GetCameras() as unknown as {
+				readonly activeMouseLockController?: MouseLockController;
+			};
+			// a device with a touch screen has none
+			if (!mouseLock) return;
+
+			// Roblox's own binding takes single keys only and sinks them, which stops sprinting on the same key
 			const boundKeys = LocalPlayer.player
 				.WaitForChild("PlayerScripts")
 				.WaitForChild("PlayerModule")
 				.WaitForChild("CameraModule")
 				.WaitForChild("MouseLockController")
 				.WaitForChild("BoundKeys") as StringValue;
+			boundKeys.Value = "";
 
-			const update = () => {
-				if (!isShiftLockAvailable()) {
-					boundKeys.Value = "";
-					return;
-				}
-
-				boundKeys.Value = keys
-					.get()
-					.filter((combo) => combo.size() === 1)
-					.map((combo) => combo[0])
-					.join(",");
-			};
-
-			this.event.subscribe(gameSettings.GetPropertyChangedSignal("ControlMode"), update);
-			this.event.subscribe(gameSettings.GetPropertyChangedSignal("ComputerMovementMode"), update);
-			this.event.subscribeObservable(keys, update, true);
+			this.event.subscribeRegistration(() =>
+				registration.onDown(() => {
+					if (mouseLock.enabled) mouseLock.OnMouseLockToggled();
+					return "Pass";
+				}),
+			);
 		});
 	}
 }
