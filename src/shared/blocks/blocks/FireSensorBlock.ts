@@ -69,7 +69,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				if (detected) continue;
 				let position = positions.get(part);
 				if (!position) {
-					position = part.GetPivot().Position;
+					position = part.Position;
 					positions.set(part, position);
 				}
 				if (position.sub(origin).Magnitude <= detectionRadius) detected = true;

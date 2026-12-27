@@ -284,7 +284,7 @@ class Logic extends InstanceBlockLogic<typeof definition, RadarBlock> {
 				missedTicks++;
 				target = lastTarget;
 			}
-			this.output.distance.set("vector3", target ? this.getOffsetTo(target.GetPivot().Position) : Vector3.zero);
+			this.output.distance.set("vector3", target ? this.getOffsetTo(target.Position) : Vector3.zero);
 			setView();
 			if (profiling) debug.profileend();
 		});
@@ -319,7 +319,7 @@ class Logic extends InstanceBlockLogic<typeof definition, RadarBlock> {
 		let closestPart: BasePart | undefined;
 
 		for (const bp of this.allTouchedBlocks) {
-			const distance = this.getOffsetTo(bp.GetPivot().Position).Magnitude;
+			const distance = this.getOffsetTo(bp.Position).Magnitude;
 
 			if (distance < minDist) continue;
 			if (distance > smallestDistance) continue;

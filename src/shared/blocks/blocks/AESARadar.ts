@@ -348,7 +348,8 @@ class Logic extends InstanceBlockLogic<typeof definition, AESARadarModel> {
 				}
 
 				if (target) {
-					const targetPosition = target.GetPivot().Position;
+					// not its pivot: some mesh parts have one far outside themselves (this radar's own Body: 44.7 studs)
+					const targetPosition = target.Position;
 					offOutputs[lineIndex].set(
 						"vector3",
 						relative ? pivot.PointToObjectSpace(targetPosition) : targetPosition.sub(pivot.Position),
