@@ -120,6 +120,8 @@ export type BlockBuilder = {
 	) => readonly { readonly cframe: CFrame; readonly size: Vector3 }[] | undefined;
 	/** How much a build full of this block weighs toward being a lag machine (`LagScore`); unset weighs nothing */
 	readonly lagWeight?: number;
+	/** Puts a race run on the Boosted board, as every block in Movement › Propulsion does without it */
+	readonly boosted?: boolean;
 	readonly featured?: boolean; // Generates a special button
 	readonly search?: BlockSearchInfo;
 

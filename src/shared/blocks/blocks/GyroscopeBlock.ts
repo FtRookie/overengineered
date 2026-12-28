@@ -435,6 +435,7 @@ export const GyroscopeBlock = {
 	displayName: "Gyroscope",
 	description: "Makes your things rotate to desired angle. Has different modes.",
 	limit: 40,
+	boosted: true,
 
 	logic: { definition, ctor: Logic },
 	ponder,

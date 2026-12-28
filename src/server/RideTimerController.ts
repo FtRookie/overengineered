@@ -183,7 +183,8 @@ const inBounds = ({ points, boundsRadius, laps }: Course, at: Vector3) => {
  * run and nothing after, or a marker skipped, or a lap line crossed before the lap's last marker, each adding the
  * course's cut penalty. More cuts than its limit void the run. Only runs without cuts are kept, across servers, in an
  * ordered data store per course, category and week, so the boards start empty every Monday 00:00 UTC: boosted when the
- * build has a thrust block (Movement › Propulsion) as it crosses the first marker, unboosted otherwise.
+ * build has a thrust block (Movement › Propulsion) or one marked `boosted` as it crosses the first marker, unboosted
+ * otherwise.
  *
  * The time is that of the runner's physics: a client simulates at most 1/15 s a frame, so below 15 frames a second its
  * build moves in slow motion, and the seconds it falls behind are left out.
@@ -213,11 +214,12 @@ export class RideTimerController extends HostedService {
 		const boardLock = new KeyedLock<Ladder>();
 		const ladders = new Map<Course, { readonly boosted: Ladder; readonly unboosted: Ladder }>();
 
-		/** Whether the player's build has a thrust block: anything in Movement › Propulsion */
+		/** Whether the player's build has a thrust block, anything in Movement › Propulsion, or one marked `boosted` */
 		const isBoosted = (player: Player) =>
 			(plots.tryGetPlotByOwnerID(player.UserId)?.getBlocks() ?? []).some((block) => {
-				const category = blockList.blocks[BlockManager.manager.id.get(block)]?.category;
-				return category?.[0] === "Movement" && category[1] === "Propulsion";
+				const definition = blockList.blocks[BlockManager.manager.id.get(block)];
+				const category = definition?.category;
+				return definition?.boosted || (category?.[0] === "Movement" && category[1] === "Propulsion");
 			});
 		const names = new Map<number, string>();
 
