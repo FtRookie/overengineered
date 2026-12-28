@@ -44,6 +44,9 @@ const logs: PreProcess[] = [
 			- Touch: placing several blocks ends once they are placed
 			- Camera block: your character stays hidden while you look through it
 			- Teleporting to your plot no longer takes the vehicle you sit in along
+			- Solid Rocket Motor: builds no longer freeze in the air as it burns down
+			- Races: a build with a Gyroscope now counts as boosted
+			- Edit Tool: scaling shows the right total size for rotated blocks
 			- New players keep the settings from their first visit
 		`,
 	},
