@@ -1,4 +1,4 @@
-import { RunService, Workspace } from "@rbxts/services";
+import { ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
 import { LogControl } from "client/gui/static/LogControl";
 import { Interface } from "engine/client/gui/Interface";
 import { LocalPlayer } from "engine/client/LocalPlayer";
@@ -6,6 +6,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { Colors } from "shared/Colors";
 import { getTriggerList } from "shared/CourseTriggers";
 import { CustomRemotes } from "shared/Remotes";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 /** How long a finished time stays on screen */
 const SHOW_FINISHED_SECONDS = 15;
@@ -36,6 +37,7 @@ type TimerGui = ScreenGui & {
 
 /** A course's markers in order, and the distance along the course from the first marker to each */
 type Route = {
+	readonly markers: readonly BasePart[];
 	readonly points: readonly Vector3[];
 	readonly along: readonly number[];
 	/** From the last marker back to the first, which a lap course covers between laps */
@@ -43,15 +45,16 @@ type Route = {
 };
 
 const routeOf = (folder: string, reversed: boolean): Route | undefined => {
-	const found = (getTriggerList(folder) ?? []).map((marker) => marker.Position);
+	const found = getTriggerList(folder) ?? [];
 	if (found.size() < 2) return;
 
 	const last = found.size() - 1;
-	const points = reversed ? found.map((_, i) => found[last - i]) : found;
+	const markers = reversed ? found.map((_, i) => found[last - i]) : found;
+	const points = markers.map((marker) => marker.Position);
 
 	const along = [0];
 	for (let i = 1; i < points.size(); i++) along.push(along[i - 1] + points[i].sub(points[i - 1]).Magnitude);
-	return { points, along, closing: points[points.size() - 1].sub(points[0]).Magnitude };
+	return { markers, points, along, closing: points[points.size() - 1].sub(points[0]).Magnitude };
 };
 
 /** How far `at` has come along the straight line from `a` to `b`, in studs */
@@ -63,8 +66,9 @@ const alongSegment = (at: Vector3, a: Vector3, b: Vector3) => {
 };
 
 /** The running time of the player's trigger course run on the `RideTimer` screen, from what the server timed */
+@injectable
 export class RideTimerController extends HostedService {
-	constructor() {
+	constructor(@inject playerData: PlayerDataStorage) {
 		super();
 
 		const timer = (Interface.getPlayerGui().WaitForChild("RideTimer") as TimerGui).Timer;
@@ -112,6 +116,23 @@ export class RideTimerController extends HostedService {
 					: along[nextMarker - 1] + alongSegment(at, points[nextMarker - 1], points[nextMarker]);
 			return math.clamp(((lap - 1) * lapLength + within) / total, 0, 1);
 		};
+		const outline = ReplicatedStorage.Assets.Guis.CheckpointGui.Clone();
+		outline.Enabled = false;
+		outline.Parent = Interface.getPlayerGui();
+		this.onDestroy(() => outline.Destroy());
+		/** Outlines the marker the run goes to next, on the side it is reached from */
+		const highlightNext = () => {
+			const wanted = runStartedAt !== undefined && playerData.config.get().visuals.race.highlightCheckpoint;
+			const marker = wanted ? route?.markers[nextMarker] : undefined;
+			outline.Enabled = marker !== undefined;
+			if (!marker || !route) return;
+
+			const previous = route.points[nextMarker === 0 ? route.points.size() - 1 : nextMarker - 1];
+			// every marker is thin along its X
+			outline.Face = marker.CFrame.PointToObjectSpace(previous).X > 0 ? Enum.NormalId.Right : Enum.NormalId.Left;
+			outline.Adornee = marker;
+		};
+		this.event.subscribeObservable(playerData.config, highlightNext);
 		let stepping: RBXScriptConnection | undefined;
 		let hiding: thread | undefined;
 
@@ -127,6 +148,7 @@ export class RideTimerController extends HostedService {
 			runStartedAt = undefined;
 			cancelsAt = undefined;
 			timer.Visible = false;
+			highlightNext();
 		};
 		const hideAfter = (seconds: number) => {
 			if (hiding) task.cancel(hiding);
@@ -182,6 +204,7 @@ export class RideTimerController extends HostedService {
 			stop();
 			cancelsAt = undefined;
 			runStartedAt = undefined;
+			highlightNext();
 			showTime(seconds);
 			write(info.Percent, "100%");
 			write(info.Details, text);
@@ -225,6 +248,7 @@ export class RideTimerController extends HostedService {
 			].join("  ");
 			baseColor = run.cuts > 0 ? orange : white;
 			timer.Visible = true;
+			highlightNext();
 
 			stepping ??= RunService.PostSimulation.Connect(step);
 		});

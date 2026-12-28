@@ -47,6 +47,7 @@ const logs: PreProcess[] = [
 			- Solid Rocket Motor: builds no longer freeze in the air as it burns down
 			- Races: a build with a Gyroscope now counts as boosted
 			- Races: checkpoints are thicker, so they are harder to miss
+			- Races: the next checkpoint has a gold outline. Turn it off in Colors
 			- Edit Tool: scaling shows the right total size for rotated blocks
 			- Weld Tool: blocks you weld again stay welded after ride mode
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8

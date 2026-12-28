@@ -96,6 +96,13 @@ export class PlayerSettingsTheme extends ConfigControlList {
 				.initToObjectPart(value, ["visuals", "wires", "unweldedColor"]);
 		}
 
+		this.addCategory("Races");
+		{
+			this.addToggle("Highlight checkpoint")
+				.setDescription("Outlines the next checkpoint of a race in gold")
+				.initToObjectPart(value, ["visuals", "race", "highlightCheckpoint"]);
+		}
+
 		this.addCategory("Logic Debug");
 		{
 			const dfl = df.logicDebug;

@@ -130,6 +130,10 @@ declare global {
 		readonly wires: WireSelectionConfig;
 		readonly logicDebug: LogicDebugColorConfig;
 		readonly ide: IdeColorConfig;
+		readonly race: {
+			/** Outlines the marker the run goes to next */
+			readonly highlightCheckpoint: boolean;
+		};
 	};
 	type UnitsConfiguration = {
 		readonly targetSpeed: number;
@@ -706,6 +710,9 @@ export const PlayerConfigDefinition = {
 				comment: { color: Color3.fromHex("#8b949e"), alpha: 1 },
 				operator: { color: Color3.fromHex("#c9d1d9"), alpha: 1 },
 				unknown: { color: Color3.fromHex("#ff0000"), alpha: 1 },
+			},
+			race: {
+				highlightCheckpoint: true as boolean,
 			},
 		},
 	},

@@ -129,6 +129,7 @@ interface ReplicatedStorage {
 				readonly Distance: TextLabel;
 				readonly ImageLabel: ImageLabel;
 			};
+			CheckpointGui: SurfaceGui;
 		};
 		Wires: Folder & {
 			readonly WireMarker: BillboardGui & {
