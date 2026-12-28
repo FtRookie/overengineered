@@ -42,6 +42,7 @@ const logs: PreProcess[] = [
 			- New graphics presets: Low, Medium, Default and High
 			- New setting: Prop shadows, off by default
 			- More realistic lighting
+			- Smoother road around the railroad crossing near the plots
 			- Air Rings Easy now starts at the low ring near the plots
 			- Less lag when driving on the mountain roads
 			- Less lag from wheels touching the ground
