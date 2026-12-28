@@ -25,7 +25,7 @@ const OFF_MAP: ReadonlySet<SpawnPosition> = new Set(["space"]);
 /** Seconds the list waits for the map's spawn positions, which streaming sends after the game has loaded */
 const POSITIONS_TIMEOUT = 30;
 
-const MAP_FADE_SECONDS = 1;
+const FADE = { duration: 1, style: "Linear" } as const;
 
 const MAX_ZOOM = 5;
 /** How much of the map, or of the screen where that is smaller, stays in view however far it is moved */
@@ -130,6 +130,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 			this.initPanels(theme);
 			this.initInput();
 			this.fadeMapIn();
+			for (const shown of [gui.List, gui.Info, gui.PlayButton, gui.CloseButton]) this.fadeIn(shown);
 			this.event.subscribe(this.view.GetPropertyChangedSignal("AbsoluteSize"), () => this.resetView());
 			task.spawn(() => {
 				if (!game.IsLoaded()) game.Loaded.Wait();
@@ -146,6 +147,31 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		});
 	}
 
+	/** Fades the object and all in it from nothing to how they were drawn, or its background to `backgroundOf` */
+	private fadeIn(object: GuiObject, backgroundOf?: () => number) {
+		const transform = Transforms.create();
+		for (const part of [object, ...object.GetDescendants()]) {
+			if (part.IsA("UIStroke")) {
+				const drawn = part.Transparency;
+				part.Transparency = 1;
+				transform.transform(part, "Transparency", drawn, FADE);
+			}
+			if (!part.IsA("GuiObject")) continue;
+
+			const background = part.BackgroundTransparency;
+			part.BackgroundTransparency = 1;
+			const target =
+				backgroundOf && part === object ? ({ run: "everyTick", func: backgroundOf } as const) : background;
+			transform.transform(part, "BackgroundTransparency", target, FADE);
+			if (part.IsA("TextLabel") || part.IsA("TextButton")) {
+				const text = part.TextTransparency;
+				part.TextTransparency = 1;
+				transform.transform(part, "TextTransparency", text, FADE);
+			}
+		}
+		transform.run(object);
+	}
+
 	/** Fades the image in once it has loaded, so a slow download does not use up the fade */
 	private fadeMapIn() {
 		const map = this.map;
@@ -158,9 +184,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 				if (this.isDestroyed()) return;
 			}
 
-			Transforms.create()
-				.transform(map, "ImageTransparency", 0, { duration: MAP_FADE_SECONDS, style: "Linear" })
-				.run(map);
+			Transforms.create().transform(map, "ImageTransparency", 0, FADE).run(map);
 		});
 	}
 
@@ -222,6 +246,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 			if (!OFF_MAP.has(key)) add(key, position);
 		}
 
+		const nameBackground = (key: SpawnPosition) => (key === this.selected.get() ? 0 : 0.2);
 		this.event.subscribeObservable(
 			this.selected,
 			(selected) => {
@@ -232,13 +257,18 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 					dot.UIStroke.Thickness = is ? 4 : 1;
 					dot.ZIndex = is ? 6 : 4;
 					label.BackgroundColor3 = is ? active : dark;
-					label.BackgroundTransparency = is ? 0 : 0.2;
+					label.BackgroundTransparency = nameBackground(key);
 					label.ZIndex = is ? 5 : 3;
 				}
 				this.layoutNames();
 			},
 			true,
 		);
+		for (const { key, dot, label } of this.markers) {
+			this.fadeIn(dot);
+			// picking another spawn during the fade changes the background it fades to
+			this.fadeIn(label, () => nameBackground(key));
+		}
 	}
 
 	/** Screen pixels to one unit of offset */

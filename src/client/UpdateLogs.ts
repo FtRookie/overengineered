@@ -51,7 +51,7 @@ const logs: PreProcess[] = [
 			- Edit Tool: scaling shows the right total size for rotated blocks
 			- Weld Tool: blocks you weld again stay welded after ride mode
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
-			- Spawn map: the map fades in when you open it
+			- Spawn map: fades in when you open it
 			- New players keep the settings from their first visit
 		`,
 	},
