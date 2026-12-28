@@ -36,8 +36,6 @@ import type { DonationController } from "shared/Donations";
 import type { FireEffect } from "shared/effects/FireEffect";
 import type { PlayerDataStorageRemotesBuilding } from "shared/remotes/PlayerDataRemotes";
 
-type TriggerGroup = "Centrifuge" | "AirRingsEasy" | "AirRingsMedium" | "AirRingsHard";
-
 const mapObject = <T extends Instance>(...path: string[]) =>
 	Instances.findChild<T>(Workspace, "Map", "Unloadables", ...path);
 
@@ -46,7 +44,6 @@ for (const f of Workspace.FindFirstChild("Triggers")?.GetChildren() ?? []) {
 	f.GetChildren().forEach((v) => ((v as BasePart).Transparency = 1));
 }
 
-const hasTriggers = (n: TriggerGroup) => getTriggerList(n) !== undefined;
 const hasCourse = (n: CourseName) => getTriggerList(Courses[n].folder) !== undefined;
 
 type Hydrant = Model & { Main: BasePart & { TriggeredSound: Sound } };
@@ -841,14 +838,14 @@ class AchievementOverclock extends Achievement {
 	}
 }
 
-/** Completed by a run of the course without corner cuts, finished within `seconds` when there is a limit */
+/** Completed by a run of one of the courses without corner cuts, finished within `seconds` when there is a limit */
 abstract class AchievementCourseRun extends Achievement {
 	constructor(
 		player: Player,
 		rideTimer: RideTimerController,
 		data: BaseAchievementStats,
 		seconds: number | undefined,
-		course: TriggerGroup | CourseName,
+		course: CourseName,
 	) {
 		super(player, data);
 
@@ -864,57 +861,9 @@ abstract class AchievementCourseRun extends Achievement {
 //may be will be used some day
 const getExtremesOfArray = (arr: number[]): LuaTuple<[number, number]> => $tuple(math.min(...arr), math.max(...arr));
 
-abstract class AchievementCentrifuge extends AchievementCourseRun {
-	static readonly available = () => hasTriggers("Centrifuge");
-
-	constructor(player: Player, rideTimer: RideTimerController, name: string, timeout_seconds: number, hidden = false) {
-		super(
-			player,
-			rideTimer,
-			{
-				id: `CENTRIFUGE_TARGET_${timeout_seconds}`,
-				name,
-				description: `Make a lap in the Centrifuge in ${timeout_seconds} seconds or less`,
-				hidden,
-				imageID: "109486075173347",
-			},
-			timeout_seconds,
-			"Centrifuge",
-		);
-	}
-}
-
-@injectable
-class AchievementCentrifuge30seconds extends AchievementCentrifuge {
-	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
-		super(player, rideTimer, `30 Seconds or Less`, 30);
-	}
-}
-
-@injectable
-class AchievementCentrifuge20seconds extends AchievementCentrifuge {
-	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
-		super(player, rideTimer, `Now We're Cooking with Gas!`, 20);
-	}
-}
-
-@injectable
-class AchievementCentrifuge10seconds extends AchievementCentrifuge {
-	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
-		super(player, rideTimer, `Right round like a record, baby`, 10);
-	}
-}
-
-@injectable
-class AchievementCentrifuge5seconds extends AchievementCentrifuge {
-	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
-		super(player, rideTimer, `KA-CHOW`, 5, true);
-	}
-}
-
 @injectable
 class AchievementAirRingsEasy extends AchievementCourseRun {
-	static readonly available = () => hasTriggers("AirRingsEasy");
+	static readonly available = () => hasCourse("AirRingsEasy");
 
 	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
 		super(
@@ -928,46 +877,6 @@ class AchievementAirRingsEasy extends AchievementCourseRun {
 			},
 			undefined,
 			"AirRingsEasy",
-		);
-	}
-}
-
-@injectable
-class AchievementAirRingsMedium extends AchievementCourseRun {
-	static readonly available = () => hasTriggers("AirRingsMedium");
-
-	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
-		super(
-			player,
-			rideTimer,
-			{
-				id: `AIR_COURSE_MEDIUM`,
-				name: "Through John's Heart",
-				description: `Finish medium difficulty air course in 25 seconds or less`,
-				imageID: "101267722343574",
-			},
-			25,
-			"AirRingsMedium",
-		);
-	}
-}
-
-@injectable
-class AchievementAirRingsHard extends AchievementCourseRun {
-	static readonly available = () => hasTriggers("AirRingsHard");
-
-	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
-		super(
-			player,
-			rideTimer,
-			{
-				id: `AIR_COURSE_HARD`,
-				name: "No Room for Error",
-				description: "Finish the intentionally hard air course in 60 seconds or less",
-				imageID: "101267722343574",
-			},
-			60,
-			"AirRingsHard",
 		);
 	}
 }
@@ -987,6 +896,67 @@ class AchievementRacetrack extends AchievementCourseRun {
 				imageID: "103876818849553",
 			},
 			undefined,
+			"Racetrack",
+		);
+	}
+}
+
+@injectable
+class AchievementRacetrack2m extends AchievementCourseRun {
+	static readonly available = () => hasCourse("Racetrack");
+
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(
+			player,
+			rideTimer,
+			{
+				id: "COURSE_RACETRACK_120",
+				name: "Finding the Line",
+				description: "Finish the Race Track cleanly in 2 minutes or less",
+				imageID: "103876818849553",
+			},
+			120,
+			"Racetrack",
+		);
+	}
+}
+
+@injectable
+class AchievementRacetrack1m30 extends AchievementCourseRun {
+	static readonly available = () => hasCourse("Racetrack");
+
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(
+			player,
+			rideTimer,
+			{
+				id: "COURSE_RACETRACK_90",
+				name: "Purple Sector",
+				description: "Finish the Race Track cleanly in 1 minute 30 or less",
+				imageID: "103876818849553",
+			},
+			90,
+			"Racetrack",
+		);
+	}
+}
+
+@injectable
+class AchievementRacetrack1m extends AchievementCourseRun {
+	static readonly available = () => hasCourse("Racetrack");
+
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(
+			player,
+			rideTimer,
+			{
+				id: "COURSE_RACETRACK_60",
+				name: "Gone in 60 Seconds",
+				description: "Finish the Race Track cleanly in 1 minute or less",
+				hidden: true,
+				imageID: "103876818849553",
+			},
+			60,
 			"Racetrack",
 		);
 	}
@@ -1028,6 +998,46 @@ class AchievementTurnpikeDown extends AchievementCourseRun {
 			},
 			undefined,
 			"TurnpikeDown",
+		);
+	}
+}
+
+@injectable
+class AchievementTurnpikeUp4m extends AchievementCourseRun {
+	static readonly available = () => hasCourse("TurnpikeUp");
+
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(
+			player,
+			rideTimer,
+			{
+				id: "COURSE_TURNPIKE_UP_240",
+				name: "Express Lane",
+				description: "Finish Turnpike Uphill cleanly in 4 minutes or less",
+				imageID: "103876818849553",
+			},
+			240,
+			"TurnpikeUp",
+		);
+	}
+}
+
+@injectable
+class AchievementTurnpikeUp3m extends AchievementCourseRun {
+	static readonly available = () => hasCourse("TurnpikeUp");
+
+	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
+		super(
+			player,
+			rideTimer,
+			{
+				id: "COURSE_TURNPIKE_UP_180",
+				name: "No Speed Limit",
+				description: "Finish Turnpike Uphill cleanly in 3 minutes or less",
+				imageID: "103876818849553",
+			},
+			180,
+			"TurnpikeUp",
 		);
 	}
 }
@@ -1695,17 +1705,15 @@ export const allAchievements: readonly AchievementClass[] = [
 	AchievementFindUFO,
 	AchievementPushCee,
 
-	AchievementCentrifuge30seconds,
-	AchievementCentrifuge20seconds,
-	AchievementCentrifuge10seconds,
-	AchievementCentrifuge5seconds,
-
 	AchievementAirRingsEasy,
-	AchievementAirRingsMedium,
-	AchievementAirRingsHard,
 
 	AchievementRacetrack,
+	AchievementRacetrack2m,
+	AchievementRacetrack1m30,
+	AchievementRacetrack1m,
 	AchievementTurnpikeUp,
+	AchievementTurnpikeUp4m,
+	AchievementTurnpikeUp3m,
 	AchievementTurnpikeDown,
 	AchievementTougeUp,
 	AchievementTougeDown,
