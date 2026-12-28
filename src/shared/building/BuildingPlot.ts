@@ -315,6 +315,20 @@ export class BuildingPlot extends ReadonlyPlot {
 				welded: data.welded,
 			});
 			BlockManager.manager.welds.set(thisBlock, welds);
+
+			// the weld runs from whichever block was welded last, so an earlier choice can be stored on the other one
+			const otherBlock = this.tryGetBlock(data.otherUuid);
+			const otherWelds = otherBlock && BlockManager.manager.welds.get(otherBlock);
+			if (!otherBlock || !otherWelds) continue;
+
+			const kept = otherWelds.filter((c) => {
+				return !(
+					c.otherUuid === data.thisUuid &&
+					c.thisPart.sequenceEquals(data.otherPart) &&
+					c.otherPart.sequenceEquals(data.thisPart)
+				);
+			});
+			if (kept.size() !== otherWelds.size()) BlockManager.manager.welds.set(otherBlock, kept);
 		}
 
 		return success;

@@ -47,6 +47,7 @@ const logs: PreProcess[] = [
 			- Solid Rocket Motor: builds no longer freeze in the air as it burns down
 			- Races: a build with a Gyroscope now counts as boosted
 			- Edit Tool: scaling shows the right total size for rotated blocks
+			- Weld Tool: blocks you weld again stay welded after ride mode
 			- New players keep the settings from their first visit
 		`,
 	},
