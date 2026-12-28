@@ -108,7 +108,11 @@ const spentLength = 0.05;
 /** The emitter's distance above the bottom face, as a fraction of the full length */
 const emitterInset = 0.025;
 
-/** Shortens the Body from its bottom so its length is the fuel left, its top staying on the ColBox's */
+/**
+ * Shortens the Body from its bottom so its length is the fuel left, its top staying on the ColBox's.
+ * The asset's Body has RootPriority -1: only clients shorten it, so picked as the assembly's root by its size it would
+ * stop being the root here and not on the server, which freezes the machine
+ */
 const shape = (model: MotorModel, fuel: number) => {
 	const colbox = model.ColBox;
 	const full = colbox.Size.Y;
@@ -141,7 +145,22 @@ const receiveFuel = ({ block, fuel }: FuelData) => {
 		return;
 	}
 
-	shape(model, fuel);
+	const body = model.Body;
+	if (body.AssemblyRootPart !== body) {
+		shape(model, fuel);
+		return;
+	}
+
+	// moving the root of an assembly its owner simulates stops it here, and the owner already sends the shortened
+	// Body's own position, so the other parts move to it instead
+	const colbox = model.ColBox;
+	const full = colbox.Size.Y;
+	const length = full * math.max(fuel, spentLength);
+	const up = colbox.CFrame.UpVector;
+	body.Size = new Vector3(length, body.Size.Y, body.Size.Z);
+	const top = body.Position.add(up.mul(length / 2));
+	colbox.Position = top.sub(up.mul(full / 2));
+	model.EffectEmitter.Position = top.sub(up.mul(length - full * emitterInset));
 };
 
 export type { Logic as SolidRocketMotorBlockLogic };

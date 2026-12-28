@@ -811,7 +811,7 @@
         <float name="RightParamB">0.5</float>
         <token name="RightSurface">0</token>
         <token name="RightSurfaceInput">0</token>
-        <int name="RootPriority">0</int>
+        <int name="RootPriority">-1</int>
         <Vector3 name="RotVelocity">
           <X>0</X>
           <Y>0</Y>
