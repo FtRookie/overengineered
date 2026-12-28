@@ -153,7 +153,7 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 
 			this.addToggle("Prop shadows") //
 				.initToObjectPart(value, ["graphics", "propShadows"])
-				.setDescription("Shadows of buildings, lamps, fences and tracks on the map");
+				.setDescription("Shadows of buildings, lamps, barriers and tracks on the map");
 		}
 
 		this.addCategory("Light");

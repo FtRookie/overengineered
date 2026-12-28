@@ -37,6 +37,10 @@ const getPropRoots = (): readonly Instance[] => {
 	];
 };
 
+/** A see-through texture casts the shadow of the whole mesh, so a chain-link fence would shade the ground like a wall */
+const hasSeeThroughTexture = (part: BasePart) =>
+	part.FindFirstChildOfClass("SurfaceAppearance")?.AlphaMode === Enum.AlphaMode.Transparency;
+
 @injectable
 export class GraphicsSettingsController extends HostedService {
 	constructor(
@@ -123,6 +127,7 @@ export class GraphicsSettingsController extends HostedService {
 						for (const part of [root, ...root.GetDescendants()]) {
 							breathe();
 							if (!part.IsA("BasePart") || part.CastShadow || part.Transparency >= 1) continue;
+							if (hasSeeThroughTexture(part)) continue;
 
 							part.CastShadow = true;
 							shadowedProps.push(part);
