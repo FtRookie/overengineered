@@ -21,21 +21,19 @@ const localShadowsKeybind = Keybinds.registerDefinition(
 	[],
 );
 
-/** Seconds a pass over the map's props may take before it lets a frame through; there are about 28,000 */
+/** Seconds a pass over the map's props may take before it lets a frame through; there are about 13,000 */
 const PROP_SLICE = 0.002;
 
-/** Everything decorating the map. Trees are left out: they are made and removed as they come into range */
-const getPropRoots = (): readonly Instance[] => {
-	const childrenOf = (name: string, ...except: readonly string[]) =>
-		(Workspace.FindFirstChild(name)?.GetChildren() ?? []).filter((c) => !except.includes(c.Name));
+const notProps: ReadonlySet<string> = new Set(["Unloadables", "Plots", "BLOCKOUT_FEATURES"]);
 
-	return [
-		...childrenOf("Map", "Unloadables", "Plots"),
-		...childrenOf("Roads", "Collision"),
-		...childrenOf("IslandRail"),
-		...GetUnloadables().filter((u) => u.GetAttribute("WorldSeed") === undefined),
-	];
-};
+/**
+ * Everything decorating the map, except trees, which are made and removed as they come into range, rails, whose
+ * shadows are too low to see, and roads, whose galleries turn deep blue inside.
+ */
+const getPropRoots = (): readonly Instance[] => [
+	...(Workspace.FindFirstChild("Map")?.GetChildren() ?? []).filter((c) => !notProps.has(c.Name)),
+	...GetUnloadables().filter((u) => u.GetAttribute("WorldSeed") === undefined),
+];
 
 /** A see-through texture casts the shadow of the whole mesh, so a chain-link fence would shade the ground like a wall */
 const hasSeeThroughTexture = (part: BasePart) =>
