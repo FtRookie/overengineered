@@ -121,6 +121,57 @@ const newSegment = () => {
 	return segment;
 };
 
+/** Every folder of laid line on this client, which are all the player's own */
+const folders = new Set<Folder>();
+/** Set on a piece {@link eraseDeposits} has shortened, which its block must not lengthen again */
+const cutAttribute = "cut";
+/** Pieces one call takes a bite out of; the rest wait for the next */
+const maxCuts = 16;
+const eraseParams = new RaycastParams();
+eraseParams.CollisionGroup = collisionGroup;
+
+const slide = (segment: Part, along: number) => {
+	const weld = segment.FindFirstChildOfClass("Weld");
+	if (weld) weld.C0 = weld.C0.mul(new CFrame(along, 0, 0));
+	else segment.CFrame = segment.CFrame.mul(new CFrame(along, 0, 0));
+};
+/** Opens a gap as wide as the line around `at`; an end shorter than half its width goes with it */
+const cutAt = (segment: Part, at: Vector3) => {
+	const { X: length, Y: thickness } = segment.Size;
+	const x = segment.CFrame.PointToObjectSpace(at).X;
+	const before = x - thickness / 2 + length / 2;
+	const after = length / 2 - (x + thickness / 2);
+	const shorten = (piece: Part, size: number, along: number) => {
+		piece.SetAttribute(cutAttribute, true);
+		piece.Size = new Vector3(size, thickness, thickness);
+		slide(piece, along);
+	};
+
+	const keepsBefore = before >= thickness / 2;
+	if (after >= thickness / 2) {
+		const rest = keepsBefore ? segment.Clone() : segment;
+		shorten(rest, after, (length - after) / 2);
+		rest.Parent = segment.Parent;
+	} else if (!keepsBefore) {
+		segment.Destroy();
+	}
+	if (keepsBefore) shorten(segment, before, (before - length) / 2);
+};
+
+/** @client Cuts the player's laid lines wherever the segment between the points crosses them */
+export const eraseDeposits = (from: Vector3, to: Vector3) => {
+	if (folders.isEmpty()) return;
+
+	const direction = to.sub(from);
+	for (let i = 0; i < maxCuts; i++) {
+		const hit = Workspace.Raycast(from, direction, eraseParams);
+		const segment = hit?.Instance;
+		if (!hit || !segment?.IsA("Part") || !folders.has(segment.Parent as Folder)) return;
+
+		cutAt(segment, hit.Position);
+	}
+};
+
 // the hotend is heated while Extrude is true, which every client is told so it can see the heat
 const hotendType = t.interface({
 	block: t.instance("Model").nominal("blockModel"),
@@ -183,6 +234,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				folder = new Instance("Folder");
 				folder.Name = "Synthesized";
 				folder.Parent = Workspace;
+				folders.add(folder);
 			}
 
 			const segment = newSegment();
@@ -313,6 +365,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		};
 
 		const removeAll = () => {
+			if (folder) folders.delete(folder);
 			folder?.Destroy();
 			folder = undefined;
 			endLine();
@@ -418,6 +471,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			if (!primary) return;
 			if (!measuring) startMeasuring(primary);
 			if (base && !base.IsDescendantOf(Workspace)) endLine();
+			if (run && (!run.segment.Parent || run.segment.GetAttribute(cutAttribute) !== undefined)) run = undefined;
 
 			const thickness = width.tryGet() ?? defaultWidth;
 			const down = primary.CFrame.UpVector.mul(-1);
@@ -682,6 +736,10 @@ const page = BlockCreation.page((article) => {
 		article.addBody("<b>Filament Used</b> gives how much has been laid, from 0 to 100 percent.");
 		article.addBody(
 			"<b>Clear</b> removes the whole line when it turns true, but the filament it used stays used. Leaving ride mode removes the line too.",
+		);
+		article.addHeader("Erasing");
+		article.addBody(
+			"The beam of your own Laser pointer, with its <b>Transparency</b> at 0, cuts a gap in the line wherever it crosses it.",
 		);
 	}
 });
