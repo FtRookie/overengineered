@@ -34,6 +34,20 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Race Day",
+		Date: "2026-12-28",
+		Icon: "131377567787587",
+		Content: `
+			- New achievements for finishing each race
+			- Logic visualizer: blocks giving GARBAGE or AVAILABLELATER are colored
+			- Touch: the block you are placing stays where you tapped
+			- Touch: placing several blocks ends once they are placed
+			- Camera block: your character stays hidden while you look through it
+			- Teleporting to your plot no longer takes the vehicle you sit in along
+			- New players keep the settings from their first visit
+		`,
+	},
+	{
 		Header: "Handful of Fixes",
 		Date: "2026-12-27",
 		Icon: "131377567787587",
