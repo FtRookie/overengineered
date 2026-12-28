@@ -173,20 +173,33 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 		const characterBoxes: BasePart[] = [];
 		let characterHidden = false;
 		const hideCharacter = (hide: boolean) => {
-			if (hide === characterHidden) return;
+			if (!hide && !characterHidden) return;
 
 			characterHidden = hide;
-			for (const part of characterParts) part.LocalTransparencyModifier = hide ? 1 : 0;
+			const modifier = hide ? 1 : 0;
+			for (const part of characterParts) {
+				// Roblox's camera scripts put it back when the default camera's subject changes, as on sitting down
+				if (part.LocalTransparencyModifier !== modifier) part.LocalTransparencyModifier = modifier;
+			}
+		};
+		const trackCharacterPart = (instance: Instance) => {
+			if (instance.IsA("BasePart")) characterBoxes.push(instance);
+			if (instance.IsA("BasePart") || instance.IsA("Decal")) characterParts.push(instance);
 		};
 		const hider = new Component();
-		hider.onEnable(() => {
-			characterParts.clear();
-			characterBoxes.clear();
-			for (const instance of PlayerInfo.character.get()?.GetDescendants() ?? []) {
-				if (instance.IsA("BasePart")) characterBoxes.push(instance);
-				if (instance.IsA("BasePart") || instance.IsA("Decal")) characterParts.push(instance);
-			}
-		});
+		hider.event.subscribeObservable(
+			PlayerInfo.character,
+			(character) => {
+				characterParts.clear();
+				characterBoxes.clear();
+				for (const instance of character?.GetDescendants() ?? []) trackCharacterPart(instance);
+			},
+			true,
+		);
+		// accessories can load after the view starts
+		hider.event.subscribeRegistration(() =>
+			PlayerInfo.character.get()?.DescendantAdded.Connect(trackCharacterPart),
+		);
 		hider.onDisable(() => hideCharacter(false));
 		hider.event.subscribe(RunService.PreRender, () => {
 			const point = PerspectiveService.cameraPosition();
