@@ -38,7 +38,7 @@ const logs: PreProcess[] = [
 		Date: "2026-12-28",
 		Icon: "131377567787587",
 		Content: `
-			- New achievements for finishing each race
+			- New achievements for finishing each race, and for fast runs
 			- Logic visualizer: blocks giving GARBAGE or AVAILABLELATER are colored
 			- Touch: the block you are placing stays where you tapped
 			- Touch: placing several blocks ends once they are placed

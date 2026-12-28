@@ -942,7 +942,7 @@ class AchievementRacetrack1m30 extends AchievementCourseRun {
 }
 
 @injectable
-class AchievementRacetrack1m extends AchievementCourseRun {
+class AchievementRacetrack1m04 extends AchievementCourseRun {
 	static readonly available = () => hasCourse("Racetrack");
 
 	constructor(@inject player: Player, @inject rideTimer: RideTimerController) {
@@ -950,13 +950,13 @@ class AchievementRacetrack1m extends AchievementCourseRun {
 			player,
 			rideTimer,
 			{
-				id: "COURSE_RACETRACK_60",
-				name: "Gone in 60 Seconds",
-				description: "Finish the Race Track cleanly in 1 minute or less",
+				id: "COURSE_RACETRACK_64",
+				name: "Track Record",
+				description: "Finish the Race Track cleanly in 1:04.391 or less",
 				hidden: true,
 				imageID: "103876818849553",
 			},
-			60,
+			64.391,
 			"Racetrack",
 		);
 	}
@@ -1710,7 +1710,7 @@ export const allAchievements: readonly AchievementClass[] = [
 	AchievementRacetrack,
 	AchievementRacetrack2m,
 	AchievementRacetrack1m30,
-	AchievementRacetrack1m,
+	AchievementRacetrack1m04,
 	AchievementTurnpikeUp,
 	AchievementTurnpikeUp4m,
 	AchievementTurnpikeUp3m,
