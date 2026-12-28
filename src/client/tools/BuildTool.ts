@@ -1,6 +1,6 @@
 import { Players, ReplicatedStorage, RunService, UserInputService, Workspace } from "@rbxts/services";
 import { SoundController } from "client/controller/SoundController";
-import { castCursor, getCursorPoint, hitFaceNormal } from "client/CursorService";
+import { castCursor, castScreenCenter, getCursorPoint, hitFaceNormal } from "client/CursorService";
 import { Anim } from "client/gui/Anim";
 import { BlockPreviewControl } from "client/gui/buildmode/BlockPreviewControl";
 import { BlockSelectionControl } from "client/gui/buildmode/BlockSelection";
@@ -695,20 +695,14 @@ namespace SinglePlaceController {
 	}
 	@injectable
 	class Touch extends Controller {
-		private prevTarget: CursorHit | undefined;
-
 		constructor(@inject state: BuildTool, @inject di: DIContainer) {
 			super(state, di);
 
 			this.event.subInput((ih) => {
 				ih.onTouchTap(() => {
-					if (!Interface.isCursorOnVisibleGui()) {
-						const hit = castCursor("world");
-						if (hit) {
-							this.prevTarget = hit;
-						}
-					}
+					if (Interface.isCursorOnVisibleGui()) return;
 
+					state.touchTarget = castCursor("world") ?? state.touchTarget;
 					this.updateBlockPosition();
 				}, false);
 			});
@@ -718,13 +712,17 @@ namespace SinglePlaceController {
 			const selectedBlock = this.selectedBlock.get();
 			if (!selectedBlock) return;
 
+			// never from the last touch: that can be a finger on the thumbstick or on the place button
+			const target = (this.tool.touchTarget ??= castScreenCenter("world"));
+			if (!target) return;
+
 			const mainPosition = getMouseTargetBlockPosition(
 				selectedBlock,
 				this.blockRotation.get(),
 				this.blockScale.get(),
 				this.tool.mode.gridEnabled.get(),
 				this.tool.mode.moveGrid.get(),
-				this.prevTarget,
+				target,
 			);
 			super.updateBlockPosition(mainPosition);
 		}
@@ -1042,6 +1040,13 @@ namespace MultiPlaceController {
 			});
 		}
 
+		async place() {
+			const response = await super.place();
+			this.destroy();
+
+			return response;
+		}
+
 		protected updateGhosts(): void {
 			if (this.prevTarget) {
 				const pos = this.getPositionOnBuildingPlane(this.pressPosition, this.prevTarget[0], this.prevTarget[1]);
@@ -1157,6 +1162,8 @@ export class BuildTool extends ToolBase {
 	readonly blockScale = new ObservableValue<Vector3>(Vector3.one, (v) =>
 		v.Max(new Vector3(1 / 16, 1 / 16, 1 / 16)).Min(new Vector3(8, 8, 8)),
 	);
+	/** Where the block goes on touch, until the next tap on the world */
+	touchTarget: CursorHit | undefined;
 	readonly controller;
 	readonly gui;
 
@@ -1172,6 +1179,7 @@ export class BuildTool extends ToolBase {
 		this.controller = this.parent(new Component());
 		this.controller.onEnable(() => this.currentMode.set(SinglePlaceController.create(this, di)));
 		this.controller.onDisable(() => this.currentMode.set(undefined));
+		this.onDisable(() => (this.touchTarget = undefined));
 
 		this.currentMode.childSet.Connect((mode) => {
 			if (!this.isEnabled() || !this.controller.isEnabled()) return;
@@ -1200,14 +1208,8 @@ export class BuildTool extends ToolBase {
 			return;
 		}
 
-		const current = this.currentMode.get();
-
-		MultiPlaceController.init(
-			this,
-			this.currentMode,
-			this.di,
-			current && "prevTarget" in current ? (current.prevTarget as never) : undefined,
-		);
+		const isTouch = InputController.inputType.get() === "Touch";
+		MultiPlaceController.init(this, this.currentMode, this.di, isTouch ? this.touchTarget : undefined);
 	}
 	rotateBlock(axis: "x" | "y" | "z", inverted = true) {
 		return this.currentMode.get()?.rotate(axis, inverted);

@@ -11,6 +11,7 @@ import { PlayerUtils } from "engine/shared/utils/PlayerUtils";
 import { ButtonPresses } from "shared/blocks/blocks/grouped/ButtonBlocks";
 import { BlockGroups } from "shared/building/BlockGroups";
 import { BlockManager } from "shared/building/BlockManager";
+import { PerspectiveService } from "shared/PerspectiveService";
 
 export type CursorHit = {
 	readonly part: BasePart;
@@ -113,14 +114,17 @@ const maxPasses = 64;
 
 /** Continues the cursor ray past blocks outside the open group, to the first hit that is not */
 function castPastOutside(filter: CursorFilter, first: CursorHit): CursorHit | undefined {
-	const direction = getCursorRay().Direction;
+	return castReachable(filter, first.position, getCursorRay().Direction);
+}
+
+/** The first hit along the ray that is not a block outside the open group */
+function castReachable(filter: CursorFilter, from: Vector3, direction: Vector3): CursorHit | undefined {
 	const params = filter === "plot" ? plotRaycastParams : worldParams;
 	if (filter === "world") {
 		const character = LocalPlayer.character.get();
 		worldParams.ExcludeInstances = character ? [character] : [];
 	}
 
-	let from = first.position;
 	for (let i = 0; i < maxPasses; i++) {
 		from = from.add(direction.mul(passStep));
 		const result = Workspace.Raycast(from, direction.mul(RAY_LENGTH), params);
@@ -140,6 +144,16 @@ function castPastOutside(filter: CursorFilter, first: CursorHit): CursorHit | un
 			surface: undefined,
 		};
 	}
+}
+
+/** What is in the middle of the screen, wherever the cursor or the last touch is */
+export function castScreenCenter(filter: CursorFilter = "plot"): CursorHit | undefined {
+	const camera = PerspectiveService.camera();
+	if (!camera) return;
+
+	const { X: x, Y: y } = camera.ViewportSize;
+	const { Origin: from, Direction: direction } = camera.ViewportPointToRay(x / 2, y / 2);
+	return castReachable(filter, from, direction);
 }
 
 function castPlot(): CursorHit | undefined {

@@ -86,6 +86,7 @@ What is under the cursor (the camera ray, the world point, and the plot or world
 - `isOutOfReach(block: BlockModel): boolean`
 - `isCursorUsable(): boolean`
 - `castCursor(filter?: CursorFilter): CursorHit | undefined`
+- `castScreenCenter(filter?: CursorFilter): CursorHit | undefined`
 - `hitFaceNormal(hit: CursorHit): Vector3`
 - `snapNormalToFace(part: BasePart, normal: Vector3): Vector3`
 - `getCursorRay(): Ray`
