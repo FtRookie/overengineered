@@ -61,14 +61,31 @@ export namespace PlacementValidation {
 		if (scale.findMax() > BuildingManager.MaxScale) return "Scale too large";
 		return undefined;
 	}
-	export function checkConfig(config: PlacedBlockConfig | undefined): string | undefined {
+	/** The block's code inputs against the length limit in its definition, the same one the code editor reads */
+	function checkCode(config: PlacedBlockConfig, block: Block): string | undefined {
+		for (const [name, input] of pairs(block.logic?.definition.input ?? {})) {
+			const limit = input.types.code?.lengthLimit;
+			if (limit === undefined) continue;
+
+			// a wire keeps the value it replaced, and disconnecting it puts that back
+			let value: unknown = config[name as BlockConnectionName];
+			while (typeIs(value, "table")) {
+				const { config: inner, prevConfig } = value as { config?: unknown; prevConfig?: unknown };
+				value = inner ?? prevConfig;
+			}
+			if (typeIs(value, "string") && value.size() > limit) return `Code is over the limit of ${limit} bytes`;
+		}
+
+		return undefined;
+	}
+	export function checkConfig(config: PlacedBlockConfig | undefined, block: Block | undefined): string | undefined {
 		if (config === undefined) return undefined;
 		if (!typeIs(config, "table")) return "Invalid config";
 		if (Objects.size(config) > MAX_CONFIG_ENTRIES) return "Config too large";
-		return undefined;
+		return block && checkCode(config, block);
 	}
 
-	export function validatePlace(block: PlaceBlockRequest): string | undefined {
+	export function validatePlace(block: PlaceBlockRequest, info: Block): string | undefined {
 		if (!finiteCFrame(block.location)) return "Invalid location";
 		if (block.uuid !== undefined && !typeIs(block.uuid, "string")) return "Invalid uuid";
 		if (block.collidable !== undefined && !typeIs(block.collidable, "boolean")) return "Invalid collidable";
@@ -80,7 +97,7 @@ export namespace PlacementValidation {
 			checkMaterial(block.material) ??
 			checkColor(block.color) ??
 			checkScale(block.scale) ??
-			checkConfig(block.config)
+			checkConfig(block.config, info)
 		);
 	}
 	export type BatchContext = {
@@ -112,7 +129,7 @@ export namespace PlacementValidation {
 			const b = blockList.blocks[block.id];
 			if (!b) return "Unknown block id";
 
-			const validationError = validatePlace(block);
+			const validationError = validatePlace(block, b);
 			if (validationError !== undefined) return validationError;
 
 			if (!BlockLimits.isVisible(b, player, limits)) return `Unknown block id ${b.id}`;

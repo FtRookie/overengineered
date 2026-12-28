@@ -46,7 +46,7 @@ const definition = {
 					// dont change formatting, it's important how it is
 					config: `-- Read your inputs using "getInput(index)"
 							-- Write values to outputs using "setOutput(index, value)"
-							-- You are limited to 8 kilobytes of code. If you're short, use minifers.
+							-- You are limited to 12 kilobytes of code. If you're short, use minifers.
 
 							onTick(function(deltaTime, tick)
 								-- The code here is executed every tick.
@@ -63,7 +63,7 @@ const definition = {
 							end)
 
 							print("Hello, OverEngineered!")`.gsub("\n" + "\t".rep(7), "\n")[0],
-					lengthLimit: 8192,
+					lengthLimit: 12288,
 				},
 			},
 			tooltip: "Lua code to run.",
@@ -697,7 +697,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Limits");
 		article.addBody(
-			"Code is limited to 8 kilobytes, about 8000 characters. In each logic tick your code can run for 1 second, or as long as <b>Lua Circuit timeout</b> in Settings, Graphics allows. A task still running after that stops with an error, so split long work up with task.wait. Tasks that have not run yet that tick wait for the next one.",
+			"Code is limited to 12 kilobytes, about 12000 characters. In each logic tick your code can run for 1 second, or as long as <b>Lua Circuit timeout</b> in Settings, Graphics allows. A task still running after that stops with an error, so split long work up with task.wait. Tasks that have not run yet that tick wait for the next one.",
 		);
 		article.addBody("At most 1024 tasks can be running or waiting at once, onTick functions included.");
 		article.addHeader("Errors");

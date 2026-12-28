@@ -48,6 +48,7 @@ const logs: PreProcess[] = [
 			- Races: a build with a Gyroscope now counts as boosted
 			- Edit Tool: scaling shows the right total size for rotated blocks
 			- Weld Tool: blocks you weld again stay welded after ride mode
+			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- New players keep the settings from their first visit
 		`,
 	},

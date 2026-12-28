@@ -174,7 +174,10 @@ export class ServerBuildingRequestController extends Component {
 			return errInvalid;
 
 		const config = BlockManager.manager.config.get(request.inputBlock) ?? {};
-		const configError = PlacementValidation.checkConfig({ ...config, [request.inputConnection]: {} as never });
+		const configError = PlacementValidation.checkConfig(
+			{ ...config, [request.inputConnection]: {} as never },
+			undefined,
+		);
 		if (configError !== undefined) return this.refuse("connect", configError);
 
 		return this.blocks.logicConnect(request);
@@ -215,7 +218,10 @@ export class ServerBuildingRequestController extends Component {
 
 			const [ok, decoded] = pcall(() => JSON.deserialize(config.scfg));
 			if (!ok) return errInvalid;
-			const configError = PlacementValidation.checkConfig(decoded as never);
+			const configError = PlacementValidation.checkConfig(
+				decoded as never,
+				this.blockList.blocks[BlockManager.manager.id.get(config.block)],
+			);
 			if (configError !== undefined) return this.refuse("config", configError);
 		}
 

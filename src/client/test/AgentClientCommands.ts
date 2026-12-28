@@ -33,6 +33,7 @@ import {
 	LogicValueStorageContainer,
 } from "shared/blockLogic/BlockLogicValueStorage";
 import { ButtonPresses } from "shared/blocks/blocks/grouped/ButtonBlocks";
+import { LuaCircuitBlock } from "shared/blocks/blocks/LuaCircuitBlock";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
@@ -1277,7 +1278,8 @@ export class AgentClientCommands extends HostedService {
 			},
 			// the Lua circuit's IDE holding `code`, with a save that goes nowhere
 			showIDE: (code: string) => {
-				popupController.showPopup(new IDEPopup(8192, code, () => {}));
+				const luaCodeLimit = LuaCircuitBlock.logic.definition.input.code.types.code.lengthLimit;
+				popupController.showPopup(new IDEPopup(luaCodeLimit, code, () => {}));
 				return "shown";
 			},
 			// the /verify popup with a made-up code, so none is published
