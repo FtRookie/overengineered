@@ -433,6 +433,22 @@ export class WeldTool extends ToolBase {
 		};
 		this.event.onPrepare(setController);
 
+		// blocks placed just before the tool was opened, or brought back by an undo, arrive after its markers were made
+		const refresh = () => {
+			this.createEverythingOnPlot(this.targetPlot.get());
+			setController();
+		};
+		this.event.subscribe(clientBuilding.pendingBlocks.changed, (pending) => {
+			if (pending === 0) refresh();
+		});
+		this.refreshOnArrival(
+			(instance) => instance.IsA("WeldConstraint") && instance.Name === "AutoWeld",
+			() => this.selectedMarker.get() !== undefined,
+			refresh,
+		);
+		this.event.subscribe(actionController.onUndo, refresh);
+		this.event.subscribe(actionController.onRedo, refresh);
+
 		this.event.subscribeRegistration(() => {
 			const hide = di.resolve<Keybinds>().fromDefinition(weldKeybinds.hideWires);
 			return [
@@ -492,6 +508,10 @@ export class WeldTool extends ToolBase {
 	}
 
 	private createEverythingOnPlot(plot: SharedPlot) {
+		this.hasArrivals = false;
+		this.instances.clear();
+		this.markers.clear();
+
 		const welds = WeldTool.plotWelds(plot);
 		let partWelds = new Map<BasePart, WeldConstraint[]>();
 		for (const weld of welds) {

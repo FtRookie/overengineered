@@ -583,12 +583,18 @@ export class WireTool extends ToolBase {
 			controller.selectedMarker.subscribe((m) => this.selectedMarker.set(m), true);
 		};
 		this.event.onPrepare(setController);
-		this.event.subscribe(clientBuilding.pendingBlocks.changed, (pending) => {
-			if (pending !== 0) return;
-
+		const refresh = () => {
 			this.createEverything();
 			setController();
+		};
+		this.event.subscribe(clientBuilding.pendingBlocks.changed, (pending) => {
+			if (pending === 0) refresh();
 		});
+		this.refreshOnArrival(
+			(instance) => instance.IsA("Model") && instance.Parent?.Name === "Blocks",
+			() => this.selectedMarker.get() !== undefined,
+			refresh,
+		);
 		this.event.subscribeRegistration(() => {
 			const hide = di.resolve<Keybinds>().fromDefinition(wireKeybinds.hideConnected);
 			return [
@@ -645,6 +651,7 @@ export class WireTool extends ToolBase {
 		this.createEverythingOnPlot(this.targetPlot.get());
 	}
 	private createEverythingOnPlot(plot: SharedPlot) {
+		this.hasArrivals = false;
 		this.guideVisuals.clear();
 		this.markers.clear();
 
