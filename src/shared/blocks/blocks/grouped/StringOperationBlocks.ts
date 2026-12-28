@@ -556,6 +556,70 @@ namespace StringToNumber {
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;
 }
+namespace StringToVector3 {
+	const definition = {
+		input: {
+			value: {
+				displayName: "Value",
+				types: BlockConfigDefinitions.string,
+			},
+		},
+		output: {
+			result: {
+				displayName: "Result",
+				types: ["vector3"],
+			},
+		},
+	} satisfies BlockLogicFullBothDefinitions;
+
+	class Logic extends BlockLogic<typeof definition> {
+		constructor(block: BlockLogicArgs) {
+			super(definition, block);
+
+			this.on(({ value }) => {
+				const parts = value.split(",");
+				if (parts.size() !== 3) return this.disableAndBurn();
+
+				const [x, y, z] = [tonumber(parts[0]), tonumber(parts[1]), tonumber(parts[2])];
+				if (x === undefined || y === undefined || z === undefined) return this.disableAndBurn();
+				// tonumber reads the text nan as NaN
+				if (x !== x || y !== y || z !== z) return this.disableAndBurn();
+
+				this.output.result.set("vector3", new Vector3(x, y, z));
+			});
+		}
+	}
+
+	const page = BlockCreation.page(
+		(article) => {
+			article.addPage("Text to vector");
+			{
+				article.addHeader("Three numbers");
+				article.addBody("Write X, Y and Z in <b>Value</b> with commas between: 1, 2.5, -3.");
+				article.addBody("Spaces are fine. Do not add brackets.");
+				article.addBody("Text from a To String block given a vector works too.");
+				article.addHeader("It can burn");
+				article.addBody("Anything but exactly three numbers burns the block.");
+				article.addBody("Empty text burns it too.");
+			}
+		},
+		{ related: ["tostring", "stringtonumber"] },
+	);
+
+	export const block = {
+		...BlockCreation.defaults,
+		id: "stringtovector3",
+		displayName: "String To Vector3",
+		description: "Converts three numbers separated by commas into a vector",
+		page,
+		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "tovec3", BlockCreation.Categories.string),
+		search: {
+			aliases: ["text", "vec", "position"],
+			partialAliases: ["tovector"],
+		},
+		logic: { definition, ctor: Logic },
+	} as const satisfies BlockBuilder;
+}
 namespace StringSplit {
 	const definition = {
 		inputOrder: ["value", "split", "index"],
@@ -825,6 +889,7 @@ export const StringOperationBlocks = [
 	StringLowerCase.block,
 	StringCast.block,
 	StringToNumber.block,
+	StringToVector3.block,
 	StringSplit.block,
 	StringRandom.block,
 ];

@@ -34,6 +34,17 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Paradise Playground Hotfixes",
+		Date: "2026-12-27",
+		Icon: "131377567787587",
+		Content: `
+			- New block: String To Vector3
+			- Air Rings Easy now starts at the low ring near the plots
+			- Less lag when driving on the mountain roads
+			- Less lag from wheels touching the ground
+		`,
+	},
+	{
 		Header: "Paradise Playground",
 		Date: "2026-12-26",
 		Icon: "131377567787587",
@@ -66,8 +77,6 @@ const logs: PreProcess[] = [
 			- Suspension compresses to a tenth of its length at any size
 			- Simple Water is solid and shiny instead of see-through
 			- Grass on the island has a new look
-			- Air Rings Easy now starts at the low ring near the plots
-			- Less lag when driving on the mountain roads
 		`,
 	},
 	{
