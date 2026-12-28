@@ -5,6 +5,7 @@ import { InstanceBlockLogic as InstanceBlockLogic } from "shared/blockLogic/Bloc
 import { BlockBackedInputLogicValueStorage } from "shared/blockLogic/BlockLogicValueStorage";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { screenRange } from "shared/blocks/blocks/ScreenBlock";
 import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuildersWithoutIdAndDefaults, BlockLogicInfo } from "shared/blocks/Block";
@@ -156,6 +157,7 @@ const screens = new Map<LedDisplayModel, { readonly frames: Frame[]; readonly si
 const buildScreen = (block: LedDisplayModel, size: number, baseColor: Color3) => {
 	const gui = block.Screen.SurfaceGui;
 	gui.CanvasSize = new Vector2(size * pixelScale, size * pixelScale);
+	gui.MaxDistance = screenRange(block);
 	for (const child of gui.GetChildren()) {
 		child.Destroy();
 	}

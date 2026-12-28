@@ -58,13 +58,19 @@ const update = ({ block, color, data }: UpdateData) => {
 	block.Part.SurfaceGui.TextLabel.TextColor3 = color;
 };
 
+/** How far away a screen lying on the block's top is drawn, in studs, growing with its area */
+export const screenRange = (block: BlockModel): number => {
+	const scale = BlockManager.manager.scale.get(block) ?? Vector3.one;
+	return Logic.defaultMaxDistance * math.max(scale.X * scale.Z, 1);
+};
+
 const rescale = ({ block }: RescaleData) => {
 	if (!block.FindFirstChild("Part")) return;
 
 	const blockScale = BlockManager.manager.scale.get(block) ?? Vector3.one;
 	const xz = blockScale.X * blockScale.Z;
 	block.Part.SurfaceGui.PixelsPerStud = Logic.defaultPixelDensity / math.sqrt(xz);
-	block.Part.SurfaceGui.MaxDistance = math.max(Logic.defaultMaxDistance * xz, Logic.defaultMaxDistance);
+	block.Part.SurfaceGui.MaxDistance = screenRange(block);
 };
 
 const events = {
