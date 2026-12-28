@@ -32,6 +32,7 @@ declare global {
 	type GraphicsConfiguration = {
 		readonly localShadows: boolean;
 		readonly othersShadows: boolean;
+		readonly propShadows: boolean;
 		readonly othersEffects: boolean;
 		readonly logicEffects: boolean;
 		/** Seconds a Lua Circuit's code may run in one logic tick */
@@ -524,6 +525,7 @@ export const PlayerConfigDefinition = {
 		config: {
 			localShadows: true as boolean,
 			othersShadows: true as boolean,
+			propShadows: false as boolean,
 			othersEffects: true as boolean,
 			logicEffects: true as boolean,
 			luaTimeout: 1 as number,

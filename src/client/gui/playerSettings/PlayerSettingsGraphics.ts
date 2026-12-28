@@ -1,13 +1,141 @@
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
+import { Objects } from "engine/shared/fixes/Objects";
+import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
 import type {
 	ConfigControlListDefinition,
 	ConfigControlTemplateList,
 } from "client/gui/configControls/ConfigControlsList";
 import type { ObservableValue } from "engine/shared/event/ObservableValue";
 
+type GraphicsConfig = PlayerConfig["graphics"];
+/** The settings a preset sets; the camera, logic and taste ones such as menu blur are left alone */
+type GraphicsLook = Pick<
+	GraphicsConfig,
+	| "worldShadows"
+	| "localShadows"
+	| "othersShadows"
+	| "propShadows"
+	| "sunRays"
+	| "sunGlare"
+	| "bloom"
+	| "airportLights"
+	| "plotLights"
+	| "othersEffects"
+	| "sparks"
+	| "vaporCones"
+	| "aurora"
+	| "halo"
+	| "rainbow"
+	| "milkyWay"
+> & { readonly treeQuality: TerrainConfiguration["treeQuality"] };
+
+const defaultLook = ((g, t): GraphicsLook => ({
+	worldShadows: g.worldShadows,
+	localShadows: g.localShadows,
+	othersShadows: g.othersShadows,
+	propShadows: g.propShadows,
+	sunRays: g.sunRays,
+	sunGlare: g.sunGlare,
+	bloom: g.bloom,
+	airportLights: g.airportLights,
+	plotLights: g.plotLights,
+	othersEffects: g.othersEffects,
+	sparks: g.sparks,
+	vaporCones: g.vaporCones,
+	aurora: g.aurora,
+	halo: g.halo,
+	rainbow: g.rainbow,
+	milkyWay: g.milkyWay,
+	treeQuality: t.treeQuality,
+}))(PlayerConfigDefinition.graphics.config, PlayerConfigDefinition.environment.config.terrain);
+
+type PresetId = "low" | "medium" | "default" | "high";
+/** Every preset sets the whole look, so choosing one never leaves part of another behind */
+const graphicsPresets: readonly (readonly [PresetId, { name: string; description: string; look: GraphicsLook }])[] = [
+	[
+		"low",
+		{
+			name: "Low",
+			description: "No shadows, few effects and fewer trees, for phones",
+			look: {
+				worldShadows: false,
+				localShadows: false,
+				othersShadows: false,
+				propShadows: false,
+				sunRays: 0,
+				sunGlare: false,
+				bloom: 0,
+				airportLights: false,
+				plotLights: false,
+				othersEffects: false,
+				sparks: false,
+				vaporCones: false,
+				aurora: false,
+				halo: false,
+				rainbow: false,
+				milkyWay: false,
+				treeQuality: "Low",
+			},
+		},
+	],
+	[
+		"medium",
+		{
+			name: "Medium",
+			description: "Only your own build has shadows, and there are fewer trees",
+			look: { ...defaultLook, othersShadows: false, treeQuality: "Low" },
+		},
+	],
+	["default", { name: "Default", description: "The game's own look", look: defaultLook }],
+	[
+		"high",
+		{
+			name: "High",
+			description: "Adds prop shadows and draws full trees twice as far",
+			look: { ...defaultLook, propShadows: true, treeQuality: "High" },
+		},
+	],
+];
+
 export class PlayerSettingsGraphics extends ConfigControlList {
 	constructor(gui: ConfigControlListDefinition & ConfigControlTemplateList, value: ObservableValue<PlayerConfig>) {
 		super(gui);
+
+		this.addCategory("Presets");
+		{
+			const presets = this.addDropdown<PresetId | "custom">("Preset", [
+				...graphicsPresets,
+				["custom", { name: "Custom", description: "Your own settings, which match no preset" }],
+			])
+				.setDescription("Sets shadows, light, effects and tree quality at once")
+				.submittedMulti((id) => {
+					const look = graphicsPresets.find(([key]) => key === id)?.[1].look;
+					if (!look) return;
+
+					const { treeQuality, ...graphics } = look;
+					const config = value.get();
+					value.set({
+						...config,
+						graphics: { ...config.graphics, ...graphics },
+						environment: {
+							...config.environment,
+							terrain: { ...config.environment.terrain, treeQuality },
+						},
+					});
+				});
+
+			this.event.subscribeObservable(
+				value,
+				({ graphics, environment }) => {
+					const current = { ...graphics, treeQuality: environment.terrain.treeQuality };
+					const match = graphicsPresets.find(([, { look }]) =>
+						Objects.objectDeepEqualsExisting(current, look),
+					);
+					presets.setValues({ _: match?.[0] ?? "custom" });
+				},
+				true,
+			);
+		}
 
 		this.addCategory("Shadows");
 		{
@@ -22,6 +150,10 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 			this.addToggle("Others shadows") //
 				.initToObjectPart(value, ["graphics", "othersShadows"])
 				.setDescription("Shadows of other builds");
+
+			this.addToggle("Prop shadows") //
+				.initToObjectPart(value, ["graphics", "propShadows"])
+				.setDescription("Shadows of buildings, lamps, fences and tracks on the map");
 		}
 
 		this.addCategory("Light");

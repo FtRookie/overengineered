@@ -39,6 +39,9 @@ const logs: PreProcess[] = [
 		Icon: "131377567787587",
 		Content: `
 			- New block: String To Vector3
+			- New graphics presets: Low, Medium, Default and High
+			- New setting: Prop shadows, off by default
+			- More realistic lighting
 			- Air Rings Easy now starts at the low ring near the plots
 			- Less lag when driving on the mountain roads
 			- Less lag from wheels touching the ground
