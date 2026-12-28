@@ -50,6 +50,10 @@ const logs: PreProcess[] = [
 			- Races: the next checkpoint has a gold outline. Turn it off in Colors
 			- Edit Tool: scaling shows the right total size for rotated blocks
 			- Weld Tool: blocks you weld again stay welded after ride mode
+			- Weld and Wire Tools: every block gets its markers, also late ones
+			- Laser pointer: at transparency 0 it erases your Synthesizer lines
+			- Jet blades and rocket nozzles turn red-hot as they run
+			- Trees lean less
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- Spawn map: fades in when you open it
 			- New players keep the settings from their first visit
