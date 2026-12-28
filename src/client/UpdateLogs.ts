@@ -55,6 +55,8 @@ const logs: PreProcess[] = [
 			- Jet blades and rocket nozzles turn red-hot as they run
 			- Trees lean less
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
+			- Gearboxes: new Infinite torque option, for strong motors and high speeds
+			- Displays: bigger ones are visible from farther away, as Screens are
 			- Spawn map: fades in when you open it
 			- New players keep the settings from their first visit
 		`,
