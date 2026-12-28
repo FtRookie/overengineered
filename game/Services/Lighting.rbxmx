@@ -35,7 +35,7 @@
       <float name="GeographicLatitude">66</float>
       <bool name="GlobalShadows">true</bool>
       <token name="LightAttenuationMode">0</token>
-      <token name="LightingStyle">1</token>
+      <token name="LightingStyle">0</token>
       <Color3 name="OutdoorAmbient">
         <R>0.27450982</R>
         <G>0.27450982</G>
