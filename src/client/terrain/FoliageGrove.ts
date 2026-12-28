@@ -371,7 +371,7 @@ const makePanel = () => {
 /** Studs of Gaussian spread round each region when baking, unless the regions' `BlendRadius` says otherwise */
 const defaultBlend = 120;
 
-const maxLean = math.rad(12);
+const maxLean = math.rad(4);
 
 /** The tree's pivot frame, leaning towards its yaw; the lean comes from the position, so the stored format holds no lean */
 const treeFrame = (tree: GroveTree, t: Template) => {
