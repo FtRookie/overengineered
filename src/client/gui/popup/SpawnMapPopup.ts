@@ -2,6 +2,7 @@ import { UserInputService, Workspace } from "@rbxts/services";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
+import { Transforms } from "engine/shared/component/Transforms";
 import { Colors } from "shared/Colors";
 import { getSpawnPositions } from "shared/SpawnPositions";
 import type { HideInterfaceController } from "client/gui/HideInterfaceController";
@@ -23,6 +24,8 @@ const OFF_MAP: ReadonlySet<SpawnPosition> = new Set(["space"]);
 
 /** Seconds the list waits for the map's spawn positions, which streaming sends after the game has loaded */
 const POSITIONS_TIMEOUT = 30;
+
+const MAP_FADE_SECONDS = 1;
 
 const MAX_ZOOM = 5;
 /** How much of the map, or of the screen where that is smaller, stays in view however far it is moved */
@@ -126,6 +129,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 
 			this.initPanels(theme);
 			this.initInput();
+			this.fadeMapIn();
 			this.event.subscribe(this.view.GetPropertyChangedSignal("AbsoluteSize"), () => this.resetView());
 			task.spawn(() => {
 				if (!game.IsLoaded()) game.Loaded.Wait();
@@ -139,6 +143,24 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 				this.resetView();
 			});
 			this.resetView();
+		});
+	}
+
+	/** Fades the image in once it has loaded, so a slow download does not use up the fade */
+	private fadeMapIn() {
+		const map = this.map;
+		// the engine does not load an image at 1, and IsLoaded does not fire its changed signal (measured in Studio)
+		map.ImageTransparency = 0.99;
+
+		task.spawn(() => {
+			while (!map.IsLoaded) {
+				task.wait();
+				if (this.isDestroyed()) return;
+			}
+
+			Transforms.create()
+				.transform(map, "ImageTransparency", 0, { duration: MAP_FADE_SECONDS, style: "Linear" })
+				.run(map);
 		});
 	}
 
