@@ -195,6 +195,29 @@ test("PlayerConfigUpdater handles a config with no version", function()
 	assertTrue(type(upgraded.version) == "number", "no version assigned to an unversioned config")
 end)
 
+test("PlayerConfigUpdater keeps grouped settings that have no version", function()
+	local upgraded = PlayerConfigUpdater.update({ character = { sprintSpeed = 200 }, audio = { masterVolume = 30 } })
+	assertEq(upgraded.character.sprintSpeed, 200, "sprint speed")
+	assertEq(upgraded.audio.masterVolume, 30, "music volume")
+	assertEq(upgraded.replication, nil, "a group the player never changed")
+end)
+
+test("PlayerConfigUpdater still groups an old config that has no version", function()
+	local upgraded = PlayerConfigUpdater.update({ sprintSpeed = 200, music = true })
+	assertEq(upgraded.character.sprintSpeed, 200, "sprint speed")
+	assertEq(type(upgraded.environment.terrain.water.enabled), "boolean", "water switch")
+end)
+
+test("PlayerConfigUpdater unwraps a water group saved in its own switch", function()
+	local function upgrade(enabled)
+		local water = { enabled = enabled, waveSize = 0.4 }
+		return PlayerConfigUpdater.update({ version = 31, environment = { terrain = { water = water } } }).environment.terrain.water
+	end
+	assertEq(upgrade({ enabled = false, waveSize = 0.15 }).enabled, true, "a wrapped switch")
+	assertEq(upgrade({ enabled = false }).waveSize, 0.4, "the rest of the group")
+	assertEq(upgrade(false).enabled, false, "a switch the player set")
+end)
+
 --- utility namespaces ---------------------------------------------------------------------------
 
 test("Objects.deepCombine overrides only the named leaf", function()

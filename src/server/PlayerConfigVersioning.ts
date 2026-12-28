@@ -519,9 +519,12 @@ const v27: UpdatablePlayerConfigVersion<PlayerConfigV27, PlayerConfigV26> = {
 	update(prev: Partial<PlayerConfigV26>): Partial<PlayerConfigV27> {
 		const dwater = PlayerConfigDefinition.environment.config.terrain.water;
 		const terrain = (prev.environment?.terrain ?? {}) as unknown as {
-			readonly water?: boolean;
+			readonly water?: boolean | typeof dwater;
 			readonly waterColor?: typeof dwater.color;
 		};
+		// v12 fills a missing terrain from today's defaults, where water is already this group
+		if (typeIs(terrain.water, "table")) return { ...prev, version: this.version } as Partial<PlayerConfigV27>;
+
 		return {
 			...prev,
 			version: this.version,
@@ -639,21 +642,59 @@ const v31: UpdatablePlayerConfigVersion<PlayerConfigV31, PlayerConfigV30> = {
 	},
 };
 
+// Before v27 skipped a water that was already a group, it put the whole group into water.enabled. The switch inside is
+// the default of that time and not a choice: using the switch replaces the group.
+type PlayerConfigV32 = PlayerConfig & { readonly version: number };
+const v32: UpdatablePlayerConfigVersion<PlayerConfigV32, PlayerConfigV31> = {
+	version: 32,
+
+	update(prev: Partial<PlayerConfigV31>): Partial<PlayerConfigV32> {
+		const terrain = prev.environment?.terrain;
+		if (!typeIs(terrain?.water?.enabled, "table")) return { ...prev, version: this.version };
+
+		return {
+			...prev,
+			version: this.version,
+			environment: {
+				...prev.environment!,
+				terrain: {
+					...terrain,
+					water: {
+						...terrain.water,
+						enabled: PlayerConfigDefinition.environment.config.terrain.water.enabled,
+					},
+				},
+			},
+		};
+	},
+};
+
+/** Top-level keys that v26 moved into groups; only a config from before it has one */
+const ungroupedKeys: readonly string[] = [
+	...["music", "mutedMusic", "playlist", "betterCamera", "beacons", "impact_destruction", "others_gfx", "dayCycle"],
+	...["terrain", "terrainFoliage", "physics", "mapUnload", "blockHealthModifier", "blockMinimalDamageThreshold"],
+	...["publicSpeakers", "publicTTS", "publicParticles", "publicTracers", "enableProjectiles", "pvp", "ragdoll"],
+	...["sprintSpeed", "jumpPower", "autoLoad", "autoPlotTeleport", "autoPlotTeleportCenter", "units"],
+	...["uiScale", "syntaxHighlight", "searchBehaviour"],
+];
+
 const versions = [
 	...([v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15] as const),
-	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31] as const),
+	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 
 export namespace PlayerConfigUpdater {
-	/** The version a config needs to skip every upgrade; one without a version is upgraded from v10 */
+	/** The version a config needs to skip every upgrade; {@link update} dates one without a version by its keys */
 	export const currentVersion = current.version;
 
 	export function update(config: object | { readonly version: number }) {
 		if (!("version" in config)) {
+			// new players' settings were saved without a version until v32, already grouped
+			const isUngrouped = ungroupedKeys.any((key) => key in config);
 			config = {
 				...config,
-				version: v10.version,
+				version: isUngrouped ? v10.version : v31.version,
 			};
 		}
 

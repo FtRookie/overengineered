@@ -2,6 +2,7 @@ import { Players } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { Objects } from "engine/shared/fixes/Objects";
 import { t } from "engine/shared/t";
+import { PlayerConfigUpdater } from "server/PlayerConfigVersioning";
 import { PublicEffects } from "shared/blocks/PublicEffects";
 import { Config } from "shared/config/Config";
 import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
@@ -75,7 +76,8 @@ export class PlayerDataController extends Component {
 		const newPlayerData: PlayerDatabaseData = {
 			...playerData,
 			settings: Objects.deepCombine(
-				playerData.settings ?? {},
+				// without a version the next load would run old upgrades over it
+				playerData.settings ?? ({ version: PlayerConfigUpdater.currentVersion } as Partial<PlayerConfig>),
 				Config.stripMisplacedScalars(config, PlayerConfigDefinition),
 			),
 		};
