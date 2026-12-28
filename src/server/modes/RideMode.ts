@@ -41,6 +41,12 @@ export class RideMode implements PlayModeBase {
 	) {
 		CustomRemotes.modes.ride.teleportOnSeat.invoked.Connect(this.sit.bind(this));
 		CustomRemotes.modes.ride.loadSpawn.subscribe((player, pos) => this.loadSpawn(player, pos));
+		CustomRemotes.modes.detachCharacter.subscribe((player) => {
+			const humanoid = player.Character?.FindFirstChildOfClass("Humanoid");
+			if (humanoid?.RootPart) PerspectiveService.detachCharacter(humanoid, humanoid.RootPart);
+
+			return { success: true };
+		});
 		Players.PlayerRemoving.Connect((player) => this.dropSpawnFocus(player));
 	}
 
@@ -172,12 +178,12 @@ export class RideMode implements PlayModeBase {
 		return spawns[spawns.size() - 1];
 	}
 
-	/** A character still sitting from build mode is welded to its seat, so moving either moves both; yields if it was */
+	/** A character still held from build mode would move along with its seat or mount; yields if it was */
 	private unseat(humanoid: Humanoid) {
-		if (!humanoid.SeatPart) return;
+		const root = humanoid.RootPart;
+		if (!root || PerspectiveService.outsideJoints(root).isEmpty()) return;
 
-		humanoid.SeatPart.FindFirstChild("SeatWeld")?.Destroy();
-		humanoid.Sit = false;
+		PerspectiveService.detachCharacter(humanoid, root);
 		task.wait(0.2);
 	}
 

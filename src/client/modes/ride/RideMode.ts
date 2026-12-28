@@ -77,7 +77,8 @@ export class RideMode extends PlayMode {
 			if (!vehicleSeat) return;
 			const hum = playerInfo.humanoid.get();
 			const hrp = playerInfo.rootPart.get();
-			if (!hum || !hrp) return;
+			// the server ignores it too; moving someone sitting in another build would bring that build along
+			if (!hum || !hrp || hum.Sit) return;
 			PerspectiveService.teleport(hrp, vehicleSeat.CFrame.mul(new CFrame(0, 2, 0)));
 			vehicleSeat.Sit(hum);
 		});

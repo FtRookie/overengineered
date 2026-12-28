@@ -579,14 +579,9 @@ export class BuildingMode extends PlayMode {
 
 		if (SharedRagdoll.isPlayerRagdolling(humanoid)) SharedRagdoll.event.send(false);
 
-		// moving a character still welded to an anchored build-mode seat drags the seat part along on this client
-		const seat = humanoid.SeatPart;
-		if (humanoid.Sit || seat) {
-			humanoid.Sit = false;
-			const giveUpAt = os.clock() + 1;
-			do task.wait();
-			while ((humanoid.SeatPart || seat?.FindFirstChild("SeatWeld")) && os.clock() < giveUpAt);
-		}
+		if (!PerspectiveService.detachLocalCharacter(humanoid, rootPart)) return;
+		// ride mode can start while that waits
+		if (!this.isEnabled()) return;
 
 		const tplot = this.targetPlot.get();
 		if (centered) {

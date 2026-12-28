@@ -1,5 +1,8 @@
 import { Players, Workspace } from "@rbxts/services";
+import { CustomRemotes } from "shared/Remotes";
 import { PartUtils } from "shared/utils/PartUtils";
+
+const DETACH_TIMEOUT = 3; // seconds
 
 /** Where the camera and the players' characters are and which way they face: everything that reads or moves them */
 export namespace PerspectiveService {
@@ -53,6 +56,46 @@ export namespace PerspectiveService {
 	/** The local player's character position, from its model's pivot */
 	export function characterPosition(): Vector3 | undefined {
 		return Players.LocalPlayer.Character?.GetPivot().Position;
+	}
+
+	/** What holds a character to something else, such as a seat or a worn Back Mount; moving either then moves both */
+	export function outsideJoints(root: BasePart): JointInstance[] {
+		const character = root.Parent;
+		if (!character) return [];
+
+		const isOutside = (part: BasePart | undefined) => part !== undefined && !part.IsDescendantOf(character);
+		return character
+			.GetDescendants()
+			.filter((d): d is BasePart => d.IsA("BasePart"))
+			.flatmap((part) => part.GetJoints())
+			.filter((j): j is JointInstance => j.IsA("JointInstance"))
+			.filter((j) => isOutside(j.Part0) || isOutside(j.Part1));
+	}
+	/** @server */
+	export function detachCharacter(humanoid: Humanoid, root: BasePart) {
+		for (const joint of outsideJoints(root)) joint.Destroy();
+		humanoid.Sit = false;
+	}
+	/**
+	 * Gets the local character off any seat or mount; yields if it was on one. While this returns false, moving the
+	 * character would take that build and everyone else on it along.
+	 * @client
+	 */
+	export function detachLocalCharacter(humanoid: Humanoid, root: BasePart): boolean {
+		const isHeld = () => humanoid.SeatPart !== undefined || !outsideJoints(root).isEmpty();
+		if (!isHeld()) return true;
+
+		// the server's own joint is what counts: with it still there, moving the character here moves the build there
+		humanoid.Sit = false;
+		if (!CustomRemotes.modes.detachCharacter.send().success) return false;
+
+		const giveUpAt = os.clock() + DETACH_TIMEOUT;
+		while (isHeld()) {
+			if (os.clock() > giveUpAt) return false;
+			task.wait();
+		}
+
+		return true;
 	}
 
 	/** Moves a character and stops it. One sitting in a seat takes the seat along */

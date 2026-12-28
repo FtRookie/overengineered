@@ -524,6 +524,8 @@ export const CustomRemotes = {
 			"md_set",
 		).addMiddleware(PERemoteEventMiddlewares.rateLimiter(30, 60)),
 		setOnClient: new S2C2SRemoteFunction<PlayModes | undefined>("md_setc"),
+		/** Takes the sender's character off whatever seat or mount holds it */
+		detachCharacter: new C2S2CRemoteFunction("md_detach"),
 		ride: {
 			teleportOnSeat: new C2SRemoteEvent("mdr_seat"),
 			/** Streams the map around a spawn away from the plot for a while; answers with the parts there, to wait for */
