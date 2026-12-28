@@ -42,7 +42,7 @@
         <B>0.27450982</B>
       </Color3>
       <bool name="Outlines">false</bool>
-      <bool name="PrioritizeLightingQuality">false</bool>
+      <bool name="PrioritizeLightingQuality">true</bool>
       <bool name="DefinesCapabilities">false</bool>
       <BinaryString name="SerializedOverrides">
       </BinaryString>
