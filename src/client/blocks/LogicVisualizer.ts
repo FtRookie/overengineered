@@ -1,11 +1,16 @@
 import { Workspace } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
+import { Element } from "engine/shared/Element";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { ReplicatedAssets } from "shared/ReplicatedAssets";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockLogicTickContext, DebugInfo, GenericBlockLogic } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicRunner } from "shared/blockLogic/BlockLogicRunner";
+
+/** How much of the block shows through its highlight at the color's full opacity */
+const HIGHLIGHT_TRANSPARENCY = { GARBAGE: 0.45, AVAILABLELATER: 0.8 } as const;
+type HighlightedType = keyof typeof HIGHLIGHT_TRANSPARENCY;
 
 @injectable
 export class LogicVisualizer extends Component {
@@ -31,6 +36,40 @@ export class LogicVisualizer extends Component {
 		this.onDisable(() => setLabelsEnabled(false));
 
 		const config = playerData.config.get().visuals.logicDebug;
+
+		// boxes, as Roblox draws only a limited number of Highlights at once
+		const highlights = new Map<GenericBlockLogic, { readonly box: BoxHandleAdornment; shown?: HighlightedType }>();
+		const setHighlight = (block: GenericBlockLogic, shown: HighlightedType | undefined) => {
+			let highlight = highlights.get(block);
+			if (highlight?.shown === shown) return;
+
+			if (!highlight) {
+				const part = block.instance?.PrimaryPart;
+				if (!part) return;
+
+				const [center, size] = block.instance.GetBoundingBox();
+				const box = Element.create("BoxHandleAdornment", {
+					Name: "Highlight",
+					Adornee: part,
+					CFrame: part.CFrame.ToObjectSpace(center),
+					Size: size.add(Vector3.one.mul(0.05)),
+					Parent: parent,
+				});
+				highlights.set(block, (highlight = { box }));
+			}
+
+			highlight.shown = shown;
+			highlight.box.Visible = shown !== undefined;
+			if (!shown) return;
+
+			const { color, alpha } = shown === "GARBAGE" ? config.GARBAGE : config.AVAILATER;
+			highlight.box.Color3 = color;
+			highlight.box.Transparency = 1 - alpha * (1 - HIGHLIGHT_TRANSPARENCY[shown]);
+		};
+		this.onDisable(() => {
+			for (const [block] of highlights) setHighlight(block, undefined);
+		});
+
 		const color = "FFFFFF";
 		const applyColor = (val: string, color: string) => {
 			return `<font color = "#${color}">${val}</font>`;
@@ -105,8 +144,14 @@ export class LogicVisualizer extends Component {
 					return label;
 				});
 
-				const info = block.getDebugInfo(ctx).map((i) => formatDebugInfo(i));
-				const text = info.join("\n");
+				const info = block.getDebugInfo(ctx);
+				const isOutputting = (kind: HighlightedType) => info.any((i) => i.kind === "output" && i.type === kind);
+				setHighlight(
+					block,
+					isOutputting("GARBAGE") ? "GARBAGE" : isOutputting("AVAILABLELATER") ? "AVAILABLELATER" : undefined,
+				);
+
+				const text = info.map((i) => formatDebugInfo(i)).join("\n");
 				label.Label.Text = text.size() > maxLabelLength ? text.sub(1, maxLabelLength) : text;
 			}
 		};
