@@ -226,8 +226,18 @@ export class ServerPlayersController extends HostedService {
 				let data;
 				try {
 					data = players.get(player.UserId) ?? {};
-					// after the row loads, so this applies to it rather than racing it; reaches the client as an update
-					task.spawn(() => this.pullPendingChanges(player.UserId));
+					task.spawn(() => {
+						// a returning player's row comes from the datastore, and only the backend's answers with the ban
+						const { banned } = ExternalDatabase.GetPlayer(player.UserId);
+						if (player.Parent !== Players) return;
+						if (banned) {
+							refuse(banned);
+							return;
+						}
+
+						// after the row loads, so this applies to it rather than racing it; reaches the client as an update
+						this.pullPendingChanges(player.UserId);
+					});
 					Kafka.publish("game.join_leave", { userId: player.UserId, joined: true });
 					Kafka.startSession(player.UserId);
 

@@ -34,7 +34,7 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
-		Header: "Paradise Playground Hotfixes",
+		Header: "Handful of Fixes",
 		Date: "2026-12-27",
 		Icon: "131377567787587",
 		Content: `
