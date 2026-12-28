@@ -528,7 +528,7 @@ const jetPage = (peak: string, gone: string) =>
 const civilPage = jetPage("Mach 0.4", "Mach 1.5");
 const militaryPage = jetPage("Mach 1.1", "Mach 2.9");
 
-const heat = { kind: "jet", generation: 0.8 / maxSoundVolume, max: 0.8 } as const;
+const heat = { kind: "jet", generation: 0.8 / maxSoundVolume, max: 0.8, glow: ["TurbineShaft"] } as const;
 const search = { partialAliases: ["turbine", "engine", "military", "civil", "engine", "afterburner"] };
 const civilLogic: BlockLogicInfo = { definition, ctor: CivilJet };
 const militaryLogic: BlockLogicInfo = { definition, ctor: MilitaryJet };

@@ -253,7 +253,7 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 		{
 			this.addToggle("Logic Effects") //
 				.initToObjectPart(value, ["graphics", "logicEffects"])
-				.setDescription("Extra effects of logic blocks, like flickering lights");
+				.setDescription("Extra effects of blocks, like flickering lights and glowing engines");
 
 			this.addSlider("Lua Circuit timeout", { min: 0.01, max: 10, inputStep: 0.01 }) //
 				.initToObjectPart(value, ["graphics", "luaTimeout"])

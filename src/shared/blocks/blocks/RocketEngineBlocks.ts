@@ -402,7 +402,7 @@ const pulsePage = BlockCreation.page(
 
 const logic: BlockLogicInfo = { definition: rocketEngineLogicDefinition, ctor: Logic };
 const pulseLogic: BlockLogicInfo = { definition: pulseRocketLogicDefinition, ctor: PulseLogic };
-const heat = { kind: "rocket", generation: 1, max: 1 } as const;
+const heat = { kind: "rocket", generation: 1, max: 1, glow: ["Bottom", "Engine"] } as const;
 const list: BlockBuildersWithoutIdAndDefaults = {
 	rocketengine: {
 		limitFamily: "engine",

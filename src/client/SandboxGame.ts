@@ -17,6 +17,7 @@ import { BlurController } from "client/controller/BlurController";
 import { CameraController } from "client/controller/CameraController";
 import { ChatController } from "client/controller/ChatController";
 import { DayCycleController } from "client/controller/DayCycleController";
+import { EngineGlowController } from "client/controller/EngineGlowController";
 import { EnvBlacklistsController } from "client/controller/EnvBlacklistsController";
 import { FoliageController } from "client/controller/FoliageController";
 import { FreecamController } from "client/controller/FreecamController";
@@ -229,6 +230,7 @@ export namespace SandboxGame {
 		builder.services.registerService(MapCrusherDoors);
 		builder.services.registerService(RankLabelController);
 		builder.services.registerService(RideTimerController);
+		builder.services.registerService(EngineGlowController);
 		builder.services.registerService(NametagController);
 		ShowAdminGui.initializeIfAdminOrStudio(builder);
 
