@@ -581,9 +581,9 @@ namespace StringToVector3 {
 				if (parts.size() !== 3) return this.disableAndBurn();
 
 				const [x, y, z] = [tonumber(parts[0]), tonumber(parts[1]), tonumber(parts[2])];
-				if (x === undefined || y === undefined || z === undefined) return this.disableAndBurn();
+				if (x === undefined || y === undefined || z === undefined) return this.output.result.unset();
 				// tonumber reads the text nan as NaN
-				if (x !== x || y !== y || z !== z) return this.disableAndBurn();
+				if (x !== x || y !== y || z !== z) return this.output.result.unset();
 
 				this.output.result.set("vector3", new Vector3(x, y, z));
 			});
@@ -598,8 +598,9 @@ namespace StringToVector3 {
 				article.addBody("Write X, Y and Z in <b>Value</b> with commas between: 1, 2.5, -3.");
 				article.addBody("Spaces are fine. Do not add brackets.");
 				article.addBody("Text from a To String block given a vector works too.");
+				article.addBody("If a piece is not a number, Result has no value (AVAILABLELATER).");
 				article.addHeader("It can burn");
-				article.addBody("Anything but exactly three numbers burns the block.");
+				article.addBody("Fewer or more than three pieces burns the block.");
 				article.addBody("Empty text burns it too.");
 			}
 		},
