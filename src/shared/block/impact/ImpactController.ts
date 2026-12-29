@@ -55,11 +55,13 @@ export class ImpactController extends Component {
 	/**
 	 * How hard `part` and `hit` are meeting, in studs/s: their closing speed at the contact point plus a fraction of
 	 * any sliding. `velocityAt` gives a body's velocity at a world point, so the caller picks which snapshot to use.
+	 * A part that `rolls` counts neither its own spin nor the sliding.
 	 */
 	static contactSpeed(
 		part: BasePart,
 		hit: BasePart | Terrain,
 		velocityAt: (body: BasePart, at: Vector3) => Vector3,
+		rolls = false,
 	): number {
 		// How fast the two surfaces are actually converging, measured AT the contact. `v + ω × r` needs r as
 		// a VECTOR to the contact point, never a radius: a wheel rolling without slipping has a stationary
@@ -72,7 +74,7 @@ export class ImpactController extends Component {
 		const toward = referencePointFor(part, hit);
 		const contact = closestPointOnBox(part, toward);
 		// const contact = part.GetClosestPointOnSurface(referencePointFor(part, hit));
-		const relative = velocityAt(part, contact).sub(velocityAt(hit, contact));
+		const relative = velocityAt(part, rolls ? part.AssemblyCenterOfMass : contact).sub(velocityAt(hit, contact));
 
 		// `toward` sits inside the other body and `contact` on this part's surface, so the gap between
 		// them is the outward normal. Splitting against it separates hitting a surface from sliding
@@ -83,6 +85,8 @@ export class ImpactController extends Component {
 
 		const normal = outward.Unit;
 		const closing = relative.Dot(normal);
+		if (rolls) return math.abs(closing);
+
 		const sliding = relative.sub(normal.mul(closing)).Magnitude;
 		return math.abs(closing) + sliding * SCRAPE_SCALE;
 	}
@@ -98,6 +102,7 @@ export class ImpactController extends Component {
 	private readonly touchedThisFrame = new Map<BasePart, Set<BasePart | Terrain>>();
 	private readonly spareHitSets: Set<BasePart | Terrain>[] = [];
 	private readonly tracked = new Set<BasePart>();
+	private readonly rolling = new Set<BasePart>();
 	private readonly roots: BasePart[] = [];
 	private readonly rootSeen = new Set<BasePart>();
 	private readonly snapshots = new Map<BasePart, { linear: Vector3; angular: Vector3; frame: number }>();
@@ -107,6 +112,7 @@ export class ImpactController extends Component {
 	constructor(
 		blocks: readonly { readonly instance: BlockModel }[],
 		@inject private readonly blockDamageController: BlockDamageController,
+		@inject private readonly blockList: BlockList,
 	) {
 		super();
 
@@ -130,6 +136,7 @@ export class ImpactController extends Component {
 			for (const part of this.tracked) {
 				if (part.Parent === undefined) {
 					this.tracked.delete(part);
+					this.rolling.delete(part);
 					continue;
 				}
 
@@ -195,6 +202,7 @@ export class ImpactController extends Component {
 		if (!block) return;
 
 		this.tracked.add(part);
+		if (this.blockList.blocks[BlockManager.manager.id.get(block)]?.physics?.rolls) this.rolling.add(part);
 
 		// Touched multifires per frame; only record the contact here and defer the heavy math to processContacts.
 		this.event.subscribe(part.Touched, (hit: BasePart | Terrain) => {
@@ -223,7 +231,12 @@ export class ImpactController extends Component {
 			if (!block) continue;
 
 			for (const hit of hits) {
-				const speedDiff = ImpactController.contactSpeed(part, hit, this.velocityBeforeAt);
+				const speedDiff = ImpactController.contactSpeed(
+					part,
+					hit,
+					this.velocityBeforeAt,
+					this.rolling.has(part),
+				);
 
 				this.blockDamageController.applyDamage(block, {
 					impactDamage: speedDiff,

@@ -2,7 +2,7 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import type { BlockBuildersWithoutIdAndDefaults } from "shared/blocks/Block";
 
 const physics = {
-	impactDamageStrength: 1200,
+	impactDamageStrength: 180,
 	forcedDamageThreshold: 0.15,
 	impactHeatStrength: 0.1,
 };

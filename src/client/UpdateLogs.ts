@@ -71,6 +71,8 @@ const logs: PreProcess[] = [
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- New players keep the settings from their first visit
 			- Wheels weigh less than half as much in ride mode as before
+			- Wheels take no damage from rolling, spinning or skidding
+			- Wheels withstand 7.5 times the impact of an ordinary block
 		`,
 	},
 	{

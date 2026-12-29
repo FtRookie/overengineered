@@ -34,6 +34,7 @@ type BlockStats = {
 	readonly materialProperties: PhysicalProperties;
 	maxHealth?: health;
 	minDamageModifier?: number;
+	forcedMinDamage?: number;
 	impactFire?: boolean;
 	impactHeatStrength?: number;
 	hasHeatGlow?: boolean;
@@ -768,20 +769,17 @@ export class ServerBlockDamageController extends HostedService {
 
 		const blockID = this.getDamageableOf(block).id();
 		const physicsConfig = blockID !== undefined ? this.blockList.blocks[blockID]?.physics : undefined;
-		const impactStrengthModifier = physicsConfig?.impactDamageStrength ?? 1;
-		const forcedThresholdModifier = math.max(physicsConfig?.impactDamageStrength ?? 0, minDamageModifier);
-
-		const randomHealthPercentMultiplier = 0.15;
-		blockHealth *=
-			1 +
-			(math.random(0, 100) / 100) *
-				randomHealthPercentMultiplier *
-				impactStrengthModifier *
-				forcedThresholdModifier;
+		if (physicsConfig?.impactDamageStrength !== undefined) {
+			blockHealth *= physicsConfig.impactDamageStrength;
+		} else {
+			const randomHealthPercentMultiplier = 0.15;
+			blockHealth *= 1 + (math.random(0, 100) / 100) * randomHealthPercentMultiplier * minDamageModifier;
+		}
 
 		this.health.set(block, blockHealth);
 		stats.maxHealth = blockHealth;
 		stats.minDamageModifier = minDamageModifier;
+		stats.forcedMinDamage = blockHealth * (physicsConfig?.forcedDamageThreshold ?? 0);
 		const impactFire = this.getOwnerSettings(block)?.environment?.physics?.impactFire !== false;
 		stats.impactFire = impactFire;
 		stats.impactHeatStrength = impactFire ? (physicsConfig?.impactHeatStrength ?? 1) : 0;
@@ -930,11 +928,13 @@ export class ServerBlockDamageController extends HostedService {
 		if (!pp) return;
 
 		// Sparks only
-		const minMod = currentHealth * (stats?.minDamageModifier ?? 0.05);
+		const forcedMinDamage = stats?.forcedMinDamage ?? 0;
+		const minMod = math.max(currentHealth * (stats?.minDamageModifier ?? 0.05), forcedMinDamage);
 		if (impactDamage < minMod && impactDamage > minMod * 0.5) {
 			(damageable.isLimb ? this.sweatEffect : this.sparksEffect).send(pp, { part: pp });
 			impactDamage = 0;
 		}
+		if (impactDamage < forcedMinDamage) impactDamage = 0;
 
 		stats = this.stats.get(block); // re-read: the sparks send above runs other code
 		const properties = stats?.materialProperties;
