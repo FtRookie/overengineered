@@ -52,6 +52,7 @@ import { CUSTOM_SPAWN, getSpawnPosition } from "shared/SpawnPositions";
 import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import type { MirrorEditorControlDefinition } from "client/gui/buildmode/MirrorEditorControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
+import type { CustomSpawn } from "client/gui/popup/SpawnMapPopup";
 import type { PopupController } from "client/gui/PopupController";
 import type { WindowPositionController } from "client/gui/WindowPositions";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -368,20 +369,22 @@ export class BuildingMode extends PlayMode {
 	);
 	readonly spawnPosition = new ObservableValue<SpawnPosition>("plot");
 	/** The place picked on the map as a spawn; its height is not used */
-	readonly customSpawn = {
-		get: (): Vector3 | undefined => {
-			const { x, z } = this.playerData.config.get().interface.customSpawn;
-			return x !== undefined && z !== undefined ? new Vector3(x, 0, z) : undefined;
+	readonly customSpawn: CustomSpawn = {
+		get: () => {
+			const { x, z, name, removed } = this.playerData.config.get().interface.customSpawn;
+			if (x === undefined || z === undefined || removed) return;
+			return { position: new Vector3(x, 0, z), name: name ?? "" };
 		},
-		/** Returns false where the build would reach into a plot */
-		trySet: (at: Vector3): boolean => {
+		trySet: (at) => {
 			const plot = this.targetPlot.get();
 			const bounds = plot.localBuildBounds();
 			if (bounds && !this.plotsAt(plot, this.spotOnMap(plot, bounds, at), bounds).isEmpty()) return false;
 
-			this.playerData.sendPlayerConfig({ interface: { customSpawn: { x: at.X, z: at.Z } } });
+			this.playerData.sendPlayerConfig({ interface: { customSpawn: { x: at.X, z: at.Z, removed: false } } });
 			return true;
 		},
+		rename: (name) => this.playerData.sendPlayerConfig({ interface: { customSpawn: { name } } }),
+		remove: () => this.playerData.sendPlayerConfig({ interface: { customSpawn: { name: "", removed: true } } }),
 	};
 
 	readonly mirrorMode = new ObservableValue<MirrorMode>({});
@@ -650,7 +653,7 @@ export class BuildingMode extends PlayMode {
 		};
 
 		if (!spot && bounds && spawnPosition === CUSTOM_SPAWN) {
-			const at = this.customSpawn.get();
+			const at = this.customSpawn.get()?.position;
 			spot = at && this.spotOnMap(plot, bounds, at);
 			if (spot && !this.isClearOfPlots(plot, spot, bounds)) return false;
 		}

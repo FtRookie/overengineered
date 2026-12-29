@@ -2,6 +2,7 @@ import { UserInputService, Workspace } from "@rbxts/services";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
+import { InputController } from "engine/client/InputController";
 import { Transforms } from "engine/shared/component/Transforms";
 import { Colors } from "shared/Colors";
 import { CUSTOM_SPAWN, getSpawnPositions } from "shared/SpawnPositions";
@@ -41,9 +42,17 @@ const MIN_LABEL_TEXT_SIZE = 12;
 /** Names are laid out again each time the zoom changes by this much */
 const LAYOUT_ZOOM_STEP = 1.15;
 
-const CUSTOM: SpawnPositionDefinition = {
-	name: "Custom",
-	description: "Tap an empty place on the map to move it",
+/** Seconds between two taps that make a double tap */
+const DOUBLE_TAP = 0.35;
+const MAX_NAME_LENGTH = 24;
+
+export type CustomSpawn = {
+	/** An empty name is one the player has not given */
+	readonly get: () => { readonly position: Vector3; readonly name: string } | undefined;
+	/** Returns false where the build would reach into a plot */
+	readonly trySet: (at: Vector3) => boolean;
+	readonly rename: (name: string) => void;
+	readonly remove: () => void;
 };
 
 type DotDefinition = Frame & { readonly UIStroke: UIStroke };
@@ -56,10 +65,17 @@ type SpawnMapPopupDefinition = GuiObject & {
 	};
 	readonly List: GuiObject & {
 		readonly Template: TextButton;
+		readonly HintLabel: TextLabel;
 	};
 	readonly Info: GuiObject & {
 		readonly TitleLabel: TextLabel;
 		readonly DescriptionLabel: TextLabel;
+		/** Takes the title's place while the custom spawn is renamed */
+		readonly NameBox: TextBox;
+		readonly Actions: GuiObject & {
+			readonly RenameButton: TextButton;
+			readonly RemoveButton: TextButton;
+		};
 	};
 	readonly PlayButton: TextButton;
 	readonly CloseButton: TextButton;
@@ -106,10 +122,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		private readonly selected: ObservableValue<SpawnPosition>,
 		private readonly plotPosition: Vector3,
 		play: Action<[runLogic?: boolean]>,
-		private readonly custom: {
-			readonly get: () => Vector3 | undefined;
-			readonly trySet: (at: Vector3) => boolean;
-		},
+		private readonly custom: CustomSpawn,
 	) {
 		const gui = Interface.getInterface<{
 			Popups: { Crossplatform: { SpawnMap: SpawnMapPopupDefinition } };
@@ -224,13 +237,79 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		this.event.subscribeObservable(
 			this.selected,
 			(key) => {
-				const position = key === CUSTOM_SPAWN ? CUSTOM : getSpawnPositions().find((p) => p[0] === key)?.[1];
+				const position =
+					key === CUSTOM_SPAWN ? this.customDefinition() : getSpawnPositions().find((p) => p[0] === key)?.[1];
 				info.TitleLabel.Text = (position?.name ?? key).upper();
 				info.DescriptionLabel.Text = position?.description ?? "";
 				info.DescriptionLabel.Visible = info.DescriptionLabel.Text !== "";
+				info.Actions.Visible = key === CUSTOM_SPAWN;
 			},
 			true,
 		);
+
+		this.event.subscribeObservable(
+			InputController.isTouch,
+			(touch) =>
+				(list.HintLabel.Text = `${touch ? "Double-tap" : "Right-click"} the map to place your own spawn`),
+			true,
+		);
+		this.initCustomActions(theme);
+	}
+
+	private customDefinition(): SpawnPositionDefinition | undefined {
+		const custom = this.custom.get();
+		return (
+			custom && {
+				name: custom.name === "" ? "Custom" : custom.name,
+				description: "Your own spawn",
+				pos: new CFrame(custom.position),
+			}
+		);
+	}
+	private initCustomActions(theme: Theme) {
+		const { NameBox: nameBox, TitleLabel: title, Actions: actions } = this.instance.Info;
+
+		this.parent(new Control(actions.RenameButton)) //
+			.themeButton(theme, "buttonActive")
+			.addButtonAction(() => {
+				nameBox.Text = this.custom.get()?.name ?? "";
+				title.Visible = false;
+				nameBox.Visible = true;
+				nameBox.CaptureFocus();
+			});
+		this.event.subscribe(nameBox.FocusLost, () => {
+			nameBox.Visible = false;
+			title.Visible = true;
+			if (!this.custom.get()) return;
+
+			const typed = nameBox.Text.trim();
+			const cut = utf8.offset(typed, MAX_NAME_LENGTH + 1);
+			this.custom.rename(cut === undefined ? typed : typed.sub(1, cut - 1));
+
+			const name = this.customDefinition()?.name;
+			const marker = this.markers.find((m) => m.key === CUSTOM_SPAWN);
+			if (name === undefined || !marker) return;
+			title.Text = name.upper();
+			marker.label.Text = name;
+			this.layoutNames();
+		});
+
+		this.parent(new Control(actions.RemoveButton)) //
+			.themeButton(theme, "buttonNegative")
+			.addButtonAction(() => this.removeCustom());
+	}
+	private removeCustom() {
+		const index = this.markers.findIndex((m) => m.key === CUSTOM_SPAWN);
+		if (index === -1) return;
+
+		const { dot, label } = this.markers[index];
+		this.markers.remove(index);
+		dot.Destroy();
+		label.Destroy();
+		this.custom.remove();
+
+		if (this.selected.get() === CUSTOM_SPAWN) this.selected.set("plot");
+		else this.layoutNames();
 	}
 
 	private addMarker(key: SpawnPosition, { name, pos }: SpawnPositionDefinition) {
@@ -260,8 +339,8 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		for (const [key, position] of getSpawnPositions()) {
 			if (!OFF_MAP.has(key)) this.addMarker(key, position);
 		}
-		const picked = this.custom.get();
-		if (picked) this.addMarker(CUSTOM_SPAWN, { ...CUSTOM, pos: new CFrame(picked) });
+		const custom = this.customDefinition();
+		if (custom) this.addMarker(CUSTOM_SPAWN, custom);
 
 		const nameBackground = (key: SpawnPosition) => (key === this.selected.get() ? 0 : 0.2);
 		this.event.subscribeObservable(
@@ -320,7 +399,9 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 	private resetView() {
 		this.zoom = 1;
 		this.laidOutZoom = 0;
-		this.instance.Info.DescriptionLabel.TextSize = this.drawn.descriptionText * this.textGrowth();
+		const textSize = this.drawn.descriptionText * this.textGrowth();
+		this.instance.Info.DescriptionLabel.TextSize = textSize;
+		this.instance.List.HintLabel.TextSize = textSize;
 
 		const { min, max } = this.region();
 		this.moveTo(min.add(max).div(2));
@@ -416,14 +497,11 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		}
 	}
 
-	private tap(at: Vector2) {
+	private markerAt(at: Vector2): Marker | undefined {
 		let nearest: Marker | undefined;
 		let distance = TAP_REACH;
 		for (const marker of this.markers) {
-			if (marker.label.Visible && isOver(marker.label, at)) {
-				nearest = marker;
-				break;
-			}
+			if (marker.label.Visible && isOver(marker.label, at)) return marker;
 
 			const away = marker.dot.AbsolutePosition.add(marker.dot.AbsoluteSize.div(2)).sub(at).Magnitude;
 			if (away >= distance) continue;
@@ -431,11 +509,10 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 			distance = away;
 		}
 
-		if (nearest) this.selected.set(nearest.key);
-		else this.pick(at);
+		return nearest;
 	}
 
-	/** Moves the custom spawn to an empty place on the map */
+	/** Moves the custom spawn to a place on the screen */
 	private pick(at: Vector2) {
 		if (!isOver(this.map, at) || isOver(this.instance.List, at) || isOver(this.instance.Info, at)) return;
 
@@ -454,7 +531,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 			marker.dot.Position = UDim2.fromScale(onImage.X, onImage.Y);
 			this.layoutNames();
 		} else {
-			this.addMarker(CUSTOM_SPAWN, { ...CUSTOM, pos: new CFrame(position) });
+			this.addMarker(CUSTOM_SPAWN, this.customDefinition()!);
 		}
 		this.selected.set(CUSTOM_SPAWN);
 	}
@@ -463,11 +540,14 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		// one finger or the mouse drags, two fingers also zoom
 		const pointers = new Map<InputObject, Vector2>();
 		let travelled = 0;
+		let lastTap = { at: Vector2.zero, time: -math.huge };
+		let rightPressedAt: Vector2 | undefined;
 		const xy = (input: InputObject) => new Vector2(input.Position.X, input.Position.Y);
 		const inView = (at: Vector2) => at.sub(this.view.AbsolutePosition);
 
 		this.event.subscribe(this.view.InputBegan, (input) => {
 			const kind = input.UserInputType;
+			if (kind === Enum.UserInputType.MouseButton2) rightPressedAt = xy(input);
 			if (kind !== Enum.UserInputType.MouseButton1 && kind !== Enum.UserInputType.Touch) return;
 			if (pointers.size() >= 2) return;
 
@@ -504,10 +584,27 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 			this.zoomBy(now.sub(other).Magnitude / math.max(1, before.sub(other).Magnitude), inView(middle.add(moved)));
 		});
 		this.event.subscribe(UserInputService.InputEnded, (input) => {
+			const at = xy(input);
+			if (input.UserInputType === Enum.UserInputType.MouseButton2) {
+				const clicked = rightPressedAt && at.sub(rightPressedAt).Magnitude <= TAP_SLOP;
+				rightPressedAt = undefined;
+				if (!clicked) return;
+
+				if (this.markerAt(at)?.key === CUSTOM_SPAWN) this.removeCustom();
+				else this.pick(at);
+				return;
+			}
 			if (!pointers.has(input)) return;
 
 			pointers.delete(input);
-			if (pointers.size() === 0 && travelled <= TAP_SLOP) this.tap(xy(input));
+			if (pointers.size() !== 0 || travelled > TAP_SLOP) return;
+
+			const isDouble = os.clock() - lastTap.time < DOUBLE_TAP && at.sub(lastTap.at).Magnitude < TAP_REACH;
+			lastTap = { at, time: isDouble ? -math.huge : os.clock() };
+			// a double tap on a spawn still means that spawn
+			const marker = this.markerAt(at);
+			if (marker) this.selected.set(marker.key);
+			else if (isDouble && input.UserInputType === Enum.UserInputType.Touch) this.pick(at);
 		});
 	}
 }

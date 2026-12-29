@@ -58,7 +58,7 @@ const logs: PreProcess[] = [
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
 			- Displays: bigger ones are visible from farther away, as Screens are
 			- Ride mode: Alt+R, or the new button, respawns your build where you are
-			- Spawn map: tap any empty place to spawn your build there
+			- Spawn map: right-click or double-tap to place your own spawn
 			- Spawn map: fades in when you open it
 			- New players keep the settings from their first visit
 		`,

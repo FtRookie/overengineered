@@ -320,8 +320,16 @@ declare global {
 		 * table, so it cannot remove a key, and a list would be merged index by index
 		 */
 		readonly favoriteBlocks: { readonly [id in BlockId]?: boolean };
-		/** The place on the map picked as a spawn, in world studs; empty until one is picked */
-		readonly customSpawn: { readonly x?: number; readonly z?: number };
+		/**
+		 * The place on the map picked as a spawn, in world studs; empty until one is picked. Removing it stores a flag,
+		 * as a settings update cannot remove a key
+		 */
+		readonly customSpawn: {
+			readonly x?: number;
+			readonly z?: number;
+			readonly name?: string;
+			readonly removed?: boolean;
+		};
 		readonly syntaxHighlight: boolean;
 		readonly unequipClearSelection: boolean;
 		/** The Building tool paints the blocks it places; off, they keep their model's colors and materials */
