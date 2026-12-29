@@ -3,6 +3,7 @@ import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { laseAblator } from "shared/blocks/blocks/AblatorBlock";
 import { eraseDeposits } from "shared/blocks/blocks/SynthesizerBlock";
 import { PublicEffects } from "shared/blocks/PublicEffects";
 import { TagUtils } from "shared/utils/TagUtils";
@@ -45,7 +46,7 @@ const definition = {
 		},
 		rayTransparency: {
 			displayName: "Transparency",
-			tooltip: "At 0, the beam erases your own Synthesizer lines",
+			tooltip: "At 0, the beam erases your own Synthesizer lines and Ablators",
 			types: {
 				number: {
 					config: 0.9,
@@ -563,7 +564,7 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 
 		let lastMaxDistance: number | undefined;
 		let lastReflections = false;
-		this.onAlwaysInputs(({ maxDistance, alwaysEnabled, rayTransparency, enableReflections }) => {
+		this.onAlwaysInputs(({ maxDistance, alwaysEnabled, rayTransparency, enableReflections }, { dt }) => {
 			lastMaxDistance = maxDistance;
 			lastReflections = enableReflections;
 			const pivot = this.instance.GetPivot();
@@ -577,6 +578,7 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 
 			if (rayTransparency === 0 && RunService.IsClient()) {
 				for (let i = 0; i < trace.origins.size(); i++) eraseDeposits(trace.origins[i], trace.ends[i]);
+				if (trace.result) laseAblator(trace.result.Instance, dt);
 			}
 
 			// Only update visual if
@@ -715,7 +717,7 @@ const page = BlockCreation.page((article) => {
 		"The dot shows only while the beam hits something. The beam shows only while it hits something or has bounced. With <b>Always visible</b> on, both show all the time, and the dot sits at the end of <b>Max distance</b>.",
 	);
 	article.addBody(
-		"<b>Transparency</b> applies to both the beam and the dot. At 0, the beam also cuts through any line your own Synthesizers have laid where it crosses it. Other players see your laser unless you or they set <b>Public lasers</b> to Off in the settings. A player who sets it to Simple sees other players' lasers update about twice a second.",
+		"<b>Transparency</b> applies to both the beam and the dot. At 0, the beam also cuts through any line your own Synthesizers have laid where it crosses it, and removes the coating of your own Ablators. Other players see your laser unless you or they set <b>Public lasers</b> to Off in the settings. A player who sets it to Simple sees other players' lasers update about twice a second.",
 	);
 });
 

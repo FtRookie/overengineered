@@ -1,5 +1,6 @@
 import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BlockListBuilder } from "shared/blocks/BlockListBuilder";
+import { AblatorBlock } from "shared/blocks/blocks/AblatorBlock";
 import { AESARadar } from "shared/blocks/blocks/AESARadar";
 import { AltimeterBlock } from "shared/blocks/blocks/AltimeterBlock";
 import { AngleOfAttackSensorBlock } from "shared/blocks/blocks/AngleOfAttackSensorBlock";
@@ -293,6 +294,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 
 		TouchscreenBlock,
 		AltimeterBlock,
+		AblatorBlock,
 		KeyboardBlock,
 		KeySensorBlock,
 		...ButtonBlocks,

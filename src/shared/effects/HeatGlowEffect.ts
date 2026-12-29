@@ -11,6 +11,8 @@ type Args = {
 	readonly intensity: number; // 0–1, where 1 = ignition threshold
 	// Read only at intensity 0: seconds to restore the original colour; absent = ignition.
 	readonly fadeTime?: number;
+	// Glows whatever its material
+	readonly anyMaterial?: boolean;
 };
 
 /** Part's original look, restored as the block cools below full heat. */
@@ -61,7 +63,7 @@ export class HeatGlowEffect extends EffectBase<Args> {
 		}
 	}
 
-	override justRun({ block, intensity, fadeTime }: Args): void {
+	override justRun({ block, intensity, fadeTime, anyMaterial }: Args): void {
 		if (!RunService.IsClient()) return;
 		if (!block || this.burnedBlocks.has(block)) return;
 		// cooling and charring still run, so a block glowing when the setting changes gets its look back
@@ -70,7 +72,7 @@ export class HeatGlowEffect extends EffectBase<Args> {
 		const material = BlockManager.manager.material.get(block);
 		if (!material) return;
 		const thermal = GameMaterials.get(material).thermal;
-		if (!(thermal?.heatGlow ?? false)) return;
+		if (!(anyMaterial || thermal?.heatGlow)) return;
 
 		let glow = this.glows.get(block);
 		if (!glow) {

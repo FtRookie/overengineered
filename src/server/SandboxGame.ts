@@ -6,6 +6,7 @@ import { Instances } from "engine/shared/fixes/Instances";
 import { Logger } from "engine/shared/Logger";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { AchievementController } from "server/AchievementController";
+import { AirHeatingController } from "server/AirHeatingController";
 import { AnnouncementController } from "server/AnnouncementController";
 import { AvatarReskinController } from "server/AvatarReskinController";
 import { BadgeController } from "server/BadgeController";
@@ -149,6 +150,7 @@ export namespace SandboxGame {
 		PlayModeController.initialize(builder);
 		builder.services.registerService(ServerBlockLogicController);
 		builder.services.registerService(ServerBlockDamageController);
+		builder.services.registerService(AirHeatingController);
 		builder.services.registerService(MortalityController);
 		builder.services.registerService(UnreliableRemoteController);
 		builder.services.registerService(RagdollController);

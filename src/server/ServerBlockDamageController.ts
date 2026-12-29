@@ -192,6 +192,8 @@ export class ServerBlockDamageController extends HostedService {
 		order: [] as Instance[], // iteration order for amount
 		cursor: 0,
 	};
+	/** Heat per second the air gives each block at hypersonic speed */
+	private readonly airHeat = new Map<Instance, number>();
 	private readonly lastGlowIntensity = new Map<Instance, number>(); // prevent visual replication overload
 	private readonly burning = {
 		state: new Map<Instance, { startTime: number; lastTime: number }>(),
@@ -377,6 +379,30 @@ export class ServerBlockDamageController extends HostedService {
 		this.heat.amount.set(block, (current ?? 0) + amount);
 	}
 
+	/** Heats a block without damaging it, by `perSquareStud` of its surface a second until set to 0 */
+	setAirHeat(block: BlockModel, perSquareStud: number) {
+		if (perSquareStud <= 0 || this.burning.state.has(block) || !block.IsDescendantOf(Workspace)) {
+			this.airHeat.delete(block);
+			return;
+		}
+		if (!this.stats.has(block) && this.initHealth(block) === undefined) return;
+
+		this.airHeat.set(block, perSquareStud * this.getSurfaceArea(block));
+		if (!this.heat.amount.has(block)) this.addHeat(block, 1e-6);
+	}
+
+	/** Makes a block that is not heated itself glow, from 0 to 1, whatever its material */
+	setGlow(block: BlockModel, intensity: number) {
+		const last = this.lastGlowIntensity.get(block) ?? 0;
+		if (intensity === last || (intensity > 0 && math.abs(intensity - last) < Radiation.glowThreshold)) return;
+
+		const pp = block.PrimaryPart;
+		if (!pp) return;
+		if (intensity > 0) this.lastGlowIntensity.set(block, intensity);
+		else this.lastGlowIntensity.delete(block);
+		this.heatGlowEffect.send(pp, { block, intensity, fadeTime: 1, anyMaterial: true });
+	}
+
 	/** Drop a block from the cooling rotation. */
 	private clearHeat(block: Instance) {
 		if (!this.heat.amount.delete(block)) return;
@@ -436,11 +462,15 @@ export class ServerBlockDamageController extends HostedService {
 		const coolCoeff = this.getCoolingRate(block, conductivity, mass);
 		// Newton's Law: rate ∝ current heat — hotter blocks cool faster toward ambient (20°C). Compounded so
 		// batching cannot change the total; clamped because a tiny block's coefficient can exceed 1.
-		const newHeat = heat * math.max(1 - coolCoeff, 0) ** frames;
+		const kept = math.max(1 - coolCoeff, 0) ** frames;
+		const airHeat = this.airHeat.get(block);
+		// what the air gives evens out with the cooling at this much
+		const settled = airHeat === undefined ? 0 : airHeat / GameDefinitions.REFERENCE_FPS / coolCoeff;
+		const newHeat = settled + (heat - settled) * kept;
 
 		// Relative to mass, so a block retires once its glow is imperceptible rather than at an absolute
 		// heat that means a different brightness for every material and size.
-		if (newHeat <= mass * Radiation.floor) {
+		if (airHeat === undefined && newHeat <= mass * Radiation.floor) {
 			this.fadeGlow(block, coolCoeff > 0 ? 1 / (coolCoeff * GameDefinitions.REFERENCE_FPS) : 0);
 			return true;
 		}
@@ -805,6 +835,7 @@ export class ServerBlockDamageController extends HostedService {
 		this.stats.delete(block);
 		this.clearHeat(block);
 		this.lastGlowIntensity.delete(block);
+		this.airHeat.delete(block);
 		this.damageables.delete(block);
 		this.brokenAt.delete(block);
 		this.unmarkBurning(block);

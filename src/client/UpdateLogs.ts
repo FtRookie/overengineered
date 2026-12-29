@@ -71,6 +71,11 @@ const logs: PreProcess[] = [
 			- ^^^^ Wings lift about 20% less, and drag half as much at steep angles
 			- ^^^^ Planes shake less, and light gliders no longer tear themselves apart
 			- ^^^^ Lift follows the Air density setting
+			- Wings heat up at hypersonic speed until they catch fire
+			- ^^^^ From 2500 studs/s, or 1500 with realistic aerodynamics
+			- ^^^^ Metal lasts longer than plastic, and thin air heats less
+			- Added Ablator: a heat shield that wears away to protect wings behind it
+			- ^^^^ Your own Laser pointer at transparency 0 removes it too
 			- Flight Controller: fits its steering to your plane's size and shape
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- New players keep the settings from their first visit

@@ -1,6 +1,7 @@
 import { RunService } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Objects } from "engine/shared/fixes/Objects";
+import { AblatorServerLogic } from "server/blocks/logic/AblatorServerLogic";
 import { BackMountBlockServerLogic } from "server/blocks/logic/BackMountBlockServerLogic";
 import { ButtonServerLogic } from "server/blocks/logic/ButtonServerLogic";
 import { CameraBlockServerLogic } from "server/blocks/logic/CameraBlockServerLogic";
@@ -95,6 +96,7 @@ export class ServerBlockLogicController extends HostedService {
 			tracerblock: TracerServerLogic,
 			textureblock: TextureBlockServerLogic,
 			laser: LaserServerLogic,
+			ablator: AblatorServerLogic,
 			parachute: ParachuteServerLogic,
 			paraglider: ParagliderServerLogic,
 			flextube: FlexTubeServerLogic,
