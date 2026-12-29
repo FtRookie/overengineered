@@ -70,6 +70,7 @@ const logs: PreProcess[] = [
 			- Flight Controller: fits its steering to your plane's size and shape
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- New players keep the settings from their first visit
+			- Wheels weigh less than half as much in ride mode as before
 		`,
 	},
 	{

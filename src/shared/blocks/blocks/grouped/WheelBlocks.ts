@@ -57,7 +57,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 			for (const collider of colliders) {
 				collider.CustomPhysicalProperties = new PhysicalProperties(
-					7.5,
+					2.5,
 					frictionModifier * frictionMagic,
 					elasticityModifier * elasticityMagic,
 					100,
