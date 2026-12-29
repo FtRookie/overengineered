@@ -45,6 +45,11 @@ const HEIGHT_FACTOR_EXPONENT = 2; // for h = 1 - (y/H)^exp
 const MIN_HORIZONTAL_SPEED = 30; // Minimum horizontal speed for full lift (studs/sec) - lower for easier gliding
 const MIN_SPEED = 0.1; // optimization n shit
 const MIN_LIFT = 100;
+/**
+ * How hard level wings push against the craft turning about its up axis, as a share of the lift the same speed gives.
+ * Measured in Studio: this doubles what a pair of wings resists yaw by without it
+ */
+const YAW_DAMPING = 0.0015;
 
 /** Aerofoil geometry, for the lift solver and the jet exhaust wash. */
 export namespace WingGeometry {
@@ -84,6 +89,22 @@ export namespace WingGeometry {
 	}
 }
 
+let lastSeat: { readonly blocks: Instance; readonly at: number; readonly seat: BasePart | undefined } | undefined;
+/** The build's Driver seat, which tells the craft's up; looked for once for all the wings of a ride, asking in one frame */
+const driverSeatOf = (block: BlockModel): BasePart | undefined => {
+	const blocks = block.Parent;
+	if (!blocks) return;
+
+	if (lastSeat?.blocks !== blocks || os.clock() - lastSeat.at > 1) {
+		const seatBlock = blocks
+			.GetChildren()
+			.find((b) => BlockManager.manager.id.get(b as BlockModel) === ("vehicleseat" as BlockId));
+		const seat = seatBlock?.FindFirstChild("VehicleSeat") as BasePart | undefined;
+		lastSeat = { blocks, at: os.clock(), seat };
+	}
+	return lastSeat.seat;
+};
+
 /** The aerodynamics input every wing block has */
 export const WingAerodynamicsInput = definition.input.enabled;
 
@@ -109,6 +130,9 @@ export namespace WingLift {
 		const airflowShare = faceNormal.add(Vector3.one.sub(faceNormal).mul(alongFaceShare));
 
 		if (RunService.IsStudio()) vectorForce.Visible = true;
+
+		const area = effectiveSurface.Dot(faceNormal);
+		const seat = driverSeatOf(block);
 
 		// gravity and wing mass are static for the ride, so the lift threshold is resolved once
 		const wingWeight = Workspace.Gravity * wing.Mass;
@@ -146,6 +170,16 @@ export namespace WingLift {
 
 			// Step 3: Convert to local space
 			const relativeVelocity = wingCFrame.PointToObjectSpace(wingPosition.add(effectiveVelocity));
+			let yawForce = Vector3.zero;
+			// a wing that turns apart from the seat is a propeller, a rotor or a control surface
+			if (seat && seat.AssemblyRootPart === wing.AssemblyRootPart) {
+				const up = seat.CFrame.UpVector;
+				const level = wingCFrame.VectorToWorldSpace(faceNormal).Dot(up) ** 2;
+				const yawVelocity = up.mul(angularVelocity.Dot(up)).Cross(relativePosition);
+				yawForce = wingCFrame.VectorToObjectSpace(
+					yawVelocity.mul(FORCE_MULTIPLIER * YAW_DAMPING * level * area),
+				);
+			}
 
 			// Step 4: Reduce drag along the face to prevent speed loss during gliding
 			const adjustedVelocity = relativeVelocity.mul(airflowShare);
@@ -154,7 +188,7 @@ export namespace WingLift {
 			const velocityForce = adjustedVelocity.mul(FORCE_MULTIPLIER);
 
 			// Step 6: Calculate lift force based on effective surface
-			const liftForce = effectiveSurface.mul(velocityForce);
+			const liftForce = effectiveSurface.mul(velocityForce).add(yawForce);
 
 			let intermediate = Vector3.zero;
 			if (linearVelocity.Magnitude > MIN_SPEED) {
@@ -249,6 +283,9 @@ const page = BlockCreation.page((article) => {
 			`With <b>Simplified</b> aerodynamics, a wing gives full lift only when its level speed is ${MIN_HORIZONTAL_SPEED} studs per second or faster. Level speed counts only movement across the ground, not up or down. Below that speed, lift gets smaller, down to nothing at a level speed of 0.`,
 		);
 		article.addBody("A bigger wing face gives more lift.");
+		article.addBody(
+			"In a build with a Driver seat, level wings fixed to the same body as the seat also push against yaw, which is turning the nose left or right. The bigger they are and the further out, the more they push.",
+		);
 		article.addBody(
 			`Lift gets weaker as the wing goes higher, and is gone at an altitude of ${GameEnvironment.ZeroAirHeight} studs.`,
 		);

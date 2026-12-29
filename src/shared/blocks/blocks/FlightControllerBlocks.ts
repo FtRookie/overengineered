@@ -1,6 +1,7 @@
 import { Players, RunService, Workspace } from "@rbxts/services";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { WingGeometry } from "shared/blocks/blocks/grouped/WingsBlocks";
 import { BlockManager } from "shared/building/BlockManager";
 import { PerspectiveService } from "shared/PerspectiveService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -232,8 +233,9 @@ const takeoffFlap = 0.5;
 /** Throttle percent per stud per second short of the target speed, and per second per stud per second it stays short */
 const speedGain = 2;
 const speedTrimRate = 0.5;
-/** Throttle percent per second the output can move */
-const throttleSlew = 50;
+/** Throttle percent per second the output can rise, and fall, which is quicker so a light plane does not overshoot */
+const throttleRise = 50;
+const throttleFall = 400;
 /** Most degrees the nose is aimed above or below the aim to keep the flight path on it */
 const pathTrimMax = 15;
 
@@ -282,6 +284,132 @@ const tunings: { readonly [k in "simplified" | "realistic"]: Tuning } = {
 		takeoffRotate: 6,
 		takeoffFullThrottle: true,
 	},
+};
+
+type Axis = "pitch" | "roll" | "yaw";
+type AxisValues = { readonly [k in Axis]: number };
+type SurfaceOutput = Exclude<keyof typeof definition.output, "throttle">;
+/** The axis each output turns the plane about, and its value for a turn nose up, right wing down or nose right */
+const surfaceOutputs: { readonly [k in SurfaceOutput]: { readonly axis: Axis; readonly sign: 1 | -1 } } = {
+	pitch: { axis: "pitch", sign: 1 },
+	leftElevator: { axis: "pitch", sign: -1 },
+	rightElevator: { axis: "pitch", sign: 1 },
+	roll: { axis: "roll", sign: 1 },
+	leftAileron: { axis: "roll", sign: 1 },
+	rightAileron: { axis: "roll", sign: 1 },
+	yaw: { axis: "yaw", sign: 1 },
+	rudder: { axis: "yaw", sign: -1 },
+};
+/** Blocks a wire is followed through from the controller to a servo, such as a multiplication by -1 */
+const maxWireHops = 4;
+/**
+ * What the surfaces of the tutorial plane, which the gains were tuned on, turn it by: the angular acceleration about
+ * each axis per radian of deflection and stud per second, over the force one square stud of wing gives
+ */
+const tunedResponse: AxisValues = { pitch: 0.0313, roll: 0.0751, yaw: 0.0141 };
+/** The most the gains are raised or lowered for a craft that turns less or more readily than that */
+const maxGainScale = 4;
+
+type CraftResponse = {
+	/** How readily the surfaces wired to the controller turn the craft, in the units of {@link tunedResponse} */
+	readonly response: AxisValues;
+	/** The outputs whose surfaces, wired to them directly, turn the craft the wrong way */
+	readonly reversed: ReadonlySet<SurfaceOutput>;
+};
+const measureResponse = (controller: BlockModel): CraftResponse | undefined => {
+	const blocks = controller.Parent?.GetChildren() as BlockModel[] | undefined;
+	const root = controller.PrimaryPart?.AssemblyRootPart;
+	if (!blocks || !root) return;
+
+	// the blocks each block's outputs are wired to, and by which output
+	const wiredTo = new Map<BlockUuid, { readonly block: BlockModel; readonly output: string }[]>();
+	for (const block of blocks) {
+		for (const [, input] of pairs(BlockManager.manager.config.get(block) ?? {})) {
+			if (input.type !== "wire") continue;
+
+			const { blockUuid, connectionName } = input.config;
+			wiredTo.getOrSet(blockUuid, () => []).push({ block, output: connectionName });
+		}
+	}
+
+	const hinges = new Map<HingeConstraint, { readonly from: SurfaceOutput; readonly direct: boolean }>();
+	const follow = (uuid: BlockUuid, hops: number, origin?: SurfaceOutput) => {
+		if (hops > maxWireHops) return;
+
+		for (const { block, output } of wiredTo.get(uuid) ?? []) {
+			const from = origin ?? (output in surfaceOutputs ? (output as SurfaceOutput) : undefined);
+			if (!from) continue;
+
+			const hinge = block.FindFirstChildWhichIsA("HingeConstraint", true);
+			if (hinge) hinges.set(hinge, { from, direct: hops === 1 });
+			else follow(BlockManager.manager.uuid.get(block), hops + 1, from);
+		}
+	};
+	follow(BlockManager.manager.uuid.get(controller), 1);
+	if (hinges.isEmpty()) return;
+
+	let mass = 0;
+	let moment = Vector3.zero;
+	const parts: { readonly mass: number; readonly position: Vector3; readonly own: number }[] = [];
+	for (const block of blocks) {
+		for (const part of block.GetDescendants()) {
+			if (!part.IsA("BasePart") || (part.Massless && part.AssemblyRootPart !== part)) continue;
+
+			// a box's inertia about its own centre, averaged over the axes
+			parts.push({ mass: part.Mass, position: part.Position, own: part.Size.Dot(part.Size) / 18 });
+			mass += part.Mass;
+			moment = moment.add(part.Position.mul(part.Mass));
+		}
+	}
+	const center = moment.div(mass);
+
+	const { LookVector: forward, RightVector: right, UpVector: up } = controller.GetPivot();
+	// a turn about each by the right-hand rule is nose up, right wing down and nose right
+	const axes: { readonly [k in Axis]: Vector3 } = { pitch: right, roll: forward, yaw: up.mul(-1) };
+	const torque = { pitch: 0, roll: 0, yaw: 0 };
+	/** What an angle of the output turns the craft by in all, positive the way the output means to */
+	const turned = new Map<SurfaceOutput, number>();
+	for (const [hinge, { from, direct }] of hinges) {
+		const { axis, sign } = surfaceOutputs[from];
+		const { Attachment0: a, Attachment1: b } = hinge;
+		if (!a || !b) continue;
+
+		const moving = [a.Parent as BasePart, b.Parent as BasePart].find(
+			(part) => part.AssemblyRootPart !== root || part.Name === "WingSurface",
+		);
+		if (!moving) continue;
+
+		for (const part of [moving, ...moving.GetConnectedParts(true).filter((p) => p !== moving)]) {
+			if (part.Name !== "WingSurface") continue;
+
+			const { normal, area } = WingGeometry.face(part);
+			// the air a deflection of one radian puts against the face, at one stud per second; the hinge turns b about a
+			const met = forward.Dot(a.WorldAxis.Cross(normal)) * area * (moving === b.Parent ? 1 : -1);
+			const push = -part.Position.sub(center).Cross(normal).Dot(axes[axis]) * met;
+			torque[axis] += math.abs(push);
+			if (direct) turned.set(from, (turned.get(from) ?? 0) + push * sign);
+		}
+	}
+
+	const inertia = (axis: Vector3) => {
+		let total = 0;
+		for (const { mass, position, own } of parts) {
+			const offset = position.sub(center);
+			total += mass * (offset.Dot(offset) - offset.Dot(axis) ** 2 + own);
+		}
+		return total;
+	};
+	const reversed = new Set<SurfaceOutput>();
+	for (const [output, by] of turned) if (by < 0) reversed.add(output);
+
+	return {
+		response: {
+			pitch: torque.pitch / inertia(axes.pitch),
+			roll: torque.roll / inertia(axes.roll),
+			yaw: torque.yaw / inertia(axes.yaw),
+		},
+		reversed,
+	};
 };
 
 /** One surface's controller: P on the error and D on the turn rate shrink with speed, I holds a trim at any speed */
@@ -390,14 +518,31 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		let throttleOutput = 0;
 		let speedTrim = 0;
 		let takeoffSpeed: number | undefined;
+		/** What the gains are multiplied by so that this craft turns as readily as the one they were tuned on */
+		let gainScale: AxisValues | undefined;
+		const measureCraft = (): AxisValues => {
+			const craft = measureResponse(this.instance);
+			const response = craft?.response;
+			if (craft) this.reversed = craft.reversed;
+			const scale = (axis: Axis) => {
+				const measured = response?.[axis] ?? 0;
+				if (measured === 0) return 1;
+				return math.clamp(tunedResponse[axis] / measured, 1 / maxGainScale, maxGainScale);
+			};
+			return { pitch: scale("pitch"), roll: scale("roll"), yaw: scale("yaw") };
+		};
 		let pathTrim = 0;
 
-		/** The throttle that holds `target`, moving at most throttleSlew per second */
+		/** The throttle that holds `target`, moving at most throttleRise or throttleFall per second */
 		const holdSpeed = (target: number, speed: number, dt: number) => {
 			const shortfall = target - speed;
-			speedTrim = math.clamp(speedTrim + speedTrimRate * shortfall * dt, 0, 100);
-			const wanted = math.clamp(speedTrim + speedGain * shortfall, 0, 100);
-			throttleOutput += math.clamp(wanted - throttleOutput, -throttleSlew * dt, throttleSlew * dt);
+			const asked = speedTrim + speedGain * shortfall;
+			// not while the throttle is already at the end the shortfall pushes it to: that would only wind the trim up
+			if ((shortfall > 0 && asked < 100) || (shortfall < 0 && asked > 0)) {
+				speedTrim = math.clamp(speedTrim + speedTrimRate * shortfall * dt, 0, 100);
+			}
+			const wanted = math.clamp(asked, 0, 100);
+			throttleOutput += math.clamp(wanted - throttleOutput, -throttleFall * dt, throttleRise * dt);
 			return throttleOutput;
 		};
 
@@ -410,6 +555,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const authority = math.min(1, (fullAuthoritySpeed / math.max(speed, 1)) ** authorityPower);
 			// pitch keeps more of its strength at speed than roll and yaw do, so the nose follows the aim first
 			const pitchAuthority = math.min(1, (fullAuthoritySpeed / math.max(speed, 1)) ** pitchAuthorityPower);
+			gainScale ??= measureCraft();
 			const clamp = (angle: number) => math.clamp(angle, -maxAngle, maxAngle);
 			const follow = 1 - math.exp(-dt / smoothing);
 			const targetSpeed = ((throttle.tryGet() ?? 0) / 100) * topSpeed;
@@ -469,7 +615,14 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 					maxBank,
 				);
 
-			const rollTarget = rollPid.update(wantedBank - bank, bankRate, dt, authority, maxAngle, building);
+			const rollTarget = rollPid.update(
+				wantedBank - bank,
+				bankRate,
+				dt,
+				authority * gainScale.roll,
+				maxAngle,
+				building,
+			);
 			// the nose follows the aim's height above the horizon only, so the turn comes from the bank and stays wide
 			const aimElevation = math.deg(math.asin(aim.Y));
 			if (flying && speed > 1) {
@@ -480,7 +633,14 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			}
 			const pitchError = aimElevation + pathTrim - math.deg(math.asin(pivot.LookVector.Y));
 			const elevationRate = math.deg(spin.Cross(pivot.LookVector).Y);
-			const pitchAim = pitchPid.update(pitchError, elevationRate, dt, pitchAuthority, maxAngle, building);
+			const pitchAim = pitchPid.update(
+				pitchError,
+				elevationRate,
+				dt,
+				pitchAuthority * gainScale.pitch,
+				maxAngle,
+				building,
+			);
 			// the scaled-down pull cannot lift the nose at take-off speed, so the elevators are held up until airborne
 			// the pull eases off as the nose comes up, as a fixed pull at the speed realistic wings lift off at flips the plane
 			const rotated = math.deg(math.asin(pivot.LookVector.Y)) - restNose;
@@ -490,7 +650,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const sideslip = yawSide.unwrap(math.deg(math.atan2(right, forward)));
 			const yawTarget = clamp(
 				((yaw.tryGet() ?? 0) / 100) * maxAngle +
-					yawPid.update(sideslip, turnRate, dt, authority, maxAngle, false),
+					yawPid.update(sideslip, turnRate, dt, authority * gainScale.yaw, maxAngle, false),
 			);
 
 			roll += (rollTarget - roll) * follow;
@@ -505,19 +665,23 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		});
 	}
 
+	private reversed: ReadonlySet<SurfaceOutput> = new Set();
 	private setSurfaces(throttle: number, pitch: number, roll: number, yaw: number, flap: number) {
 		this.output.throttle.set("number", throttle);
-		this.output.pitch.set("number", pitch);
-		this.output.roll.set("number", roll);
-		this.output.yaw.set("number", yaw);
+
+		const set = (output: SurfaceOutput, angle: number) =>
+			this.output[output].set("number", this.reversed.has(output) ? -angle : angle);
+		set("pitch", pitch);
+		set("roll", roll);
+		set("yaw", yaw);
 
 		// a mirrored servo turns the other way for the same angle: the ailerons must for roll and must not as flaps,
 		// the elevators must not
-		this.output.leftAileron.set("number", roll + flap);
-		this.output.rightAileron.set("number", roll - flap);
-		this.output.leftElevator.set("number", -pitch);
-		this.output.rightElevator.set("number", pitch);
-		this.output.rudder.set("number", -yaw);
+		set("leftAileron", roll + flap);
+		set("rightAileron", roll - flap);
+		set("leftElevator", -pitch);
+		set("rightElevator", pitch);
+		set("rudder", -yaw);
 	}
 }
 
@@ -545,6 +709,18 @@ const page = BlockCreation.page(
 			"These match servos placed as in the plane tutorial. If a surface moves the wrong way, wire <b>Pitch</b>, <b>Roll</b> or <b>Yaw</b> to it yourself and multiply the value by -1.",
 		);
 
+		article.addPage("Fitting your plane");
+		article.addHeader("Measured when the ride starts");
+		article.addBody(
+			`The block follows its wires to your servos and Control Surfaces, and works out how strongly the wings on them can turn a plane of your plane's weight and shape. A plane that turns easily gets smaller surface angles, and a heavy one gets larger ones, up to ${maxGainScale} times either way.`,
+		);
+		article.addBody(
+			"An output that turns the plane the wrong way, because its servo is placed the other way round, is reversed. This is only checked for servos and Control Surfaces wired straight to the block.",
+		);
+		article.addBody(
+			"This works for <b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> separately, and also through up to 3 logic blocks between the controller and the servo. An axis with no wings on its servos keeps the normal strength. Use <b>Response</b> to adjust the result.",
+		);
+
 		article.addPage("Speed");
 		article.addHeader("Response");
 		article.addBody(
@@ -567,7 +743,7 @@ const page = BlockCreation.page(
 			"The <b>Throttle</b> input is the speed to hold, as a share of <b>Top Speed</b>. The block raises the <b>Throttle</b> output when the plane is slower than that and lowers it when faster, gradually, so the engines never jump straight to full power.",
 		);
 		article.addBody(
-			`Once in the air, it never holds less than the speed the plane left the ground at, so lowering the throttle cannot slow it into a stall. It changes the output by at most ${throttleSlew}% per second.`,
+			`Once in the air, it never holds less than the speed the plane left the ground at, so lowering the throttle cannot slow it into a stall. It raises the output by at most ${throttleRise}% per second.`,
 		);
 		article.addBody(
 			"With realistic aerodynamics, a plane can need close to its top speed to leave the ground, so on the ground the block gives full throttle whenever <b>Throttle</b> is above 0.",

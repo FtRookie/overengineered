@@ -57,9 +57,18 @@ const logs: PreProcess[] = [
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
 			- Displays: bigger ones are visible from farther away, as Screens are
-			- Ride mode: with PvP off, Alt+R or the new button respawns your build where you are
+			- Ride mode: with PvP off, Alt+R or the new button respawns you in place
 			- Spawn map: right-click or double-tap to place your own spawn
 			- Spawn map: fades in when you open it
+			- New block: Volatile Constant, for long text that need not be saved
+			- Driver seat: zooming in now centers the view on your head
+			- Driver seat: big builds no longer pull the camera in close
+			- Camera block: the one you switched on last has the view
+			- Races: a new top 10 time is announced in chat
+			- Space spawn: get the SPAAAAACE achievement to unlock it
+			- Simplified aerodynamics: level wings resist yaw twice as much
+			- Flight Controller: fits its steering to your plane's size and shape
+			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- New players keep the settings from their first visit
 		`,
 	},
