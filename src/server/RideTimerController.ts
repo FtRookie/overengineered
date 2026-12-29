@@ -12,15 +12,18 @@ import { BlockManager } from "shared/building/BlockManager";
 import { Courses } from "shared/Courses";
 import { getTriggerList } from "shared/CourseTriggers";
 import { CustomRemotes } from "shared/Remotes";
+import type { AnnouncementController } from "server/AnnouncementController";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { SharedPlots } from "shared/building/SharedPlots";
-import type { CourseDefinition } from "shared/Courses";
+import type { CourseDefinition, CourseName } from "shared/Courses";
 import type { RideTimerBoard } from "shared/Remotes";
 
 /** A board template's rows are a twentieth of its list each, so twenty fill it */
 const BOARD_SIZE = 20;
 /** Rows in view at once: a template's list is twice as tall as its window */
 const BOARD_ROWS_IN_VIEW = 10;
+/** A new best time at this place or better is announced in the server's chat */
+const ANNOUNCED_PLACES = 10;
 /**
  * One board is read again this often, in turn. A server may call GetSortedAsync 5 times a minute plus 2 per player
  * (Creator Docs, data store limits), so 4 a minute fits a lone player; new records do not wait for it, see
@@ -200,7 +203,12 @@ export class RideTimerController extends HostedService {
 	/** A run reached its last marker; `ms` includes the penalties for its `cuts` */
 	readonly finished = this._finished.asReadonly();
 
-	constructor(@inject playModes: PlayModeController, @inject plots: SharedPlots, @inject blockList: BlockList) {
+	constructor(
+		@inject playModes: PlayModeController,
+		@inject plots: SharedPlots,
+		@inject blockList: BlockList,
+		@inject announcements: AnnouncementController,
+	) {
 		super();
 
 		const folder = Workspace.FindFirstChild("Triggers");
@@ -337,6 +345,20 @@ export class RideTimerController extends HostedService {
 				CustomRemotes.rideTimer.board.send(player, { ...boardOf(ladder), own });
 			});
 
+		/** For a time the player just set, on a board that has been read */
+		const announceRecord = (player: Player, ladder: Ladder, ms: number) => {
+			let place = 1;
+			for (const [id, time] of ladder.times) {
+				if (id !== player.UserId && time.ms < ms) place++;
+			}
+			if (place > ANNOUNCED_PLACES) return;
+
+			const { title, board } = Courses[ladder.course.name as CourseName] as CourseDefinition;
+			const category = board !== undefined ? "" : ladder.boosted ? " (Boosted)" : " (Unboosted)";
+			const time = Strings.stopwatchTime(ms / 1000);
+			announcements.chat(`${player.DisplayName} is now #${place} on ${title}${category} with ${time}!`);
+		};
+
 		const record = (player: Player, ladder: Ladder, ms: number) =>
 			task.spawn(() => {
 				startWeek(ladder);
@@ -355,6 +377,12 @@ export class RideTimerController extends HostedService {
 				// a global board does not show a time that was not saved
 				if (saved || !ladder.loaded) {
 					const isNew = addTime(ladder, player.UserId, player.Name, best);
+					if (isNew && best === ms) {
+						if (!ladder.loaded) readBoard(ladder);
+						// Studio has no data store for a place that is a file, and ranks its own times
+						const ranked = saved ? ladder.loaded : RunService.IsStudio();
+						if (ranked && ladder.week === week) announceRecord(player, ladder, ms);
+					}
 					if (isNew && saved && best === ms && !RunService.IsStudio()) {
 						const message: RecordMessage = {
 							course: course.name,
