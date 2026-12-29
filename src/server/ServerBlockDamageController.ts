@@ -35,6 +35,7 @@ type BlockStats = {
 	maxHealth?: health;
 	minDamageModifier?: number;
 	forcedMinDamage?: number;
+	nextSparks?: number;
 	impactFire?: boolean;
 	impactHeatStrength?: number;
 	hasHeatGlow?: boolean;
@@ -48,6 +49,14 @@ const cfgImpact = PlayerConfigDefinition.environment.config.physics.impactDestru
 const DEFAULT_BLOCK_STRENGTH = cfgImpact.blockHealthModifier;
 const BLAST_ENERGY_PER_PRESSURE = 4;
 const DEFAULT_MIN_DAMAGE_PERCENT = cfgImpact.blockMinimalDamageThreshold;
+
+/** Every spark goes to all players, and a rolling or grinding block touches something nearly every frame */
+const Sparks = {
+	/** Share of the damage threshold an impact must reach to be seen */
+	minShare: 0.1,
+	/** Seconds between two of one block */
+	interval: 0.2,
+} as const;
 
 const damageBatchType = t.array(
 	t.strictInterface({
@@ -927,14 +936,16 @@ export class ServerBlockDamageController extends HostedService {
 		const pp = damageable.primaryPart();
 		if (!pp) return;
 
-		// Sparks only
-		const forcedMinDamage = stats?.forcedMinDamage ?? 0;
-		const minMod = math.max(currentHealth * (stats?.minDamageModifier ?? 0.05), forcedMinDamage);
-		if (impactDamage < minMod && impactDamage > minMod * 0.5) {
-			(damageable.isLimb ? this.sweatEffect : this.sparksEffect).send(pp, { part: pp });
+		// an impact under the threshold only throws sparks
+		const threshold = math.max(currentHealth * (stats?.minDamageModifier ?? 0.05), stats?.forcedMinDamage ?? 0);
+		if (impactDamage < threshold) {
+			const now = time();
+			if (stats && impactDamage >= threshold * Sparks.minShare && now >= (stats.nextSparks ?? 0)) {
+				stats.nextSparks = now + Sparks.interval;
+				(damageable.isLimb ? this.sweatEffect : this.sparksEffect).send(pp, { part: pp });
+			}
 			impactDamage = 0;
 		}
-		if (impactDamage < forcedMinDamage) impactDamage = 0;
 
 		stats = this.stats.get(block); // re-read: the sparks send above runs other code
 		const properties = stats?.materialProperties;

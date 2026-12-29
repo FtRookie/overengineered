@@ -27,10 +27,7 @@ const Grind = {
 	interval: 0.1,
 	/** Studs around a roller that count as touching it */
 	reach: 2,
-	/**
-	 * Health a block touching a roller loses each interval; most have between 700 and 10000.
-	 * A range, because a hit of 7.5% to 15% of the health left only makes sparks: one fixed amount could stall there
-	 */
+	/** Health a block touching a roller loses each interval; most have between 700 and 10000 */
 	block: new NumberRange(150, 450),
 	limb: 20,
 	/** Seconds a broken off part may lie on the rollers before it falls through them */
@@ -147,11 +144,13 @@ export class MapCrusherController extends HostedService {
 			lying = stillLying;
 
 			for (const target of hit) {
-				damage.applyDamage(target, {
-					impactDamage: BlockManager.isBlockModel(target)
-						? rng.NextNumber(Grind.block.Min, Grind.block.Max)
-						: Grind.limb,
-				});
+				// not as an impact to a block: one under its damage threshold does nothing
+				damage.applyDamage(
+					target,
+					BlockManager.isBlockModel(target)
+						? { explosiveDamage: rng.NextNumber(Grind.block.Min, Grind.block.Max) }
+						: { impactDamage: Grind.limb },
+				);
 			}
 		};
 
