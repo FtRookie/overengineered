@@ -63,7 +63,7 @@ const rideModeKeybinds = {
 	respawnHere: Keybinds.registerDefinition(
 		"rideMode_respawnHere",
 		["Ride mode", "Respawn here"],
-		[["LeftControl", "R"]],
+		[["LeftAlt", "R"]],
 		Enum.ContextActionPriority.Medium.Value + 100,
 	),
 	logic: Keybinds.registerDefinition("rideMode_logic", ["Ride mode", "Logic"], []),
