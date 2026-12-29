@@ -318,8 +318,8 @@ const ramPage = BlockCreation.page((article) => {
 	}
 	article.addPage("Addresses");
 	{
-		article.addHeader("0 to 65535");
-		article.addBody("Addresses are whole numbers from 0 to 65535. Any other address burns the block.");
+		article.addHeader(`0 to ${size}`);
+		article.addBody(`Addresses are whole numbers from 0 to ${size}. Any other address burns the block.`);
 		article.addBody("Reading an address that holds nothing leaves <b>Output</b> with no value (AVAILABLELATER).");
 		article.addBody(
 			"If <b>Read</b> and <b>Write</b> are both on, the write happens first, so <b>Output</b> shows the value just written.",
@@ -353,8 +353,8 @@ const dpramPage = BlockCreation.page(
 		}
 		article.addPage("Addresses");
 		{
-			article.addHeader("0 to 65535");
-			article.addBody("Addresses are whole numbers from 0 to 65535. Any other address burns the block.");
+			article.addHeader(`0 to ${size}`);
+			article.addBody(`Addresses are whole numbers from 0 to ${size}. Any other address burns the block.`);
 			article.addBody(
 				"Reading an address that holds nothing leaves <b>Output</b> with no value (AVAILABLELATER).",
 			);

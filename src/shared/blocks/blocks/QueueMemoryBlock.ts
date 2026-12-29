@@ -123,7 +123,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Size, Clear and burning");
 		article.addBody(
-			"<b>Size</b> is the number of values held. The queue holds at most 255 values. Adding more burns the block.",
+			`<b>Size</b> is the number of values held. The queue holds at most ${size} values. Adding more burns the block.`,
 		);
 		article.addBody("Dequeuing when the queue is empty also burns the block.");
 		article.addBody(
