@@ -4,7 +4,7 @@ import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { Transforms } from "engine/shared/component/Transforms";
 import { Colors } from "shared/Colors";
-import { getSpawnPositions } from "shared/SpawnPositions";
+import { CUSTOM_SPAWN, getSpawnPositions } from "shared/SpawnPositions";
 import type { HideInterfaceController } from "client/gui/HideInterfaceController";
 import type { Theme, ThemeColorKey } from "client/Theme";
 import type { Action } from "engine/client/Action";
@@ -41,6 +41,11 @@ const MIN_LABEL_TEXT_SIZE = 12;
 /** Names are laid out again each time the zoom changes by this much */
 const LAYOUT_ZOOM_STEP = 1.15;
 
+const CUSTOM: SpawnPositionDefinition = {
+	name: "Custom",
+	description: "Tap an empty place on the map to move it",
+};
+
 type DotDefinition = Frame & { readonly UIStroke: UIStroke };
 type SpawnMapPopupDefinition = GuiObject & {
 	readonly View: GuiObject & {
@@ -65,7 +70,7 @@ type Marker = {
 	readonly dot: DotDefinition;
 	readonly label: TextLabel;
 	/** On the image, 0 to 1 */
-	readonly at: Vector2;
+	at: Vector2;
 };
 type Rect2 = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
@@ -73,10 +78,16 @@ const overlap = (a: Rect2, b: Rect2) =>
 	math.max(0, math.min(a.x + a.w, b.x + b.w) - math.max(a.x, b.x)) *
 	math.max(0, math.min(a.y + a.h, b.y + b.h) - math.max(a.y, b.y));
 
+const isOver = ({ AbsolutePosition: corner, AbsoluteSize: size }: GuiObject, at: Vector2) =>
+	at.X >= corner.X && at.Y >= corner.Y && at.X <= corner.X + size.X && at.Y <= corner.Y + size.Y;
+
 const onMap = (position: Vector3) =>
 	new Vector2(0.5 - (position.Z - MAP.center.Y) / MAP.studs.X, 0.5 + (position.X - MAP.center.X) / MAP.studs.Y);
 
-/** Picks where the ride starts on a map that is dragged and zoomed, by mouse or touch */
+const fromMap = (at: Vector2) =>
+	new Vector3(MAP.center.X + (at.Y - 0.5) * MAP.studs.Y, 0, MAP.center.Y - (at.X - 0.5) * MAP.studs.X);
+
+/** Picks where the ride starts, at a spawn or any empty place, on a map that is dragged and zoomed, by mouse or touch */
 export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 	private readonly view;
 	private readonly map;
@@ -95,6 +106,10 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		private readonly selected: ObservableValue<SpawnPosition>,
 		private readonly plotPosition: Vector3,
 		play: Action<[runLogic?: boolean]>,
+		private readonly custom: {
+			readonly get: () => Vector3 | undefined;
+			readonly trySet: (at: Vector3) => boolean;
+		},
 	) {
 		const gui = Interface.getInterface<{
 			Popups: { Crossplatform: { SpawnMap: SpawnMapPopupDefinition } };
@@ -209,7 +224,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		this.event.subscribeObservable(
 			this.selected,
 			(key) => {
-				const position = getSpawnPositions().find((p) => p[0] === key)?.[1];
+				const position = key === CUSTOM_SPAWN ? CUSTOM : getSpawnPositions().find((p) => p[0] === key)?.[1];
 				info.TitleLabel.Text = (position?.name ?? key).upper();
 				info.DescriptionLabel.Text = position?.description ?? "";
 				info.DescriptionLabel.Visible = info.DescriptionLabel.Text !== "";
@@ -218,33 +233,35 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		);
 	}
 
+	private addMarker(key: SpawnPosition, { name, pos }: SpawnPositionDefinition) {
+		const position = pos?.Position ?? this.plotPosition;
+		const at = onMap(position);
+		if (at.X < 0 || at.X > 1 || at.Y < 0 || at.Y > 1) return;
+
+		const dot = this.dotTemplate();
+		dot.Name = key;
+		dot.Position = UDim2.fromScale(at.X, at.Y);
+		dot.Parent = this.map;
+
+		const label = this.nameTemplate();
+		label.Name = `${key}_name`;
+		label.Position = UDim2.fromScale(at.X, at.Y);
+		label.Text = name;
+		label.Parent = this.map;
+
+		// a gamepad moves its selection from dot to dot
+		this.event.subscribe(dot.SelectionGained, () => this.selected.set(key));
+		this.markers.push({ key, dot, label, at });
+	}
 	private initMarkers(theme: Theme) {
 		const active = theme.get("buttonActive").get();
 		const dark = theme.get("buttonNormal").get();
 
-		const add = (key: SpawnPosition, { name, pos }: SpawnPositionDefinition) => {
-			const position = pos?.Position ?? this.plotPosition;
-			const at = onMap(position);
-			if (at.X < 0 || at.X > 1 || at.Y < 0 || at.Y > 1) return;
-
-			const dot = this.dotTemplate();
-			dot.Name = key;
-			dot.Position = UDim2.fromScale(at.X, at.Y);
-			dot.Parent = this.map;
-
-			const label = this.nameTemplate();
-			label.Name = `${key}_name`;
-			label.Position = UDim2.fromScale(at.X, at.Y);
-			label.Text = name;
-			label.Parent = this.map;
-
-			// a gamepad moves its selection from dot to dot
-			this.event.subscribe(dot.SelectionGained, () => this.selected.set(key));
-			this.markers.push({ key, dot, label, at });
-		};
 		for (const [key, position] of getSpawnPositions()) {
-			if (!OFF_MAP.has(key)) add(key, position);
+			if (!OFF_MAP.has(key)) this.addMarker(key, position);
 		}
+		const picked = this.custom.get();
+		if (picked) this.addMarker(CUSTOM_SPAWN, { ...CUSTOM, pos: new CFrame(picked) });
 
 		const nameBackground = (key: SpawnPosition) => (key === this.selected.get() ? 0 : 0.2);
 		this.event.subscribeObservable(
@@ -403,14 +420,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		let nearest: Marker | undefined;
 		let distance = TAP_REACH;
 		for (const marker of this.markers) {
-			const { AbsolutePosition: corner, AbsoluteSize: size } = marker.label;
-			const inside =
-				marker.label.Visible &&
-				at.X >= corner.X &&
-				at.Y >= corner.Y &&
-				at.X <= corner.X + size.X &&
-				at.Y <= corner.Y + size.Y;
-			if (inside) {
+			if (marker.label.Visible && isOver(marker.label, at)) {
 				nearest = marker;
 				break;
 			}
@@ -422,6 +432,31 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		}
 
 		if (nearest) this.selected.set(nearest.key);
+		else this.pick(at);
+	}
+
+	/** Moves the custom spawn to an empty place on the map */
+	private pick(at: Vector2) {
+		if (!isOver(this.map, at) || isOver(this.instance.List, at) || isOver(this.instance.Info, at)) return;
+
+		const onImage = at.sub(this.map.AbsolutePosition).div(this.map.AbsoluteSize);
+		const position = fromMap(onImage);
+		if (!this.custom.trySet(position)) {
+			const label = this.instance.Info.DescriptionLabel;
+			label.Text = "Too close to a plot to spawn there";
+			label.Visible = true;
+			return;
+		}
+
+		const marker = this.markers.find((m) => m.key === CUSTOM_SPAWN);
+		if (marker) {
+			marker.at = onImage;
+			marker.dot.Position = UDim2.fromScale(onImage.X, onImage.Y);
+			this.layoutNames();
+		} else {
+			this.addMarker(CUSTOM_SPAWN, { ...CUSTOM, pos: new CFrame(position) });
+		}
+		this.selected.set(CUSTOM_SPAWN);
 	}
 
 	private initInput() {

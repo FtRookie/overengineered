@@ -45,9 +45,10 @@ import { BlockManager } from "shared/building/BlockManager";
 import { SharedPlot } from "shared/building/SharedPlot";
 import { SharedPlots } from "shared/building/SharedPlots";
 import { Colors } from "shared/Colors";
+import { GameDefinitions } from "shared/data/GameDefinitions";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { SharedRagdoll } from "shared/SharedRagdoll";
-import { getSpawnPosition } from "shared/SpawnPositions";
+import { CUSTOM_SPAWN, getSpawnPosition } from "shared/SpawnPositions";
 import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import type { MirrorEditorControlDefinition } from "client/gui/buildmode/MirrorEditorControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -58,6 +59,7 @@ import type { Theme } from "client/Theme";
 import type { ToolBase } from "client/tools/ToolBase";
 import type { defaultToolOrder, ToolController } from "client/tools/ToolController";
 import type { KeybindDefinition } from "engine/client/Keybinds";
+import type { BB } from "engine/shared/fixes/BB";
 import type { SpawnPosition, SpawnSpot } from "shared/SpawnPositions";
 
 declare global {
@@ -90,6 +92,8 @@ const Respawning = {
 	headroom: 30,
 	/** The longest ray the engine casts, in studs */
 	rayLength: 15000,
+	/** Above every mountain: where the ground under a place picked on the map is looked for from */
+	overMap: GameDefinitions.HEIGHT_OFFSET + 10000,
 	/** Rays along each side of the build's footprint, from the centre outwards */
 	raysPerHalf: 2,
 } as const;
@@ -256,7 +260,12 @@ export class BuildingModeScene extends Scene {
 				new Action(() => {
 					if (map && !map.isDestroying() && map.isEnabled()) return close();
 
-					map = new SpawnMapPopup(mode.spawnPosition, mode.targetPlot.get().origin.Position, mode.runAction);
+					map = new SpawnMapPopup(
+						mode.spawnPosition,
+						mode.targetPlot.get().origin.Position,
+						mode.runAction,
+						mode.customSpawn,
+					);
 					popupController.showPopup(map);
 				}),
 			);
@@ -358,6 +367,22 @@ export class BuildingMode extends PlayMode {
 		new Action(() => this.teleportToPlot(this.playerData.config.get().plot.autoPlotTeleportCenter)),
 	);
 	readonly spawnPosition = new ObservableValue<SpawnPosition>("plot");
+	/** The place picked on the map as a spawn; its height is not used */
+	readonly customSpawn = {
+		get: (): Vector3 | undefined => {
+			const { x, z } = this.playerData.config.get().interface.customSpawn;
+			return x !== undefined && z !== undefined ? new Vector3(x, 0, z) : undefined;
+		},
+		/** Returns false where the build would reach into a plot */
+		trySet: (at: Vector3): boolean => {
+			const plot = this.targetPlot.get();
+			const bounds = plot.localBuildBounds();
+			if (bounds && !this.plotsAt(plot, this.spotOnMap(plot, bounds, at), bounds).isEmpty()) return false;
+
+			this.playerData.sendPlayerConfig({ interface: { customSpawn: { x: at.X, z: at.Z } } });
+			return true;
+		},
+	};
 
 	readonly mirrorMode = new ObservableValue<MirrorMode>({});
 	readonly mirrorEditorOpen = new ObservableValue(false);
@@ -624,12 +649,34 @@ export class BuildingMode extends PlayMode {
 			},
 		};
 
+		if (!spot && bounds && spawnPosition === CUSTOM_SPAWN) {
+			const at = this.customSpawn.get();
+			spot = at && this.spotOnMap(plot, bounds, at);
+			if (spot && !this.isClearOfPlots(plot, spot, bounds)) return false;
+		}
+
 		const direction = spot
 			? CFrame.Angles(0, spot.turn, 0).mul(plot.plotDirection)
 			: (getSpawnPosition(spawnPosition)?.pos ?? plot.plotDirection);
 		plot.spawnTurn = direction.Rotation.mul(plot.plotDirection.Inverse());
 		this.setCameraDirection(direction);
 		return requestMode("ride", spawnPosition, spot);
+	}
+
+	private spotOnMap(plot: SharedPlot, bounds: BB, at: Vector3): SpawnSpot {
+		const from = new Vector3(at.X, Respawning.overMap, at.Z);
+		const ground = groundUnder(from, plot.plotDirection, bounds.originalSize, [plot.instance]);
+		return { position: new Vector3(at.X, ground, at.Z), turn: 0 };
+	}
+	private plotsAt(plot: SharedPlot, spot: SpawnSpot, bounds: BB): SharedPlot[] {
+		const origin = plot.originAt(spot, bounds);
+		return SharedPlots.instance.overlapping(bounds.withCenter((center) => origin.mul(center)));
+	}
+	private isClearOfPlots(plot: SharedPlot, spot: SpawnSpot, bounds: BB): boolean {
+		if (this.plotsAt(plot, spot, bounds).isEmpty()) return true;
+
+		LogControl.instance.addLine("Too close to a plot to spawn there", Colors.red);
+		return false;
 	}
 
 	/** Puts the driver's seat, or the build's centre without one, at the player and facing the way they do */
@@ -663,8 +710,7 @@ export class BuildingMode extends PlayMode {
 		if (here) {
 			if (!spot) return;
 
-			const origin = plot.originAt(spot, resting.bounds);
-			const near = SharedPlots.instance.overlapping(resting.bounds.withCenter((center) => origin.mul(center)));
+			const near = this.plotsAt(plot, spot, resting.bounds);
 			if (near.any((p) => p.instance !== plot.instance)) {
 				LogControl.instance.addLine("Too close to another plot to respawn here", Colors.red);
 				return;

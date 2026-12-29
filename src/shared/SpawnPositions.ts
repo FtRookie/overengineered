@@ -16,6 +16,9 @@ export type SpawnPositionDefinition = {
 	readonly onRails?: boolean;
 };
 
+/** The key of the place the player picked on the map, which only their client knows */
+export const CUSTOM_SPAWN: SpawnPosition = "custom";
+
 /** A place in the world a build is put at instead of a {@link SpawnPosition} */
 export type SpawnSpot = {
 	/** The ground under the build's centre */

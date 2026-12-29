@@ -320,6 +320,8 @@ declare global {
 		 * table, so it cannot remove a key, and a list would be merged index by index
 		 */
 		readonly favoriteBlocks: { readonly [id in BlockId]?: boolean };
+		/** The place on the map picked as a spawn, in world studs; empty until one is picked */
+		readonly customSpawn: { readonly x?: number; readonly z?: number };
 		readonly syntaxHighlight: boolean;
 		readonly unequipClearSelection: boolean;
 		/** The Building tool paints the blocks it places; off, they keep their model's colors and materials */
@@ -491,6 +493,7 @@ export const PlayerConfigDefinition = {
 			touchButtonPositions: {} as TouchButtonPositionsConfiguration,
 			toolOrder: [] as readonly string[],
 			favoriteBlocks: {} as InterfaceConfiguration["favoriteBlocks"],
+			customSpawn: {} as InterfaceConfiguration["customSpawn"],
 			syntaxHighlight: true as boolean,
 			unequipClearSelection: false as boolean,
 			buildPaint: true as boolean,
