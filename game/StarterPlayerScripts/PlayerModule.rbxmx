@@ -1561,6 +1561,12 @@ local Zoom = {} do
 		return zoomSpring.x
 	end
 
+	-- OUR CHANGES -- the distance asked for, whatever is in the way
+	function Zoom.GetTargetZoom()
+		return zoomSpring.goal
+	end
+	--
+
 	function Zoom.SetZoomParameters(targetZoom, newZoomDelta)
 		zoomSpring.goal = targetZoom
 		zoomDelta = newZoomDelta
@@ -1696,6 +1702,13 @@ end
 -- lies between the current and target camera positions.
 --------------------------------------------------------------------------------------------
 
+-- OUR CHANGES -- the only things canOcclude lets block the view
+local occluders = RaycastParams.new()
+occluders.FilterType = Enum.RaycastFilterType.Include
+occluders.FilterDescendantsInstances = { workspace.Terrain, workspace:WaitForChild("Obstacles") }
+occluders.IgnoreWater = true
+--
+
 local subjectRoot
 local subjectPart
 
@@ -1774,9 +1787,17 @@ local function queryPoint(origin, unitDir, dist, lastPos)
 	dist = dist + nearPlaneZ
 	local target = origin + unitDir*dist
 
+	-- OUR CHANGES -- a build's own parts used up the ray limit below, which pulled the camera into it
+	local firstOccluder = workspace:Raycast(origin, target - origin, occluders)
+	if not firstOccluder then
+		debug.profileend()
+		return inf, inf
+	end
+	--
+
 	local softLimit = inf
 	local hardLimit = inf
-	local movingOrigin = origin
+	local movingOrigin = firstOccluder.Position - unitDir*1e-3
 	
 	local numPierced = 0
 
@@ -4568,6 +4589,8 @@ local EPSILON = 1e-3
 local PITCH_LIMIT = math.rad(80)
 local YAW_DEFAULT = math.rad(0)
 local ZOOM_MINIMUM = 0.5
+-- OUR CHANGES -- studs of zoom up to which the view centers on the head, whatever the size of the vehicle
+local HEAD_ZOOM = 10
 local ZOOM_SENSITIVITY_CURVATURE = 0.5
 -- zoom levels cycles when pressing R3 on a gamepad,
 -- assume an assembly radius of 10
@@ -4621,10 +4644,16 @@ function VehicleCamera.new()
 	return self
 end
 
-function VehicleCamera:Reset()
+local function readCameraInfo()
 	cameraInfo.improved = workspace:GetAttribute('camera_improved')
 	cameraInfo.strictFollow = workspace:GetAttribute('camera_strictFollow')
 	cameraInfo.playerCentered = workspace:GetAttribute('camera_playerCentered')
+end
+
+function VehicleCamera:Reset()
+	readCameraInfo()
+
+	local targetZoom = ZoomController.GetTargetZoom()
 
 	self.vehicleCameraCore = VehicleCameraCore.new(self:GetSubjectCFrame())
 	self.pitchSpring = Spring.new(0, -math.rad(VehicleCameraConfig.pitchBaseAngle))
@@ -4655,8 +4684,7 @@ function VehicleCamera:Reset()
 	self:SetCameraToSubjectDistance(self.gamepadZoomLevels[#self.gamepadZoomLevels])
 	
 	if cameraInfo.improved then
-		local newzoom = (camera.CFrame.Position - cameraSubject.CFrame.Position).Magnitude
-		self:SetCameraToSubjectDistance(newzoom)
+		self:SetCameraToSubjectDistance(targetZoom)
 	end
 end
 
@@ -4798,6 +4826,7 @@ function VehicleCamera:Update()
 	local camera = workspace.CurrentCamera
 	local cameraSubject = camera and camera.CameraSubject
 	local vehicleCameraCore = self.vehicleCameraCore
+	readCameraInfo()
 	
 	assert(camera)
 	assert(cameraSubject)
@@ -4822,7 +4851,7 @@ function VehicleCamera:Update()
 	local objectRotation = self:_StepRotation(dt, vDotZ)
 	
 	-- mix third and first person offsets in local space
-	local firstPerson = mapClamp(zoom, ZOOM_MINIMUM, self.assemblyRadius, 1, 0)
+	local firstPerson = mapClamp(zoom, HEAD_ZOOM, HEAD_ZOOM + self.assemblyRadius, 1, 0)
 	
 	local tpOffset = self:_GetThirdPersonLocalOffset()
 	local fpOffset = self:_GetFirstPersonLocalOffset(subjectCFrame)
