@@ -439,7 +439,7 @@ export const PlayerConfigDefinition = {
 	character: {
 		type: "character",
 		config: {
-			sprintSpeed: 60 as number,
+			sprintSpeed: 100 as number,
 			jumpPower: 50 as number,
 			mortality: false as boolean,
 			despawnOnDeath: true as boolean,
@@ -464,7 +464,7 @@ export const PlayerConfigDefinition = {
 	audio: {
 		type: "audio",
 		config: {
-			masterVolume: 70 as number,
+			masterVolume: 50 as number,
 			muted: false as boolean,
 			playMode: "SHUFFLED",
 			volumes: [],
@@ -512,7 +512,7 @@ export const PlayerConfigDefinition = {
 			},
 			beacons: {
 				plot: true as boolean,
-				players: false as boolean,
+				players: true as boolean,
 				fromCamera: false as boolean,
 			},
 			telemetry: {
@@ -580,7 +580,7 @@ export const PlayerConfigDefinition = {
 		config: {
 			dayCycle: {
 				automatic: false as boolean,
-				manual: 14 as number,
+				manual: 6.5 as number,
 			},
 			physics: {
 				customGravity: GameEnvironment.EarthGravity,
@@ -597,7 +597,7 @@ export const PlayerConfigDefinition = {
 				impactFire: true as boolean,
 				impactDestruction: {
 					enabled: true as boolean,
-					blockHealthModifier: 1100 as number,
+					blockHealthModifier: 2000 as number,
 					blockMinimalDamageThreshold: 15 as number, // in percents
 				},
 			},

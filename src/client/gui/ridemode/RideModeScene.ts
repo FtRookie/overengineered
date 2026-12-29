@@ -6,6 +6,7 @@ import { ManualBeacon } from "client/gui/Beacon";
 import { CheckBoxControl } from "client/gui/controls/CheckBoxControl";
 import { FormattedLabelControl } from "client/gui/controls/FormattedLabelControl";
 import { ProgressBarControl } from "client/gui/controls/ProgressBarControl";
+import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { RideAeroController } from "client/gui/ridemode/RideAeroController";
 import { TouchModeButtonControl } from "client/gui/ridemode/TouchModeButtonControl";
@@ -420,7 +421,17 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 
 		const addRespawn = (here: boolean, definition: KeybindDefinition) => {
-			const action = this.parent(new Action(() => building.respawn(here)));
+			const action = this.parent(
+				new Action(() => {
+					if (here && playerData.config.get().replication.pvp) {
+						popupController.showPopup(
+							new AlertPopup("You cannot respawn in place while PVP is enabled", undefined, 0),
+						);
+						return;
+					}
+					building.respawn(here);
+				}),
+			);
 			action.initKeybind(keybinds.fromDefinition(definition));
 			return action.subCanExecuteFrom({
 				ride_canrespawn: building.canRespawn,
@@ -429,9 +440,13 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 			});
 		};
 		addRespawn(false, rideModeKeybinds.respawn);
-		this.parent(mainScreen.top.main.addButton("Respawn", { iconId: 15654861713 })) //
+		this.parent(mainScreen.addTopRightButton("RespawnHere", 15654861713)) //
 			.subscribeToAction(addRespawn(true, rideModeKeybinds.respawnHere))
-			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
+			.subscribeVisibilityFrom({
+				ride_editcontrols: notControlsEditMode,
+				ride_isntloading: LoadingController.isNotLoading,
+				ride_enabled: this.enabledState,
+			});
 
 		this.parent(mainScreen.top.main.addButton("Update Logs", { iconId: 87846110657364 })) //
 			.subscribeToAction(mode.openUpdateLogsAction)

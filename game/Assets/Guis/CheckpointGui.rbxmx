@@ -128,7 +128,7 @@
           <token name="StrokeSizingMode">1</token>
           <BinaryString name="Tags"></BinaryString>
           <float name="Thickness">0.05</float>
-          <float name="Transparency">0</float>
+          <float name="Transparency">0.5</float>
           <int name="ZIndex">1</int>
         </Properties>
       </Item>

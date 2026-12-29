@@ -57,7 +57,7 @@ const logs: PreProcess[] = [
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
 			- Displays: bigger ones are visible from farther away, as Screens are
-			- Ride mode: Alt+R, or the new button, respawns your build where you are
+			- Ride mode: with PvP off, Alt+R or the new button respawns your build where you are
 			- Spawn map: right-click or double-tap to place your own spawn
 			- Spawn map: fades in when you open it
 			- New players keep the settings from their first visit
