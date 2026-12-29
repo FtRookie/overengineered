@@ -3,7 +3,6 @@ import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { A2SRemoteEvent } from "engine/shared/event/PERemoteEvent";
-import { Objects } from "engine/shared/fixes/Objects";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { Colors } from "shared/Colors";
@@ -109,7 +108,19 @@ if (RunService.IsClient() && defaultCamera) {
 	defaultCamera.Parent = Element.create("Folder", { Name: "Camera", Parent: Workspace });
 }
 
-const enabledCameras = new Set<CameraLogicBase<CameraDefinition>>();
+type CameraView = { readonly show: () => void; readonly hide: () => void };
+/** The enabled cameras in the order they were enabled; the last one has the view */
+const enabledViews: CameraView[] = [];
+let shownView: CameraView | undefined;
+const showLatest = (restore: () => void) => {
+	const latest = enabledViews[enabledViews.size() - 1];
+	if (latest === shownView) return;
+
+	shownView?.hide();
+	shownView = latest;
+	if (latest) latest.show();
+	else restore();
+};
 
 export type CameraDefinition = typeof definition;
 export { definition as cameraDefinition };
@@ -162,7 +173,6 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 		if (tinted) cameraLogic.onk(["tint"], ({ tint }) => (effect.TintColor = tint));
 
 		const ticker = new Component();
-		ticker.onDisable(() => disable());
 		ticker.event.subscribe(RunService.PreRender, () => PerspectiveService.moveCamera(camera, target.CFrame));
 		this.onDisable(() => ticker.disable());
 		this.onDescendantDestroyed(() => ticker.destroy());
@@ -233,31 +243,8 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 			this.viewing.set(thisCamera || (controlling && wcamera === defaultCamera));
 		});
 
-		let cameraSub: SignalConnection | undefined = undefined;
-		this.onDisable(() => cameraSub?.Disconnect());
-
-		const disable = () => {
-			cameraSub?.Disconnect();
-			cameraModeSub?.Disconnect();
-			isFirstPerson.set(false);
-			if (controlling && defaultCamera.CameraSubject === target) transparency?.TeardownTransparency();
-			controlling = false;
-			this.viewing.set(false);
-
-			const humanoid = PlayerInfo.humanoid.get();
-			if (humanoid && defaultCamera.CameraSubject !== humanoid) {
-				PerspectiveService.follow(defaultCamera, humanoid);
-			}
-
-			if (!controllableCache.tryGet()) {
-				enabledCameras.delete(cameraLogic);
-				PerspectiveService.lookThrough(
-					(Objects.firstKey(enabledCameras)?.instance.FindFirstChild("Camera") as Camera | undefined) ??
-						defaultCamera,
-				);
-			}
-			defaultCamera.FieldOfView = playerData.config.get().graphics.camera.fov ?? 70;
-		};
+		let cameraSub: SignalConnection | undefined;
+		let cameraModeSub: SignalConnection | undefined;
 
 		// the PlayerModule's own fade for the character, pointed at this block: it fades as the camera zooms into it.
 		// The camera module resets it on every subject change, so it is set up again after each one
@@ -275,9 +262,6 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 					transparency?.SetupTransparency(this.instance);
 			});
 
-		let cameraModeSub: SignalConnection | undefined;
-		this.onDisable(() => cameraModeSub?.Disconnect());
-
 		const localTargetPos = this.instance.GetPivot().PointToObjectSpace(target.Position);
 		const isFirstPerson = new ObservableValue<boolean>(false);
 		isFirstPerson.subscribe((fp) => {
@@ -290,32 +274,65 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 			}
 		});
 
+		const fov = () => fovCache.tryGet() ?? definition.input.fov.types.number.config;
+		const fixedView: CameraView = {
+			show: () => {
+				PerspectiveService.lookThrough(camera);
+				camera.FieldOfView = fov();
+			},
+			hide: () => {},
+		};
+		const controllableView: CameraView = {
+			show: () => {
+				controlling = true;
+				PerspectiveService.lookThrough(defaultCamera);
+				cameraSub = defaultCamera.GetPropertyChangedSignal("CameraSubject").Connect(() => {
+					if (defaultCamera.CameraSubject !== target) PerspectiveService.follow(defaultCamera, target);
+					else fadeBlock();
+				});
+				cameraModeSub = this.event.loop(0, () =>
+					isFirstPerson.set(UserInputService.MouseBehavior === Enum.MouseBehavior.LockCenter),
+				);
+				defaultCamera.FieldOfView = fov();
+				PerspectiveService.follow(defaultCamera, target);
+				fadeBlock();
+				this.viewing.set(true);
+			},
+			hide: () => {
+				cameraSub?.Disconnect();
+				cameraModeSub?.Disconnect();
+				isFirstPerson.set(false);
+				if (defaultCamera.CameraSubject === target) transparency?.TeardownTransparency();
+				controlling = false;
+				this.viewing.set(false);
+			},
+		};
+
+		const restoreDefault = () => {
+			const humanoid = PlayerInfo.humanoid.get();
+			const seat = humanoid?.SeatPart;
+			// Roblox follows a VehicleSeat itself while it is sat in, zoomed for the size of the vehicle
+			const subject = seat?.IsA("VehicleSeat") ? seat : humanoid;
+			if (subject && defaultCamera.CameraSubject !== subject) PerspectiveService.follow(defaultCamera, subject);
+
+			PerspectiveService.lookThrough(defaultCamera);
+			defaultCamera.FieldOfView = playerData.config.get().graphics.camera.fov ?? 70;
+		};
+		let view: CameraView | undefined;
+		const disable = () => {
+			if (!view) return;
+
+			enabledViews.remove(enabledViews.indexOf(view));
+			view = undefined;
+			showLatest(restoreDefault);
+		};
+
 		cameraLogic.onk(["enabled"], ({ enabled }) => {
+			disable();
 			if (enabled) {
-				if (controllableCache.tryGet()) {
-					cameraSub = defaultCamera?.GetPropertyChangedSignal("CameraSubject").Connect(() => {
-						const subject = defaultCamera!.CameraSubject;
-						if (subject?.Name !== "Target") {
-							PerspectiveService.follow(defaultCamera!, target);
-						} else if (subject === target) {
-							fadeBlock();
-						}
-					});
-					cameraModeSub = this.event.loop(0, () =>
-						isFirstPerson.set(UserInputService.MouseBehavior === Enum.MouseBehavior.LockCenter),
-					);
-					defaultCamera!.FieldOfView = fovCache.tryGet() ?? definition.input.fov.types.number.config;
-					PerspectiveService.follow(defaultCamera!, target);
-					controlling = true;
-					fadeBlock();
-					this.viewing.set(PerspectiveService.camera() === defaultCamera);
-				} else {
-					enabledCameras.add(cameraLogic);
-					PerspectiveService.lookThrough(camera);
-					camera.FieldOfView = fovCache.tryGet() ?? definition.input.fov.types.number.config;
-				}
-			} else {
-				disable();
+				view = controllableCache.tryGet() ? controllableView : fixedView;
+				enabledViews.push(view);
+				showLatest(restoreDefault);
 			}
 
 			CameraLogicBase.events.update.send({ block: this.instance, enabled });
@@ -323,6 +340,7 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 		});
 
 		this.onDisable(disable);
+		this.onDescendantDestroyed(disable);
 	}
 
 	static update(block: BlockModel, enabled: boolean) {
@@ -362,6 +380,7 @@ const page = BlockCreation.page(
 			article.addBody(
 				"With <b>Controllable</b> on, your usual camera follows the block instead of your character, so you can still turn it around the block.",
 			);
+			article.addBody("The Camera block enabled last has the view, whether it is Controllable or not.");
 			article.addBody("Saturation, Brightness, Contrast and Tint are not shown in this mode.");
 		}
 		article.addPage("Picture settings");
