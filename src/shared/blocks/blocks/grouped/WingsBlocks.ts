@@ -1,4 +1,4 @@
-import { RunService, Workspace } from "@rbxts/services";
+import { RunService } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
@@ -44,12 +44,13 @@ const FORCE_MULTIPLIER = -20.5; // F = -ρ * A * v * CL, ~~ -(5 * 5.3 * 4)
 const HEIGHT_FACTOR_EXPONENT = 2; // for h = 1 - (y/H)^exp
 const MIN_HORIZONTAL_SPEED = 30; // Minimum horizontal speed for full lift (studs/sec) - lower for easier gliding
 const MIN_SPEED = 0.1; // optimization n shit
-const MIN_LIFT = 100;
+/** Lift from the angle of attack, as a share of what the air pushing on the wing's face gives */
+const ANGLE_LIFT = 0.6;
 /**
  * How hard level wings push against the craft turning about its up axis, as a share of the lift the same speed gives.
  * Measured in Studio: this doubles what a pair of wings resists yaw by without it
  */
-const YAW_DAMPING = 0.0015;
+const YAW_DAMPING = 0.003;
 
 /** Aerofoil geometry, for the lift solver and the jet exhaust wash. */
 export namespace WingGeometry {
@@ -105,12 +106,41 @@ const driverSeatOf = (block: BlockModel): BasePart | undefined => {
 	return lastSeat.seat;
 };
 
+/**
+ * Weights each new lift by its rate of change: a change that goes on the same way passes at once, one that flips back
+ * and forth between frames is cut. The force is set once per frame, so on a craft light for its wings an uncut one
+ * overshoots more every frame until the craft spins apart.
+ */
+const createLiftSmoothing = (): ((lift: Vector3) => Vector3) => {
+	// simulated on one wing pushing a mass: stable to 1.6 times the lift per mass an even average is, with less delay
+	const trendShare = 0.3;
+	const minWeight = 0.2;
+
+	let smoothed = Vector3.zero;
+	let last = Vector3.zero;
+	let trend = Vector3.zero;
+	let activity = 0;
+
+	return (lift) => {
+		const change = lift.sub(last);
+		last = lift;
+
+		const rate = change.Magnitude;
+		trend = trend.Lerp(change, trendShare);
+		activity = math.max(activity + (rate - activity) * trendShare, rate);
+
+		const steadiness = activity > 0 ? math.min(trend.Magnitude / activity, 1) : 1;
+		smoothed = smoothed.Lerp(lift, minWeight + (1 - minWeight) * steadiness);
+		return smoothed;
+	};
+};
+
 /** The aerodynamics input every wing block has */
 export const WingAerodynamicsInput = definition.input.enabled;
 
 /** Simplified aerodynamics: lift on a wing surface, for as long as {@link owner} is enabled */
 export namespace WingLift {
-	export function simulate(owner: Component, wing: BasePart, block: BlockModel): void {
+	export function simulate(owner: Component, wing: BasePart, block: BlockModel, airDensity: number): void {
 		// Create force constraints
 		const attachment = new Instance("Attachment");
 		attachment.Parent = wing;
@@ -134,10 +164,9 @@ export namespace WingLift {
 		const area = effectiveSurface.Dot(faceNormal);
 		const seat = driverSeatOf(block);
 
-		// gravity and wing mass are static for the ride, so the lift threshold is resolved once
-		const wingWeight = Workspace.Gravity * wing.Mass;
 		let lastForceEnabled: boolean | undefined;
 		let lastForce = vectorForce.Force;
+		const smoothLift = createLiftSmoothing();
 
 		owner.event.subscribe(RunService.PostSimulation, () => {
 			if (wing.Parent === undefined) {
@@ -190,21 +219,22 @@ export namespace WingLift {
 			// Step 6: Calculate lift force based on effective surface
 			const liftForce = effectiveSurface.mul(velocityForce).add(yawForce);
 
-			let intermediate = Vector3.zero;
-			if (linearVelocity.Magnitude > MIN_SPEED) {
-				const airflowDir = linearVelocity.Unit.mul(-1); // opposite motion
-				const dot = airflowDir.Dot(wingCFrame.VectorToWorldSpace(faceNormal));
-				const aoa = math.asin(math.clamp(dot, -1, 1));
-				const test = airflowDir.mul(math.abs(aoa) * effectiveVelocity.Magnitude);
-				// the force is applied in the wing's own space, so the world-space airflow term is turned into it
-				intermediate = liftForce.add(wingCFrame.VectorToObjectSpace(test));
+			// Step 7: Add the lift the angle of attack gives, across the airflow: it adds no drag
+			const speed = effectiveVelocity.Magnitude;
+			let angleLift = Vector3.zero;
+			if (speed > MIN_SPEED) {
+				const direction = effectiveVelocity.div(speed);
+				const normal = wingCFrame.VectorToWorldSpace(faceNormal);
+				const sine = direction.Dot(normal);
+				const across = normal.sub(direction.mul(sine));
+				angleLift = wingCFrame.VectorToObjectSpace(
+					across.mul(FORCE_MULTIPLIER * ANGLE_LIFT * area * speed * sine),
+				);
 			}
+			const scaledLiftForce = liftForce.add(angleLift).mul(speedFactor);
 
-			// Step 7: Scale lift by speed factor (less lift at low speeds)
-			const scaledLiftForce = liftForce.add(intermediate).mul(speedFactor);
-
-			// Step 8: Average with previous force for stability
-			const averagedForce = scaledLiftForce.add(lastForce).div(2);
+			// Step 8: Cut short spikes, keep lasting changes
+			const smoothedForce = smoothLift(scaledLiftForce);
 
 			// Step 9: Apply height factor (air density decreases with altitude)
 			const heightFactor = math.clamp(
@@ -218,9 +248,10 @@ export namespace WingLift {
 			);
 
 			// Step 10: Apply final force
-			const finalForce = averagedForce.mul(heightFactor);
+			// builds are tuned to lift that fades with height by this much
+			const finalForce = smoothedForce.mul((airDensity * heightFactor) / (2 - heightFactor));
 
-			const enabled = finalForce.Magnitude > wingWeight;
+			const enabled = speed > MIN_SPEED;
 			if (lastForceEnabled !== enabled) {
 				lastForceEnabled = enabled;
 				vectorForce.Enabled = enabled;
@@ -241,7 +272,8 @@ class Logic extends InstanceBlockLogic<typeof definition, WingBlock> {
 	constructor(block: InstanceBlockLogicArgs, @tryInject playerData?: PlayerDataStorage) {
 		super(definition, block);
 
-		const fluidForcesEnabled = !playerData?.config.get().environment.physics.simplified_aerodynamics;
+		const physics = playerData?.config.get().environment.physics;
+		const fluidForcesEnabled = !physics?.simplified_aerodynamics;
 		if (fluidForcesEnabled) {
 			this.instance.WingSurface.EnableFluidForces = true;
 		}
@@ -254,7 +286,7 @@ class Logic extends InstanceBlockLogic<typeof definition, WingBlock> {
 			}
 			if (fluidForcesEnabled) return;
 
-			WingLift.simulate(this, this.instance.WingSurface, this.instance);
+			WingLift.simulate(this, this.instance.WingSurface, this.instance, physics.airDensityMultiplier);
 		});
 	}
 
@@ -287,7 +319,7 @@ const page = BlockCreation.page((article) => {
 			"In a build with a Driver seat, level wings fixed to the same body as the seat also push against yaw, which is turning the nose left or right. The bigger they are and the further out, the more they push.",
 		);
 		article.addBody(
-			`Lift gets weaker as the wing goes higher, and is gone at an altitude of ${GameEnvironment.ZeroAirHeight} studs.`,
+			`Lift gets weaker as the wing goes higher, and is gone at an altitude of ${GameEnvironment.ZeroAirHeight} studs. <b>Air density</b> in Settings, Physics scales it too.`,
 		);
 	}
 });

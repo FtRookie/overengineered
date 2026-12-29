@@ -106,13 +106,14 @@ class Logic extends InstanceBlockLogic<typeof definition, ControlSurfaceModel> {
 		super(definition, block);
 
 		const wing = this.instance.WingSurface;
-		if (!playerData?.config.get().environment.physics.simplified_aerodynamics) {
+		const physics = playerData?.config.get().environment.physics;
+		if (!physics?.simplified_aerodynamics) {
 			wing.EnableFluidForces = true;
 			this.onkFirstInputs(["enabled"], ({ enabled }) => (wing.EnableFluidForces = enabled));
 		} else {
 			this.onkFirstInputs(["enabled"], ({ enabled }) => {
 				if (!enabled) return;
-				WingLift.simulate(this, wing, this.instance);
+				WingLift.simulate(this, wing, this.instance, physics.airDensityMultiplier);
 			});
 		}
 

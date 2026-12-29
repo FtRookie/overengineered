@@ -68,6 +68,9 @@ const logs: PreProcess[] = [
 			- Races: a new top 10 time is announced in chat
 			- Space spawn: get the SPAAAAACE achievement to unlock it
 			- Simplified aerodynamics: level wings resist yaw twice as much
+			- ^^^^ Wings lift about 20% less, and drag half as much at steep angles
+			- ^^^^ Planes shake less, and light gliders no longer tear themselves apart
+			- ^^^^ Lift follows the Air density setting
 			- Flight Controller: fits its steering to your plane's size and shape
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- New players keep the settings from their first visit
