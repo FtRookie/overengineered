@@ -1057,7 +1057,7 @@ The corners of box, wedge and corner-wedge parts, alone or across a block's visi
 - `PartGeometry.localCorners(part: BasePart): readonly Vector3[] | undefined`
 - `PartGeometry.snapPoints(part: BasePart): Vector3[]`
 - `PartGeometry.blockSnapPoints(part: BasePart): Vector3[]`
-- `PartGeometry.nearestSnapPoint(part: BasePart, position: Vector3): Vector3 | undefined`
+- `PartGeometry.nearestSnapPoint(part: BasePart, position: Vector3): { readonly part: BasePart; readonly position: Vector3; } | undefined`
 
 ### `shared/utils/PartUtils.ts`
 

@@ -61,8 +61,11 @@ export namespace PartGeometry {
 	}
 
 	/** The corner of the part's block nearest to `position`, without building the point list */
-	export function nearestSnapPoint(part: BasePart, position: Vector3): Vector3 | undefined {
-		let best: Vector3 | undefined;
+	export function nearestSnapPoint(
+		part: BasePart,
+		position: Vector3,
+	): { readonly part: BasePart; readonly position: Vector3 } | undefined {
+		let best: { readonly part: BasePart; readonly position: Vector3 } | undefined;
 		let bestDist = math.huge;
 
 		forEachShapePart(part, (p) => {
@@ -77,7 +80,7 @@ export namespace PartGeometry {
 				if (dist >= bestDist) continue;
 
 				bestDist = dist;
-				best = world;
+				best = { part: p, position: world };
 			}
 		});
 

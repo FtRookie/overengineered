@@ -93,20 +93,57 @@ const fromModelBB = (block: Model, additionalRotation?: CFrame): BB => {
 
 // GapFill's vertex snap distance: depth from the camera / 80
 const cornerSnapDepthRatio = 1 / 80;
+/** Studs within which the corners of touching blocks are one corner */
+const sameCornerDistance = 0.05;
 
 const isWithinSnapDistance = (camera: Camera, point: Vector3, pos: Vector3): boolean => {
 	const depth = point.sub(camera.CFrame.Position).Dot(camera.CFrame.LookVector);
 	return pos.sub(point).Magnitude < depth * cornerSnapDepthRatio;
 };
 
-const snapToCorner = (target: BasePart, hitPos: Vector3): Vector3 | undefined => {
+/** How the shapes are drawn: their thickness, and which side of it their points are on */
+type Plate = { readonly thickness: number; readonly alignment: ShapeAlignment };
+
+/** The point a plate drawn as `plate` had at this corner, which is off the corner by as much as the plate is thick */
+const drawnPointAt = (part: BasePart, corner: Vector3, eye: Vector3, { thickness, alignment }: Plate): Vector3 => {
+	const thin = [Vector3.xAxis, Vector3.yAxis, Vector3.zAxis].filter(
+		(axis) => math.abs(part.Size.Dot(axis) - thickness) < 0.01,
+	);
+	// a line is thin along two axes and has its points in the middle of both; a cube has no thin side
+	if (thin.isEmpty() || thin.size() === 3 || (thin.size() === 2 && alignment !== "center")) return corner;
+
+	let point = part.CFrame.PointToObjectSpace(corner);
+	const localEye = part.CFrame.PointToObjectSpace(eye);
+	for (const axis of thin) {
+		const side = localEye.Dot(axis) < 0 ? 1 : -1;
+		const along = (side * alignOffset(alignment) * thickness) / 2;
+		point = point.add(axis.mul(along - point.Dot(axis)));
+	}
+	return part.CFrame.PointToWorldSpace(point);
+};
+
+const snapToCorner = (target: BasePart, hitPos: Vector3, plate: Plate): Vector3 | undefined => {
 	const camera = PerspectiveService.camera();
 	if (!camera) return;
 
 	const best = PartGeometry.nearestSnapPoint(target, hitPos);
 	if (!best) return;
 
-	return isWithinSnapDistance(camera, best, hitPos) ? best : undefined;
+	if (!isWithinSnapDistance(camera, best.position, hitPos)) return;
+
+	const eye = camera.CFrame.Position;
+	const point = drawnPointAt(best.part, best.position, eye, plate);
+	const distance = hitPos.sub(best.position).Magnitude;
+	// close corners share the space between them, each keeping half of it
+	for (const part of Workspace.GetPartBoundsInRadius(best.position, distance * 2)) {
+		if (!PartGeometry.isShapePart(part) || !BlockManager.isBlockPart(part)) continue;
+
+		for (const corner of PartGeometry.snapPoints(part)) {
+			if (corner.sub(best.position).Magnitude > distance * 2) continue;
+			if (drawnPointAt(part, corner, eye, plate).sub(point).Magnitude > sameCornerDistance) return;
+		}
+	}
+	return point;
 };
 
 type CenterlineSnap = { readonly position: Vector3; readonly line?: readonly [Vector3, Vector3] };
@@ -191,6 +228,7 @@ const getMouseTargetBlockPositionV3 = (
 	scale: Vector3,
 	gridEnabled: boolean,
 	step: number,
+	plate: Plate,
 	info?: CursorHit,
 ): Vector3 | undefined => {
 	const snapFaceCorner = (target: BasePart, hitWorld: Vector3, faceWorld: Vector3, step: number) => {
@@ -275,7 +313,16 @@ const getMouseTargetBlockPositionV3 = (
 		targetPosition = snapFaceCorner(target, targetPosition, normal, step);
 	}
 
-	return snapToCorner(target, globalMouseHitPos) ?? targetPosition;
+	const snapped = snapToCorner(target, globalMouseHitPos, plate);
+	if (snapped) return snapped;
+
+	// the grid can put it on a corner too
+	const eye = PerspectiveService.cameraPosition();
+	const corner = PartGeometry.nearestSnapPoint(target, targetPosition);
+	if (eye && corner && corner.position.sub(targetPosition).Magnitude < sameCornerDistance) {
+		return drawnPointAt(corner.part, corner.position, eye, plate);
+	}
+	return targetPosition;
 };
 
 const partsToModel = (parts: BasePart[]) => {
@@ -1971,6 +2018,7 @@ export class ShapeTool extends ToolBase {
 			return;
 		}
 		const hit = info ?? castCursor("world");
+		const plate: Plate = { thickness: this.shapeThickness.get(), alignment: this.alignment.get() };
 		const gridPos =
 			hit &&
 			getMouseTargetBlockPositionV3(
@@ -1979,6 +2027,7 @@ export class ShapeTool extends ToolBase {
 				Vector3.one.mul(0.25),
 				this.mode.gridEnabled.get(),
 				this.mode.moveGrid.get(),
+				plate,
 				hit,
 			);
 		const positions = points.map((p) => p.position);
@@ -1988,7 +2037,7 @@ export class ShapeTool extends ToolBase {
 		this.setHoveredEnd(loftEnd);
 
 		const snap =
-			!loftEnd && hit && gridPos && !snapToCorner(hit.part, hit.position)
+			!loftEnd && hit && gridPos && !snapToCorner(hit.part, hit.position, plate)
 				? snapToCenterline(hit, hitFaceNormal(hit), gridPos, drawnMidpoints)
 				: undefined;
 		this.showGuide(snap?.line);
