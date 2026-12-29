@@ -24,6 +24,7 @@ export namespace TagUtils {
 
 		MIRROR_REFLECTIVE: "Mirror_Reflective",
 		FLEX_TUBE: "FLEXTUBE",
+		SPUR_GEAR: "SpurGear",
 	} as const;
 
 	const tagSet: ReadonlySet<string> = asMap(allTags).valuesSet();

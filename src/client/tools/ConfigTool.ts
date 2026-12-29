@@ -18,6 +18,8 @@ import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { BlockWireManager } from "shared/blockLogic/BlockWireManager";
+import { gearTeeth } from "shared/blocks/blocks/SpurGearBlock";
+import { holeSizeForGear, maxHoleSize, minHoleSize } from "shared/blocks/blocks/SpurGearMeshes";
 import { BlockManager } from "shared/building/BlockManager";
 import { Colors } from "shared/Colors";
 import { CustomRemotes } from "shared/Remotes";
@@ -239,7 +241,7 @@ namespace Scene {
 			const block = this.blockList.blocks[BlockManager.manager.id.get(blockmodel)!];
 			if (!block) return;
 
-			const onedef = block.logic?.definition.input;
+			let onedef = block.logic?.definition.input;
 			if (!onedef) return;
 
 			const deforder = block.logic?.definition.inputOrder;
@@ -247,6 +249,12 @@ namespace Scene {
 			this.configContainer.instance.Visible = Objects.size(onedef) !== 0;
 			if (!this.configContainer.instance.Visible) return;
 
+			// Hole diameters are stored at standard pitch. Convert each selected gear
+			// to studs for display, including its manual scale and current tooth count.
+			const spur = BlockManager.manager.id.get(blockmodel) === "spurgear";
+			const holeScales = new Map<BlockModel, number>();
+			let min = 0;
+			let max = math.huge;
 			const configs = selected.map((selected) => {
 				const blockmodel = selected;
 				const id = BlockManager.manager.id.get(blockmodel)!;
@@ -256,16 +264,41 @@ namespace Scene {
 				const defs = block.logic?.definition.input;
 				if (!defs) return undefined!;
 
-				const config = BlockConfig.addDefaults(
+				let config = BlockConfig.addDefaults(
 					BlockManager.manager.config.get(blockmodel) as PlacedBlockConfig,
 					defs,
 				);
+				if (spur && config.holeSize?.type === "number") {
+					const teeth = gearTeeth(blockmodel);
+					const current = (blockmodel.GetAttribute("GearTeeth") as number | undefined) ?? 12;
+					const scale = BlockManager.manager.scale.get(blockmodel) ?? Vector3.one;
+					const pitch = (math.min(scale.X, scale.Y) * 12) / current;
+					holeScales.set(blockmodel, pitch);
+					min = math.max(min, minHoleSize * pitch);
+					max = math.min(max, maxHoleSize(teeth) * pitch);
+					const diameter = holeSizeForGear(teeth, config.holeSize.config) * pitch;
+					config = { ...config, holeSize: { type: "number", config: diameter } };
+				}
 				return {
 					blockmodel,
 					uuid: BlockManager.manager.uuid.get(blockmodel),
 					config,
 				} as const;
 			});
+
+			if (spur && onedef.holeSize?.types.number) {
+				const input = onedef.holeSize;
+				const number = input.types.number!;
+				onedef = {
+					...onedef,
+					holeSize: {
+						...input,
+						types: {
+							number: { ...number, clamp: { min: math.min(min, max), max, showAsSlider: min < max } },
+						},
+					},
+				};
+			}
 
 			const markered = BlockWireManager.fromPlot(
 				this.tool.targetPlot.get(),
@@ -288,32 +321,44 @@ namespace Scene {
 					]),
 				);
 
+				for (const [gear] of holeScales) {
+					const refresh = () =>
+						task.defer(() => {
+							if (!configControl.isDestroying()) this.updateConfigs(this.tool.selected.getArr());
+						});
+					const changed = gear.GetAttributeChangedSignal("scale").Connect(refresh);
+					configControl.onDestroy(() => changed.Disconnect());
+				}
+
 				configControl.travelledTo.Connect((uuid) => {
 					this.tool.unselectAll();
 					this.tool.selectBlockByUuid(uuid);
 				});
 				configControl.submitted.Connect((config) => {
 					const selected = this.tool.selected.get();
+					const countChanged =
+						spur &&
+						selected.any((b) => config[BlockManager.manager.uuid.get(b)]?.teeth?.config !== gearTeeth(b));
 					$log(`Sending (${selected.size()}) block config values ${JSON.serialize(asMap(config).values())}`);
 
 					const plot = this.tool.targetPlot.get();
 					const images = this.enteredImages([...selected], onedef, config as never);
 					const response = this.clientBuilding.updateConfigOperation.execute({
 						plot,
-						configs: selected.map(
-							(b) =>
-								({
-									block: b,
-									cfg: config[BlockManager.manager.uuid.get(b)] as never,
-								}) satisfies ClientBuildingTypes.UpdateConfigArgs["configs"][number],
-						),
+						configs: selected.map((b) => {
+							const cfg = config[BlockManager.manager.uuid.get(b)] as PlacedBlockConfig;
+							const pitch = holeScales.get(b);
+							if (pitch === undefined || cfg.holeSize?.type !== "number") return { block: b, cfg };
+							const size = holeSizeForGear(gearTeeth(b), cfg.holeSize.config / pitch);
+							return { block: b, cfg: { ...cfg, holeSize: { type: "number", config: size } } };
+						}),
 					});
 					if (!response.success) {
 						LogControl.instance.addLine(response.message, Colors.red);
 						this.updateConfigs([...selected]);
 						return;
 					}
-
+					if (countChanged) this.updateConfigs([...selected]);
 					for (const image of images) {
 						task.spawn(() => this.resolveImage(plot, image));
 					}

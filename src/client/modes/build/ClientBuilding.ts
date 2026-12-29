@@ -467,44 +467,33 @@ export class ClientBuilding {
 	}
 
 	updateConfig({ plot, configs: _configs }: ClientBuildingTypes.UpdateConfigArgs) {
-		const newConfigs = asObject(_configs.mapToMap((c) => $tuple(BlockManager.manager.uuid.get(c.block), c.cfg)));
-		const origConfigs = asObject(
-			_configs.mapToMap((c) =>
-				$tuple(BlockManager.manager.uuid.get(c.block), BlockManager.manager.config.get(c.block)),
-			),
-		);
-
-		const getBlocks = (
-			data: Record<BlockUuid, PlacedBlockConfig>,
-		): { readonly block: BlockModel; readonly scfg: string }[] => {
-			return asMap(data).map((k, v) => ({ block: plot.getBlock(k), scfg: JSON.serialize(v) }));
-		};
-
-		const cacheConfigs = (data: Record<BlockUuid, PlacedBlockConfig>) => {
-			for (const [uuid, cfg] of pairs(data)) {
-				const block = plot.tryGetBlock(uuid);
-				if (block) BlockManager.manager.config.set(block, cfg);
+		// A map drops undefined values. Keep the UUID even when the previous state
+		// was the default (no stored config), so undo can send a JSON null.
+		const changes = _configs.map(({ block, cfg }) => ({
+			uuid: BlockManager.manager.uuid.get(block),
+			before: BlockManager.manager.config.get(block),
+			after: cfg,
+		}));
+		const apply = (state: "before" | "after") => {
+			const response = this.building.updateConfig.send({
+				plot: plot.instance,
+				configs: changes.map((change) => ({
+					block: plot.getBlock(change.uuid),
+					scfg: JSON.serialize(change[state]),
+				})),
+			});
+			if (response.success) {
+				for (const change of changes) {
+					const block = plot.tryGetBlock(change.uuid);
+					if (block) BlockManager.manager.config.set(block, change[state]);
+				}
 			}
+			return response;
 		};
-
 		return this.actionController.execute(
 			"Update config",
-			() => {
-				const response = this.building.updateConfig.send({
-					plot: plot.instance,
-					configs: getBlocks(origConfigs),
-				});
-				if (response.success) cacheConfigs(origConfigs);
-				return response;
-			},
-			() => {
-				const response = this.building.updateConfig.send({
-					plot: plot.instance,
-					configs: getBlocks(newConfigs),
-				});
-				if (response.success) cacheConfigs(newConfigs);
-				return response;
-			},
+			() => apply("before"),
+			() => apply("after"),
 		);
 	}
 

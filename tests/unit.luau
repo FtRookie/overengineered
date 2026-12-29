@@ -45,6 +45,90 @@ end
 
 report.title("headless unit tests")
 
+--- spur gears -----------------------------------------------------------------------------------
+
+test("spur gear faces stay closed and correctly wound across every slider setting", function()
+	local gears = rbxRequire("out/shared/blocks/blocks/SpurGearMeshes")
+	local model = assets.parse("./game/Assets/Placeable/Mechanics/Gears/SpurGear.rbxmx")[1]
+	local vertices, edges = {}, {}
+	local mesh = {}
+	local label, hole, centerCovered, faces
+	function mesh:AddVertex(pos)
+		table.insert(vertices, pos)
+		return #vertices
+	end
+	function mesh:AddNormal(normal)
+		return normal
+	end
+	function mesh:SetFaceNormals() end
+	local function edge(a, b)
+		local key = math.min(a, b) * 10000 + math.max(a, b)
+		local sign = if a < b then 1 else -1
+		if edges[key] == nil then
+			edges[key] = sign
+		elseif edges[key] == -sign then
+			edges[key] = 0
+		else
+			error(label .. " duplicate or reversed edge")
+		end
+	end
+	function mesh:AddTriangle(a, b, c)
+		local p, q, r = vertices[a], vertices[b], vertices[c]
+		local normal = (q - p):Cross(r - p)
+		assert(normal.Magnitude > 1e-9, label .. " zero area")
+		edge(a, b)
+		edge(b, c)
+		edge(c, a)
+		faces += 1
+		if p.Z == q.Z and p.Z == r.Z then
+			assert(normal.Z * p.Z > 0, label .. " folded face")
+			if p.Z > 0 then
+				local x, y, z = p.X * q.Y - p.Y * q.X, q.X * r.Y - q.Y * r.X, r.X * p.Y - r.Y * p.X
+				if x >= -1e-9 and y >= -1e-9 and z >= -1e-9 then centerCovered = true end
+			end
+		end
+		return faces
+	end
+	for teeth = 4, 36 do
+		local variant = model.Variants[tostring(teeth)]
+		for _, diameter in { 0.01, gears.maxHoleSize(teeth) } do
+			label = `{teeth} teeth, diameter {diameter}`
+			hole, centerCovered, faces = true, false, 0
+			table.clear(vertices)
+			table.clear(edges)
+			gears.populateGear(mesh, variant, 24, diameter)
+			assert(not centerCovered, label .. " bore blocked")
+			local count = teeth * math.ceil(32 / teeth)
+			local bore = vertices[teeth * 18 + count * 4 + 1]
+			assert(math.abs(math.sqrt(bore.X ^ 2 + bore.Y ^ 2) * 2 - diameter) < 1e-5, label .. " wrong bore")
+			for _, balance in edges do
+				assert(balance == 0, label .. " open edge")
+			end
+		end
+		for backlash = 0, 40 do
+			for _, open in { false, true } do
+				label = `{teeth} teeth, {backlash}% backlash, hole={open}`
+				hole, centerCovered, faces = open, false, 0
+				table.clear(vertices)
+				table.clear(edges)
+				gears.populateGear(mesh, variant, backlash, if hole then 0.08 else 0)
+				assert(centerCovered ~= hole, label .. " wrong center coverage")
+				assert(faces == #vertices * 2 - (if hole then 0 else 4), label .. " wrong topology")
+				for _, balance in edges do
+					assert(balance == 0, label .. " open edge")
+				end
+				for i = 0, teeth - 1 do
+					local a, b = vertices[i * 9 + 5], vertices[i * 9 + 6]
+					assert((a - b).Magnitude > 0.001, label .. " collapsed tooth tip")
+					local p, q = vertices[i * 9 + 4], vertices[i * 9 + 7]
+					local width = math.atan2(p.X * q.Y - p.Y * q.X, p.X * q.X + p.Y * q.Y)
+					assert(math.abs(width * teeth / math.pi - (1 - backlash / 100)) < 1e-5, label .. " tooth width")
+				end
+			end
+		end
+	end
+end)
+
 --- save data ------------------------------------------------------------------------------------
 
 local BlocksSerializer = rbxRequire("out/shared/building/BlocksSerializer").BlocksSerializer
@@ -109,6 +193,40 @@ end)
 local function near(a, b)
 	return (a - b).Magnitude < 1e-6
 end
+
+test("v51 converts the old spur gear toggle to a single diameter", function()
+	local saved = {
+		version = 50,
+		blocks = {
+			{ id = "spurgear", config = { hole = { type = "bool", config = false }, holeSize = { type = "number", config = 0.2 } } },
+			{ id = "spurgear", config = { hole = { type = "bool", config = true }, holeSize = { type = "number", config = 0.25 } } },
+			{ id = "spurgear", config = { hole = { type = "bool", config = true } } },
+		},
+	}
+	local upgraded = BlocksSerializer.upgradeSave(saved, emptyBlockList)
+	assertEq(upgraded.blocks[1].config.holeSize.config, 0, "closed")
+	assertEq(upgraded.blocks[2].config.holeSize.config, 0.25, "custom diameter")
+	assertEq(upgraded.blocks[3].config.holeSize.config, 0.08, "original diameter")
+	for _, block in upgraded.blocks do
+		assertEq(block.config.hole, nil, "old toggle removed")
+	end
+end)
+
+test("v50 preserves spur gear thickness exactly once", function()
+	local saved = {
+		version = 49,
+		blocks = {
+			{ id = "spurgear", uuid = "a", location = roblox.CFrame.new() },
+			{ id = "spurgear", uuid = "b", location = roblox.CFrame.new(), scale = roblox.Vector3.new(3, 2, 1.5) },
+			{ id = "block", uuid = "c", location = roblox.CFrame.new() },
+		},
+	}
+	local once = BlocksSerializer.upgradeSave(saved, emptyBlockList)
+	local twice = BlocksSerializer.upgradeSave(once, emptyBlockList)
+	assertTrue(near(twice.blocks[1].scale, roblox.Vector3.new(1, 1, 0.5)), "old default gear")
+	assertTrue(near(twice.blocks[2].scale, roblox.Vector3.new(3, 2, 0.75)), "manually scaled gear")
+	assertEq(twice.blocks[3].scale, nil, "other block")
+end)
 
 test("v42 moves AESA Directions onto the radar's axes, typed and wired", function()
 	-- the frame v41 aimed Directions in, relative to the radar's pivot

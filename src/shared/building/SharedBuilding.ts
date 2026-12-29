@@ -67,6 +67,7 @@ export namespace SharedBuilding {
 	}
 
 	interface ScalePlanPart {
+		readonly variableSize: boolean;
 		readonly size: Vector3;
 		/** The part's axes and position, from the asset's pivot */
 		readonly axisX: Vector3;
@@ -107,6 +108,7 @@ export namespace SharedBuilding {
 					const offset = center.ToObjectSpace(origChild.CFrame);
 					part = {
 						size: origChild.Size,
+						variableSize: origChild.GetAttribute("UnscaledSize") !== undefined,
 						axisX: offset.XVector,
 						axisY: offset.YVector,
 						axisZ: offset.ZVector,
@@ -125,20 +127,24 @@ export namespace SharedBuilding {
 	};
 	// each side grows by the length its own axis is stretched to, so a part at an angle keeps its proportions under a
 	// uniform scale
-	const scaledSize = (part: ScalePlanPart, scale: Vector3): Vector3 =>
-		part.size.mul(
+	const scaledSize = (part: ScalePlanPart, scale: Vector3, child: BasePart): Vector3 => {
+		// A configurable mesh can have a different unscaled size from its template.
+		const size = part.variableSize
+			? ((child.GetAttribute("UnscaledSize") as Vector3 | undefined) ?? part.size)
+			: part.size;
+		return size.mul(
 			new Vector3(
 				part.axisX.mul(scale).Magnitude,
 				part.axisY.mul(scale).Magnitude,
 				part.axisZ.mul(scale).Magnitude,
 			),
 		);
+	};
 	const scaledAttachment = (attachment: ScalePlanAttachment, scale: Vector3): Vector3 =>
 		attachment.position.mul(attachment.parentRotation.mul(scale).Abs());
 
 	export function scale(block: BlockModel, originalModel: BlockModel, scale: Vector3 | undefined) {
 		scale ??= Vector3.one;
-
 		const blockCenter = block.GetPivot();
 		const plan = scalePlanOf(originalModel);
 
@@ -151,7 +157,7 @@ export namespace SharedBuilding {
 			if (attachment && child.IsA("Attachment")) {
 				child.Position = scaledAttachment(attachment, scale);
 			} else if (part && child.IsA("BasePart")) {
-				child.Size = scaledSize(part, scale);
+				child.Size = scaledSize(part, scale, child);
 				child.Position = blockCenter.PointToWorldSpace(part.offset.mul(scale));
 			}
 		}
@@ -275,7 +281,7 @@ export namespace SharedBuilding {
 			if (rescaled) {
 				const { scaled, rotations, attachments, scaledAttachments } = preview;
 				for (let j = 0; j < scaled.size(); j++) {
-					parts[j].Size = scaledSize(scaled[j], newScale);
+					parts[j].Size = scaledSize(scaled[j], newScale, parts[j]);
 					offsets[j] = rotations[j].add(scaled[j].offset.mul(newScale));
 				}
 				for (let j = 0; j < attachments.size(); j++) {

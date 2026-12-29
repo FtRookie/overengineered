@@ -1087,7 +1087,7 @@ Splitting a flat 2D outline into triangles (ear clipping, concave outlines inclu
 
 The instance tag names the game uses, and a check for whether a tag is one of them.
 
-- `const TagUtils.allTags: object with 17 keys`
+- `const TagUtils.allTags: object with 18 keys`
 - `TagUtils.isASystemTag(tag: string): boolean`
 
 ### `shared/utils/VectorUtils.ts`

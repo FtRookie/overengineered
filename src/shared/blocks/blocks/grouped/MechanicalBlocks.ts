@@ -1,4 +1,5 @@
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { SpurGear } from "shared/blocks/blocks/SpurGearBlock";
 import type { BlockBuildersWithoutIdAndDefaults } from "shared/blocks/Block";
 
 const physics = {
@@ -54,9 +55,10 @@ const blocks: BlockBuildersWithoutIdAndDefaults = {
 	},
 
 	spurgear: {
+		...SpurGear,
 		limitFamily: "gear",
 		displayName: "Spur Gear",
-		description: "Just a regular gear",
+		description: "4 to 36 teeth with adjustable backlash and center hole diameter.",
 		physics,
 	},
 	bevelgear: {
