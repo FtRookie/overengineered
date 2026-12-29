@@ -44,6 +44,8 @@ const FORCE_MULTIPLIER = -20.5; // F = -ρ * A * v * CL, ~~ -(5 * 5.3 * 4)
 const HEIGHT_FACTOR_EXPONENT = 2; // for h = 1 - (y/H)^exp
 const MIN_HORIZONTAL_SPEED = 30; // Minimum horizontal speed for full lift (studs/sec) - lower for easier gliding
 const MIN_SPEED = 0.1; // optimization n shit
+/** Frames ahead a wing's angle is worked out for */
+const FORCE_LEAD = 1;
 /** Lift from the angle of attack, as a share of what the air pushing on the wing's face gives */
 const ANGLE_LIFT = 0.6;
 /**
@@ -168,7 +170,7 @@ export namespace WingLift {
 		let lastForce = vectorForce.Force;
 		const smoothLift = createLiftSmoothing();
 
-		owner.event.subscribe(RunService.PostSimulation, () => {
+		owner.event.subscribe(RunService.PostSimulation, (dt) => {
 			if (wing.Parent === undefined) {
 				return;
 			}
@@ -180,8 +182,13 @@ export namespace WingLift {
 			// Angular velocity contribution: v = ω × r (cross product)
 			// where r is the vector from center of mass to wing position
 			const angularVelocity = wing.AssemblyAngularVelocity;
-			const wingCFrame = wing.CFrame;
-			const wingPosition = wingCFrame.Position;
+			const wingPosition = wing.Position;
+			// The force is held until the next frame, and one for the angle the wing had swings a short plane harder
+			// and harder at speed, so it is worked out for the angle the wing is turning to
+			const turn = angularVelocity.mul(dt * FORCE_LEAD);
+			const angle = turn.Magnitude;
+			const wingCFrame =
+				angle > 0 ? CFrame.fromAxisAngle(turn, angle).mul(wing.CFrame.Rotation).add(wingPosition) : wing.CFrame;
 			const relativePosition = wingPosition.sub(wing.AssemblyCenterOfMass);
 			const rotationalVelocity = angularVelocity.Cross(relativePosition);
 
