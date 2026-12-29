@@ -64,6 +64,7 @@ const damageBatchType = t.array(
 		damage: t.strictInterface({
 			heatDamage: t.number,
 			impactDamage: t.number,
+			projectileDamage: t.number,
 			explosiveDamage: t.number,
 			impulseHeat: t.boolean,
 		}),
@@ -242,6 +243,7 @@ export class ServerBlockDamageController extends HostedService {
 				if (!block) continue;
 				if (!isDamageAmount(damage.heatDamage)) continue;
 				if (!isDamageAmount(damage.impactDamage)) continue;
+				if (!isDamageAmount(damage.projectileDamage)) continue;
 				if (!isDamageAmount(damage.explosiveDamage)) continue;
 
 				this.applyClientDamage(block, damage, player);
@@ -890,7 +892,7 @@ export class ServerBlockDamageController extends HostedService {
 		if (maxHealth === undefined) return;
 
 		const spent = this.clientDamageThisFrame.get(block) ?? 0;
-		const total = damage.heatDamage + damage.impactDamage + damage.explosiveDamage;
+		const total = damage.heatDamage + damage.impactDamage + damage.projectileDamage + damage.explosiveDamage;
 		const allowed = math.min(total, maxHealth - spent);
 		if (allowed <= 0) return;
 		this.clientDamageThisFrame.set(block, spent + allowed);
@@ -906,6 +908,7 @@ export class ServerBlockDamageController extends HostedService {
 			{
 				heatDamage: damage.heatDamage * scale,
 				impactDamage: damage.impactDamage * scale,
+				projectileDamage: damage.projectileDamage * scale,
 				explosiveDamage: damage.explosiveDamage * scale,
 				impulseHeat: damage.impulseHeat,
 			},
@@ -921,7 +924,7 @@ export class ServerBlockDamageController extends HostedService {
 		if (!this.damageables.has(block) && !BlockManager.isBlockModel(block)) return;
 		if (!this.canDamage(block, attackerId)) return;
 
-		const { explosiveDamage = 0 } = damage;
+		const { explosiveDamage = 0, projectileDamage = 0 } = damage;
 		let { heatDamage = 0, impactDamage = 0 } = damage;
 
 		// Lazy init on first damage using the owner's settings.
@@ -946,6 +949,7 @@ export class ServerBlockDamageController extends HostedService {
 			}
 			impactDamage = 0;
 		}
+		impactDamage += projectileDamage;
 
 		stats = this.stats.get(block); // re-read: the sparks send above runs other code
 		const properties = stats?.materialProperties;

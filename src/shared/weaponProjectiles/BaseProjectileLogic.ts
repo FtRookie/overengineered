@@ -16,7 +16,7 @@ export type ModifierValue = {
 };
 
 export type ProjectileModifier = Partial<
-	Record<keyof BlockDamage, ModifierValue> & {
+	Record<Exclude<keyof BlockDamage, "projectileDamage">, ModifierValue> & {
 		speedModifier: ModifierValue; //<-- velocity modifier
 		lifetimeModifier: ModifierValue; //<--- time modifier
 	}
@@ -414,7 +414,7 @@ function applyDamageToPart(
 	const target = BlockManager.tryGetBlockModelByPart(part) ?? part;
 
 	controller.applyDamage(target, {
-		impactDamage: applyModifiers(baseDamage, modifiers, "impactDamage"),
+		projectileDamage: applyModifiers(baseDamage, modifiers, "impactDamage"),
 		heatDamage: applyModifiers(0, modifiers, "heatDamage") * tickScale,
 		impulseHeat,
 		explosiveDamage: applyModifiers(0, modifiers, "explosiveDamage") * tickScale,
