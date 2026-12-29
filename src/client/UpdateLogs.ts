@@ -52,6 +52,7 @@ const logs: PreProcess[] = [
 			- Weld Tool: blocks you weld again stay welded after ride mode
 			- Weld and Wire Tools: every block gets its markers, also late ones
 			- Laser pointer: at transparency 0 it erases your Synthesizer lines
+			- Synthesizer: removed Clear, use a Laser pointer instead
 			- Jet blades and rocket nozzles turn red-hot as they run
 			- Trees lean less
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8

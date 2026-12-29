@@ -4,7 +4,6 @@ import { Element } from "engine/shared/Element";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
-import { BlockConfigDefinitions } from "shared/blocks/BlockConfigDefinitions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockLimits } from "shared/blocks/BlockLimits";
 import { heatWorkAttribute } from "shared/HeatSources";
@@ -29,7 +28,7 @@ const surfaceRate = 50;
 const airRate = 10;
 
 const definition = {
-	inputOrder: ["extrude", "width", "shape", "color", "surface", "clear"],
+	inputOrder: ["extrude", "width", "shape", "color", "surface"],
 	input: {
 		extrude: {
 			displayName: "Extrude",
@@ -84,12 +83,6 @@ const definition = {
 				},
 			},
 			connectorHidden: true,
-		},
-		clear: {
-			displayName: "Clear",
-			tooltip: "Removes everything this block has deposited",
-			types: BlockConfigDefinitions.bool,
-			configHidden: true,
 		},
 	},
 	output: {
@@ -565,11 +558,6 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			last = here;
 		});
 
-		this.onk(["clear"], ({ clear, clearChanged }) => {
-			if (!clear || !clearChanged) return;
-			removeAll();
-		});
-
 		this.onDisable(removeAll);
 	}
 }
@@ -734,12 +722,10 @@ const page = BlockCreation.page((article) => {
 			`Each synthesizer lays at most ${surfaceRate} cubic studs of line per second on a surface, and ${airRate} in the air with <b>On Surfaces</b> off. Moving faster than that, it lays nothing until it slows down. On a surface, the speed counted is the speed over that surface.`,
 		);
 		article.addBody("<b>Filament Used</b> gives how much has been laid, from 0 to 100 percent.");
-		article.addBody(
-			"<b>Clear</b> removes the whole line when it turns true, but the filament it used stays used. Leaving ride mode removes the line too.",
-		);
+		article.addBody("Leaving ride mode removes the line.");
 		article.addHeader("Erasing");
 		article.addBody(
-			"The beam of your own Laser pointer, with its <b>Transparency</b> at 0, cuts a gap in the line wherever it crosses it.",
+			"The beam of your own Laser pointer, with its <b>Transparency</b> at 0, cuts a gap in the line wherever it crosses it. The filament stays used.",
 		);
 	}
 });
