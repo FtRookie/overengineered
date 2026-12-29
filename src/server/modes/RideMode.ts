@@ -1,10 +1,12 @@
 import { Players, Workspace } from "@rbxts/services";
 import { Element } from "engine/shared/Element";
+import { t } from "engine/shared/t";
 import { ServerPartUtils } from "server/plots/ServerPartUtils";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { SpawnBlock } from "shared/blocks/blocks/SpawnBlock";
 import { BlockManager } from "shared/building/BlockManager";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
+import { SharedPlots } from "shared/building/SharedPlots";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { SlotsMeta } from "shared/SlotsMeta";
@@ -18,7 +20,7 @@ import type { MortalityController } from "server/MortalityController";
 import type { ServerPlotController } from "server/plots/ServerPlotController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
-import type { SpawnPosition } from "shared/SpawnPositions";
+import type { SpawnPosition, SpawnSpot } from "shared/SpawnPositions";
 
 // height to place the HumanoidRootPart above a target so the character doesn't clip into it
 const hrpHeightOffset = 2;
@@ -26,6 +28,12 @@ const hrpHeightOffset = 2;
 const SPAWN_FOCUS_LIFETIME = 30;
 /** Seconds between two spawn loads of one player */
 const SPAWN_LOAD_INTERVAL = 1;
+/** Studs from the world's centre a spot may be at; space starts at 90,000 */
+const MAX_SPOT_DISTANCE = 200_000;
+/** Studs around the plot in which a character keeps its place beside the build when both are moved */
+const BESIDE_PLOT = 50;
+
+const spotType = t.interface({ position: t.vector3, turn: t.number });
 
 @injectable
 export class RideMode implements PlayModeBase {
@@ -121,9 +129,14 @@ export class RideMode implements PlayModeBase {
 		this.alignAndSit(vehicleSeat, hum, hrp);
 	}
 
-	onTransitionFrom(player: Player, prevmode: PlayModes | undefined, pos?: SpawnPosition): Response | undefined {
+	onTransitionFrom(
+		player: Player,
+		prevmode: PlayModes | undefined,
+		pos?: SpawnPosition,
+		spot?: SpawnSpot,
+	): Response | undefined {
 		if (prevmode === "build") {
-			return this.rideStart(player, pos ?? "plot");
+			return this.rideStart(player, pos ?? "plot", spot);
 		}
 	}
 	onTransitionTo(player: Player, nextmode: PlayModes | undefined): Response | undefined {
@@ -187,9 +200,15 @@ export class RideMode implements PlayModeBase {
 		task.wait(0.2);
 	}
 
-	private rideStart(player: Player, pos: SpawnPosition): Response {
-		$log(`[ride] spawning at ${pos}`);
-		const spawnPosition = getSpawnPosition(pos)?.pos;
+	private rideStart(player: Player, pos: SpawnPosition, spot: SpawnSpot | undefined): Response {
+		$log(`[ride] spawning at ${spot ? "a chosen spot" : pos}`);
+		if (spot !== undefined) {
+			const valid =
+				t.typeCheck(spot, spotType) &&
+				spot.position.Magnitude < MAX_SPOT_DISTANCE &&
+				math.abs(spot.turn) < math.huge;
+			if (!valid) return { success: false, message: "Invalid spawn position" };
+		}
 
 		const playerController = this.serverControllers.controllers.get(player.UserId);
 		const controller = playerController?.plotController;
@@ -197,9 +216,19 @@ export class RideMode implements PlayModeBase {
 
 		// before the checks and the snapshot below, as it yields
 		const seated = player.Character?.FindFirstChildOfClass("Humanoid");
-		if (spawnPosition && seated) this.unseat(seated);
+		if (seated && (spot || getSpawnPosition(pos)?.pos)) this.unseat(seated);
 		if (playerController.slotRequests.isRebuilding()) {
 			return { success: false, message: "Still loading a build, ride once it finishes" };
+		}
+
+		const plot = controller.plot;
+		const spotBounds = spot && plot.localBuildBounds();
+		const spawnPosition = spotBounds ? plot.originAt(spot, spotBounds) : getSpawnPosition(pos)?.pos;
+		if (spotBounds && spawnPosition) {
+			const box = spotBounds.withCenter((center) => spawnPosition.mul(center));
+			if (!SharedPlots.instance.overlapping(box).isEmpty()) {
+				return { success: false, message: "Too close to a plot" };
+			}
 		}
 
 		// lastRun stays in the datastore, so entering ride mode costs no HTTP round trip.
@@ -222,11 +251,18 @@ export class RideMode implements PlayModeBase {
 			PartUtils.bulkMove(parts, spawnPosition.mul(controller.blocks.origin.Inverse()));
 
 			try {
-				const humanoid = player.Character?.FindFirstChild("Humanoid") as Humanoid;
-				PerspectiveService.moveCharacter(
-					humanoid.RootPart!,
-					spawnPosition.mul(controller.blocks.origin.ToObjectSpace(humanoid.RootPart!.GetPivot())),
-				);
+				const root = (player.Character?.FindFirstChild("Humanoid") as Humanoid).RootPart!;
+				const beside = plot.bounds.withSize((size) => size.add(Vector3.one.mul(BESIDE_PLOT * 2)));
+				let stand = plot.origin.ToObjectSpace(root.GetPivot());
+				if (spotBounds) {
+					// on top of the build, as the ground beside it can be higher
+					const top = spotBounds.originalSize.Y / 2 + hrpHeightOffset + 1;
+					stand = spotBounds.center.mul(new CFrame(0, top, 0));
+				} else if (!beside.isPointInside(root.Position)) {
+					stand = plot.origin.ToObjectSpace(plot.getSpawnCFrame());
+				}
+				PerspectiveService.moveCharacter(root, spawnPosition.mul(stand));
+				PerspectiveService.stopCharacter(root);
 			} catch {
 				// empty
 			}

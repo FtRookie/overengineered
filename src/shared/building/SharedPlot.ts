@@ -4,6 +4,7 @@ import { Signal } from "engine/shared/event/Signal";
 import { BB } from "engine/shared/fixes/BB";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockManager } from "shared/building/BlockManager";
+import type { SpawnSpot } from "shared/SpawnPositions";
 
 const getPlotBuildingRegion = (plot: PlotModel): BB => {
 	const buildingPlane = plot.BuildingArea;
@@ -30,6 +31,13 @@ export class SharedPlot extends InstanceComponent<PlotModel> {
 	readonly isolationMode;
 	/** @client How far the spawn position of the ride turned the build from how it stands on the plot */
 	spawnTurn = CFrame.identity;
+	/** @client The build as it stood on the plot when the ride started */
+	resting?: {
+		readonly bounds: BB;
+		readonly blocks: number;
+		/** The driver's seat: which way it faced, and where it was from the bounds' centre along the plot */
+		readonly seat: { readonly yaw: number; readonly offset: Vector3 } | undefined;
+	};
 	readonly bounds: BB;
 
 	readonly origin: CFrame;
@@ -89,6 +97,22 @@ export class SharedPlot extends InstanceComponent<PlotModel> {
 			else $warn(`Placed block ${uuid} did not arrive`);
 		}
 		return blocks;
+	}
+	/** The box around all blocks, relative to {@link origin}; undefined on an empty plot */
+	localBuildBounds(): BB | undefined {
+		const blocks = this.getBlocks();
+		if (blocks.isEmpty()) return;
+
+		return BB.fromModels(blocks, this.origin).withCenter((center) => this.origin.ToObjectSpace(center));
+	}
+	/** Where {@link origin} goes for the build to stand centred on the spot, with its lowest block or the plot's floor on it */
+	originAt({ position, turn }: SpawnSpot, { center, originalSize }: BB): CFrame {
+		const floor = this.instance.BuildingArea.Size.Y / 2;
+		const bottom = math.min(floor, center.Y - originalSize.Y / 2);
+		return new CFrame(position)
+			.mul(CFrame.Angles(0, turn, 0))
+			.mul(this.plotDirection)
+			.mul(new CFrame(-center.X, -bottom, -center.Z));
 	}
 	getSpawnCFrame() {
 		return this.plotDirection.mul(CFrame.Angles(0, math.rad(90), 0)).add(this.getSpawnPosition());

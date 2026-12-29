@@ -39,6 +39,7 @@ import type { ProgressBarControlDefinition } from "client/gui/controls/ProgressB
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { PopupController } from "client/gui/PopupController";
 import type { WindowPositionController } from "client/gui/WindowPositions";
+import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { RideMode } from "client/modes/ride/RideMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme } from "client/Theme";
@@ -57,6 +58,14 @@ type RideModeControlsDefinition = GuiObject & {
 const rideModeKeybinds = {
 	stop: Keybinds.registerDefinition("rideMode_stop", ["Ride mode", "Stop"], []),
 	sit: Keybinds.registerDefinition("rideMode_sit", ["Ride mode", "Sit"], []),
+	respawn: Keybinds.registerDefinition("rideMode_respawn", ["Ride mode", "Respawn"], []),
+	// above the bare R of blocks and tools, so the combination wins the key
+	respawnHere: Keybinds.registerDefinition(
+		"rideMode_respawnHere",
+		["Ride mode", "Respawn here"],
+		[["LeftControl", "R"]],
+		Enum.ContextActionPriority.Medium.Value + 100,
+	),
 	logic: Keybinds.registerDefinition("rideMode_logic", ["Ride mode", "Logic"], []),
 	aero: Keybinds.registerDefinition("rideMode_aero", ["Ride mode", "Aerodynamics"], []),
 	logicPause: Keybinds.registerDefinition("rideMode_logicPause", ["Ride mode", "Pause or resume logic"], []),
@@ -342,6 +351,7 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 	constructor(
 		gui: RideModeSceneDefinition,
 		@inject readonly mode: RideMode,
+		@inject building: BuildingMode,
 		@inject private readonly playerData: PlayerDataStorage,
 		@inject private readonly windowPositions: WindowPositionController,
 		@inject popupController: PopupController,
@@ -407,6 +417,20 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		});
 		this.parent(mainScreen.top.main.addButton("Sit", { iconId: 15568720419 })) //
 			.subscribeToAction(this.sitAction)
+			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
+
+		const addRespawn = (here: boolean, definition: KeybindDefinition) => {
+			const action = this.parent(new Action(() => building.respawn(here)));
+			action.initKeybind(keybinds.fromDefinition(definition));
+			return action.subCanExecuteFrom({
+				ride_canrespawn: building.canRespawn,
+				ride_editcontrols: notControlsEditMode,
+				ride_isntloading: LoadingController.isNotLoading,
+			});
+		};
+		addRespawn(false, rideModeKeybinds.respawn);
+		this.parent(mainScreen.top.main.addButton("Respawn", { iconId: 15654861713 })) //
+			.subscribeToAction(addRespawn(true, rideModeKeybinds.respawnHere))
 			.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 
 		this.parent(mainScreen.top.main.addButton("Update Logs", { iconId: 87846110657364 })) //

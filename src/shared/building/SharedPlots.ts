@@ -1,5 +1,6 @@
 import { Workspace } from "@rbxts/services";
 import { SharedPlot } from "shared/building/SharedPlot";
+import type { BB } from "engine/shared/fixes/BB";
 
 const plotsFolder = Workspace.WaitForChild("Plots");
 
@@ -40,6 +41,17 @@ export class SharedPlots {
 		}
 
 		return this.getPlotComponentByOwnerID(userid);
+	}
+
+	/** The plots whose building region the box, taken along the world's axes, reaches into */
+	overlapping(box: BB): SharedPlot[] {
+		const { center, originalSize } = box.toAxisAligned();
+		return this.plots.filter((plot) => {
+			const region = plot.bounds.toAxisAligned();
+			const apart = region.center.Position.sub(center.Position).Abs();
+			const reach = region.originalSize.add(originalSize).div(2);
+			return apart.X < reach.X && apart.Y < reach.Y && apart.Z < reach.Z;
+		});
 	}
 
 	/** Checks if player is allowed to build on the prodived plot */

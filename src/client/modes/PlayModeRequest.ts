@@ -6,7 +6,7 @@ import { ChunkLoader } from "client/terrain/ChunkLoader";
 import { Colors } from "shared/Colors";
 import { CustomRemotes } from "shared/Remotes";
 import { getSpawnPosition, SPAWN_LOAD_RADIUS } from "shared/SpawnPositions";
-import type { SpawnPosition } from "shared/SpawnPositions";
+import type { SpawnPosition, SpawnSpot } from "shared/SpawnPositions";
 
 const SpawnLoading = {
 	/** Seconds a spawn waits at most for the map around it */
@@ -45,26 +45,29 @@ const loadSpawnArea = (at: Vector3, spawnPosition: SpawnPosition) => {
 };
 
 let changing = false;
-export const requestMode = (mode: PlayModes, spawnPosition?: SpawnPosition) => {
-	if (changing) return;
+/** Returns whether the mode changed; a spot is used instead of the spawn position */
+export const requestMode = (mode: PlayModes, spawnPosition?: SpawnPosition, spot?: SpawnSpot): boolean => {
+	if (changing) return false;
 	changing = true;
 
-	const spawnAt = mode === "ride" && spawnPosition ? getSpawnPosition(spawnPosition)?.pos?.Position : undefined;
-	LoadingController.run(`Changing play mode to ${mode}...`, () => {
+	const spawnAt =
+		mode === "ride" && spawnPosition && !spot ? getSpawnPosition(spawnPosition)?.pos?.Position : undefined;
+	return LoadingController.run(`Changing play mode to ${mode}...`, () => {
 		try {
 			if (spawnAt && Workspace.StreamingEnabled) {
 				ChunkLoader.center = spawnAt;
 				LoadingController.run("Loading the spawn area", () => loadSpawnArea(spawnAt, spawnPosition!));
 			}
 
-			const response = CustomRemotes.modes.set.send({ mode, pos: spawnPosition });
+			const response = CustomRemotes.modes.set.send({ mode, pos: spawnPosition, spot });
 			if (!response.success) {
 				$warn(response.message);
 				LogControl.instance.addLine(response.message!, Colors.red);
 				SoundController.getUISounds().Build.BlockPlaceError.Play();
 
-				return;
+				return false;
 			}
+			return true;
 		} finally {
 			changing = false;
 			ChunkLoader.center = undefined;

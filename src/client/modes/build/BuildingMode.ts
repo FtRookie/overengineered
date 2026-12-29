@@ -1,4 +1,4 @@
-import { Workspace } from "@rbxts/services";
+import { Players, Workspace } from "@rbxts/services";
 import { ClientTelemetry } from "client/ClientTelemetry";
 import { LoadingController } from "client/controller/LoadingController";
 import { MirrorVisualizer } from "client/controller/MirrorVisualizer";
@@ -8,6 +8,7 @@ import { MirrorEditorControl } from "client/gui/buildmode/MirrorEditorControl";
 import { SavePopup } from "client/gui/popup/SavePopup";
 import { SpawnMapPopup } from "client/gui/popup/SpawnMapPopup";
 import { Scene } from "client/gui/Scene";
+import { LogControl } from "client/gui/static/LogControl";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
 import { ActionController } from "client/modes/build/ActionController";
 import { BlockGroupsController } from "client/modes/build/BlockGroupsController";
@@ -42,10 +43,12 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
 import { SharedPlot } from "shared/building/SharedPlot";
+import { SharedPlots } from "shared/building/SharedPlots";
 import { Colors } from "shared/Colors";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { SharedRagdoll } from "shared/SharedRagdoll";
 import { getSpawnPosition } from "shared/SpawnPositions";
+import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import type { MirrorEditorControlDefinition } from "client/gui/buildmode/MirrorEditorControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { PopupController } from "client/gui/PopupController";
@@ -55,7 +58,7 @@ import type { Theme } from "client/Theme";
 import type { ToolBase } from "client/tools/ToolBase";
 import type { defaultToolOrder, ToolController } from "client/tools/ToolController";
 import type { KeybindDefinition } from "engine/client/Keybinds";
-import type { SpawnPosition } from "shared/SpawnPositions";
+import type { SpawnPosition, SpawnSpot } from "shared/SpawnPositions";
 
 declare global {
 	type MirrorMode = {
@@ -79,6 +82,45 @@ const buildModeKeybinds = {
 
 // height to place the HumanoidRootPart above a target so the character doesn't clip into it
 const hrpHeightOffset = 3;
+
+const Respawning = {
+	/** Seconds to wait at most for the rebuilt blocks to reach this client */
+	timeout: 5,
+	/** Studs above the player from which the ground around them is looked for */
+	headroom: 30,
+	/** The longest ray the engine casts, in studs */
+	rayLength: 15000,
+	/** Rays along each side of the build's footprint, from the centre outwards */
+	raysPerHalf: 2,
+} as const;
+
+const yawOf = (look: Vector3) => math.atan2(-look.X, -look.Z);
+
+/** The height at which something `size` large, turned by `rotation`, stands on the highest ground or water under it */
+const groundUnder = (at: Vector3, rotation: CFrame, size: Vector3, ignored: Instance[]): number => {
+	const params = new RaycastParams();
+	params.ExcludeInstances = ignored;
+	params.RespectCanCollide = true;
+
+	// under a bridge or in a tunnel, the ground is below the ceiling
+	const ceiling = Workspace.Raycast(at, new Vector3(0, Respawning.headroom, 0), params);
+	const from = ceiling ? ceiling.Position.Y - 0.1 : at.Y + Respawning.headroom;
+	const down = new Vector3(0, -Respawning.rayLength, 0);
+	const rays = Respawning.raysPerHalf;
+
+	let ground: number | undefined;
+	for (let x = -rays; x <= rays; x++) {
+		for (let z = -rays; z <= rays; z++) {
+			const offset = rotation.mul(new Vector3((x / rays / 2) * size.X, 0, (z / rays / 2) * size.Z));
+			const hit = Workspace.Raycast(new Vector3(at.X + offset.X, from, at.Z + offset.Z), down, params);
+			if (hit) ground = math.max(ground ?? -math.huge, hit.Position.Y);
+		}
+	}
+
+	const water = TerrainDataInfo.waterLevel;
+	if (at.Y > water && at.Y < water + Respawning.rayLength) ground = math.max(ground ?? water, water);
+	return ground ?? at.Y;
+};
 
 // studs between the inner edges of the two rails, and across one
 const railGauge = 5.75;
@@ -305,16 +347,13 @@ export class BuildingMode extends PlayMode {
 
 	readonly runAction = this.parent(
 		new Action<[runLogic?: boolean]>((runLogic = true) => {
-			if (Freecam.isFreecaming.get()) Freecam.toggle.execute();
-			RideMode.runWithoutLogicThisTime = !runLogic;
-			const spawnPosition = this.spawnPosition.get();
-			const plot = this.targetPlot.get();
-			const direction = getSpawnPosition(spawnPosition)?.pos ?? plot.plotDirection;
-			plot.spawnTurn = direction.Rotation.mul(plot.plotDirection.Inverse());
-			this.setCameraDirection(direction);
-			requestMode("ride", spawnPosition);
+			this.startRide(runLogic, this.spawnPosition.get());
 		}),
 	);
+	readonly canRespawn = new ObservableValue(true);
+	private ranLogic = true;
+	/** Set while a respawn passes through build mode, which then leaves the character where it is */
+	private respawning = false;
 	readonly teleportToPlotAction = this.parent(
 		new Action(() => this.teleportToPlot(this.playerData.config.get().plot.autoPlotTeleportCenter)),
 	);
@@ -565,6 +604,99 @@ export class BuildingMode extends PlayMode {
 	}
 
 	/** Read by the PlayerModule's VehicleCamera: the Improved camera's starting angle is a world one */
+	private startRide(runLogic: boolean, spawnPosition: SpawnPosition, spot?: SpawnSpot): boolean {
+		if (Freecam.isFreecaming.get()) Freecam.toggle.execute();
+		RideMode.runWithoutLogicThisTime = !runLogic;
+		this.ranLogic = runLogic;
+
+		const plot = this.targetPlot.get();
+		const bounds = plot.localBuildBounds();
+		const blocks = plot.getBlocks();
+		const seat = blocks
+			.find((b) => BlockManager.manager.id.get(b) === "vehicleseat")
+			?.FindFirstChild("VehicleSeat") as VehicleSeat | undefined;
+		plot.resting = bounds && {
+			bounds,
+			blocks: blocks.size(),
+			seat: seat && {
+				yaw: yawOf(seat.CFrame.LookVector),
+				offset: plot.origin.PointToObjectSpace(seat.Position).sub(bounds.center.Position),
+			},
+		};
+
+		const direction = spot
+			? CFrame.Angles(0, spot.turn, 0).mul(plot.plotDirection)
+			: (getSpawnPosition(spawnPosition)?.pos ?? plot.plotDirection);
+		plot.spawnTurn = direction.Rotation.mul(plot.plotDirection.Inverse());
+		this.setCameraDirection(direction);
+		return requestMode("ride", spawnPosition, spot);
+	}
+
+	/** Puts the driver's seat, or the build's centre without one, at the player and facing the way they do */
+	private spotHere(plot: SharedPlot, { bounds, seat }: NonNullable<SharedPlot["resting"]>): SpawnSpot | undefined {
+		const root = LocalPlayer.rootPart.get();
+		if (!root) return;
+
+		const turn = seat ? yawOf(root.CFrame.LookVector) - seat.yaw : yawOf(plot.spawnTurn.LookVector);
+		const rotation = CFrame.Angles(0, turn, 0).mul(plot.plotDirection);
+		const characters = Players.GetPlayers().mapFiltered((p) => p.Character);
+		const offset = seat ? rotation.mul(seat.offset) : Vector3.zero;
+		const [x, z] = [root.Position.X - offset.X, root.Position.Z - offset.Z];
+		const ground = groundUnder(new Vector3(x, root.Position.Y, z), rotation, bounds.originalSize, [
+			plot.instance,
+			...characters,
+		]);
+		return { position: new Vector3(x, ground, z), turn };
+	}
+
+	/**
+	 * Restores the build in ride mode and starts it again, at the player or at the chosen spawn position. At the
+	 * player's own plot, "here" is the plot; every other plot is refused
+	 */
+	respawn(here: boolean) {
+		const plot = this.targetPlot.get();
+		const resting = plot.resting;
+		if (this.respawning || !resting) return;
+
+		let spawnPosition = this.spawnPosition.get();
+		let spot = here ? this.spotHere(plot, resting) : undefined;
+		if (here) {
+			if (!spot) return;
+
+			const origin = plot.originAt(spot, resting.bounds);
+			const near = SharedPlots.instance.overlapping(resting.bounds.withCenter((center) => origin.mul(center)));
+			if (near.any((p) => p.instance !== plot.instance)) {
+				LogControl.instance.addLine("Too close to another plot to respawn here", Colors.red);
+				return;
+			}
+			if (!near.isEmpty()) {
+				spot = undefined;
+				spawnPosition = "plot";
+			}
+		}
+
+		this.respawning = true;
+		try {
+			if (!requestMode("build")) return;
+
+			LoadingController.run("Respawning", () => this.waitForBlocks(plot, resting.blocks));
+			if (!this.isEnabled()) return;
+
+			if (!spot && spawnPosition === "plot") this.teleportToPlot(false);
+			if (this.isEnabled() && !this.startRide(this.ranLogic, spawnPosition, spot)) this.returnToPlot(plot);
+		} finally {
+			this.respawning = false;
+		}
+	}
+	private waitForBlocks(plot: SharedPlot, count: number) {
+		const giveUpAt = os.clock() + Respawning.timeout;
+		while (os.clock() < giveUpAt) {
+			const blocks = plot.getBlocks();
+			if (blocks.size() >= count && blocks.all((b) => b.PrimaryPart !== undefined)) return;
+			task.wait();
+		}
+	}
+
 	private setCameraDirection(direction: CFrame) {
 		const [, yaw] = direction.ToOrientation();
 		Workspace.SetAttribute("camera_direction", yaw);
@@ -617,6 +749,7 @@ export class BuildingMode extends PlayMode {
 
 		this.openSavePopupAction.canExecute.and("this_tutorialMode", !tutorialMode);
 		this.runAction.canExecute.and("this_tutorialMode", !tutorialMode);
+		this.canRespawn.set(!tutorialMode);
 	}
 
 	onSwitchToNext(mode: PlayModes | undefined) {}
@@ -632,22 +765,6 @@ export class BuildingMode extends PlayMode {
 			RideMode.buildModeScheduler.execute(this.building, plot);
 		}
 
-		const tp = () => {
-			const rootPart = LocalPlayer.rootPart.get();
-			if (!rootPart) return;
-
-			const pos = plot.getSpawnPosition();
-			if (
-				!this.playerData.config.get().plot.autoPlotTeleport ||
-				rootPart.Position.sub(pos).Magnitude < plot.instance.BuildingArea.ExtentsSize.X
-			) {
-				PerspectiveService.stopCharacter(rootPart);
-				return;
-			}
-
-			this.teleportToPlot(this.playerData.config.get().plot.autoPlotTeleportCenter);
-		};
-
 		if (!prev) {
 			// the first character can finish loading after build mode starts
 			LocalPlayer.rootPart.waitOnceFor(
@@ -659,8 +776,23 @@ export class BuildingMode extends PlayMode {
 						this.teleportToPlot(this.playerData.config.get().plot.autoPlotTeleportCenter);
 					}),
 			);
-		} else {
-			task.delay(0.1, tp);
+		} else if (!this.respawning) {
+			task.delay(0.1, () => this.returnToPlot(plot));
 		}
+	}
+	private returnToPlot(plot: SharedPlot) {
+		const rootPart = LocalPlayer.rootPart.get();
+		if (!rootPart) return;
+
+		const pos = plot.getSpawnPosition();
+		if (
+			!this.playerData.config.get().plot.autoPlotTeleport ||
+			rootPart.Position.sub(pos).Magnitude < plot.instance.BuildingArea.ExtentsSize.X
+		) {
+			PerspectiveService.stopCharacter(rootPart);
+			return;
+		}
+
+		this.teleportToPlot(this.playerData.config.get().plot.autoPlotTeleportCenter);
 	}
 }

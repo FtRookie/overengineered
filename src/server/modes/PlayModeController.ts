@@ -10,7 +10,9 @@ import { CustomRemotes } from "shared/Remotes";
 import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
 import type { PlayModeBase } from "server/modes/PlayModeBase";
 import type { MortalityController } from "server/MortalityController";
-import type { SpawnPosition } from "shared/SpawnPositions";
+import type { SpawnPosition, SpawnSpot } from "shared/SpawnPositions";
+
+type ModeRequest = { readonly mode: PlayModes; readonly pos?: SpawnPosition; readonly spot?: SpawnSpot };
 
 @injectable
 export class PlayModeController extends HostedService {
@@ -103,7 +105,7 @@ export class PlayModeController extends HostedService {
 		return (this.switching.get(playerId) ?? 0) > 0;
 	}
 
-	changeModeForPlayer(player: Player, m: { mode: PlayModes; pos?: SpawnPosition } | undefined): Response {
+	changeModeForPlayer(player: Player, m: ModeRequest | undefined): Response {
 		const id = player.UserId;
 		this.switching.set(id, (this.switching.get(id) ?? 0) + 1);
 		try {
@@ -114,7 +116,7 @@ export class PlayModeController extends HostedService {
 			else this.switching.delete(id);
 		}
 	}
-	private switchMode(player: Player, m: { mode: PlayModes; pos?: SpawnPosition } | undefined): Response {
+	private switchMode(player: Player, m: ModeRequest | undefined): Response {
 		if (m !== undefined && !PlayerUtils.isAlive(player)) {
 			return { success: false, message: "Player is not alive" };
 		}
@@ -133,7 +135,7 @@ export class PlayModeController extends HostedService {
 		if (m) {
 			const transition = this.modes[m.mode];
 			if (transition) {
-				const result = transition.onTransitionFrom(player, prevmode, m?.pos);
+				const result = transition.onTransitionFrom(player, prevmode, m.pos, m.spot);
 				if (!result || !result.success)
 					return (
 						result ?? { success: false, message: `Invalid play mode transition ${prevmode} => ${m?.mode}` }

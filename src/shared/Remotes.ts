@@ -19,7 +19,7 @@ import type { AchievementData } from "shared/AchievementData";
 import type { BlastCone } from "shared/BlastImpulse";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { PublicEffectKey } from "shared/blocks/PublicEffects";
-import type { SpawnPosition } from "shared/SpawnPositions";
+import type { SpawnPosition, SpawnSpot } from "shared/SpawnPositions";
 
 declare global {
 	type BuildResponse = Response<{ readonly model: BlockModel }>;
@@ -520,9 +520,12 @@ export const CustomRemotes = {
 		},
 	},
 	modes: {
-		set: new C2S2CRemoteFunction<{ readonly mode: PlayModes; readonly pos?: SpawnPosition }>(
-			"md_set",
-		).addMiddleware(PERemoteEventMiddlewares.rateLimiter(30, 60)),
+		set: new C2S2CRemoteFunction<{
+			readonly mode: PlayModes;
+			readonly pos?: SpawnPosition;
+			/** Used instead of `pos` */
+			readonly spot?: SpawnSpot;
+		}>("md_set").addMiddleware(PERemoteEventMiddlewares.rateLimiter(30, 60)),
 		setOnClient: new S2C2SRemoteFunction<PlayModes | undefined>("md_setc"),
 		/** Takes the sender's character off whatever seat or mount holds it */
 		detachCharacter: new C2S2CRemoteFunction("md_detach"),

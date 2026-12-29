@@ -16,6 +16,14 @@ export type SpawnPositionDefinition = {
 	readonly onRails?: boolean;
 };
 
+/** A place in the world a build is put at instead of a {@link SpawnPosition} */
+export type SpawnSpot = {
+	/** The ground under the build's centre */
+	readonly position: Vector3;
+	/** Radians about the world's Y the build is turned from how it stands on the plot */
+	readonly turn: number;
+};
+
 /** Studs around a spawn away from the plot that have to be there before the build is moved to it */
 export const SPAWN_LOAD_RADIUS = 700;
 
