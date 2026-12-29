@@ -316,6 +316,37 @@ const constants = {
 			(input) => ({ result: { type: input.valueType, value: input.value } }),
 		),
 	},
+	volatileconstant: {
+		displayName: "Volatile Constant",
+		description: "A constant that is not saved, with no limit on the length of its text",
+		modelSource: autoModel("ConstLogicBlockPrefab", "VCONST", BlockCreation.Categories.other),
+		volatile: true,
+		search: { aliases: ["vconst"] },
+		logic: logic(
+			{
+				input: {
+					value: {
+						displayName: "Value",
+						tooltip: "Not saved: empty again when you load the build.",
+						group: "0",
+						types: {
+							...BlockConfigDefinitions.any,
+							string: { ...BlockConfigDefinitions.any.string, unlimited: true },
+						},
+						connectorHidden: true,
+					},
+				},
+				output: {
+					result: {
+						displayName: "Result",
+						group: "0",
+						types: asMap(BlockConfigDefinitions.any).keys(),
+					},
+				},
+			},
+			(input) => ({ result: { type: input.valueType, value: input.value } }),
+		),
+	},
 	pi: {
 		displayName: "Pi",
 		description: '"Free thinkers" make a thousand Pie jokes as soon as they see Pi..',

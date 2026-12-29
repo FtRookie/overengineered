@@ -48,7 +48,7 @@ import { Colors } from "shared/Colors";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { SharedRagdoll } from "shared/SharedRagdoll";
-import { CUSTOM_SPAWN, getSpawnPosition } from "shared/SpawnPositions";
+import { CUSTOM_SPAWN, getSpawnPosition, spawnRefusal } from "shared/SpawnPositions";
 import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import type { MirrorEditorControlDefinition } from "client/gui/buildmode/MirrorEditorControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -61,7 +61,7 @@ import type { ToolBase } from "client/tools/ToolBase";
 import type { defaultToolOrder, ToolController } from "client/tools/ToolController";
 import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { BB } from "engine/shared/fixes/BB";
-import type { SpawnPosition, SpawnSpot } from "shared/SpawnPositions";
+import type { SpawnPosition, SpawnPositionDefinition, SpawnSpot } from "shared/SpawnPositions";
 
 declare global {
 	type MirrorMode = {
@@ -266,6 +266,7 @@ export class BuildingModeScene extends Scene {
 						mode.targetPlot.get().origin.Position,
 						mode.runAction,
 						mode.customSpawn,
+						mode.spawnRefusalOf,
 					);
 					popupController.showPopup(map);
 				}),
@@ -386,6 +387,9 @@ export class BuildingMode extends PlayMode {
 		rename: (name) => this.playerData.sendPlayerConfig({ interface: { customSpawn: { name } } }),
 		remove: () => this.playerData.sendPlayerConfig({ interface: { customSpawn: { name: "", removed: true } } }),
 	};
+
+	readonly spawnRefusalOf = (position: SpawnPositionDefinition | undefined) =>
+		spawnRefusal(position, (id) => this.playerData.achievements.get()[id]?.completed === true);
 
 	readonly mirrorMode = new ObservableValue<MirrorMode>({});
 	readonly mirrorEditorOpen = new ObservableValue(false);

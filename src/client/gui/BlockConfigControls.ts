@@ -1431,8 +1431,9 @@ class ConfigAutoValueWrapper extends Control<ConfigValueWrapperDefinition> {
 							def.clamp?.step,
 						).setValues(values);
 					},
-					string: (values, blockdef) => {
-						return new ConfigControlString(clone(templates.String), blockdef.displayName) //
+					string: (values, blockdef, stype) => {
+						const unlimited = definition.types[stype]?.unlimited;
+						return new ConfigControlString(clone(templates.String), blockdef.displayName, unlimited) //
 							.setValues(values);
 					},
 					expression: (values, blockdef) => {

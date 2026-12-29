@@ -110,6 +110,8 @@ export namespace BlockLogicTypes {
 	export type String = BCPrimitive<string> & {
 		/** The value names an image: a decal id or a link entered in the config tool is replaced by its image's id */
 		readonly imageId?: boolean;
+		/** Text longer than a text box holds can be entered, in parts */
+		readonly unlimited?: boolean;
 	};
 	export type Key = BCPrimitive<string>;
 	export type Vec3 = BCPrimitive<Vector3> & {

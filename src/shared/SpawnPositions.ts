@@ -14,6 +14,8 @@ export type SpawnPositionDefinition = {
 	readonly size?: Vector3;
 	/** On a railway: its track runs along the plot's X through the centre */
 	readonly onRails?: boolean;
+	/** The achievement that unlocks it; `reason` tells the player what to complete */
+	readonly requirement?: { readonly achievementId: string; readonly reason: string };
 };
 
 /** The key of the place the player picked on the map, which only their client knows */
@@ -42,6 +44,10 @@ const fixedPositions: readonly (readonly [key: SpawnPosition, position: SpawnPos
 			name: "Space",
 			description: "So we're skipping the journey then?",
 			pos: cf(50, GameEnvironment.ZeroGravityHeight + GameDefinitions.HEIGHT_OFFSET, 894),
+			requirement: {
+				achievementId: "HEIGHT_TARGET_75000",
+				reason: "Get the SPAAAAACE achievement to unlock: travel up 75,000 studs",
+			},
 		},
 	],
 ];
@@ -82,3 +88,12 @@ export const getSpawnPositions = (): typeof fixedPositions => {
 };
 export const getSpawnPosition = (key: SpawnPosition): SpawnPositionDefinition | undefined =>
 	getSpawnPositions().find((p) => p[0] === key)?.[1];
+
+/** Why the player may not start at the spawn position, or undefined */
+export const spawnRefusal = (
+	position: SpawnPositionDefinition | undefined,
+	achieved: (achievementId: string) => boolean,
+): string | undefined => {
+	const requirement = position?.requirement;
+	return requirement && !achieved(requirement.achievementId) ? requirement.reason : undefined;
+};

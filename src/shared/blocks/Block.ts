@@ -122,6 +122,8 @@ export type BlockBuilder = {
 	readonly lagWeight?: number;
 	/** Puts a race run on the Boosted board, as every block in Movement › Propulsion does without it */
 	readonly boosted?: boolean;
+	/** Its settings last while the build is on the plot, rides included, and are in no save */
+	readonly volatile?: boolean;
 	readonly featured?: boolean; // Generates a special button
 	readonly search?: BlockSearchInfo;
 

@@ -442,6 +442,8 @@ export const CustomRemotes = {
 		"RemoteEvent",
 	),
 	updateSaves: new S2CRemoteEvent<readonly SlotMeta[]>("pl_save_update", "RemoteEvent"),
+	/** Server → client: the player's custom spawn is named this, filtered; empty where the filter failed */
+	customSpawnNamed: new S2CRemoteEvent<string>("pl_spawn_named", "RemoteEvent"),
 	updateBlockLimits: new S2CRemoteEvent<PlayerBlockLimits>("pl_blocks_update", "RemoteEvent"),
 	/** Server → client: a player row that failed to load came back and replaces the client's data */
 	playerDataRecovered: new S2CRemoteEvent<PlayerDataResponse>("pl_data_recovered", "RemoteEvent"),

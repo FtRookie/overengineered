@@ -274,7 +274,7 @@ export class ServerSlotRequestController extends Component {
 		} else if (request.save) {
 			if (this.rebuilding) return { success: false, message: "Still loading a build, save once it finishes" };
 
-			const blocks = BlocksSerializer.serializeToObject(this.blocks);
+			const blocks = BlocksSerializer.serializeForSave(this.blocks, this.blockList);
 
 			const written = this.slots.setBlocks(this.playerId, request.index, blocks);
 			if (!written.ok) return { success: false, message: written.error };

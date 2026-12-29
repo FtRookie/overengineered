@@ -2249,6 +2249,18 @@ export namespace BlocksSerializer {
 		};
 	}
 
+	/** The plot as it goes into a save: without the settings of `volatile` blocks */
+	export function serializeForSave(
+		plot: ReadonlyPlot,
+		blockList: BlockList,
+	): SerializedBlocks<LatestSerializedBlock> {
+		const save = serializeToObject(plot);
+		return {
+			...save,
+			blocks: save.blocks.map((b) => (blockList.blocks[b.id]?.volatile ? { ...b, config: undefined } : b)),
+		};
+	}
+
 	export function objectToJson(slot: LatestSerializedBlocks): JsonSerializedBlocks {
 		const fix = (block: LatestSerializedBlock): JsonBlock => {
 			return {

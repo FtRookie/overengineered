@@ -98,6 +98,12 @@ export class PlayerDataStorage {
 
 			this._data.set({ ...this._data.get(), slots: merged });
 		});
+		CustomRemotes.customSpawnNamed.invoked.Connect((name) =>
+			this._data.set({
+				...this._data.get(),
+				settings: Objects.deepCombine(this._data.get().settings, { interface: { customSpawn: { name } } }),
+			}),
+		);
 		CustomRemotes.updateBlockLimits.invoked.Connect((blocks) => this._data.set({ ...this._data.get(), blocks }));
 		CustomRemotes.achievements.update.invoked.Connect((data) => {
 			this._data.set({ ...this._data.get(), achievements: { ...this._data.get().achievements, ...data } });

@@ -19,13 +19,40 @@ export type ConfigControlStringDefinition = ConfigControlBaseDefinition & {
 export const MAX_TEXT_LENGTH = 200_000;
 
 export class ConfigControlString extends ConfigControlBase<ConfigControlStringDefinition, string> {
-	constructor(gui: ConfigControlStringDefinition, name: string) {
+	/** With `unlimited`, text over the limit can be entered, and is replaced as a whole afterwards */
+	constructor(gui: ConfigControlStringDefinition, name: string, unlimited = false) {
 		super(gui, name);
 
 		const control = this.parent(new TextBoxControl(gui.Buttons.TextBox));
 
 		const value = new ObservableValue<string>("");
 		this.initFromMultiWithDefault(value, () => "");
+
+		if (unlimited) {
+			const box = gui.Buttons.TextBox;
+			const placeholder = box.PlaceholderText;
+
+			// a script may not set text that long, though a player may type or paste it
+			let hidden = false;
+			this.event.subscribeObservable(
+				value,
+				(v) => {
+					if (control.text.get() === v) return;
+
+					hidden = v.size() >= MAX_TEXT_LENGTH;
+					box.PlaceholderText = hidden ? `${v.size()} characters. Type to replace` : placeholder;
+					control.text.set(hidden ? "" : v);
+				},
+				true,
+			);
+			this.event.subscribe(control.submitted, (v) => {
+				if (hidden && v === "") return;
+
+				value.set(v);
+				this.submit(this.multiMap(() => v));
+			});
+			return;
+		}
 
 		// shown in place of a value the box cannot hold, and locked so focusing it out cannot submit the notice
 		let tooLong = false;

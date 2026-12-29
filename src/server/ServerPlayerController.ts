@@ -31,6 +31,7 @@ export class ServerPlayerController extends Component {
 		@inject playModeController: PlayModeController,
 		@inject slots: SlotDatabase,
 		@inject playerData: PlayerDatabase,
+		@inject blockList: BlockList,
 		@inject di: DIContainer,
 	) {
 		super();
@@ -116,7 +117,7 @@ export class ServerPlayerController extends Component {
 			const layoutFrom = slotRequests.getLoadedIndex();
 
 			const written = save
-				? slots.setBlocks(playerId, index, BlocksSerializer.serializeToObject(blocks))
+				? slots.setBlocks(playerId, index, BlocksSerializer.serializeForSave(blocks, blockList))
 				: slots.setBlocksFromAnotherSlot(playerId, index, SlotsMeta.lastRunSlotIndex);
 			if (written.ok) slotRequests.copyLayoutTo(index, layoutFrom);
 		};
@@ -136,7 +137,7 @@ export class ServerPlayerController extends Component {
 			const save = plotIsTheBuild();
 			const layoutFrom = slotRequests.getLoadedIndex();
 			const written = save
-				? slots.setBlocks(playerId, index, BlocksSerializer.serializeToObject(blocks))
+				? slots.setBlocks(playerId, index, BlocksSerializer.serializeForSave(blocks, blockList))
 				: slots.setBlocksFromAnotherSlot(playerId, index, SlotsMeta.lastRunSlotIndex);
 			if (written.ok) slotRequests.copyLayoutTo(index, layoutFrom);
 

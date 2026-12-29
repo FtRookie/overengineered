@@ -5,6 +5,7 @@ import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
 import { Transforms } from "engine/shared/component/Transforms";
 import { Colors } from "shared/Colors";
+import { CustomRemotes } from "shared/Remotes";
 import { CUSTOM_SPAWN, getSpawnPositions } from "shared/SpawnPositions";
 import type { HideInterfaceController } from "client/gui/HideInterfaceController";
 import type { Theme, ThemeColorKey } from "client/Theme";
@@ -123,6 +124,8 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		private readonly plotPosition: Vector3,
 		play: Action<[runLogic?: boolean]>,
 		private readonly custom: CustomSpawn,
+		/** Why the player may not start there, or undefined */
+		private readonly refusalOf: (position: SpawnPositionDefinition) => string | undefined,
 	) {
 		const gui = Interface.getInterface<{
 			Popups: { Crossplatform: { SpawnMap: SpawnMapPopupDefinition } };
@@ -224,14 +227,22 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 
 			const button = template();
 			button.Name = key;
-			button.Text = position.name.upper();
+			const refusal = this.refusalOf(position);
+			button.Text = `${position.name.upper()}${refusal === undefined ? "" : " (LOCKED)"}`;
 			button.Parent = list;
 			this.parent(new Control(button)) //
 				.themeButton(
 					theme,
 					this.selected.createBased((s): ThemeColorKey => (s === key ? "buttonActive" : "buttonInactive")),
 				)
-				.addButtonAction(() => this.selected.set(key));
+				.addButtonAction(() => {
+					if (refusal === undefined) return this.selected.set(key);
+
+					info.TitleLabel.Text = position.name.upper();
+					info.DescriptionLabel.Text = refusal;
+					info.DescriptionLabel.Visible = true;
+					info.Actions.Visible = false;
+				});
 		}
 
 		this.event.subscribeObservable(
@@ -285,14 +296,19 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 			const typed = nameBox.Text.trim();
 			const cut = utf8.offset(typed, MAX_NAME_LENGTH + 1);
 			this.custom.rename(cut === undefined ? typed : typed.sub(1, cut - 1));
-
+			showName();
+		});
+		const showName = () => {
 			const name = this.customDefinition()?.name;
 			const marker = this.markers.find((m) => m.key === CUSTOM_SPAWN);
 			if (name === undefined || !marker) return;
-			title.Text = name.upper();
+
+			if (this.selected.get() === CUSTOM_SPAWN) title.Text = name.upper();
 			marker.label.Text = name;
 			this.layoutNames();
-		});
+		};
+		// the server's answer to a new name, as Roblox's text filter left it
+		this.event.subscribe(CustomRemotes.customSpawnNamed.invoked, showName);
 
 		this.parent(new Control(actions.RemoveButton)) //
 			.themeButton(theme, "buttonNegative")

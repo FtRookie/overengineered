@@ -10,8 +10,9 @@ import { SharedPlots } from "shared/building/SharedPlots";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { CustomRemotes } from "shared/Remotes";
 import { SlotsMeta } from "shared/SlotsMeta";
-import { getSpawnPosition, SPAWN_LOAD_RADIUS } from "shared/SpawnPositions";
+import { getSpawnPosition, SPAWN_LOAD_RADIUS, spawnRefusal } from "shared/SpawnPositions";
 import { PartUtils } from "shared/utils/PartUtils";
+import type { AchievementController } from "server/AchievementController";
 import type { ServerSlotRequestController } from "server/building/ServerSlotRequestController";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
@@ -20,6 +21,7 @@ import type { MortalityController } from "server/MortalityController";
 import type { ServerPlotController } from "server/plots/ServerPlotController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
+import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { SpawnPosition, SpawnSpot } from "shared/SpawnPositions";
 
 // height to place the HumanoidRootPart above a target so the character doesn't clip into it
@@ -28,8 +30,9 @@ const hrpHeightOffset = 2;
 const SPAWN_FOCUS_LIFETIME = 30;
 /** Seconds between two spawn loads of one player */
 const SPAWN_LOAD_INTERVAL = 1;
-/** Studs from the world's centre a spot may be at; space starts at 90,000 */
+/** Studs from the world's centre a spot may be at, and up; a spot is on the ground or the sea */
 const MAX_SPOT_DISTANCE = 200_000;
+const MAX_SPOT_HEIGHT = 25_000;
 /** Studs around the plot in which a character keeps its place beside the build when both are moved */
 const BESIDE_PLOT = 50;
 
@@ -38,6 +41,8 @@ const spotType = t.interface({ position: t.vector3, turn: t.number });
 @injectable
 export class RideMode implements PlayModeBase {
 	private readonly spawnFoci = new Map<Player, { readonly part: BasePart; readonly at: number }>();
+	/** What the ride snapshot leaves out: the settings of each player's `volatile` blocks */
+	private readonly volatileConfigs = new Map<Player, ReadonlyMap<BlockUuid, PlacedBlockConfig>>();
 
 	constructor(
 		@inject private readonly serverControllers: ServerPlayersController,
@@ -46,6 +51,7 @@ export class RideMode implements PlayModeBase {
 		@inject private readonly playerData: PlayerDatabase,
 		@inject private readonly mortality: MortalityController,
 		@inject private readonly damage: ServerBlockDamageController,
+		@inject private readonly achievements: AchievementController,
 	) {
 		CustomRemotes.modes.ride.teleportOnSeat.invoked.Connect(this.sit.bind(this));
 		CustomRemotes.modes.ride.loadSpawn.subscribe((player, pos) => this.loadSpawn(player, pos));
@@ -55,7 +61,10 @@ export class RideMode implements PlayModeBase {
 
 			return { success: true };
 		});
-		Players.PlayerRemoving.Connect((player) => this.dropSpawnFocus(player));
+		Players.PlayerRemoving.Connect((player) => {
+			this.dropSpawnFocus(player);
+			this.volatileConfigs.delete(player);
+		});
 	}
 
 	private dropSpawnFocus(player: Player) {
@@ -206,9 +215,13 @@ export class RideMode implements PlayModeBase {
 			const valid =
 				t.typeCheck(spot, spotType) &&
 				spot.position.Magnitude < MAX_SPOT_DISTANCE &&
+				spot.position.Y < MAX_SPOT_HEIGHT &&
 				math.abs(spot.turn) < math.huge;
 			if (!valid) return { success: false, message: "Invalid spawn position" };
 		}
+		const refusal =
+			!spot && spawnRefusal(getSpawnPosition(pos), (id) => this.achievements.completed(player.UserId, id));
+		if (refusal) return { success: false, message: refusal };
 
 		const playerController = this.serverControllers.controllers.get(player.UserId);
 		const controller = playerController?.plotController;
@@ -235,8 +248,16 @@ export class RideMode implements PlayModeBase {
 		this.slots.setBlocks(
 			player.UserId,
 			SlotsMeta.lastRunSlotIndex,
-			BlocksSerializer.serializeToObject(controller.blocks),
+			BlocksSerializer.serializeForSave(controller.blocks, this.blockList),
 		);
+		const volatileConfigs = new Map<BlockUuid, PlacedBlockConfig>();
+		for (const block of controller.blocks.getBlocks()) {
+			if (!this.blockList.blocks[BlockManager.manager.id.get(block)]?.volatile) continue;
+
+			const config = BlockManager.manager.config.get(block);
+			if (config) volatileConfigs.set(BlockManager.manager.uuid.get(block), config);
+		}
+		this.volatileConfigs.set(player, volatileConfigs);
 		playerController.slotRequests.copyLayoutTo(SlotsMeta.lastRunSlotIndex);
 
 		const blocksChildren = controller.blocks.getBlocks();
@@ -351,11 +372,19 @@ export class RideMode implements PlayModeBase {
 		this.mortality.disarm(player);
 
 		// Validate BEFORE wiping. Refusing to leave ride mode is recoverable; deleting the build is not.
-		const blocksToLoad = this.slots.getBlocks(player.UserId, SlotsMeta.lastRunSlotIndex);
-		if (blocksToLoad.version === undefined || blocksToLoad.version > BlocksSerializer.latestVersion) {
+		const snapshot = this.slots.getBlocks(player.UserId, SlotsMeta.lastRunSlotIndex);
+		if (snapshot.version === undefined || snapshot.version > BlocksSerializer.latestVersion) {
 			this.mortality.arm(player);
 			return { success: false, message: "The ride snapshot could not be read" };
 		}
+		const volatileConfigs = this.volatileConfigs.get(player);
+		const blocksToLoad = {
+			...snapshot,
+			blocks: snapshot.blocks.map((b) => {
+				const config = volatileConfigs?.get(b.uuid);
+				return config ? { ...b, config } : b;
+			}),
+		};
 
 		slotRequests.startReplacing();
 		controller.plot.instance.FindFirstChild(ServerPartUtils.mechanismRopesName)?.Destroy();
