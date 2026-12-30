@@ -22,7 +22,7 @@
         </null>
       </Content>
       <bool name="FallHeightEnabled">true</bool>
-      <float name="FallenPartsDestroyHeight">-17000</float>
+      <float name="FallenPartsDestroyHeight">-20000</float>
       <token name="FluidForces">1</token>
       <Vector3 name="GlobalWind">
         <X>0</X>

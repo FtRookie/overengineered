@@ -56,6 +56,7 @@ const logs: PreProcess[] = [
 			- Synthesizer: removed Clear, use a Laser pointer instead
 			- Jet blades and rocket nozzles glow orange-hot as they run
 			- Trees lean less
+			- Radars: a long-range radar pointing down no longer stops working
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
 			- Displays: bigger ones are visible from farther away, as Screens are

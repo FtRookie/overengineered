@@ -28,7 +28,8 @@ local expected: { [string]: any } = {
 	StreamingEnabled = false,
 
 	FallHeightEnabled = true,
-	FallenPartsDestroyHeight = -17000,
+	-- a radar's area reaching 2048 studs down has its middle 1024 below the block, and is deleted under this
+	FallenPartsDestroyHeight = -20000,
 	TouchesUseCollisionGroups = true,
 	TouchEventsUseCollisionGroups = Enum.RolloutState.Enabled,
 	RejectCharacterDeletions = Enum.RejectCharacterDeletions.Enabled,

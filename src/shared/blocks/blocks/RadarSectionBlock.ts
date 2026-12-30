@@ -164,7 +164,7 @@ const events = {
 		"b_radar_size_update",
 		updateEventType, //useless comment just to calm down the text formatter
 		({ block, size, offset, position }: UpdateData) => {
-			// fixme: reports show the view missing on some clients; why it goes is unconfirmed
+			// the engine deletes it for everyone once its middle is below Workspace.FallenPartsDestroyHeight
 			const view = block.FindFirstChild("RadarView") as RadarBlock["RadarView"] | undefined;
 			if (!view) return;
 
