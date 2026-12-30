@@ -1074,6 +1074,7 @@ test("SurfaceMapper finds what each output does to a craft, whichever way round 
 			windBelow = below,
 			windRight = right,
 			speed = 300,
+			weight = 0,
 			angles = angles,
 		})
 		for _ = 1, substeps do

@@ -79,6 +79,8 @@ export type SurfaceMap = {
 	readonly stiffness: PerAxis;
 	/** Degrees per second the path bends upwards per degree the wind comes from below */
 	readonly lift: number;
+	/** Degrees per second the path bends upwards with the wind straight ahead, from wings set at an angle */
+	readonly levelLift: number;
 	/** The worst of pitch and roll, from 0 to 1: how much of the craft's turning the above explains */
 	readonly explained: number;
 	readonly speed: number;
@@ -93,6 +95,8 @@ export type FlightSample = {
 	readonly windBelow: number;
 	readonly windRight: number;
 	readonly speed: number;
+	/** Degrees per second gravity bends the path down by, as far as it pulls out of the craft's floor */
+	readonly weight: number;
 	/** Degrees each output holds its surfaces at during the step */
 	readonly angles: readonly number[];
 };
@@ -124,7 +128,8 @@ export class SurfaceMapper {
 			this.fits[axis].add([last.rates[axis], wind, 1, ...last.angles], change);
 		}
 		// both ends of the step averaged, as the wind changes within it
-		const bend = (last.rates[0] + sample.rates[0]) / 2 - (sample.windBelow - last.windBelow) / last.dt;
+		const bend =
+			(last.rates[0] + sample.rates[0]) / 2 - (sample.windBelow - last.windBelow) / last.dt + last.weight;
 		this.liftFit.add([(last.windBelow + sample.windBelow) / 2, 1], bend);
 		this.speedSum += last.speed;
 		this.samples++;
@@ -145,6 +150,7 @@ export class SurfaceMapper {
 			damping: [-solved[0].factors[0], -solved[1].factors[0], -solved[2].factors[0]],
 			stiffness: [-solved[0].factors[1], 0, solved[2].factors[1]],
 			lift: lift.factors[0],
+			levelLift: lift.factors[1],
 			explained: math.min(solved[0].explained, solved[1].explained),
 			speed: this.speedSum / this.samples,
 		};

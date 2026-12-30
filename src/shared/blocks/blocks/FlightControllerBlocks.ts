@@ -282,6 +282,8 @@ const dampingGain = 0.2;
 /** Degrees of bank wanted per degree the aim is off the heading, less per degree per second the heading already turns */
 const bankPerHeading = 1.5;
 const bankPerHeadingRate = 1;
+/** Gravity over speed, which a bank turns the plane in proportion to, past which those two shrink with it: slow planes rocked */
+const readyTurn = 0.8;
 /** Studs per second, at 100% Response, up to which the gains apply in full; faster, they shrink with speed */
 const fullSpeed = 100;
 /** Degrees per second the elevator trim moves per degree the nose is off the aim, while the gains are scaled down */
@@ -290,18 +292,26 @@ const trimRate = 0.5;
 const bankTrimRate = 0.5;
 const bankTrimWithin = 15;
 /**
- * The most the plane banks in this gravity, from `atEarth` in the usual one. Only the lift left over from holding the
- * plane up turns it, so the cosine of the bank goes with the gravity: near 90 with hardly any, less in a strong one
+ * The most the plane banks: as far as the lift left over from holding it up allows, never past `most`. Its lift in
+ * weights is `lift`; not known yet, it is taken as just enough for `most` in the usual gravity
  */
-const steepestBank = (atEarth: number) =>
-	math.max(
-		math.deg(
-			math.acos(math.min((math.cos(math.rad(atEarth)) * Workspace.Gravity) / GameEnvironment.EarthGravity, 1)),
-		),
-		leastBank,
-	);
-/** Kept in any gravity, as a plane that cannot bank cannot turn */
-const leastBank = 15;
+const steepestBank = (most: number, lift: number | undefined) => {
+	const weights = lift ?? GameEnvironment.EarthGravity / Workspace.Gravity / math.cos(math.rad(most));
+	return math.clamp(math.deg(math.acos(math.min(1 / weights, 1))), leastBank, most);
+};
+/** Kept whatever the lift, as a plane that cannot bank cannot turn */
+const leastBank = 10;
+/** Studs per second no plane is held below in the air: under 30 simplified wings lose their lift */
+const leastSpeed = 40;
+/** The speed held over the slowest the wings can carry the plane at */
+const speedMargin = 1.3;
+/** Degrees the nose may aim up to at the slowest speed, below the horizon to gain speed, and more for each share above it */
+const slowestAim = -10;
+const aimPerSpeed = 100;
+/** Seconds ahead the speed is judged by while it falls, as a steep climb takes it faster than the nose comes down */
+const speedAhead = 1.5;
+/** Seconds for the measured change of speed to cover 63% of a new one */
+const speedChangeSmoothing = 0.2;
 /** The most a bank is let to be steeper than the steepest while the pitching a turn takes is still raised with it */
 const bankSpill = 15;
 /** Studs along the camera's view to the point the plane steers toward */
@@ -411,6 +421,8 @@ const mapping = {
 	minSpeed: 60,
 	/** Share of the plane's turning the result has to explain to be flown by */
 	minExplained: 0.6,
+	/** Less lift than this per degree of wind is no wing's, but a wrong result */
+	minLift: 0.5,
 	/** Degrees per second the plane has to be able to pitch and roll at with the result, at Max Deflection */
 	minPitchRate: 4,
 	minRollRate: 10,
@@ -443,6 +455,9 @@ const mapped = {
 	pushRate: 6,
 	/** Degrees the wind may come from below or above the nose before the pull eases off, short of the wings' stall */
 	maxWind: 35,
+	/** Degrees the wind may come from below the nose for as long as it takes, and the share of the surfaces that may hold it */
+	steadyWind: 10,
+	steadyShare: 0.5,
 	/** Degrees per second the pull is held to for each degree left to that */
 	windRate: 4,
 	/** Share of the angle off the aim the rudder swings the nose by, and the most degrees counted */
@@ -452,6 +467,9 @@ const mapped = {
 	yawKeys: 0.7,
 } as const;
 
+/** The most seconds one tick counts for in a check: a hitch, usual as a ride starts, would skip outputs */
+const longestTick = 0.07;
+
 /** The check on the ground: each output is moved in turn, to see which way the surfaces wired to it go */
 const groundCheck = {
 	/** Seconds before the first move, for the surfaces to settle, and for each move */
@@ -460,6 +478,8 @@ const groundCheck = {
 	degrees: 8,
 	/** Studs per second from which the plane is no longer standing */
 	maxSpeed: 5,
+	/** Seconds faster than that until the check is given up: the drop a ride starts with nudges a plane past it */
+	maxRolling: 1,
 	/** Less turn than this per degree says nothing, such as a surface that is stuck */
 	minTurn: 0.1,
 } as const;
@@ -476,7 +496,7 @@ class GroundCheck {
 
 	/** Each output's angle now; undefined once every output has been moved */
 	step(dt: number): readonly number[] | undefined {
-		this.elapsed += dt;
+		this.elapsed += math.min(dt, longestTick);
 		const index = math.floor((this.elapsed - groundCheck.settleSeconds) / groundCheck.moveSeconds);
 		if (index !== this.moving) {
 			this.read();
@@ -511,6 +531,8 @@ const wiredOutputs = (controller: BlockModel): SurfaceOutput[] => {
 	return [...wired];
 };
 
+type PlaneMotion = Omit<FlightSample, "dt" | "angles">;
+
 /**
  * Maps the surfaces while the plane flies, then works out their angles from what it found. For simplified wings only:
  * with realistic ones, steered by its map, the tutorial plane swung ever further in pitch until it tumbled
@@ -526,10 +548,16 @@ class MappedSteering {
 	private mass = 0;
 	private air = 1;
 	private readonly held: number[];
+	private sent: readonly number[] = [];
+	private sampling?: RBXScriptConnection;
 	private pitchTrim = 0;
 	private rollTrim = 0;
 
-	constructor(readonly outputs: readonly SurfaceOutput[]) {
+	/** @param measure What the plane does now */
+	constructor(
+		readonly outputs: readonly SurfaceOutput[],
+		private readonly measure: () => PlaneMotion,
+	) {
 		this.held = outputs.map(() => 0);
 	}
 
@@ -538,45 +566,51 @@ class MappedSteering {
 		return this.map ? math.min(this.mappedFor / mapping.blendSeconds, 1) : 0;
 	}
 
-	/** Follows the angles last sent, as the servos do */
+	/** Takes the angles sent, which the servos follow */
 	hold(angles: readonly number[], dt: number) {
+		this.sent = angles;
+		if (!this.sampling) this.turnServos(dt);
+	}
+
+	private turnServos(dt: number) {
+		const angles = this.sent;
 		const follow = 1 - math.exp(-dt / mapping.servoLag);
 		for (let i = 0; i < this.held.size(); i++) this.held[i] += (angles[i] - this.held[i]) * follow;
 	}
 
 	/** Runs the check while it is due, and returns what it adds to each output's angle */
-	check(
-		sample: Omit<FlightSample, "angles">,
-		air: number,
-		low: boolean,
-		maxAngle: number,
-	): readonly number[] | undefined {
+	check(dt: number, speed: number, air: number, low: boolean, maxAngle: number): readonly number[] | undefined {
 		if (this.map) {
-			this.mappedFor += sample.dt;
+			this.mappedFor += dt;
 			return;
 		}
 		const count = this.outputs.size();
-		if (count === 0 || this.attempts >= mapping.attempts || sample.speed < mapping.minSpeed) return;
+		if (count === 0 || this.attempts >= mapping.attempts || speed < mapping.minSpeed) return;
 
-		this.airborneFor += sample.dt;
+		this.airborneFor += dt;
 		if (this.airborneFor < (low && !this.mapper ? mapping.lowSeconds : mapping.afterSeconds)) return;
 
 		if (!this.mapper) {
-			this.mapper = new SurfaceMapper(count);
+			const mapper = new SurfaceMapper(count);
+			this.mapper = mapper;
 			this.elapsed = 0;
+			// at each step of the physics, as at 20 FPS a push lasts only three frames
+			this.sampling = RunService.BindToSimulation((dt: number) => {
+				mapper.add({ ...this.measure(), dt, angles: table.clone(this.held) });
+				this.turnServos(dt);
+			});
 		}
-		this.mapper.add({ ...sample, angles: table.clone(this.held) });
 
 		const turn = 2 * mapping.pushSeconds;
 		const rounds = math.ceil(mapping.minSeconds / (count * turn));
 		const at = this.elapsed;
-		this.elapsed += sample.dt;
+		this.elapsed += math.min(dt, longestTick);
 		if (at >= rounds * count * turn) {
-			this.finish(sample.speed, air, maxAngle);
+			this.finish(speed, air, maxAngle);
 			return;
 		}
 
-		const push = math.clamp((mapping.push * 100) / sample.speed, mapping.minPush, mapping.maxPush);
+		const push = math.clamp((mapping.push * 100) / speed, mapping.minPush, mapping.maxPush);
 		const active = math.floor(at / turn) % count;
 		const way = at % turn < mapping.pushSeconds ? 1 : -1;
 		return this.outputs.map((_, i) => (i === active ? push * way : 0));
@@ -593,7 +627,7 @@ class MappedSteering {
 
 	private forget() {
 		this.map = undefined;
-		this.mapper = undefined;
+		this.stopSampling();
 		this.airborneFor = 0;
 		this.lostFor = 0;
 		this.pitchTrim = 0;
@@ -602,13 +636,19 @@ class MappedSteering {
 
 	/** Drops an unfinished check, such as when the plane touches down */
 	cancel() {
-		this.mapper = undefined;
+		this.stopSampling();
 		this.airborneFor = 0;
+	}
+
+	stopSampling() {
+		this.mapper = undefined;
+		this.sampling?.Disconnect();
+		this.sampling = undefined;
 	}
 
 	private finish(speed: number, air: number, maxAngle: number) {
 		const map = this.mapper?.solve();
-		this.mapper = undefined;
+		this.stopSampling();
 		this.attempts++;
 		if (!map || map.explained < mapping.minExplained) return;
 
@@ -620,6 +660,18 @@ class MappedSteering {
 
 		this.map = map;
 		this.mappedFor = 0;
+	}
+
+	/** Degrees per second the wings can bend the path upwards for as long as it takes; undefined until it is known */
+	lift(air: number, maxAngle: number): number | undefined {
+		const map = this.map;
+		if (!map || map.lift < mapping.minLift) return;
+
+		// the angle the surfaces can hold the wings at, against the wind turning the nose back into it
+		const reach = map.effects[0].reduce((sum, e) => sum + math.abs(e), 0) * maxAngle;
+		const holds = (reach * mapped.steadyShare) / math.max(map.stiffness[0], 0.01);
+		const lift = map.lift * math.min(holds, mapped.steadyWind) + map.levelLift;
+		return lift > 0 ? (lift * air) / this.air : undefined;
 	}
 
 	/** Degrees per second squared the surfaces have to give for each degree per second of steady turning */
@@ -968,12 +1020,33 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		let throttleOutput = 0;
 		let speedTrim = 0;
 		let takeoffSpeed: number | undefined;
+		let lastSpeed: number | undefined;
+		let speedChange = 0;
 		/** What the gains are multiplied by so that this craft turns as readily as the one they were tuned on */
 		let gainScale: AxisValues | undefined;
 		let steering: MappedSteering | undefined;
+		this.onDisable(() => steering?.stopSampling());
+		const measure = (): PlaneMotion => {
+			const pivot = this.instance.GetPivot();
+			const velocity = this.instance.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
+			const spin = this.instance.PrimaryPart?.AssemblyAngularVelocity ?? Vector3.zero;
+			const wind = pivot.VectorToObjectSpace(velocity);
+			return {
+				rates: [
+					math.deg(spin.Dot(pivot.RightVector)),
+					math.deg(spin.Dot(pivot.LookVector)),
+					math.deg(-spin.Dot(pivot.UpVector)),
+				],
+				windBelow: math.deg(math.atan2(-wind.Y, -wind.Z)),
+				windRight: math.deg(math.atan2(wind.X, -wind.Z)),
+				speed: velocity.Magnitude,
+				weight: (math.deg(Workspace.Gravity) / math.max(velocity.Magnitude, 1)) * pivot.UpVector.Y,
+			};
+		};
 		let hinges: ReadonlyMap<HingeConstraint, DrivenHinge> | undefined;
 		let check: GroundCheck | undefined;
 		let checking = true;
+		let rollingFor = 0;
 		let sent: readonly number[] = [];
 		const measureCraft = (): AxisValues => {
 			hinges ??= drivenHinges(this.instance);
@@ -1061,23 +1134,30 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const heading = new Vector3(pivot.LookVector.X, 0, pivot.LookVector.Z);
 			const headingRight = new Vector3(-heading.Z, 0, heading.X);
 			const headingError = headingSide.unwrap(math.deg(math.atan2(aim.Dot(headingRight), aim.Dot(heading))));
-			const headingRate = math.deg(-spin.Y);
+			// of the nose, as in a steep climb rolling also turns the plane about the vertical
+			const headingRate = math.deg(
+				spin.Cross(pivot.LookVector).Dot(headingRight) / math.max(heading.Dot(heading), 0.05),
+			);
 			const building = flying && speed > fullAuthoritySpeed;
+			const calm = math.min(1, (readyTurn * speed) / math.max(Workspace.Gravity, 1));
 			// the trim holds the bank a lopsided plane needs to fly straight; only near the aim, so a turn does not wind it up
 			if (building && math.abs(headingError) < bankTrimWithin) {
-				bankTrim = math.clamp(bankTrim + bankTrimRate * headingError * dt, -maxBank / 2, maxBank / 2);
+				bankTrim = math.clamp(bankTrim + bankTrimRate * calm * headingError * dt, -maxBank / 2, maxBank / 2);
 			} else if (!building) {
 				bankTrim *= math.exp(-dt / trimUnwind);
 			}
-			const steepest = steepestBank(maxBank);
+			// what gravity bends the path down by at one stud per second, so also the speed at which a lift of 1 carries it
+			const fall = math.deg(Workspace.Gravity);
+			const lift = steering?.lift(air, maxAngle);
+			const slowest = lift === undefined ? undefined : fall / lift;
+			const steepest = steepestBank(maxBank, slowest === undefined ? undefined : speed / slowest);
 			// wings level on the ground, where banking only scrapes a wingtip
 			const wantedBank =
 				(1 - onGround) *
-				(steepest / maxBank) *
 				math.clamp(
-					bankTrim + bankPerHeading * headingError - bankPerHeadingRate * headingRate,
-					-maxBank,
-					maxBank,
+					bankTrim + calm * (bankPerHeading * headingError - bankPerHeadingRate * headingRate),
+					-steepest,
+					steepest,
 				);
 
 			const rollKey = math.clamp((rollKeys.tryGet() ?? 0) / 100, -1, 1);
@@ -1092,7 +1172,22 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				building && manualRoll.held() === 0,
 			);
 			// the nose follows the aim's height above the horizon only, so the turn comes from the bank and stays wide
-			const aimElevation = math.deg(math.asin(aim.Y));
+			if (dt > 0) {
+				const change = (speed - (lastSpeed ?? speed)) / dt;
+				speedChange += (change - speedChange) * (1 - math.exp(-dt / speedChangeSmoothing));
+			}
+			lastSpeed = speed;
+			// lower while slow, as an engine too weak for the climb cannot win the speed back
+			const highestAim =
+				slowest === undefined || !flying
+					? 90
+					: slowestAim +
+						(aimPerSpeed *
+							((speed + math.min(speedChange, 0) * speedAhead) /
+								math.max(slowest, leastSpeed / speedMargin) -
+								1)) /
+							(speedMargin - 1);
+			const aimElevation = math.min(math.deg(math.asin(aim.Y)), math.max(highestAim, slowestAim));
 			if (flying && speed > 1) {
 				const pathError = aimElevation - math.deg(math.asin(velocity.Unit.Y));
 				pathTrim = math.clamp(pathTrim + pathTrimRate * pathError * dt, -pathTrimMax, pathTrimMax);
@@ -1132,30 +1227,17 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			yawAngle += (yawTarget - yawAngle) * follow;
 			flap += (onGround * takeoffFlap * maxAngle - flap) * follow;
 
-			steering ??= new MappedSteering(wiredOutputs(this.instance));
+			steering ??= new MappedSteering(wiredOutputs(this.instance), measure);
 			const outputs = steering.outputs;
 			const own = this.surfaceAngles(pitch, roll, yawAngle, flap);
 			let angles = outputs.map((output) => own[output]);
 			if (flying && simplified) {
-				const wind = pivot.VectorToObjectSpace(velocity);
-				const windBelow = math.deg(math.atan2(-wind.Y, -wind.Z));
+				const { rates, windBelow } = measure();
 				steering.weigh(this.instance.PrimaryPart?.AssemblyMass ?? 0);
-				const rates = [math.deg(spin.Dot(pivot.RightVector)), bankRate, turnRate] as const;
-				const pushes = steering.check(
-					{
-						dt,
-						rates,
-						windBelow,
-						windRight: math.deg(math.atan2(wind.X, -wind.Z)),
-						speed,
-					},
-					air,
-					ground !== undefined,
-					maxAngle,
-				);
+				const pushes = steering.check(dt, speed, air, ground !== undefined, maxAngle);
 				if (pushes) angles = angles.map((angle, i) => angle + pushes[i]);
 
-				const spilled = math.min(steepest + bankSpill, 85);
+				const spilled = steepest + bankSpill;
 				const banked = math.rad(math.clamp(bank, -spilled, spilled));
 				const share = steering.share();
 				const steered = steering.steer(
@@ -1185,7 +1267,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				steering.cancel();
 				// a ride starts with a drop to the ground, which is not rolling
 				const rolling = new Vector3(velocity.X, 0, velocity.Z).Magnitude;
-				if (checking && rolling > groundCheck.maxSpeed) checking = false;
+				rollingFor = rolling > groundCheck.maxSpeed ? rollingFor + dt : 0;
+				if (rollingFor > groundCheck.maxRolling) checking = false;
 				if (checking && speed < groundCheck.maxSpeed) {
 					check ??= new GroundCheck(outputs, hinges ?? drivenHinges(this.instance));
 					const moves = check.step(dt);
@@ -1201,9 +1284,12 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			sent = angles;
 			steering.hold(sent, dt);
 
-			// in the air, never slower than the plane left the ground at, so cutting the throttle cannot stall it
+			// in the air, never slower than the wings carry the plane at, so cutting the throttle cannot stall it; until that
+			// is known, the speed it left the ground at
 			const groundSpeed = takeoffFullThrottle && targetSpeed > 0 ? math.huge : targetSpeed;
-			const heldSpeed = flying ? math.max(targetSpeed, takeoffSpeed ?? 0) : groundSpeed;
+			const slowestHeld =
+				slowest === undefined ? (takeoffSpeed ?? 0) : math.max(slowest * speedMargin, leastSpeed);
+			const heldSpeed = flying ? math.max(targetSpeed, slowestHeld) : groundSpeed;
 			// standing until the check on the ground is done
 			this.output.throttle.set("number", holdSpeed(checking && !flying ? 0 : heldSpeed, speed, dt));
 			const rest = new Map(outputs.map((output, i) => [output, angles[i]] as const));
@@ -1245,7 +1331,7 @@ const page = BlockCreation.page(
 			`Place the block with its arrow pointing to the nose. In ride mode, while you sit in the plane's driver seat, it steers the plane toward the point ${aimDistance} studs ahead of your camera, in the middle of your view.`,
 		);
 		article.addBody(
-			`To turn, it tilts the wings toward where you look, up to ${tunings.simplified.maxBank}° (${tunings.realistic.maxBank}° with realistic aerodynamics), and further in low gravity. This tilt is called bank. The bank makes the plane turn in a wide curve, while the nose keeps the height you aim at. The <b>Yaw</b> keys add rudder on top of that. If you look behind the plane, it keeps turning the way it started.`,
+			`To turn, it tilts the wings toward where you look, up to ${tunings.simplified.maxBank}° (${tunings.realistic.maxBank}° with realistic aerodynamics), and less when the wings have little lift to spare. This tilt is called bank. The bank makes the plane turn in a wide curve, while the nose keeps the height you aim at. The <b>Yaw</b> keys add rudder on top of that. If you look behind the plane, it keeps turning the way it started.`,
 		);
 		article.addBody(
 			"<b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> output control surface angles in degrees, never past <b>Max Deflection</b>. They change smoothly. The <b>Throttle</b> output, from 0 to 100, is meant for your engines. The block sets it to hold the speed you ask for.",
@@ -1305,7 +1391,7 @@ const page = BlockCreation.page(
 			"The <b>Throttle</b> input is the speed to hold, as a share of <b>Top Speed</b>. The block raises the <b>Throttle</b> output when the plane is slower than that and lowers it when faster, gradually, so the engines never jump straight to full power.",
 		);
 		article.addBody(
-			`Once in the air, it never holds less than the speed the plane left the ground at, so lowering the throttle cannot slow it into a stall. It raises the output by at most ${throttleRise}% per second.`,
+			`Once in the air, it never holds less than the speed the plane left the ground at, so lowering the throttle cannot slow it into a stall. When the check in the air is done, it uses the slowest speed your wings can carry the plane at instead, plus ${math.round((speedMargin - 1) * 100)}%. Slower than that, it lowers the nose to gain speed. It raises the output by at most ${throttleRise}% per second.`,
 		);
 		article.addBody(
 			"With realistic aerodynamics, a plane can need close to its top speed to leave the ground, so on the ground the block gives full throttle whenever <b>Throttle</b> is above 0.",
