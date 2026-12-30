@@ -85,6 +85,7 @@ interface ReplicatedStorage {
 			Sparks: ParticleEmitter;
 			Sweat: ParticleEmitter;
 			VaporCone: ParticleEmitter;
+			ShockCone: BasePart;
 			ParachuteCanopyRig: MeshPart;
 			GliderCanopy: MeshPart;
 		};

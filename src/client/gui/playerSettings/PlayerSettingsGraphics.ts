@@ -213,9 +213,9 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 				.initToObjectPart(value, ["graphics", "heatGlow"])
 				.setDescription("Hot blocks glow orange");
 
-			this.addToggle("Vapor cones") //
+			this.addToggle("Vapor and shock cones") //
 				.initToObjectPart(value, ["graphics", "vaporCones"])
-				.setDescription("Condensation forming around a craft as it passes through the sound barrier");
+				.setDescription("A cloud around craft reaching Mach 1, and a shock wave past it");
 
 			this.addToggle("Weapon pulse") //
 				.initToObjectPart(value, ["graphics", "weaponPulse"])

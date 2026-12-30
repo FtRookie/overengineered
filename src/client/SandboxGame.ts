@@ -44,6 +44,7 @@ import { RideTimerController } from "client/controller/RideTimerController";
 import { RulesPopupController } from "client/controller/RulesPopupController";
 import { SaveImportController } from "client/controller/SaveImportController";
 import { ShiftLockController } from "client/controller/ShiftLockController";
+import { ShockConeController } from "client/controller/ShockConeController";
 import { SkyEffectsController } from "client/controller/SkyEffectsController";
 import { MusicController } from "client/controller/sound/MusicController";
 import { SoundMixer } from "client/controller/sound/SoundMixer";
@@ -247,6 +248,7 @@ export namespace SandboxGame {
 		builder.services.registerService(NightLightController);
 		builder.services.registerService(MaksCubeSpin);
 		builder.services.registerService(WindTurbineSpin);
+		builder.services.registerService(ShockConeController);
 		builder.services.registerService(WindsockSwing);
 		builder.services.registerService(ILSLightController);
 		builder.services.registerService(RunwayLightController);

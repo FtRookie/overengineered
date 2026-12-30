@@ -1,0 +1,862 @@
+<roblox version="4">
+  <Item class="Part" referent="0">
+    <Properties>
+      <string name="Name">ShockCone</string>
+      <bool name="Anchored">true</bool>
+      <BinaryString name="AttributesSerialize"></BinaryString>
+      <bool name="AudioCanCollide">true</bool>
+      <float name="BackParamA">-0.5</float>
+      <float name="BackParamB">0.5</float>
+      <token name="BackSurface">0</token>
+      <token name="BackSurfaceInput">0</token>
+      <float name="BottomParamA">-0.5</float>
+      <float name="BottomParamB">0.5</float>
+      <token name="BottomSurface">4</token>
+      <token name="BottomSurfaceInput">0</token>
+      <CoordinateFrame name="CFrame">
+        <X>0</X>
+        <Y>20</Y>
+        <Z>0</Z>
+        <R00>1</R00>
+        <R01>0</R01>
+        <R02>0</R02>
+        <R10>0</R10>
+        <R11>1</R11>
+        <R12>0</R12>
+        <R20>0</R20>
+        <R21>0</R21>
+        <R22>1</R22>
+      </CoordinateFrame>
+      <bool name="CanCollide">false</bool>
+      <bool name="CanQuery">false</bool>
+      <bool name="CanTouch">false</bool>
+      <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+      <bool name="CastShadow">false</bool>
+      <string name="CollisionGroup">Default</string>
+      <int name="CollisionGroupId">0</int>
+      <Color3uint8 name="Color3uint8">10724005</Color3uint8>
+      <PhysicalProperties name="CustomPhysicalProperties">
+        <CustomPhysics>false</CustomPhysics>
+      </PhysicalProperties>
+      <bool name="EnableFluidForces">true</bool>
+      <token name="formFactorRaw">1</token>
+      <float name="FrontParamA">-0.5</float>
+      <float name="FrontParamB">0.5</float>
+      <token name="FrontSurface">0</token>
+      <token name="FrontSurfaceInput">0</token>
+      <float name="LeftParamA">-0.5</float>
+      <float name="LeftParamB">0.5</float>
+      <token name="LeftSurface">0</token>
+      <token name="LeftSurfaceInput">0</token>
+      <bool name="Locked">false</bool>
+      <bool name="Massless">true</bool>
+      <token name="Material">256</token>
+      <string name="MaterialVariantSerialized"></string>
+      <CoordinateFrame name="PivotOffset">
+        <X>0</X>
+        <Y>0</Y>
+        <Z>0</Z>
+        <R00>1</R00>
+        <R01>0</R01>
+        <R02>0</R02>
+        <R10>0</R10>
+        <R11>1</R11>
+        <R12>0</R12>
+        <R20>0</R20>
+        <R21>0</R21>
+        <R22>1</R22>
+      </CoordinateFrame>
+      <float name="Reflectance">0</float>
+      <float name="RightParamA">-0.5</float>
+      <float name="RightParamB">0.5</float>
+      <token name="RightSurface">0</token>
+      <token name="RightSurfaceInput">0</token>
+      <int name="RootPriority">0</int>
+      <Vector3 name="RotVelocity">
+        <X>0</X>
+        <Y>0</Y>
+        <Z>0</Z>
+      </Vector3>
+      <bool name="DefinesCapabilities">false</bool>
+      <BinaryString name="SerializedOverrides">
+      </BinaryString>
+      <token name="shape">1</token>
+      <Vector3 name="size">
+        <X>1</X>
+        <Y>1</Y>
+        <Z>1</Z>
+      </Vector3>
+      <int64 name="SourceAssetId">-1</int64>
+      <BinaryString name="Tags"></BinaryString>
+      <float name="TopParamA">-0.5</float>
+      <float name="TopParamB">0.5</float>
+      <token name="TopSurface">3</token>
+      <token name="TopSurfaceInput">0</token>
+      <float name="Transparency">1</float>
+      <Vector3 name="Velocity">
+        <X>0</X>
+        <Y>0</Y>
+        <Z>0</Z>
+      </Vector3>
+    </Properties>
+    <Item class="Attachment" referent="1">
+      <Properties>
+        <string name="Name">Nose</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="2">
+      <Properties>
+        <string name="Name">Rim1</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>24.24871</X>
+          <Y>14</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="3">
+      <Properties>
+        <string name="Name">Beam1</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">2</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="4">
+      <Properties>
+        <string name="Name">Rim2</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>14</X>
+          <Y>24.24871</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="5">
+      <Properties>
+        <string name="Name">Beam2</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">4</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="6">
+      <Properties>
+        <string name="Name">Rim3</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>0.0000000000000017145055</X>
+          <Y>28</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="7">
+      <Properties>
+        <string name="Name">Beam3</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">6</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="8">
+      <Properties>
+        <string name="Name">Rim4</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>-14</X>
+          <Y>24.24871</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="9">
+      <Properties>
+        <string name="Name">Beam4</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">8</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="10">
+      <Properties>
+        <string name="Name">Rim5</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>-24.24871</X>
+          <Y>14</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="11">
+      <Properties>
+        <string name="Name">Beam5</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">10</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="12">
+      <Properties>
+        <string name="Name">Rim6</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>-28</X>
+          <Y>0.000000000000003429011</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="13">
+      <Properties>
+        <string name="Name">Beam6</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">12</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="14">
+      <Properties>
+        <string name="Name">Rim7</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>-24.24871</X>
+          <Y>-14</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="15">
+      <Properties>
+        <string name="Name">Beam7</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">14</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="16">
+      <Properties>
+        <string name="Name">Rim8</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>-14</X>
+          <Y>-24.24871</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="17">
+      <Properties>
+        <string name="Name">Beam8</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">16</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="18">
+      <Properties>
+        <string name="Name">Rim9</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>-0.0000000000000051435165</X>
+          <Y>-28</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="19">
+      <Properties>
+        <string name="Name">Beam9</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">18</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="20">
+      <Properties>
+        <string name="Name">Rim10</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>14</X>
+          <Y>-24.24871</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="21">
+      <Properties>
+        <string name="Name">Beam10</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">20</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="22">
+      <Properties>
+        <string name="Name">Rim11</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>24.24871</X>
+          <Y>-14</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="23">
+      <Properties>
+        <string name="Name">Beam11</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">22</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+    <Item class="Attachment" referent="24">
+      <Properties>
+        <string name="Name">Rim12</string>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <CoordinateFrame name="CFrame">
+          <X>28</X>
+          <Y>-0.000000000000006858022</Y>
+          <Z>28</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <bool name="Visible">false</bool>
+      </Properties>
+    </Item>
+    <Item class="Beam" referent="25">
+      <Properties>
+        <string name="Name">Beam12</string>
+        <Ref name="Attachment0">1</Ref>
+        <Ref name="Attachment1">24</Ref>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <float name="Brightness">1</float>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <ColorSequence name="Color">0 0.92156863 0.9490196 0.98039216 0 1 0.92156863 0.9490196 0.98039216 0 </ColorSequence>
+        <float name="CurveSize0">0</float>
+        <float name="CurveSize1">0</float>
+        <bool name="Enabled">true</bool>
+        <bool name="FaceCamera">true</bool>
+        <float name="LightEmission">0</float>
+        <float name="LightInfluence">1</float>
+        <bool name="DefinesCapabilities">false</bool>
+        <int name="Segments">1</int>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TextureLength">1</float>
+        <token name="TextureMode">0</token>
+        <float name="TextureSpeed">1</float>
+        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="Width0">0</float>
+        <float name="Width1">12</float>
+        <float name="ZOffset">0</float>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>
