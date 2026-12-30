@@ -9,7 +9,6 @@ import { Achievement } from "server/Achievement";
 import { WheelBlockLogic } from "shared/blocks/blocks/grouped/WheelBlocks";
 import { WingBlocks } from "shared/blocks/blocks/grouped/WingsBlocks";
 import { LogicOverclockBlock } from "shared/blocks/blocks/LogicOverclockBlock";
-import { LuaCircuitBlock } from "shared/blocks/blocks/LuaCircuitBlock";
 import { MassSensorBlock } from "shared/blocks/blocks/MassSensorBlock";
 import { PublicEffects } from "shared/blocks/PublicEffects";
 import { BlockManager } from "shared/building/BlockManager";
@@ -118,23 +117,6 @@ class AchievementTheIssue extends Achievement {
 	}
 }
 
-@injectable
-class AchievementLuaCircuitObtained extends Achievement {
-	constructor(@inject player: Player, @inject playerDatabase: PlayerDatabase) {
-		super(player, {
-			id: "LUA_CIRCUIT",
-			name: "Oh yeah, it's big brain time",
-			description: `Obtain ${LuaCircuitBlock.displayName} by joining our community server and following instructions there.`,
-			imageID: "93831558669845",
-		});
-
-		this.onEnable(() => {
-			const limits = playerDatabase.get(player.UserId).blocks;
-			this.set({ completed: limits?.[LuaCircuitBlock.id] !== undefined });
-		});
-	}
-}
-
 /** The released game opened on 2026-05-02 (00:00 UTC); anything saved before then came from the previous game */
 const RELEASE_UNIX = 1777680000;
 /** Beta and Pre-Beta, awarded by the original game (universe 5912710468, since deleted) */
@@ -183,8 +165,9 @@ class AchievementVerified extends Achievement {
 	constructor(@inject player: Player) {
 		super(player, {
 			id: "VERIFIED",
-			name: "Verified, Bona fide",
+			name: "Oh yeah, it's big brain time",
 			description: "Link your Roblox account in our community server with /verify.",
+			imageID: "93831558669845",
 		});
 	}
 }
@@ -368,60 +351,6 @@ class AchievementWingScale extends Achievement<{}> {
 					}
 				}
 			}
-		});
-	}
-}
-
-@injectable
-class AchievementScaleAnything extends Achievement {
-	constructor(@inject player: Player, @inject plots: SharedPlots, @inject plot: PlayerDataStorageRemotesBuilding) {
-		super(player, {
-			id: "SCALE_ANYTHING",
-			name: `A whole new world of possibilities!`,
-			description: `Think outside of the box? Why not just resize the box!`,
-			imageID: "92568083216760",
-		});
-
-		if (!plot) return;
-		this.event.subscribe(plot.editBlocks.processed, (player, a) => {
-			const id = plots.getPlotComponent(a.plot).ownerId.get();
-			if (!id) return;
-
-			const p = Players.GetPlayerByUserId(id);
-			if (p !== player) return;
-
-			let scaled = false;
-			for (const block of a.blocks) {
-				const scl = BlockManager.getBlockDataByBlockModel(block.instance).scale ?? Vector3.one;
-				if (scl !== Vector3.one) {
-					scaled = true;
-					break;
-				}
-			}
-			this.set({ completed: scaled });
-		});
-	}
-}
-
-@injectable
-class AchievementClearPlot extends Achievement {
-	constructor(@inject player: Player, @inject plots: SharedPlots, @inject plot: PlayerDataStorageRemotesBuilding) {
-		super(player, {
-			id: "CLEAR_PLOT",
-			name: `Back to the Drawing Board`,
-			description: `A monkey cannot reach space by climbing progressively taller trees`,
-			imageID: "12539349041",
-		});
-
-		if (!plot) return;
-		this.event.subscribe(plot.deleteBlocks.processed, (player, a) => {
-			const id = plots.getPlotComponent(a.plot).ownerId.get();
-			if (!id) return;
-
-			const p = Players.GetPlayerByUserId(id);
-			if (p !== player) return;
-
-			if (a.blocks === "all") this.set({ completed: true });
 		});
 	}
 }
@@ -1075,79 +1004,6 @@ class AchievementTougeDown extends AchievementCourseRun {
 	}
 }
 
-abstract class AchievementFindGetNearObject extends Achievement {
-	constructor(
-		player: Player,
-		data: BaseAchievementStats,
-		targetObject: BasePart | UnionOperation | undefined,
-		activationDistance: number,
-	) {
-		super(player, data);
-
-		let counter = 0;
-		this.event.subscribe(Achievement.sampled, (delta) => {
-			const character = PerspectiveService.rootOf(player);
-
-			if (!character || !targetObject) {
-				counter = 0;
-				return;
-			}
-
-			// same result, purposefully separated conditions
-			if (character.Position.sub(targetObject.Position).Magnitude > activationDistance) {
-				counter = 0;
-				return;
-			}
-
-			counter += delta;
-
-			this.set({ progress: counter });
-		});
-	}
-}
-
-@injectable
-class AchievementFindBanana extends AchievementFindGetNearObject {
-	static readonly available = () => mapObject<Model>("Space Objects", "Banana")?.PrimaryPart !== undefined;
-
-	constructor(@inject player: Player) {
-		super(
-			player,
-			{
-				id: "FIND_BANANA",
-				name: "Completely bananas!",
-				description: "Find the banana!",
-				hidden: true,
-				max: 4,
-				imageID: "132805406903978",
-			},
-			mapObject<Model>("Space Objects", "Banana")?.PrimaryPart,
-			40,
-		);
-	}
-}
-
-@injectable
-class AchievementFindUFO extends AchievementFindGetNearObject {
-	static readonly available = () => mapObject<Model>("Space Objects", "UFO")?.PrimaryPart !== undefined;
-
-	constructor(@inject player: Player) {
-		super(
-			player,
-			{
-				id: "FIND_UFO",
-				name: "I Want to Believe!",
-				description: "Find the UFO!",
-				hidden: true,
-				max: 4,
-				imageID: "110520480308001",
-			},
-			mapObject<Model>("Space Objects", "UFO")?.PrimaryPart,
-			150,
-		);
-	}
-}
-
 const findCee = () => mapObject<Model>("Cargo Port", "Props", "Cee");
 
 const CEE_HOME_RADIUS = 20; // studs
@@ -1616,7 +1472,6 @@ export const allAchievements = [
 	["DONATE", AchievementDonate],
 	["WELCOME", AchievementWelcome],
 	["OVERENGINEERED_PLAYER", AchievementReturning],
-	["LUA_CIRCUIT", AchievementLuaCircuitObtained],
 	["VERIFIED", AchievementVerified],
 	["SPEND_1_HOUR", AchievementPlaytime1H],
 	["SPEND_4_HOUR", AchievementPlaytime4H],
@@ -1649,8 +1504,6 @@ export const allAchievements = [
 	["PLAYER_EXTINGUISH", AchievementPlayerExtinguished],
 	["EVERY_MATERIAL", AchievementEveryMaterial],
 	["CARTOGRAPHER", AchievementCartographer],
-	["SCALE_ANYTHING", AchievementScaleAnything],
-	["CLEAR_PLOT", AchievementClearPlot],
 	["COLLIDER_TOOL", AchievementColliderTool],
 	["INVISIBLE_BLOCK", AchievementInvisible],
 	["INVISIBLE_BOX", AchievementInvisibleBox], // duran duran
@@ -1672,8 +1525,6 @@ export const allAchievements = [
 	["FOV_MIN", AchievementFOVMin],
 
 	// map-specific ones
-	["FIND_BANANA", AchievementFindBanana],
-	["FIND_UFO", AchievementFindUFO],
 	["CEE_SPLASH", AchievementPushCee],
 
 	["AIR_COURSE_EASY", AchievementAirRingsEasy],
