@@ -77,6 +77,11 @@ const logs: PreProcess[] = [
 			- Added Ablator: a heat shield that wears away to protect wings behind it
 			- ^^^^ Your own Laser pointer at transparency 0 removes it too
 			- Flight Controller: fits its steering to your plane's size and shape
+			- ^^^^ On the ground it finds out which way your control surfaces turn
+			- ^^^^ In the air it finds out what each one does, and uses them all
+			- ^^^^ W and S pitch, A and D roll, Q and E yaw by hand, then it takes over
+			- ^^^^ Throttle is on Shift and Ctrl. Saved planes keep their old keys
+			- ^^^^ Banks steeper in low gravity and less in high gravity
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- New players keep the settings from their first visit
 			- Wheels weigh less than half as much in ride mode as before

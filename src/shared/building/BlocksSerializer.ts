@@ -2209,12 +2209,69 @@ const v49: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeo
 	},
 };
 
-// the Synthesizer's Clear input is gone, as the Laser erases its line
+// the Synthesizer's Clear input is gone, as the Laser erases its line. The Flight Controller's W, S, A and D now pitch
+// and roll by hand; one already saved keeps the keys it was built with, and leaves the new inputs without any
+const flightKeysV49: PlacedBlockConfig = {
+	throttleInput: {
+		type: "number",
+		config: 0,
+		controlConfig: {
+			enabled: true,
+			startValue: 0,
+			mode: {
+				type: "smooth",
+				instant: { mode: "onRelease" },
+				smooth: { speed: 20, mode: "stopOnRelease" },
+			},
+			keys: [
+				{ key: "W", value: 100 },
+				{ key: "S", value: 0 },
+				{ key: "LeftShift", value: 100 },
+				{ key: "LeftControl", value: 0 },
+			],
+		},
+	},
+	yawInput: {
+		type: "number",
+		config: 0,
+		controlConfig: {
+			enabled: true,
+			startValue: 0,
+			mode: {
+				type: "instant",
+				instant: { mode: "onRelease" },
+				smooth: { speed: 200, mode: "resetOnRelease" },
+			},
+			keys: [
+				{ key: "D", value: 100 },
+				{ key: "A", value: -100 },
+			],
+		},
+	},
+};
+const noFlightKeys = {
+	type: "number",
+	config: 0,
+	controlConfig: {
+		enabled: false,
+		startValue: 0,
+		mode: {
+			type: "instant",
+			instant: { mode: "onRelease" },
+			smooth: { speed: 200, mode: "resetOnRelease" },
+		},
+		keys: [],
+	},
+} as const satisfies PlacedBlockConfig[string];
 const v50: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeof v49> = {
 	version: 50,
 
 	upgradeFrom(prev: SerializedBlocks<SerializedBlockV9>): SerializedBlocks<SerializedBlockV9> {
 		const update = (block: SerializedBlockV9): SerializedBlockV9 => {
+			if (block.id === "flightcontroller") {
+				const added = { pitchInput: noFlightKeys, rollInput: noFlightKeys };
+				return { ...block, config: { ...flightKeysV49, ...block.config, ...added } as PlacedBlockConfig };
+			}
 			if (block.id !== "synthesizer" || block.config?.["clear"] === undefined) return block;
 
 			const { clear, ...config } = block.config as Record<string, PlacedBlockConfig[string]>;

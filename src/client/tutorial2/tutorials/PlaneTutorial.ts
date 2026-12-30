@@ -173,11 +173,29 @@ const keysFor = {
 	Desktop: undefined,
 } as const satisfies { readonly [k in InputType]: Readonly<Record<string, string>> | undefined };
 
-// the finished plane flies by a Flight Controller: it steers to where the camera looks, keys set throttle and yaw
+// the finished plane flies by a Flight Controller: it steers to where the camera looks, keys set the throttle and take over
 const flightController = "baffe446-d908-412d-bddd-236b1e277ad2" as BlockUuid;
 const flightKeysFor = {
-	Touch: { W: "Throttle Up", S: "Throttle Down", A: "Yaw L", D: "Yaw R" },
-	Gamepad: { W: "ButtonR2", S: "ButtonL2", A: "DPadLeft", D: "DPadRight" },
+	Touch: {
+		LeftShift: "Throttle Up",
+		LeftControl: "Throttle Down",
+		W: "Dive",
+		S: "Pull Up",
+		A: "Roll L",
+		D: "Roll R",
+		Q: "Yaw L",
+		E: "Yaw R",
+	},
+	Gamepad: {
+		LeftShift: "ButtonR2",
+		LeftControl: "ButtonL2",
+		W: "DPadUp",
+		S: "DPadDown",
+		A: "DPadLeft",
+		D: "DPadRight",
+		Q: "ButtonL1",
+		E: "ButtonR1",
+	},
 	Desktop: undefined,
 } as const satisfies { readonly [k in InputType]: Readonly<Record<string, string>> | undefined };
 // the tutorial's servos, the right-hand ones mirrored copies of the left
@@ -252,14 +270,16 @@ export const PlaneTutorial = {
 		[keysFor.Touch.R]: { pos: [0.98, 0.75] },
 		[keysFor.Touch.F]: { pos: [0.98, 0.87] },
 	},
-	// throttle at the right edge, yaw beside it; dragging the screen turns the camera, which the plane follows.
-	// The layout only loads positions on screen, so Shift and Ctrl sit under the throttle buttons that do the same
+	// pitch and roll in the diamond at the left as above, throttle at the right edge, yaw beside it; dragging the
+	// screen turns the camera, which the plane follows
 	finishedTouchControls: {
-		[flightKeysFor.Touch.W]: { pos: [0.98, 0.75] },
-		[flightKeysFor.Touch.S]: { pos: [0.98, 0.87] },
-		LeftShift: { pos: [0.98, 0.75] },
-		LeftControl: { pos: [0.98, 0.87] },
-		[flightKeysFor.Touch.A]: { pos: [0.75, 0.87] },
-		[flightKeysFor.Touch.D]: { pos: [0.86, 0.87] },
+		[flightKeysFor.Touch.W]: { pos: [0.22, 0.7] },
+		[flightKeysFor.Touch.A]: { pos: [0.12, 0.8] },
+		[flightKeysFor.Touch.D]: { pos: [0.32, 0.8] },
+		[flightKeysFor.Touch.S]: { pos: [0.22, 0.9] },
+		[flightKeysFor.Touch.LeftShift]: { pos: [0.98, 0.75] },
+		[flightKeysFor.Touch.LeftControl]: { pos: [0.98, 0.87] },
+		[flightKeysFor.Touch.Q]: { pos: [0.75, 0.87] },
+		[flightKeysFor.Touch.E]: { pos: [0.86, 0.87] },
 	},
 } satisfies TutorialDescription;

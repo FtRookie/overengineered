@@ -1045,5 +1045,81 @@ end)
 
 Workspace.FindFirstChild = findFirstChild
 
+--- flight controller mapping --------------------------------------------------------------------
+
+test("SurfaceMapper finds what each output does to a craft, whichever way round it is wired", function()
+	local surfaces = rbxRequire("out/shared/SurfaceMapping")
+	-- degrees per second squared per degree about pitch, roll and yaw: an elevator, a reversed aileron, a surface that
+	-- does two jobs, a rudder and an output that turns nothing
+	local effects = { { 40, 0, 25, 0, 0 }, { 0, -90, 60, 5, 0 }, { 0, 4, 0, 30, 0 } }
+	local damping, stiffness = { 6, 9, 5 }, { 120, 0, 90 }
+
+	local mapper = surfaces.SurfaceMapper.new(5)
+	local rates, below, right = { 0, 0, 0 }, 1, 0
+	local dt, substeps = 1 / 60, 20
+	for step = 0, 90 do
+		local time = step * dt
+		local angles = { 0.3 * math.sin(3 * time), 0, 0.2, 0, 0 }
+		for i = 1, 5 do
+			local since = time - (i - 1) * 0.3
+			if since >= 0 and since < 0.3 then
+				angles[i] += if since < 0.15 then 2 else -2
+			end
+		end
+		mapper:add({
+			dt = dt,
+			rates = table.clone(rates),
+			windBelow = below,
+			windRight = right,
+			speed = 300,
+			angles = angles,
+		})
+		for _ = 1, substeps do
+			local h = dt / substeps
+			local change = {}
+			for axis = 1, 3 do
+				change[axis] = 3 - damping[axis] * rates[axis]
+				for i = 1, 5 do
+					change[axis] += effects[axis][i] * angles[i]
+				end
+			end
+			change[1] -= stiffness[1] * below
+			change[3] += stiffness[3] * right
+			below += (rates[1] - 1.2 * below) * h
+			right -= rates[3] * h
+			for axis = 1, 3 do
+				rates[axis] += change[axis] * h
+			end
+		end
+	end
+
+	local map = mapper:solve()
+	assertTrue(map and map.explained > 0.95, "the fit explains the turning")
+	for axis = 1, 3 do
+		for i = 1, 5 do
+			local off = math.abs(map.effects[axis][i] - effects[axis][i])
+			assertTrue(off < 8, `effect {i} about axis {axis}, off by {off}`)
+		end
+	end
+
+	local wanted = surfaces.SurfaceMapping.anglesFor(map.effects, { 50, 100, 0 })
+	for axis, target in { 50, 100, 0 } do
+		local got = 0
+		for i = 1, 5 do
+			got += effects[axis][i] * wanted[i]
+		end
+		assertTrue(math.abs(got - target) < 20, `asked {target} about axis {axis}, got {got}`)
+	end
+end)
+
+test("SurfaceMapping gives up on an axis nothing turns", function()
+	local anglesFor = rbxRequire("out/shared/SurfaceMapping").SurfaceMapping.anglesFor
+	-- two ailerons and an elevator, with only a trace of yaw between them
+	local angles = anglesFor({ { 0, 0, 300 }, { 280, 280, 0 }, { 39, 35, 0 } }, { 0, 0, 50 })
+	for i, angle in angles do
+		assertTrue(math.abs(angle) < 2, `output {i} at {angle} degrees`)
+	end
+end)
+
 report.detail(`{passed} passed, {report.failures} failed`)
 report.finish(`{passed} headless unit tests pass`)
