@@ -53,7 +53,7 @@ const logs: PreProcess[] = [
 			- Weld and Wire Tools: every block gets its markers, also late ones
 			- Laser pointer: at transparency 0 it erases your Synthesizer lines
 			- Synthesizer: removed Clear, use a Laser pointer instead
-			- Jet blades and rocket nozzles turn red-hot as they run
+			- Jet blades turn red-hot as they run, rocket nozzles glow orange
 			- Trees lean less
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
@@ -82,8 +82,10 @@ const logs: PreProcess[] = [
 			- ^^^^ Simplified aerodynamics: it learns what each one does in the air
 			- ^^^^ W and S pitch, A and D roll, Q and E yaw by hand, then it takes over
 			- ^^^^ Throttle is on Shift and Ctrl. Saved planes keep their old keys
-			- ^^^^ Banks steeper in low gravity and less in high gravity
+			- ^^^^ Banks only as far as your wings have lift to spare
+			- ^^^^ Works out your slowest safe speed, so you can slow down to land
 			- Shape Tool: snapping lines up with your earlier points and jumps less
+			- Shape Tool: slivers too small to place are left out of the shape
 			- New players keep the settings from their first visit
 			- Wheels weigh less than half as much in ride mode as before
 			- Bumps and scrapes too weak to hurt a block only throw sparks now

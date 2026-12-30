@@ -1802,7 +1802,7 @@ export class ShapeTool extends ToolBase {
 		let normal: CFrame | undefined;
 		for (const [i0, i1, i2] of triangles) {
 			const data = this.getBestTriangleWedges(flat[i0], flat[i1], flat[i2]);
-			if (!data) return;
+			if (!data) continue;
 
 			normal ??= data.normal.Rotation.add(centroid);
 			for (const piece of wedgePieces(data.wedges)) pieces.push(piece);
@@ -2196,7 +2196,9 @@ export class ShapeTool extends ToolBase {
 		const requests = pieces
 			.flatmap((piece) => this.toPlaceRequests(piece, piece.kind === "block" ? (rectangleBlock ?? block) : block))
 			// a NaN position can neither key the mirror set nor be placed
-			.filter(({ location: { X, Y, Z } }) => X === X && Y === Y && Z === Z);
+			.filter(({ location: { X, Y, Z } }) => X === X && Y === Y && Z === Z)
+			// the server refuses the whole shape for one sliver
+			.filter(({ scale }) => (scale ?? Vector3.one).findMin() >= BuildingManager.MinScale);
 		return this.withMirrors(requests);
 	}
 	/** The volumes and their reflections, reflected corner by corner; one that reflects onto itself is kept once */
@@ -2295,6 +2297,9 @@ export class ShapeTool extends ToolBase {
 		if (!isAdmin() && (!pointsInside || !piecesInside))
 			return this.refuseShape(`${shape.displayName} cannot be formed here`);
 
+		const blocks = this.shapeRequests(shape, pieces);
+		if (blocks.isEmpty()) return this.refuseShape(`${shape.displayName} is too small to place`);
+
 		// placing yields, so the points are cleared before it rather than redrawn mid-request
 		this.hideEverything();
 		if (result?.warning) LogControl.instance.addLine(result.warning, Colors.yellow);
@@ -2305,7 +2310,6 @@ export class ShapeTool extends ToolBase {
 		}
 
 		this.actionController.combine(`Place ${shape.displayName}`, () => {
-			const blocks = this.shapeRequests(shape, pieces);
 			const response = this.building.placeOperation.execute({ plot, blocks });
 			processPlaceResponse(response);
 		});
