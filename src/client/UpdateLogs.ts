@@ -86,9 +86,10 @@ const logs: PreProcess[] = [
 			- ^^^^ W and S pitch, A and D roll, Q and E yaw by hand, then it takes over
 			- ^^^^ Throttle is on Shift and Ctrl. Saved planes keep their old keys
 			- ^^^^ Banks only as far as your wings have lift to spare
+			- ^^^^ Turns much harder in dives, and steers with your rudder too
 			- ^^^^ Hold Shift past 100% Throttle to go as fast as the plane stays steady
 			- ^^^^ Look slightly down on your plane without sinking
-			- ^^^^ Works out your slowest safe speed, so you can slow down to land
+			- ^^^^ Under 50% Throttle it lands: gently down, wings level, engines off
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- Shape Tool: slivers too small to place are left out of the shape
 			- Build codes import with text around them or the = at the end missing
