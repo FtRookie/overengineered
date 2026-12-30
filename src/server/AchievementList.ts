@@ -69,7 +69,7 @@ class AchievementWelcome extends Achievement {
 			id: "WELCOME",
 			name: `Hello World!`,
 			description: `Welcome to OverEngineered!`,
-			imageID: "139198295499377",
+			imageID: "86716823764445",
 		});
 
 		this.onEnable(() => this.set({ completed: true }));
