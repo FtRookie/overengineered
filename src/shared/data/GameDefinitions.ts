@@ -28,7 +28,7 @@ export namespace GameDefinitions {
 	export const STUDS_TO_MILES = STUDS_TO_FEET / 5280;
 	export const STUDS_TO_MPH = STUDS_TO_MILES * 3600;
 
-	/** Dry air at 20°C, 343 m/s. */
+	/** Dry air at 20°C, 343 m/s. At ground level only: see Physics.GetSpeedOfSoundOnHeight */
 	export const SPEED_OF_SOUND = 343 * METERS_TO_STUDS;
 
 	export const RMU_TO_KG = 21.952;

@@ -4,8 +4,8 @@ import { Signals } from "client/Signals";
 import { Interface } from "engine/client/gui/Interface";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
-import { GameDefinitions } from "shared/data/GameDefinitions";
 import { PerspectiveService } from "shared/PerspectiveService";
+import { Physics } from "shared/Physics";
 import { Sound } from "shared/Sound";
 import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import { PartUtils } from "shared/utils/PartUtils";
@@ -171,10 +171,14 @@ class SupersonicSoundEffect extends HostedService {
 			}),
 		);
 
+		const speedOfSoundAt = (position: Vector3) =>
+			Physics.GetSpeedOfSoundOnHeight(Physics.LocalHeight.fromGlobal(position.Y));
+
 		/** Which bands the listener has been outrun by. Subsonic or co-located means none. */
 		const coneMask = (listener: Vector3, source: Vector3, velocity: Vector3) => {
 			const speed = velocity.Magnitude;
-			if (speed <= GameDefinitions.SPEED_OF_SOUND) return ALL_AUDIBLE;
+			const speedOfSound = speedOfSoundAt(source);
+			if (speed <= speedOfSound) return ALL_AUDIBLE;
 
 			const offset = listener.sub(source);
 			// A listener sitting on the source has no direction to test, and the cone apex counts as inside.
@@ -187,7 +191,7 @@ class SupersonicSoundEffect extends HostedService {
 			// fixme: the assembly's velocity, so a part far from the rotation centre of a spinning craft has
 			// tangential velocity of its own that this does not account for.
 			const behind = offset.Unit.Dot(velocity.Unit.mul(-1));
-			const machSin = GameDefinitions.SPEED_OF_SOUND / speed;
+			const machSin = speedOfSound / speed;
 			const machCos = math.sqrt(1 - machSin * machSin);
 
 			let muted = ALL_AUDIBLE;
@@ -336,12 +340,12 @@ class SupersonicSoundEffect extends HostedService {
 
 				const part = state.part;
 				const velocity = part?.AssemblyLinearVelocity;
-				if (!velocity || velocity.Magnitude <= GameDefinitions.SPEED_OF_SOUND) {
+				const position = part?.Position;
+				if (!velocity || !position || velocity.Magnitude <= speedOfSoundAt(position)) {
 					apply(sound, state, ALL_AUDIBLE);
 					continue;
 				}
 
-				const position = part!.Position;
 				const mask = coneMask(listener, position, velocity);
 
 				// The high band is the one that does not bend past the boundary, so it clearing while the

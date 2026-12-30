@@ -1279,6 +1279,21 @@ test("a build number finds its code however it is typed, and nothing else passes
 	assertEq(numbers:find(number), nil, "a removed number")
 end)
 
+--- physics --------------------------------------------------------------------------------------
+
+test("Mach 1 falls with the air's density as in the standard atmosphere, then stays", function()
+	local Physics = rbxRequire("out/shared/Physics").Physics
+	local ground = Physics.GetSpeedOfSoundOnHeight(0)
+	local function share(height)
+		return Physics.GetSpeedOfSoundOnHeight(height) / ground
+	end
+	assertEq(share(-5000), 1, "below the ground")
+	-- 5.5 km has 0.569 of the density and 318.1 of the 340.3 m/s of sea level
+	assertTrue(math.abs(share(60000 * (1 - 0.569)) - 318.1 / 340.3) < 0.002, "halfway")
+	assertTrue(math.abs(share(60000 * (1 - 0.297)) - 295.1 / 340.3) < 0.002, "at 11 km")
+	assertEq(share(60000), share(90000), "without air")
+end)
+
 --- place properties -----------------------------------------------------------------------------
 
 test("game/Services/Workspace.rbxmx has the properties the game depends on", function()

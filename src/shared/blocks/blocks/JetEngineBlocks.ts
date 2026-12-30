@@ -3,7 +3,6 @@ import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { WingGeometry } from "shared/blocks/blocks/grouped/WingsBlocks";
 import { BlockManager } from "shared/building/BlockManager";
-import { GameDefinitions } from "shared/data/GameDefinitions";
 import { GameEnvironment } from "shared/data/GameEnvironment";
 import { Physics } from "shared/Physics";
 import { PartUtils } from "shared/utils/PartUtils";
@@ -156,7 +155,7 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 
 	// Math
 	private readonly maxPower;
-	private readonly exhaustSpeed;
+	private readonly exhaustMach;
 
 	// Exhaust wash. Filtered to the machine's own wings, filled once the machine is known.
 	private washParams?: RaycastParams;
@@ -203,7 +202,7 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 		this.output.maxpower.set("number", this.maxPower);
 
 		// √ so player scaling does not run away: X1 — M1.5/2.9, X2 — M2.1/4.1, X3 — M2.6/5.0.
-		this.exhaustSpeed = GameDefinitions.SPEED_OF_SOUND * profile.exhaustMach * math.sqrt(scale.X);
+		this.exhaustMach = profile.exhaustMach * math.sqrt(scale.X);
 
 		// the start or shut sound over the idle hum, which keeps playing at the throttle's volume
 		let playing: Sound | undefined;
@@ -347,8 +346,9 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 		};
 
 		const updateForce = (modifier: number) => {
+			const height = Physics.LocalHeight.fromGlobal(this.instance.GetPivot().Y);
 			const density = Physics.GetAirDensityModifierOnHeight(
-				Physics.LocalHeight.fromGlobal(this.instance.GetPivot().Y),
+				height,
 				playerData?.config.get().environment.physics.airDensityMultiplier,
 			);
 
@@ -358,6 +358,7 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 				const axis = world.RightVector;
 				const velocity = body.AssemblyLinearVelocity;
 				const speed = velocity.Magnitude;
+				const exhaustSpeed = this.exhaustMach * Physics.GetSpeedOfSoundOnHeight(height);
 
 				// F = [ṁV]e − [ṁV]0 over static, ṁ = ρAV. Civil / military:
 				// - M0.0 — 1.00 / 1.00
@@ -366,7 +367,7 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 				// - M1.5 — 0.00 / 1.48
 				// - M2.9 — 0.00 / 0.00
 				const forward = math.max(0, axis.Dot(velocity));
-				const reach = math.clamp(forward / this.exhaustSpeed, 0, 1);
+				const reach = math.clamp(forward / exhaustSpeed, 0, 1);
 				const ram = (1 + profile.ramGain * reach) * (1 - reach);
 
 				// Compressor share 1/(1+g·reach) ignores heading; the rammed share does not. 90° floor,
@@ -376,7 +377,7 @@ abstract class Logic extends InstanceBlockLogic<typeof definition, JetModel> {
 				// - M1.0 — 0.43 / 0.42
 				// - M2.0 — 0.33 / 0.27
 				const alignment = speed > 0 ? math.max(0, axis.Dot(velocity.div(speed))) : 1;
-				const drawn = 1 / (1 + profile.ramGain * math.min(1, speed / this.exhaustSpeed));
+				const drawn = 1 / (1 + profile.ramGain * math.min(1, speed / exhaustSpeed));
 
 				intake = ram * (drawn + (1 - drawn) * alignment);
 
@@ -512,6 +513,9 @@ const jetPage = (peak: string, gone: string) =>
 			article.addHeader("Height");
 			article.addBody(
 				`The push also follows the air density. Air density falls evenly to 0 at an altitude of ${GameEnvironment.ZeroAirHeight} studs. The air density setting changes it too.`,
+			);
+			article.addBody(
+				"Mach 1 is slower in thin air, down to 87% of its speed on the ground. The engine's best speed and the speed its push ends at drop with it.",
 			);
 		}
 		article.addPage("Deflecting");

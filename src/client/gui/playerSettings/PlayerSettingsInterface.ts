@@ -146,7 +146,7 @@ export class PlayerSettingsInterface extends ConfigControlList {
 				["m/s", { description: "meters per second, unit of science" }],
 				["km/h", { description: "kilometers per hour, the sensible unit" }],
 				["MPH", { description: "miles per hour, MURICA" }],
-				["Mach", { description: "The speed of sound" }],
+				["Mach", { description: "The speed of sound, slower in thin air" }],
 			]).initToObservable(speedv);
 			//
 			this.addSwitch("Altimeter", [

@@ -33,6 +33,7 @@ import { BeaconBlock } from "shared/blocks/blocks/BeaconBlock";
 import { RocketBlocks } from "shared/blocks/blocks/RocketEngineBlocks";
 import { VehicleSeatBlock } from "shared/blocks/blocks/VehicleSeatBlock";
 import { GameDefinitions } from "shared/data/GameDefinitions";
+import { Physics } from "shared/Physics";
 import { CustomRemotes } from "shared/Remotes";
 import type { ClientMachine } from "client/blocks/ClientMachine";
 import type { CheckBoxControlDefinition } from "client/gui/controls/CheckBoxControl";
@@ -571,7 +572,7 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		{
 			const targetSpeed = this.playerData.config.get().interface.units.targetSpeed ?? 800;
 			const setting = this.playerData.config.get().interface.units.speed;
-			let format = (v: number): string => `${v}`;
+			let format = (v: number, y: number): string => `${v}`;
 			switch (setting) {
 				case "Studs/s":
 					format = (v: number) => `${Strings.prettyKMB(MathUtils.round(v, 0.1))} st/s`;
@@ -586,7 +587,10 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 					format = (v: number) => `${Strings.prettyKMB(math.floor(v * s2mi * 60 * 60))} MPH`;
 					break;
 				case "Mach":
-					format = (v: number) => `Mach ${Strings.prettyKMB(v / GameDefinitions.SPEED_OF_SOUND)}`;
+					format = (v: number, y: number) => {
+						const speedOfSound = Physics.GetSpeedOfSoundOnHeight(Physics.LocalHeight.fromGlobal(y));
+						return `Mach ${Strings.prettyKMB(v / speedOfSound)}`;
+					};
 					break;
 			}
 
@@ -597,7 +601,7 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 				const spd = rootPart.GetVelocityAtPosition(rootPart.Position).Magnitude;
 
 				control.slider.value.set(spd);
-				control.text.value.set(format(spd));
+				control.text.value.set(format(spd, rootPart.Position.Y));
 			});
 		}
 

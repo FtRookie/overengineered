@@ -75,6 +75,8 @@ const logs: PreProcess[] = [
 			- ^^^^ Planes shake less, and light gliders no longer tear themselves apart
 			- ^^^^ Short planes no longer spin apart at low frame rates
 			- ^^^^ Lift follows the Air density setting
+			- Mach 1 is slower in thin air, for the speedometer, booms and vapor cones
+			- ^^^^ Jet engines reach their top speed sooner up high
 			- Wings heat up at hypersonic speed until they catch fire
 			- ^^^^ From 2500 studs/s, or 1500 with realistic aerodynamics
 			- ^^^^ Metal lasts longer than plastic, and thin air heats less

@@ -1,5 +1,4 @@
 import { Debris, ReplicatedStorage, RunService } from "@rbxts/services";
-import { GameDefinitions } from "shared/data/GameDefinitions";
 import { EffectBase } from "shared/effects/EffectBase";
 import { Physics } from "shared/Physics";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -71,7 +70,8 @@ export class VaporConeEffect extends EffectBase<Args> {
 			let spreadStep = SPREAD_FLAT;
 			if (head && on) {
 				// read here and sent as spread, not left for the observer to derive: AssemblyLinearVelocity is NotReplicated, an observer reads it as zero
-				const mach = head.AssemblyLinearVelocity.Magnitude / GameDefinitions.SPEED_OF_SOUND;
+				const height = Physics.LocalHeight.fromGlobal(head.Position.Y);
+				const mach = head.AssemblyLinearVelocity.Magnitude / Physics.GetSpeedOfSoundOnHeight(height);
 				if (mach > MACH_MIN && mach < MACH_MAX) {
 					// sin μ = c/V off the trailing axis, the angle coneMask tests. Below Mach 1 there is no
 					// conical solution — the shock is normal, a flat 90° disc
@@ -81,9 +81,7 @@ export class VaporConeEffect extends EffectBase<Args> {
 							? (mach - MACH_MIN) / (MACH_PEAK - MACH_MIN)
 							: (MACH_MAX - mach) / (MACH_MAX - MACH_PEAK);
 					// thin air carries no water to condense, so the cloud thins with it
-					const density = Physics.GetAirDensityModifierOnHeight(
-						Physics.LocalHeight.fromGlobal(head.Position.Y),
-					);
+					const density = Physics.GetAirDensityModifierOnHeight(height);
 					step = math.round((ramp * density) / INTENSITY_STEP);
 				}
 			}
