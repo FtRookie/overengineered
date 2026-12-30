@@ -1124,6 +1124,27 @@ test("SurfaceMapping gives up on an axis nothing turns", function()
 	end
 end)
 
+--- build numbers --------------------------------------------------------------------------------
+
+test("a build number finds its code however it is typed, and nothing else passes for one", function()
+	local BuildNumbers = rbxRequire("out/server/database/BuildNumbers").BuildNumbers
+	local InMemory = rbxRequire("out/engine/server/backend/InMemoryDatabaseBackend").InMemoryDatabaseBackend
+	local numbers = BuildNumbers.new(InMemory.new())
+
+	local number = numbers:add("the code")
+	assertEq(#number, 7, "digits")
+	local shown = BuildNumbers:format(number)
+	for _, typed in { number, shown, ` {shown}\n`, (string.gsub(shown, " ", "-")) } do
+		assertEq(numbers:find(BuildNumbers:parse(typed)), "the code", `typed as "{typed}"`)
+	end
+	for _, typed in { "", "123456", "12345678", "123 456a", "eyJ1234567" } do
+		assertEq(BuildNumbers:parse(typed), nil, `"{typed}" as a number`)
+	end
+
+	numbers:remove(number)
+	assertEq(numbers:find(number), nil, "a removed number")
+end)
+
 --- place properties -----------------------------------------------------------------------------
 
 test("game/Services/Workspace.rbxmx has the properties the game depends on", function()

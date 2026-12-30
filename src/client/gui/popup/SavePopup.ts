@@ -508,7 +508,7 @@ class ImportSaveItem extends Control<GuiButton> {
 				};
 
 				this.addButtonAction(() =>
-					ask("Paste a build code", "Paste a code made with Export. A code in parts: paste part 1 first"),
+					ask("Import a build", "Enter a build number, or paste a code. A code in parts: paste part 1 first"),
 				);
 			},
 		);

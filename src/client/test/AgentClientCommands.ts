@@ -1370,10 +1370,11 @@ export class AgentClientCommands extends HostedService {
 					popups: popupController.getShown().size(),
 				};
 			},
-			// exports the plot and imports it back through the same call the import popup ends in, after its prompts
-			importCurrent: () => {
+			// exports the plot and imports it back through the same call the import popup ends in, after its prompts;
+			// "number" goes by a build number instead of the full code
+			importCurrent: (mode?: "static" | "number") => {
 				const exported = playerData.exportPlayerSlot({
-					mode: "static",
+					mode: mode ?? "static",
 					creatorId: tostring(Players.LocalPlayer.UserId),
 					slotIndex: "current",
 					whitelist: [],
@@ -1396,6 +1397,8 @@ export class AgentClientCommands extends HostedService {
 				return {
 					loadedSlot: playerData.loadedSlot.get() ?? "none",
 					blocks: blocks.size(),
+					leftOut: result.leftOut,
+					code: exported.data.sub(1, 20),
 					configsSeeded: blocks.filter((b) => BlockManager.manager.config.get(b) !== undefined).size(),
 				};
 			},

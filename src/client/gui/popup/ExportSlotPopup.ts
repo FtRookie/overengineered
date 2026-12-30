@@ -3,6 +3,7 @@ import { ExportCodeParts } from "client/controller/SaveImportController";
 import { ConfigControlSwitch } from "client/gui/configControls/ConfigControlSwitch";
 import { ToggleControl } from "client/gui/controls/ToggleControl";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
+import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { TextCopyPopup } from "client/gui/popup/TextCopyPopup";
 import { LogControl } from "client/gui/static/LogControl";
 import { ButtonControl } from "engine/client/gui/Button";
@@ -181,13 +182,29 @@ const expirationList: Record<ExpirationDurations, string> = {
 };
 const expirationValues: ExpirationDurations[] = ["5m", "1h", "1d", "7d", "30d", "forever"];
 
+type ExportMode = PlayerExportSlotRequest["mode"];
+const exportModes: Record<ExportMode, { readonly name: string; readonly description: string }> = {
+	number: {
+		name: "Number",
+		description: "A short number for the build as it is now. <b>The easiest to share.</b>",
+	},
+	reference: {
+		name: "Reference",
+		description: "Gives players read-only access to the slot <b>until it changes</b>.",
+	},
+	static: {
+		name: "Full code",
+		description: "The whole build as one long code, also for other games. <b>Easily cut off when pasted!</b>",
+	},
+};
+
 export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 	readonly whitelistIds: Set<number> = new Set();
 	readonly blacklistIds: Set<number> = new Set();
 	readonly allowlistTemplate;
 
 	readonly publicExportObv = new ObservableValue<boolean>(false);
-	readonly exportModeObv = new ObservableValue<"reference" | "static">("reference");
+	readonly exportModeObv = new ObservableValue<ExportMode>("number");
 	readonly expirationObv = new ObservableValue<ExpirationDurations>("7d");
 
 	constructor(
@@ -205,9 +222,21 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 		this.$onInjectAuto((popupController: PopupController) => {
 			this.parent(new Control(this.parts.ConfirmButton)) //
 				.addButtonActionSelf((button) => {
-					button.setButtonInteractable(false);
-					this.showExportOutput(popupController);
-					button.setButtonInteractable(true);
+					const doExport = () => {
+						button.setButtonInteractable(false);
+						this.showExportOutput(popupController);
+						button.setButtonInteractable(true);
+					};
+					if (!this.isOnlyForOwner()) return doExport();
+
+					popupController.showPopup(
+						new ConfirmPopup(
+							"Are you sure you want to export this code?",
+							"Nobody is whitelisted, so only you can import it",
+							// exporting yields, and the popup closes only once this returns
+							() => task.spawn(doExport),
+						),
+					);
 				});
 		});
 
@@ -287,47 +316,25 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 		this.parent(new ToggleControl(this.parts.PublicExport.Control)) //
 			.value.connect(this.publicExportObv);
 
-		if (slotIdx === "current") {
-			// Force static as there is no reference to the current build
-			this.exportModeObv.set("static");
-			this.parts.ExportMode.Visible = false;
+		if (slotIdx === "current") this.parts.ExportSlotTitleLabel.Text = "EXPORT BUILD";
 
-			this.parts.ExportSlotTitleLabel.Text = "EXPORT BUILD";
-		} else {
-			const exportMode = this.parent(
-				new ConfigControlSwitch(this.parts.ExportMode, "Export Mode", [
-					[
-						"reference",
-						{
-							name: "Reference",
-							description: "Gives players read-only access to the slot <b>until it changes</b>.",
-						},
-					],
-					[
-						"static",
-						{
-							name: "Static",
-							description: "Export as it is now, apart from the slot. <b>The code is much longer!</b>",
-						},
-					],
-				]),
-			);
-			exportMode.initToObservable(this.exportModeObv);
-			this.exportModeObv.changed.Connect((value) => {
-				// Force static when public
-				if (this.publicExportObv.get() && value === "reference") {
-					this.exportModeObv.set("static");
-				}
-			});
+		// the current build has no slot to refer to
+		const modes: ExportMode[] = slotIdx === "current" ? ["number", "static"] : ["number", "reference", "static"];
+		this.parent(
+			new ConfigControlSwitch(
+				this.parts.ExportMode,
+				"Export Mode",
+				modes.map((mode) => [mode, exportModes[mode]] as const),
+			),
+		).initToObservable(this.exportModeObv);
 
-			// Force static when public
-			this.publicExportObv.changed.Connect((enabled) => {
-				if (enabled) {
-					this.exportModeObv.set("static");
-				}
-				exportMode.setEnabled(!enabled);
-			});
-		}
+		// a reference can't be public
+		const leaveReference = () => {
+			if (this.publicExportObv.get() && this.exportModeObv.get() === "reference")
+				this.exportModeObv.set("number");
+		};
+		this.exportModeObv.changed.Connect(leaveReference);
+		this.publicExportObv.changed.Connect(leaveReference);
 
 		this.parent(
 			new ConfigControlSwitch(this.parts.SlotExpiration, "Expiration", [
@@ -397,6 +404,9 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 		}
 	}
 
+	private isOnlyForOwner(): boolean {
+		return !this.publicExportObv.get() && this.whitelistIds.isEmpty();
+	}
 	showExportOutput(popupController: PopupController) {
 		const result = this.doExport({
 			mode: this.exportModeObv.get(),
@@ -409,10 +419,11 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 		});
 		if (result.success) {
 			const build = this.slotIdx === "current" ? "build" : "slot";
-			const onlyOwner = !this.publicExportObv.get() && this.whitelistIds.isEmpty();
-			const share = onlyOwner
-				? `Only you can import this code. To share your ${build}, export it with Public Export on or players on the whitelist.`
-				: `Share this code to let others import your ${build}.`;
+			const byNumber = this.exportModeObv.get() === "number";
+			const code = byNumber ? "number" : "code";
+			const share = this.isOnlyForOwner()
+				? `Only you can import this ${code}. To share your ${build}, export it with Public Export on or players on the whitelist.`
+				: `Share this ${code} to let others import your ${build}${byNumber ? ": they enter it in Import & Load" : ""}.`;
 			const parts = ExportCodeParts.split(result.data);
 			// each part's OK opens the next
 			const showPart = (i: number) => {
@@ -455,6 +466,9 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 					break;
 				case "StillSyncing":
 					showErr("This slot is still syncing, try again later.");
+					break;
+				case "NumberUnavailable":
+					showErr("Couldn't get a number right now. Try again in a minute, or export a Full code instead.");
 					break;
 				case "NoVersion":
 					showErr("The slot has no version, it might be corrupted.");

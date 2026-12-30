@@ -85,6 +85,7 @@ export namespace PlacementValidation {
 		return block && checkCode(config, block);
 	}
 
+	/** The block's own values, whatever else is placed with it and wherever */
 	export function validatePlace(block: PlaceBlockRequest, info: Block): string | undefined {
 		if (!finiteCFrame(block.location)) return "Invalid location";
 		if (block.uuid !== undefined && !typeIs(block.uuid, "string")) return "Invalid uuid";

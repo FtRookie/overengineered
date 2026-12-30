@@ -87,7 +87,10 @@ const logs: PreProcess[] = [
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- Shape Tool: slivers too small to place are left out of the shape
 			- Build codes import with text around them or the = at the end missing
-			- The export window says when only you can import a code
+			- Export gives a short build number now. Enter it in Import & Load
+			- ^^^^ Full codes are still there, also for other games
+			- Importing leaves out blocks too small to place, not the whole build
+			- Exporting asks first when only you could import the code
 			- Searching your slots for [ no longer breaks the search
 			- New players keep the settings from their first visit
 			- Wheels weigh less than half as much in ride mode as before

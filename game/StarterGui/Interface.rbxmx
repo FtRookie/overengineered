@@ -98751,7 +98751,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
                         <token name="SizeConstraint">0</token>
                         <int64 name="SourceAssetId">-1</int64>
                         <BinaryString name="Tags"></BinaryString>
-                        <string name="Text">Available to everyone except blacklisted users. Forces mode to static</string>
+                        <string name="Text">Available to everyone except blacklisted users. References can't be public</string>
                         <Color3 name="TextColor3">
                           <R>0.65882355</R>
                           <G>0.65882355</G>

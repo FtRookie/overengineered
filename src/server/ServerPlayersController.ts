@@ -20,6 +20,7 @@ import { CustomRemotes } from "shared/Remotes";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { AchievementController } from "server/AchievementController";
 import type { AnnouncementController } from "server/AnnouncementController";
+import type { BuildNumbers } from "server/database/BuildNumbers";
 import type { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import type { PlayerDatabase, PlayerDatabaseData } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
@@ -285,6 +286,7 @@ export class ServerPlayersController extends HostedService {
 						scope.resolve<PlayerDatabase>(),
 						scope.resolve<SlotDatabase>(),
 						scope.resolve<DatabaseLoader>(),
+						scope.resolve<BuildNumbers>(),
 						scope.resolve<PlayModeController>(),
 						scope.resolve<AchievementController>(),
 					),

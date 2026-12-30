@@ -149,6 +149,14 @@ export class SaveImportController extends HostedService {
 
 		if (result.success) {
 			if (result.wasShifted) LogControl.instance.addLine("Build was shifted to fit in plot", Colors.yellow);
+
+			const reasons: string[] = [];
+			for (const [reason, count] of pairs(result.leftOut)) reasons.push(`${count}x ${reason}`);
+			if (!reasons.isEmpty()) {
+				this.popupController.showPopup(
+					new AlertPopup(`Some blocks could not be placed and were left out: ${reasons.join(", ")}`),
+				);
+			}
 		} else {
 			LogControl.instance.addLine("Error: " + result.message, Colors.red);
 		}

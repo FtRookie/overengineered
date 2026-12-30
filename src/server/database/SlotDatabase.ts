@@ -26,7 +26,8 @@ export type SlotWriteResult =
 	{ readonly ok: true; readonly durable: "external" | "datastore" } | { readonly ok: false; readonly error: string };
 
 /** If a slot is actually available externally, not just in the datastore */
-export type ExportError = "NotExportable" | "StillSyncing" | "Unreachable" | "Empty" | "NoVersion" | "NotSynced";
+export type ExportError =
+	"NotExportable" | "StillSyncing" | "Unreachable" | "Empty" | "NoVersion" | "NotSynced" | "NumberUnavailable";
 export type ExportRead =
 	| { readonly ok: true; readonly value: LatestSerializedBlocks }
 	| { readonly ok: false; readonly error: "LocalOnly"; readonly value: LatestSerializedBlocks }

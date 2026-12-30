@@ -15,6 +15,7 @@ import { ImageIdController } from "server/building/ImageIdController";
 import { BuildStreamingController } from "server/BuildStreamingController";
 import { CommandController } from "server/CommandController";
 import { CutsceneStreamingController } from "server/CutsceneStreamingController";
+import { BuildNumbers } from "server/database/BuildNumbers";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { PlayerDatabase } from "server/database/PlayerDatabase";
@@ -124,6 +125,15 @@ export namespace SandboxGame {
 				.registerSingletonClass(SlotDatabase) //
 				.withArgs([new DataStoreDatabaseBackend(DataStoreService.GetDataStore("slots"))]);
 		}
+
+		// a local place file has no DataStores
+		builder.services
+			.registerSingletonClass(BuildNumbers) //
+			.withArgs([
+				game.PlaceId === 0
+					? new InMemoryDatabaseBackend<string>()
+					: new DataStoreDatabaseBackend<string>(DataStoreService.GetDataStore("build_numbers")),
+			]);
 
 		for (const line of GameDefinitions.getEnvironmentInfo()) {
 			Logger.info(line);

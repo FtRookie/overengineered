@@ -87,7 +87,8 @@ export namespace SaveShareEvents {
 
 			Kafka.publish("game.save_export", {
 				userId: player.UserId,
-				mode: args.mode,
+				// a number stands for a static code, and the topic knows no other mode
+				mode: args.mode === "number" ? "static" : args.mode,
 				currentBuild: args.slotIndex === "current",
 				slot: args.slotIndex === "current" ? loadedSlot : args.slotIndex,
 				isPublic: args.isPublic,

@@ -332,7 +332,7 @@ const confirmPayload = (
 			warn("Save expiration skipped (Studio only)");
 			return { success: true, payload: data.payload };
 		}
-		return { success: false, error: "Expired" };
+		return { success: false, error: "This code has expired. Ask its maker for a new one." };
 	}
 
 	const finalString = `${dataString}|${data.payload.checksum}`;
@@ -595,6 +595,9 @@ export class DatabaseLoader {
 		if (!confirmResult.success) return { success: false, error: confirmResult.error };
 
 		return { success: true, payload: confirmResult.payload };
+	}
+	static isExpired(packet: GeneralSaveConfirmationPayload): boolean {
+		return dateIsExpired(packet.payload.expiration);
 	}
 	static packetCheckAccess(
 		player: Player,

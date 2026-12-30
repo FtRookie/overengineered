@@ -4,6 +4,7 @@ import { BB } from "engine/shared/fixes/BB";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { t } from "engine/shared/t";
 import { PlacementValidation } from "server/building/PlacementValidation";
+import { BuildNumbers } from "server/database/BuildNumbers";
 import { ExternalDatabase } from "server/database/ExternalDatabase";
 import { DatabaseLoader } from "server/database/ExternalDatabaseLoader";
 import { Kafka } from "server/kafka/Kafka";
@@ -44,7 +45,7 @@ const adminOverwrites = (player: Player, index: number) =>
 	SlotsMeta.isAdminOverwritable(index) && (PlayerRank.isDev(player) || PlayerRank.isMod(player));
 
 const exportSlotRequest = t.interface({
-	mode: t.union(t.const("reference"), t.const("static")),
+	mode: t.union(t.const("number"), t.const("reference"), t.const("static")),
 	creatorId: t.string,
 	slotIndex: t.union(t.number, t.const("current")),
 	whitelist: t.array(t.string),
@@ -106,6 +107,7 @@ export class ServerSlotRequestController extends Component {
 		@inject readonly players: PlayerDatabase,
 		@inject readonly slots: SlotDatabase,
 		@inject readonly databaseLoader: DatabaseLoader,
+		@inject private readonly buildNumbers: BuildNumbers,
 		@inject readonly playModeController: PlayModeController,
 		@inject readonly achievements: AchievementController,
 	) {
@@ -401,11 +403,26 @@ export class ServerSlotRequestController extends Component {
 		}
 		$log(`Encoding packet for ${player.UserId}'s slot ${args.slotIndex}`);
 		try {
-			const encodeResult = this.databaseLoader.encodePacket(this.blocks, player, args);
+			const byNumber = args.mode === "number";
+			const encodeResult = this.databaseLoader.encodePacket(
+				this.blocks,
+				player,
+				byNumber ? { ...args, mode: "static" } : args,
+			);
 			if (!encodeResult.success) return { success: false, message: encodeResult.error };
 
+			let data = encodeResult.packetString;
+			if (byNumber) {
+				const [ok, number] = pcall(() => this.buildNumbers.add(data));
+				if (!ok || number === undefined) {
+					$warn("Could not store a build under a number:", number);
+					return { success: false, message: "NumberUnavailable" };
+				}
+				data = BuildNumbers.format(number);
+			}
+
 			SaveShareEvents.exported(player, args, encodeResult, this.loadedIndex);
-			return { success: true, data: encodeResult.packetString };
+			return { success: true, data };
 		} catch (err) {
 			$warn(`Error while encoding packet: ${err}`);
 			return { success: false, message: tostring(err) };
@@ -459,13 +476,33 @@ export class ServerSlotRequestController extends Component {
 
 		try {
 			$log("Server validating import slot..");
-			const decodeResult = DatabaseLoader.string2packet(args.payloadString);
+			const number = BuildNumbers.parse(args.payloadString);
+			let text = args.payloadString;
+			if (number !== undefined) {
+				const [ok, stored] = pcall(() => this.buildNumbers.find(number));
+				if (!ok) {
+					$warn("Could not look up a build number:", stored);
+					return refuse("Couldn't look that number up right now. Try again in a minute.");
+				}
+				if (stored === undefined) {
+					return refuse(
+						`No build has the number ${BuildNumbers.format(number)}. Check it, or it may have expired.`,
+					);
+				}
+				text = stored;
+			}
+
+			const decodeResult = DatabaseLoader.string2packet(text);
 			if (!decodeResult.success) {
 				$warn("String is not valid packet");
 				if (!pasted.codeLike) return refuse("That isn't a build code. Copy one from the Export window.");
 				return refuse(
 					"That code isn't complete. If it was sent as a text file, download the file and copy from there: a preview shows only its start. Otherwise copy the whole code again.",
 				);
+			}
+
+			if (number !== undefined && DatabaseLoader.isExpired(decodeResult.data)) {
+				task.spawn(() => pcall(() => this.buildNumbers.remove(number)));
 			}
 
 			const checkResult = DatabaseLoader.checkPacket(decodeResult.data);
@@ -558,6 +595,23 @@ export class ServerSlotRequestController extends Component {
 			if (args.options.skipInvalidBlocks) {
 				const { invalidBlocks } = this.unplaceable(blocks);
 				blocks = blocks.filter((b) => invalidBlocks[b.id] === undefined);
+			}
+
+			// Only the blocks past what can be placed are refused, not the build with them
+			const leftOut: Record<string, number> = {};
+			blocks = blocks.filter((b) => {
+				const block = this.blockList.blocks[b.id];
+				if (!block) return true;
+
+				const request = BlocksSerializer.serializedBlockToPlaceRequest(b, playerPlot.origin);
+				const reason = PlacementValidation.validatePlace(request, block);
+				if (reason === undefined) return true;
+
+				leftOut[reason] = (leftOut[reason] ?? 0) + 1;
+				return false;
+			});
+			if (blocks.size() === 0 && next(leftOut)[0] !== undefined) {
+				return fail(`None of this build's blocks can be placed: ${next(leftOut)[0]}`);
 			}
 
 			// Disconnect wires to missing blocks
@@ -674,7 +728,7 @@ export class ServerSlotRequestController extends Component {
 				overwrote: req.issues.wouldOverwrite,
 				shifted: wasShifted,
 			});
-			return { success: true, configs, wasShifted };
+			return { success: true, configs, wasShifted, leftOut };
 		} catch (err) {
 			$warn("Error while executing import slot:", err);
 			return fail(tostring(err));

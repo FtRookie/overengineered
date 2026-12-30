@@ -147,7 +147,8 @@ declare global {
 		readonly index: number;
 	};
 	type PlayerExportSlotRequest = {
-		readonly mode: "reference" | "static";
+		/** `number` stores a static code on the server and answers with the short number it is found by */
+		readonly mode: "number" | "reference" | "static";
 
 		readonly creatorId: string;
 		readonly slotIndex: number | "current";
@@ -185,6 +186,8 @@ declare global {
 		| SuccessResponse<{
 				readonly configs: { readonly [k: string]: PlacedBlockConfig };
 				readonly wasShifted: boolean;
+				/** The blocks past what can be placed, which were left out: how many, by the reason */
+				readonly leftOut: Record<string, number>;
 		  }>;
 	type PlayerLoadSlotFromHistoryRequest = {
 		readonly databaseId: string;
