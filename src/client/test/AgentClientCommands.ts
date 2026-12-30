@@ -7,9 +7,9 @@ import { HelpQuickStartPopup } from "client/gui/HelpQuickStartPopup";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { BugReportPopup } from "client/gui/popup/BugReportPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
-import { IDEPopup } from "client/gui/popup/IDEPopup";
 import { PlayerReportPopup } from "client/gui/popup/PlayerReportPopup";
 import { TextCopyPopup } from "client/gui/popup/TextCopyPopup";
+import { createCodePopup } from "client/gui/popup/TouchIDEPopup";
 import { VerificationCodePopup } from "client/gui/popup/VerificationCodePopup";
 import { RulesPopup } from "client/gui/RulesGui";
 import { UpdateLogsPopup } from "client/gui/UpdateLogGui";
@@ -1303,10 +1303,10 @@ export class AgentClientCommands extends HostedService {
 				popupController.showPopup(new TextCopyPopup(text, "agent preview"));
 				return "shown";
 			},
-			// the Lua circuit's IDE holding `code`, with a save that goes nowhere
+			// the Lua circuit's IDE, the touch one on a touch screen, holding `code`, with a save that goes nowhere
 			showIDE: (code: string) => {
 				const luaCodeLimit = LuaCircuitBlock.logic.definition.input.code.types.code.lengthLimit;
-				popupController.showPopup(new IDEPopup(luaCodeLimit, code, () => {}));
+				popupController.showPopup(createCodePopup(luaCodeLimit, code, () => {}));
 				return "shown";
 			},
 			// the /verify popup with a made-up code, so none is published

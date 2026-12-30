@@ -111,6 +111,9 @@ const logs: PreProcess[] = [
 			- Importing leaves out blocks too small to place, not the whole build
 			- Config: a curve with several positions no longer stops the scrolling
 			- Lua Circuit: typing assists can be turned off in Settings, Interface
+			- Lua Circuit: a new code editor for touch screens
+			- ^^^^ Tap a line to edit it, with buttons for symbols and indenting
+			- ^^^^ All Text shows the whole code, to copy it or paste another
 			- The Credits button and the first achievement have their icon again
 			- Exporting asks first when only you could import the code
 			- Searching your slots for [ no longer breaks the search

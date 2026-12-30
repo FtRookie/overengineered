@@ -181,6 +181,71 @@ test("a long run in a chat message is cut between characters", function()
 	assertEq(splitChatText(":ptp: \255\128x") ~= nil, true, "invalid bytes end")
 end)
 
+--- line editor --------------------------------------------------------------------------------
+
+local LineBuffer = rbxRequire("out/client/gui/popup/ide/LineBuffer").LineBuffer
+
+test("a new line indents under an opened block and closes it once", function()
+	local buffer = LineBuffer.new("if a then")
+	buffer:newLine(true)
+	assertEq(buffer:getText(), "if a then\n    \nend", "opened")
+	assertEq(buffer:getSelected(), 1, "selected")
+	buffer:setLine("    b()")
+	buffer:newLine(true)
+	assertEq(buffer:getText(), "if a then\n    b()\n    \nend", "second line")
+
+	local plain = LineBuffer.new("    if a then")
+	plain:newLine(false)
+	assertEq(plain:getText(), "    if a then\n", "without assists")
+end)
+test("undo and redo restore the text and the line", function()
+	local buffer = LineBuffer.new("a\nb\nc")
+	buffer:select(1)
+	buffer:removeLine()
+	assertEq(buffer:getText(), "a\nc", "removed")
+	buffer:moveLine(-1)
+	assertEq(buffer:getText(), "c\na", "moved")
+	buffer:undo()
+	buffer:undo()
+	assertEq(buffer:getText(), "a\nb\nc", "undone")
+	assertEq(buffer:getSelected(), 1, "line after undo")
+	buffer:redo()
+	assertEq(buffer:getText(), "a\nc", "redone")
+	buffer:setLine("x")
+	assertEq(buffer:canRedo(), false, "an edit drops what could be redone")
+end)
+test("lines pasted into one line become lines, and the last line can only be emptied", function()
+	local buffer = LineBuffer.new("a\nb")
+	buffer:setLine("1\n2\n3")
+	assertEq(buffer:getText(), "1\n2\n3\nb", "pasted")
+	assertEq(buffer:getSelected(), 2, "selected")
+
+	local last = LineBuffer.new("a")
+	last:removeLine()
+	assertEq(last:getText(), "", "emptied")
+end)
+test("a typed closer moves out one level, and comments toggle after the indent", function()
+	local buffer = LineBuffer.new("if a then\n    b()\n    end")
+	buffer:select(2)
+	buffer:dedentCloser()
+	assertEq(buffer:getText(), "if a then\n    b()\nend", "closer")
+	buffer:select(1)
+	buffer:toggleComment()
+	assertEq(buffer:getLines()[2], "    -- b()", "commented")
+	buffer:toggleComment()
+	assertEq(buffer:getLines()[2], "    b()", "uncommented")
+end)
+test("coloring keeps every line of the code", function()
+	local colorLines = rbxRequire("out/client/gui/popup/ide/highlighter/LineColors").colorLines
+	local code = "local a = 1 < 2\n\n--[[ two\nlines ]] print(\"<b>\")\n    return a\n"
+	local lines = colorLines(code, {})
+	local bare = {}
+	for i, line in lines do
+		bare[i] = line:gsub("<[^>]+>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", '"'):gsub("&apos;", "'"):gsub("&amp;", "&")
+	end
+	assertEq(table.concat(bare, "\n"), code, "text")
+end)
+
 --- save data ------------------------------------------------------------------------------------
 
 local BlocksSerializer = rbxRequire("out/shared/building/BlocksSerializer").BlocksSerializer

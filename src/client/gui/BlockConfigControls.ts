@@ -30,8 +30,8 @@ import { KeyOrStringChooserControl } from "client/gui/controls/KeyChooserControl
 import { NumberTextBoxControlNullable } from "client/gui/controls/NumberTextBoxControl";
 import { SliderControlNullable } from "client/gui/controls/SliderControl";
 import { MultiKeyNumberControl } from "client/gui/MultiKeyNumberControl";
-import { IDEPopup } from "client/gui/popup/IDEPopup";
 import { MemoryEditorPopup } from "client/gui/popup/MemoryEditorPopup";
+import { createCodePopup } from "client/gui/popup/TouchIDEPopup";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { TextBoxControl } from "engine/client/gui/TextBoxControl";
@@ -428,7 +428,7 @@ namespace Controls {
 
 					const control = this.parent(new Control(this.control)).addButtonAction(() => {
 						popupController.showPopup(
-							new IDEPopup(definition.lengthLimit, sameOrUndefined(config) ?? "", (v) =>
+							createCodePopup(definition.lengthLimit, sameOrUndefined(config) ?? "", (v) =>
 								this.submitted.Fire((config = map(config, (_) => v))),
 							),
 						);

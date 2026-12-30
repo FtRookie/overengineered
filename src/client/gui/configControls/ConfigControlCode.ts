@@ -1,5 +1,5 @@
 import { ConfigControlEdit } from "client/gui/configControls/ConfigControlEdit";
-import { IDEPopup } from "client/gui/popup/IDEPopup";
+import { createCodePopup } from "client/gui/popup/TouchIDEPopup";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import type { ConfigControlEditDefinition } from "client/gui/configControls/ConfigControlEdit";
 import type { PopupController } from "client/gui/PopupController";
@@ -10,7 +10,7 @@ export class ConfigControlCode extends ConfigControlEdit<string> {
 
 	constructor(gui: ConfigControlEditDefinition, name: string, lengthLimit: number) {
 		super(gui, name, () => {
-			const c = new IDEPopup(lengthLimit, v.get(), (v) => this.submit(this.multiMap(() => v)));
+			const c = createCodePopup(lengthLimit, v.get(), (v) => this.submit(this.multiMap(() => v)));
 			this.popupController.showPopup(c);
 		});
 
