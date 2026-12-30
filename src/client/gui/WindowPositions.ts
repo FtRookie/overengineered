@@ -9,6 +9,7 @@ type Tracked = {
 	readonly target: GuiObject;
 	readonly original: UDim2; // where the template put it, restored on reset
 	readonly originalSize: UDim2; // same, for windows that opted into resizing
+	readonly save: () => void;
 };
 
 /**
@@ -32,7 +33,6 @@ export class WindowPositionController extends HostedService {
 	attach(event: ComponentEvents, handle: GuiObject, target: GuiObject, key: string, resize?: ResizeConfig) {
 		const original = target.Position;
 		const originalSize = target.Size;
-		this.tracked.set(key, { target, original, originalSize });
 
 		const saved = this.playerData.config.get().interface.windowPositions[key];
 		if (saved) {
@@ -63,8 +63,15 @@ export class WindowPositionController extends HostedService {
 			});
 		};
 
+		this.tracked.set(key, { target, original, originalSize, save });
 		initDragging(event, handle, target, save);
 		if (resize) initResizing(event, target, { ...resize, onResized: save });
+	}
+
+	/** Drag an attached window by one more handle, for a button in its header, which takes the press from the header */
+	attachHandle(event: ComponentEvents, handle: GuiObject, key: string) {
+		const window = this.tracked.get(key);
+		if (window) initDragging(event, handle, window.target, window.save);
 	}
 
 	/** Put every window back to the position and size its template had, for when one ends up unusable. */

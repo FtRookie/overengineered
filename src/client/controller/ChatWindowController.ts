@@ -27,6 +27,7 @@ export const customChatOpen = new ObservableValue(false);
  */
 const drawnByRoblox = false as boolean;
 
+const windowKey = "Chat";
 const maxRows = 100;
 /** The length Roblox's own chat bar allows */
 const maxLength = 200;
@@ -41,6 +42,7 @@ type ChatWindowDefinition = FloatingWindowDefinition & {
 		readonly Tabs: ScrollingFrame & { readonly Template: TextButton };
 		readonly Minimize: TextButton;
 	};
+	readonly Grip: Frame;
 	readonly Body: Frame & {
 		readonly Messages: ScrollingFrame & {
 			readonly TextTemplate: TextLabel;
@@ -62,6 +64,7 @@ type Tab = {
 	readonly channel: TextChannel;
 	readonly title: string;
 	readonly button: TextButton;
+	readonly drag: Component;
 	unread: number;
 };
 type Row = {
@@ -110,7 +113,7 @@ class ChatWindow extends Component {
 	constructor(
 		@inject mainScreen: MainScreenLayout,
 		@inject keybinds: Keybinds,
-		@inject windowPositions: WindowPositionController,
+		@inject private readonly windowPositions: WindowPositionController,
 	) {
 		super();
 
@@ -133,7 +136,7 @@ class ChatWindow extends Component {
 
 		const window = this.parent(FloatingWindow.create(gui));
 		this.event.subscribeObservable(this.shown, (shown) => window.setVisibleAndEnabled(shown), true);
-		windowPositions.attach(this.event, gui.Header, gui, "Chat", {
+		windowPositions.attach(this.event, gui.Header, gui, windowKey, {
 			min: new Vector2(220, 130),
 			edges: { left: true, right: true, bottom: true },
 		});
@@ -280,8 +283,9 @@ class ChatWindow extends Component {
 		if (this.awake === awake) return;
 		this.awake = awake;
 
-		const { Header, Body } = this.gui;
+		const { Header, Body, Grip } = this.gui;
 		Header.Visible = awake;
+		Grip.Visible = awake;
 		Body.Input.Images.Visible = awake;
 		Body.Input.Send.Visible = awake;
 		Body.Messages.ScrollBarImageTransparency = awake ? 0.5 : 1;
@@ -344,7 +348,9 @@ class ChatWindow extends Component {
 		if (existing) return existing;
 
 		const button = this.newTab();
-		const tab: Tab = { channel, title: this.titleOf(channel), button, unread: 0 };
+		const drag = this.parent(new Component());
+		this.windowPositions.attachHandle(drag.event, button, windowKey);
+		const tab: Tab = { channel, title: this.titleOf(channel), button, drag, unread: 0 };
 		button.LayoutOrder = channel.Name === "RBXGeneral" ? 0 : 1;
 		button.Parent = this.gui.Header.Tabs;
 		button.Activated.Connect(() => this.openTab(tab));
@@ -382,6 +388,7 @@ class ChatWindow extends Component {
 		if (!tab) return;
 
 		this.tabs.delete(channel);
+		tab.drag.destroy();
 		tab.button.Destroy();
 		for (let i = this.rows.size() - 1; i >= 0; i--) {
 			if (this.rows[i].tab === tab) this.rows.remove(i)?.gui?.Destroy();
