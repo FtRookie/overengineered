@@ -169,19 +169,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -230,19 +229,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -291,19 +289,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -352,19 +349,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -413,19 +409,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -474,19 +469,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -535,19 +529,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -596,19 +589,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -657,19 +649,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -718,19 +709,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -779,19 +769,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>
@@ -840,19 +829,18 @@
         <float name="LightEmission">0</float>
         <float name="LightInfluence">1</float>
         <bool name="DefinesCapabilities">false</bool>
-        <int name="Segments">1</int>
+        <int name="Segments">10</int>
         <BinaryString name="SerializedOverrides">
         </BinaryString>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TextureContent">
-          <null>
-          </null>
+          <uri>rbxassetid://86720998728243</uri>
         </Content>
         <float name="TextureLength">1</float>
         <token name="TextureMode">0</token>
-        <float name="TextureSpeed">1</float>
-        <NumberSequence name="Transparency">0 0.9 0 0.2 0.8 0 1 1 0 </NumberSequence>
+        <float name="TextureSpeed">0</float>
+        <NumberSequence name="Transparency">0 1 0 0.06 0.95 0 0.18 0.84 0 0.3 0.8 0 0.45 0.83 0 0.6 0.89 0 0.75 0.94 0 0.9 0.985 0 1 1 0 </NumberSequence>
         <float name="Width0">0</float>
         <float name="Width1">12</float>
         <float name="ZOffset">0</float>

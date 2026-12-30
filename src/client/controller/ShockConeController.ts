@@ -16,8 +16,8 @@ const Shock = {
 	reach: 2,
 	minLength: 40,
 	maxLength: 400,
-	/** Share of the way around the cone that the beams cover at its open end */
-	coverage: 0.8,
+	/** Width of the beams at the open end, in spaces between them: their texture is clear at both sides, so they overlap */
+	coverage: 2,
 	/** Radians the cone's angle changes by before its beams are moved */
 	angleStep: math.rad(0.5),
 	fadeStep: 0.02,
