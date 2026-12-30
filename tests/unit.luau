@@ -246,6 +246,17 @@ test("coloring keeps every line of the code", function()
 	assertEq(table.concat(bare, "\n"), code, "text")
 end)
 
+test("every emoji can be typed, and every variant of one is an emoji", function()
+	local EmojiList = rbxRequire("out/client/gui/chat/EmojiList").EmojiList
+	for id, emoji in EmojiList do
+		assertEq(id, id:lower():gsub("[^%w_]", ""), "id")
+		assertTrue(tonumber(emoji.icon) ~= nil, `{id} has no image`)
+		for _, variant in emoji.variants or {} do
+			assertTrue(EmojiList[variant] ~= nil, `{id} has the variant {variant}, which is not an emoji`)
+		end
+	end
+end)
+
 --- save data ------------------------------------------------------------------------------------
 
 local BlocksSerializer = rbxRequire("out/shared/building/BlocksSerializer").BlocksSerializer

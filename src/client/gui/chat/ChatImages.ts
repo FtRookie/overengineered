@@ -1,23 +1,4 @@
-/** What `:name:` in a message is drawn as. Fixed, so a player can never put an asset of their own on another screen */
-export const chatImages: readonly { readonly name: string; readonly id: string }[] = [
-	{ name: "ue", id: "86716823764445" },
-	{ name: "ptp", id: "72104882766716" },
-	{ name: "flowerptp", id: "131442568291599" },
-	{ name: "cee", id: "111950662534833" },
-	{ name: "mux", id: "111399173664653" },
-	{ name: "durr", id: "84028111831214" },
-	{ name: "drool", id: "111505314293469" },
-	{ name: "clueless", id: "114607091730350" },
-	{ name: "nails", id: "127848500608112" },
-	{ name: "redptp", id: "125167962433802" },
-	{ name: "orangeptp", id: "132389172761835" },
-	{ name: "yellowptp", id: "100518761445907" },
-	{ name: "greenptp", id: "96992389635901" },
-	{ name: "cyanptp", id: "72390184309642" },
-	{ name: "blueptp", id: "139818885545820" },
-	{ name: "purpleptp", id: "120416459786489" },
-];
-const idOf = new Map(chatImages.map(({ name, id }) => [name, id] as const));
+import { EmojiList } from "client/gui/chat/EmojiList";
 
 export type ChatPart = { readonly text: string } | { readonly image: string };
 
@@ -67,7 +48,7 @@ export function splitChatText(rich: string): readonly ChatPart[] | undefined {
 		}
 
 		const [code] = rich.match("^:([%w_]+):", at);
-		const image = code !== undefined ? idOf.get((code as string).lower()) : undefined;
+		const image = code !== undefined ? EmojiList[(code as string).lower()]?.icon : undefined;
 		if (image !== undefined) {
 			flush();
 			parts.push({ image });

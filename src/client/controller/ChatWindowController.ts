@@ -1,6 +1,7 @@
 import { GuiService, Players, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
 import { ChatBubbles } from "client/gui/chat/ChatBubbles";
-import { chatImages, fillChatFlow, splitChatText } from "client/gui/chat/ChatImages";
+import { fillChatFlow, splitChatText } from "client/gui/chat/ChatImages";
+import { EmojiList } from "client/gui/chat/EmojiList";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
@@ -10,6 +11,7 @@ import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { Transforms } from "engine/shared/component/Transforms";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { Objects } from "engine/shared/fixes/Objects";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import type { ChatFlowDefinition } from "client/gui/chat/ChatImages";
 import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
@@ -37,6 +39,8 @@ const idleSeconds = 15;
 
 /** A touch screen lower than this is a phone's, where the window would cover the movement thumbstick */
 const phoneHeight = 600;
+/** Holding an image this long shows its variants */
+const holdSeconds = 0.35;
 /** Heights for a finger, in place of the template's */
 const touchSizes = { header: 36, input: 42, gap: 4 } as const;
 
@@ -54,6 +58,9 @@ type ChatWindowDefinition = FloatingWindowDefinition & {
 		readonly Newest: TextButton;
 		readonly ImagePicker: ScrollingFrame & {
 			readonly UIGridLayout: UIGridLayout;
+			readonly Template: ImageButton & { readonly ImageLabel: ImageLabel; readonly More: Frame };
+		};
+		readonly Variants: ScrollingFrame & {
 			readonly Template: ImageButton & { readonly ImageLabel: ImageLabel };
 		};
 		readonly Input: Frame & {
@@ -127,7 +134,7 @@ class ChatWindow extends Component {
 
 		const template = Interface.getInterface<{ Floating: { Chat: ChatWindowDefinition } }>().Floating.Chat;
 		const gui = (this.gui = template.Clone());
-		const { Messages, Input, ImagePicker, Newest } = gui.Body;
+		const { Messages, Input, Newest } = gui.Body;
 		this.newText = this.asTemplate(Messages.TextTemplate);
 		this.newFlow = this.asTemplate(Messages.FlowTemplate);
 		this.newTab = this.asTemplate(gui.Header.Tabs.Template);
@@ -178,7 +185,8 @@ class ChatWindow extends Component {
 		});
 
 		this.initializeList(Messages, Newest);
-		this.initializeInput(Input, ImagePicker, keybinds);
+		this.initializeInput(Input, keybinds);
+		this.initializePicker();
 		this.bubbles = this.parent(new ChatBubbles());
 		this.initializeIdle();
 		if (this.touch) this.initializeKeyboard();
@@ -207,6 +215,8 @@ class ChatWindow extends Component {
 		ImagePicker.Position = new UDim2(0, 6, 1, -above + gap);
 		ImagePicker.Size = new UDim2(ImagePicker.Size.X.Scale, ImagePicker.Size.X.Offset, 0, input + 12);
 		ImagePicker.UIGridLayout.CellSize = UDim2.fromOffset(input, input);
+		Body.Variants.Size = ImagePicker.Size;
+		Body.Variants.Template.Size = UDim2.fromOffset(input, input);
 	}
 	/** Keeps the window above the on-screen keyboard while typing in it, then puts it back */
 	private initializeKeyboard() {
@@ -261,11 +271,7 @@ class ChatWindow extends Component {
 		this.event.subscribe(TextChatService.MessageReceived, (message) => this.show(message));
 	}
 
-	private initializeInput(
-		input: ChatWindowDefinition["Body"]["Input"],
-		picker: ChatWindowDefinition["Body"]["ImagePicker"],
-		keybinds: Keybinds,
-	) {
+	private initializeInput(input: ChatWindowDefinition["Body"]["Input"], keybinds: Keybinds) {
 		const box = input.TextBox;
 		this.event.subscribe(box.GetPropertyChangedSignal("Text"), () => {
 			const cut = utf8.offset(box.Text, maxLength + 1);
@@ -278,7 +284,7 @@ class ChatWindow extends Component {
 			if (text === "" || !channel) return;
 
 			box.Text = "";
-			picker.Visible = false;
+			this.setPickerOpen(false);
 			// never returns for a command
 			task.spawn(() => channel.SendAsync(text));
 		};
@@ -305,31 +311,122 @@ class ChatWindow extends Component {
 			}),
 		);
 
-		const newImage = this.asTemplate(picker.Template);
-		for (const { name, id } of chatImages) {
-			const button = newImage();
-			button.Name = name;
-			button.ImageLabel.Image = `rbxassetid://${id}`;
-			button.Parent = picker;
-			this.event.subscribe(button.Activated, () => {
-				const before = box.Text;
-				box.Text = `${before}${before === "" || before.sub(-1) === " " ? "" : " "}:${name}: `;
-				// a phone would open its keyboard over the picker
-				if (InputController.inputType.get() === "Touch") return;
-
-				box.CaptureFocus();
-				box.CursorPosition = box.Text.size() + 1;
-			});
-		}
-		this.event.subscribe(input.Images.Activated, () => {
-			picker.Visible = !picker.Visible;
-			this.wake();
-		});
-
 		task.spawn(() => {
 			const [ok, can] = pcall(() => TextChatService.CanUserChatAsync(Players.LocalPlayer.UserId as never));
 			if (ok && !can) input.Visible = false;
 		});
+	}
+
+	private initializePicker() {
+		const { Input, ImagePicker, Variants } = this.gui.Body;
+		const box = Input.TextBox;
+		const newImage = this.asTemplate(ImagePicker.Template);
+		const newVariant = this.asTemplate(Variants.Template);
+
+		const pick = (id: string) => {
+			Variants.Visible = false;
+			const before = box.Text;
+			box.Text = `${before}${before === "" || before.sub(-1) === " " ? "" : " "}:${id}: `;
+			// a phone would open its keyboard over the picker
+			if (InputController.inputType.get() === "Touch") return;
+
+			box.CaptureFocus();
+			box.CursorPosition = box.Text.size() + 1;
+		};
+		const isPress = ({ UserInputType }: InputObject) =>
+			UserInputType === Enum.UserInputType.MouseButton1 || UserInputType === Enum.UserInputType.Touch;
+
+		let choices: { readonly id: string; readonly button: GuiButton }[] = [];
+		const showVariants = (ids: readonly string[]) => {
+			for (const { button } of choices) button.Destroy();
+			choices = ids.map((id, i) => {
+				const button = newVariant();
+				button.Name = id;
+				button.ImageLabel.Image = `rbxassetid://${EmojiList[id]!.icon}`;
+				button.LayoutOrder = i;
+				button.Parent = Variants;
+				button.Activated.Connect(() => pick(id));
+				return { id, button };
+			});
+
+			const { Position, Size } = ImagePicker;
+			Variants.CanvasPosition = Vector2.zero;
+			Variants.Position = new UDim2(
+				Position.X.Scale,
+				Position.X.Offset,
+				Position.Y.Scale,
+				Position.Y.Offset - Size.Y.Offset - 4,
+			);
+			Variants.Visible = true;
+		};
+
+		const variantIds = new Set<string>();
+		for (const [, { variants }] of pairs(EmojiList)) {
+			for (const id of variants ?? []) variantIds.add(id);
+		}
+		// an object has no order of its own
+		const ids = Objects.keys(EmojiList) //
+			.filter((id) => !variantIds.has(id as string))
+			.sort((a, b) => a < b) as string[];
+		ids.forEach((id, i) => {
+			const { icon, variants } = EmojiList[id]!;
+
+			const button = newImage();
+			button.Name = id;
+			button.LayoutOrder = i;
+			button.ImageLabel.Image = `rbxassetid://${icon}`;
+			button.Parent = ImagePicker;
+
+			if (!variants) {
+				this.event.subscribe(button.Activated, () => pick(id));
+				return;
+			}
+
+			button.More.Visible = true;
+			let press: InputObject | undefined;
+			let held = false;
+			this.event.subscribe(button.InputBegan, (input) => {
+				if (!isPress(input)) return;
+
+				press = input;
+				held = false;
+				task.delay(holdSeconds, () => {
+					if (press !== input || this.isDestroyed()) return;
+
+					held = true;
+					showVariants([id, ...variants]);
+				});
+			});
+			this.event.subscribe(UserInputService.InputEnded, (input) => {
+				if (input !== press) return;
+
+				press = undefined;
+				if (!held) return;
+
+				// held and slid onto a variant, which is not a press of its button
+				const { X, Y } = input.Position;
+				const over = choices.find(({ button }) => {
+					const at = new Vector2(X, Y).sub(button.AbsolutePosition);
+					return at.X >= 0 && at.Y >= 0 && at.X < button.AbsoluteSize.X && at.Y < button.AbsoluteSize.Y;
+				});
+				if (over) pick(over.id);
+			});
+			this.event.subscribe(button.Activated, () => {
+				// letting go after a hold is not a pick
+				if (held) held = false;
+				else pick(id);
+			});
+		});
+
+		this.event.subscribe(Input.Images.Activated, () => {
+			this.setPickerOpen(!ImagePicker.Visible);
+			this.wake();
+		});
+	}
+	private setPickerOpen(open: boolean) {
+		const { ImagePicker, Variants } = this.gui.Body;
+		ImagePicker.Visible = open;
+		Variants.Visible = false;
 	}
 
 	private initializeIdle() {
@@ -584,8 +681,8 @@ class ChatWindow extends Component {
 	private letRobloxDraw() {
 		if (this.robloxWindow) return;
 
-		const { Messages, Input, ImagePicker, Newest } = this.gui.Body;
-		for (const own of [Messages, Input, ImagePicker, Newest]) own.Visible = false;
+		const { Messages, Input, ImagePicker, Variants, Newest } = this.gui.Body;
+		for (const own of [Messages, Input, ImagePicker, Variants, Newest]) own.Visible = false;
 		this.bubbles.destroy();
 		(TextChatService.FindFirstChild("BubbleChatConfiguration") as BubbleChatConfiguration).Enabled = true;
 
