@@ -6,6 +6,7 @@ import { Instances } from "engine/shared/fixes/Instances";
 import { MathUtils } from "engine/shared/fixes/MathUtils";
 import { Objects } from "engine/shared/fixes/Objects";
 import { Achievement } from "server/Achievement";
+import { LedDisplayServerLogic } from "server/blocks/logic/LedDisplayServerLogic";
 import { WheelBlockLogic } from "shared/blocks/blocks/grouped/WheelBlocks";
 import { WingBlocks } from "shared/blocks/blocks/grouped/WingsBlocks";
 import { LogicOverclockBlock } from "shared/blocks/blocks/LogicOverclockBlock";
@@ -1440,6 +1441,24 @@ class AchievementEveryMaterial extends Achievement {
 }
 
 @injectable
+class AchievementCatPixel extends Achievement {
+	constructor(@inject player: Player) {
+		super(player, {
+			id: "CAT_PIXEL",
+			name: "Unimpressed, silently judging",
+			description: "pTP5TeZ64uZuWHQUW08fXzLqbgx_s8ly",
+			hidden: true,
+			imageID: "72104882766716",
+		});
+
+		this.event.subscribe(LedDisplayServerLogic.catShown, (owner) => {
+			if (owner !== player) return;
+			this.set({ completed: true });
+		});
+	}
+}
+
+@injectable
 class AchievementCartographer extends Achievement<{ chunks_generated: number }> {
 	constructor(@inject player: Player) {
 		const target = 5_000;
@@ -1504,6 +1523,7 @@ export const allAchievements = [
 	["PLAYER_EXTINGUISH", AchievementPlayerExtinguished],
 	["EVERY_MATERIAL", AchievementEveryMaterial],
 	["CARTOGRAPHER", AchievementCartographer],
+	["CAT_PIXEL", AchievementCatPixel],
 	["COLLIDER_TOOL", AchievementColliderTool],
 	["INVISIBLE_BLOCK", AchievementInvisible],
 	["INVISIBLE_BOX", AchievementInvisibleBox], // duran duran

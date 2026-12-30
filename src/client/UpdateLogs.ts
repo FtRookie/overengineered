@@ -39,7 +39,7 @@ const logs: PreProcess[] = [
 		Icon: "131377567787587",
 		Content: `
 			- New achievements for finishing each race, and for fast runs
-			- One more new achievement, for you to find
+			- Two more new achievements, for you to find
 			- Removed five achievements that were impossible, or unlocked by accident
 			- Logic visualizer: blocks giving GARBAGE or AVAILABLELATER are colored
 			- Touch: the block you are placing stays where you tapped

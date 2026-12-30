@@ -123,6 +123,12 @@ function colorsToPackedBuffer(pixels: Color3[]): buffer {
 	return output;
 }
 
+/** A pixel turned to exactly #8A8580 shows a cat instead, one time in catOdds */
+const catOdds = 1000;
+const catImage = "rbxassetid://72104882766716";
+const isCatColor = (color: Color3) =>
+	math.round(color.R * 255) === 0x8a && math.round(color.G * 255) === 0x85 && math.round(color.B * 255) === 0x80;
+
 /** Writes an RRGGBB hex string per pixel, X first from the top left, into `pixels`; a chunk that is not hex is skipped */
 function applyHex(pixels: Color3[], hex: string, size: number) {
 	for (let i = 0; i < size * size; i++) {
@@ -147,12 +153,15 @@ const updateType = t.interface({
 	baseColor: t.color,
 	// 8 and 16 are the only two definitions; the step keeps everything between them out
 	size: t.numberWithBounds(8, maxSize, 8),
+	/** The pixels that show the cat, picked by the sender, as the packed colors no longer tell its color from others */
+	cats: t.array(t.numberWithBounds(0, maxSize * maxSize - 1, 1)).orUndefined(),
 	pixels: t.custom((value): value is buffer => typeIs(value, "buffer") && buffer.len(value) <= maxSize * maxSize * 2),
 });
 type UpdateData = t.Infer<typeof updateType>;
 
 /** Built on each client that receives a payload, and rebuilt only when the size changes. */
-const screens = new Map<LedDisplayModel, { readonly frames: Frame[]; readonly size: number }>();
+type LedScreen = { readonly frames: Frame[]; readonly size: number; readonly cats: Set<number> };
+const screens = new Map<LedDisplayModel, LedScreen>();
 
 const buildScreen = (block: LedDisplayModel, size: number, baseColor: Color3) => {
 	const gui = block.Screen.SurfaceGui;
@@ -183,14 +192,14 @@ const buildScreen = (block: LedDisplayModel, size: number, baseColor: Color3) =>
 	}
 
 	gui.Enabled = true;
-	const screen = { frames, size };
+	const screen: LedScreen = { frames, size, cats: new Set() };
 	screens.set(block, screen);
 	block.Destroying.Connect(() => screens.delete(block));
 
 	return screen;
 };
 
-const update = ({ block, baseColor, size, pixels }: UpdateData) => {
+const update = ({ block, baseColor, size, pixels, cats }: UpdateData) => {
 	// The one constraint the validator cannot express, since it spans two fields.
 	if (buffer.len(pixels) !== size * size * 2) return;
 
@@ -212,6 +221,23 @@ const update = ({ block, baseColor, size, pixels }: UpdateData) => {
 			frames[i].BackgroundColor3 = color;
 		}
 	}
+
+	for (const index of screen.cats) {
+		if (cats?.includes(index)) continue;
+		frames[index].ClearAllChildren();
+		screen.cats.delete(index);
+	}
+	for (const index of cats ?? []) {
+		if (screen.cats.has(index) || !frames[index]) continue;
+		Element.create("ImageLabel", {
+			Image: catImage,
+			ScaleType: Enum.ScaleType.Crop,
+			BorderSizePixel: 0,
+			Size: UDim2.fromScale(1, 1),
+			Parent: frames[index],
+		});
+		screen.cats.add(index);
+	}
 };
 
 const events = {
@@ -232,11 +258,25 @@ abstract class LedDisplayBlockLogic extends InstanceBlockLogic<LedDisplayDefinit
 		let suspended = false;
 		/** Pixels drawn since the screen last showed the buffer */
 		const unsent = new Set<number>();
+		const cats = new Set<number>();
+		const rollCat = (index: number, before: Color3) => {
+			const color = renderBuffer[index];
+			if (color === before) return;
+
+			cats.delete(index);
+			if (isCatColor(color) && math.random(1, catOdds) === 1) cats.add(index);
+		};
 
 		// Always the whole state: a synchronizer keeps one payload per block and replays that to joining
 		// players, so a send carrying only the pixels would leave them without a size to build a screen from.
 		const send = (pixels: Color3[]) =>
-			events.update.send({ block: this.instance, baseColor, size, pixels: colorsToPackedBuffer(pixels) });
+			events.update.send({
+				block: this.instance,
+				baseColor,
+				size,
+				pixels: colorsToPackedBuffer(pixels),
+				cats: pixels === renderBuffer && !cats.isEmpty() ? [...cats] : undefined,
+			});
 		const sendAll = () => {
 			syncPending = false;
 			unsent.clear();
@@ -265,7 +305,9 @@ abstract class LedDisplayBlockLogic extends InstanceBlockLogic<LedDisplayDefinit
 				return;
 			}
 
+			const before = renderBuffer[index];
 			renderBuffer[index] = color;
+			rollCat(index, before);
 			unsent.add(index);
 			syncPending = true;
 		});
@@ -276,8 +318,12 @@ abstract class LedDisplayBlockLogic extends InstanceBlockLogic<LedDisplayDefinit
 			if (!(this.input.hex instanceof BlockBackedInputLogicValueStorage)) return;
 			if (hex.size() !== size * size * 6) return;
 
+			const before = table.clone(renderBuffer);
 			applyHex(renderBuffer, hex, size);
-			for (let i = 0; i < size * size; i++) unsent.add(i);
+			for (let i = 0; i < size * size; i++) {
+				rollCat(i, before[i]);
+				unsent.add(i);
+			}
 			syncPending = true;
 		});
 
@@ -287,12 +333,15 @@ abstract class LedDisplayBlockLogic extends InstanceBlockLogic<LedDisplayDefinit
 
 			if (!suspended) {
 				for (let i = 0; i < size * size; i++) renderBuffer[i] = baseColor;
+				cats.clear();
 				sendAll();
 				return;
 			}
 
 			for (let i = 0; i < size * size; i++) {
-				if (!unsent.has(i)) renderBuffer[i] = baseColor;
+				if (unsent.has(i)) continue;
+				renderBuffer[i] = baseColor;
+				cats.delete(i);
 			}
 			send(table.create(size * size, baseColor));
 		});
@@ -356,6 +405,7 @@ const ledDisplayPonder = (id: BlockId, title: string, size: number) =>
 				baseColor,
 				size,
 				pixels: colorsToPackedBuffer(pixels),
+				cats: undefined,
 			});
 		const fill = (color: Color3) => {
 			for (let i = 0; i < size * size; i++) pixels[i] = color;
