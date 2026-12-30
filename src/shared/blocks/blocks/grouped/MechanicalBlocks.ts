@@ -1,4 +1,5 @@
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import { BlockLimits } from "shared/blocks/BlockLimits";
 import type { BlockBuildersWithoutIdAndDefaults } from "shared/blocks/Block";
 
 const physics = {
@@ -121,6 +122,7 @@ const blocks: BlockBuildersWithoutIdAndDefaults = {
 		search: { partialAliases: ["detroit"] },
 	},
 	militaryrim: {
+		requirements: BlockLimits.achievements(["CARTOGRAPHER"], 'Unlocked by the achievement "Cartographer"'),
 		limitFamily: "pbrwheel",
 		cost: 3,
 		displayName: "Military Rim",
@@ -135,6 +137,10 @@ const blocks: BlockBuildersWithoutIdAndDefaults = {
 		search: { partialAliases: ["wetod"] },
 	},
 	aircraftrim: {
+		requirements: BlockLimits.achievements(
+			["AIR_COURSE_EASY"],
+			'Unlocked by the achievement "Flight School Graduate"',
+		),
 		limitFamily: "pbrwheel",
 		cost: 2,
 		displayName: "Aircraft Rim",

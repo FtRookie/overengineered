@@ -1,5 +1,6 @@
 import { RunService } from "@rbxts/services";
 import { BlockManager } from "shared/building/BlockManager";
+import type { AchievementId } from "server/AchievementList";
 
 export type BlockLimitFamily = keyof typeof families;
 
@@ -20,7 +21,7 @@ export namespace BlockLimits {
 	export type Player = {
 		readonly isDev: boolean;
 		readonly isAdmin: boolean;
-		readonly achieved: (achievementId: string) => boolean;
+		readonly achieved: (achievementId: AchievementId) => boolean;
 	};
 	export type Requirements = {
 		/** Whether the block is listed; a hidden block is refused as unknown. Unset lists it for everyone */
@@ -56,7 +57,7 @@ export namespace BlockLimits {
 	export const grantedOnly: Requirements = { visibility: (player) => player.isDev };
 
 	/** Every listed achievement completed; `reason` tells the player what to complete */
-	export function achievements(achievementIds: readonly string[], reason: string): Requirements {
+	export function achievements(achievementIds: readonly AchievementId[], reason: string): Requirements {
 		return { canPlace: (player) => (achievementIds.all((id) => player.achieved(id)) ? undefined : reason) };
 	}
 

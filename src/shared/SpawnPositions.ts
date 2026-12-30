@@ -1,6 +1,7 @@
 import { RunService, Workspace } from "@rbxts/services";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { GameEnvironment } from "shared/data/GameEnvironment";
+import type { AchievementId } from "server/AchievementList";
 
 /** A key from {@link getSpawnPositions} */
 export type SpawnPosition = string;
@@ -15,7 +16,7 @@ export type SpawnPositionDefinition = {
 	/** On a railway: its track runs along the plot's X through the centre */
 	readonly onRails?: boolean;
 	/** The achievement that unlocks it; `reason` tells the player what to complete */
-	readonly requirement?: { readonly achievementId: string; readonly reason: string };
+	readonly requirement?: { readonly achievementId: AchievementId; readonly reason: string };
 };
 
 /** The key of the place the player picked on the map, which only their client knows */
@@ -92,7 +93,7 @@ export const getSpawnPosition = (key: SpawnPosition): SpawnPositionDefinition | 
 /** Why the player may not start at the spawn position, or undefined */
 export const spawnRefusal = (
 	position: SpawnPositionDefinition | undefined,
-	achieved: (achievementId: string) => boolean,
+	achieved: (achievementId: AchievementId) => boolean,
 ): string | undefined => {
 	const requirement = position?.requirement;
 	return requirement && !achieved(requirement.achievementId) ? requirement.reason : undefined;

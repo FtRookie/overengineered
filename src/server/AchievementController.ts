@@ -5,6 +5,7 @@ import { allAchievements } from "server/AchievementList";
 import { mergeAchievements } from "server/AchievementMerge";
 import { AdminCommands, isNotAdmin_AutoBanned } from "server/BanAdminExploiter";
 import { CustomRemotes, playerLoadedOnce } from "shared/Remotes";
+import type { AchievementClass } from "server/Achievement";
 import type { Achievements } from "server/AchievementMerge";
 import type { ServerPlayersController } from "server/ServerPlayersController";
 import type { AchievementData } from "shared/AchievementData";
@@ -14,9 +15,10 @@ const SAMPLE_INTERVAL = 0.2; // seconds
 const init = (list: AchievementList, player: Player, data: { readonly [x: string]: AchievementData } | undefined) => {
 	$log(`[ach] init start for ${player.Name}`);
 	const instanced = allAchievements
-		.filter((ach) => ach.available?.() !== false)
-		.map((ach) => {
-			const instance = list.add(ach);
+		.filter(([, ach]) => (ach as AchievementClass).available?.() !== false)
+		.map(([id, ach]) => {
+			const instance = list.add<Achievement>(ach as AchievementClass);
+			if (instance.info.id !== id) $err(`Achievement ${instance.info.id} is registered as ${id}`);
 			instance.setData(data?.[instance.info.id]);
 
 			return instance;
