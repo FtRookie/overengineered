@@ -1,7 +1,6 @@
 /** What `:name:` in a message is drawn as. Fixed, so a player can never put an asset of their own on another screen */
 export const chatImages: readonly { readonly name: string; readonly id: string }[] = [
 	{ name: "ue", id: "86716823764445" },
-	{ name: "banana", id: "132805406903978" },
 	{ name: "ptp", id: "72104882766716" },
 	{ name: "flowerptp", id: "131442568291599" },
 ];
