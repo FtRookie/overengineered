@@ -183,6 +183,14 @@ export class ConfigControlNumberSequence extends ConfigControlSequence<
 		);
 
 		const curve = gui.Curve;
+		let points: Path2DControlPoint[] = [];
+		// a line drawn in a plot without a size yet, as in a list still hidden, stops the whole list from taking the
+		// mouse, so it could not be scrolled
+		const draw = () => {
+			const { X, Y } = curve.Plot.AbsoluteSize;
+			if (X > 0 && Y > 0) curve.Plot.Line.SetControlPoints(points);
+		};
+		this.event.subscribe(curve.Plot.GetPropertyChangedSignal("AbsoluteSize"), draw);
 		this.valueChanged((values) => {
 			const value = this.multiOf(values) ?? defaultValue;
 			curve.Visible = shape !== "range" && !typeIs(value, "number");
@@ -199,11 +207,10 @@ export class ConfigControlNumberSequence extends ConfigControlSequence<
 			if (max !== undefined && max < math.huge) hi = max;
 
 			const span = hi - lo;
-			curve.Plot.Line.SetControlPoints(
-				keypoints.map(
-					(k) => new Path2DControlPoint(UDim2.fromScale(k.Time, span > 0 ? (hi - k.Value) / span : 0.5)),
-				),
+			points = keypoints.map(
+				(k) => new Path2DControlPoint(UDim2.fromScale(k.Time, span > 0 ? (hi - k.Value) / span : 0.5)),
 			);
+			draw();
 		});
 	}
 }
