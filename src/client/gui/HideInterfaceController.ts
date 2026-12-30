@@ -1,5 +1,5 @@
 import { ReplicatedStorage, StarterGui, UserInputService } from "@rbxts/services";
-import { customChatEnabled } from "client/controller/ChatWindowController";
+import { customChatOpen } from "client/controller/ChatWindowController";
 import { Anim } from "client/gui/Anim";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { Cutscene } from "client/scene/Cutscene";
@@ -74,7 +74,7 @@ export class HideInterfaceController extends HostedService {
 			// Hide core gui (excluding backpack)
 			StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.All, visible);
 			StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false);
-			if (customChatEnabled) StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false);
+			if (customChatOpen.get()) StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false);
 
 			// Plot owner gui hide
 			plots.plots.forEach((plot) => {

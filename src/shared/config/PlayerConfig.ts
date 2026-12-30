@@ -307,6 +307,8 @@ declare global {
 		readonly uiScale: number;
 		readonly fpsCounter: boolean;
 		readonly chatTips: boolean;
+		/** The game's own chat window in place of Roblox's; only developers can turn it on */
+		readonly customChat: boolean;
 		readonly surveys: boolean;
 		readonly nametags: boolean;
 		/** How see-through blocks outside the open block group are, 1 being invisible */
@@ -494,6 +496,7 @@ export const PlayerConfigDefinition = {
 			// on by default: the counter was unconditional before this became a setting
 			fpsCounter: true as boolean,
 			chatTips: true as boolean,
+			customChat: false as boolean,
 			surveys: true as boolean,
 			nametags: true as boolean,
 			groupFade: 0.8 as number,

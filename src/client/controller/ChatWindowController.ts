@@ -1,18 +1,24 @@
-import { Players, RunService, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
+import { Players, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
 import { chatImages, splitChatText } from "client/gui/chat/ChatImages";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
 import { Keybinds } from "engine/client/Keybinds";
+import { Component } from "engine/shared/component/Component";
+import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { Transforms } from "engine/shared/component/Transforms";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { WindowPositionController } from "client/gui/WindowPositions";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 /** Players keep Roblox's chat until this one is finished */
-export const customChatEnabled = RunService.IsStudio();
+export const canUseCustomChat = () => PlayerRank.isDev(Players.LocalPlayer);
+/** Whether the game's chat window stands in for Roblox's right now */
+export const customChatOpen = new ObservableValue(false);
 
 /**
  * Roblox's platform-integrated chat hides every message from scripts, and only a TextChannelWindow can show them.
@@ -68,6 +74,20 @@ type Row = {
 
 @injectable
 export class ChatWindowController extends HostedService {
+	constructor(@inject playerData: PlayerDataStorage, @inject di: DIContainer) {
+		super();
+
+		const window = this.parent(new ComponentChild<ChatWindow>());
+		this.event.subscribeObservable(
+			playerData.config.createBased((c) => c.interface.customChat && canUseCustomChat()),
+			(enabled) => window.set(enabled ? di.resolveForeignClass(ChatWindow) : undefined),
+			true,
+		);
+	}
+}
+
+@injectable
+class ChatWindow extends Component {
 	private readonly gui: ChatWindowDefinition;
 	private readonly newText: () => TextLabel;
 	private readonly newFlow: () => FlowDefinition;
@@ -272,15 +292,20 @@ export class ChatWindowController extends HostedService {
 	}
 
 	private initializeChannels() {
-		// takes Roblox's chat button off the top bar; speech bubbles stay
-		StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false);
-		for (const name of ["ChatWindowConfiguration", "ChatInputBarConfiguration"]) {
-			task.spawn(() => {
-				const config = TextChatService.WaitForChild(name) as
-					ChatWindowConfiguration | ChatInputBarConfiguration;
-				config.Enabled = false;
-			});
-		}
+		const setRobloxChat = (enabled: boolean) => {
+			customChatOpen.set(!enabled);
+			// takes Roblox's chat button off the top bar; speech bubbles stay
+			StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Chat, enabled && FloatingWindow.interfaceVisible.get());
+			for (const name of ["ChatWindowConfiguration", "ChatInputBarConfiguration"]) {
+				task.spawn(() => {
+					const config = TextChatService.WaitForChild(name) as
+						ChatWindowConfiguration | ChatInputBarConfiguration;
+					config.Enabled = !customChatOpen.get();
+				});
+			}
+		};
+		setRobloxChat(false);
+		this.onDestroy(() => setRobloxChat(true));
 
 		const isOwn = (source: Instance): source is TextSource =>
 			source.IsA("TextSource") && source.UserId === Players.LocalPlayer.UserId;

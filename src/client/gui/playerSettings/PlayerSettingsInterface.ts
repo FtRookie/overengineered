@@ -1,3 +1,4 @@
+import { canUseCustomChat } from "client/controller/ChatWindowController";
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
 import { defaultToolOrder } from "client/tools/ToolController";
 import { Observables } from "engine/shared/event/Observables";
@@ -23,6 +24,11 @@ export class PlayerSettingsInterface extends ConfigControlList {
 			this.addToggle("Tips in chat")
 				.setDescription("Posts a tip in chat every 5 minutes. All tips are in the help, under Tips")
 				.initToObjectPart(value, ["interface", "chatTips"]);
+			if (canUseCustomChat()) {
+				this.addToggle("Custom chat")
+					.setDescription("Developers only. The game's chat window, with images, instead of Roblox's")
+					.initToObjectPart(value, ["interface", "customChat"]);
+			}
 			this.addToggle("Surveys")
 				.setDescription("Asks how you are enjoying the game once per update")
 				.initToObjectPart(value, ["interface", "surveys"]);
