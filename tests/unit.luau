@@ -47,6 +47,41 @@ end
 
 report.title("headless unit tests")
 
+--- chat ---------------------------------------------------------------------------------------
+
+local splitChatText = rbxRequire("out/client/gui/chat/ChatImages").splitChatText
+
+local function describeParts(text: string): string
+	local parts = splitChatText(text)
+	if not parts then return "none" end
+	local result = {}
+	for _, part in parts do
+		table.insert(result, if part.image then "[image]" else part.text)
+	end
+	return table.concat(result, "|")
+end
+
+test("a chat message without a known image stays one label", function()
+	assertEq(describeParts("hello at 10:30:45 :nothing: <b>x</b>"), "none", "plain")
+	assertEq(describeParts(""), "none", "empty")
+end)
+test("chat images are cut out and every word keeps its tags", function()
+	assertEq(describeParts("hi :fire: there"), "hi|[image]|there", "spaces")
+	assertEq(describeParts(":Fire::fire:"), "[image]|[image]", "adjacent, any case")
+	assertEq(describeParts("a:fire:b"), "a|[image]|b", "no spaces")
+	assertEq(
+		describeParts("<font color='#FFF'>[A] <b>bob:</b></font> <b>go :fire: x &lt;b&gt;</b>"),
+		"<font color='#FFF'>[A]</font>|<font color='#FFF'><b>bob:</b></font>|<b>go</b>|[image]|<b>x</b>|<b>&lt;b&gt;</b>",
+		"tags"
+	)
+end)
+test("a long run in a chat message is cut between characters", function()
+	local parts = splitChatText(":fire:" .. string.rep("é", 30))
+	assertEq(#parts, 3, "parts")
+	assertEq(parts[2].text, string.rep("é", 24), "first piece")
+	assertEq(splitChatText(":fire: \255\128x") ~= nil, true, "invalid bytes end")
+end)
+
 --- save data ------------------------------------------------------------------------------------
 
 local BlocksSerializer = rbxRequire("out/shared/building/BlocksSerializer").BlocksSerializer

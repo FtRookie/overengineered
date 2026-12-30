@@ -16,6 +16,7 @@ import { BlockConnectionPulseController } from "client/controller/BlockConnectio
 import { BlurController } from "client/controller/BlurController";
 import { CameraController } from "client/controller/CameraController";
 import { ChatController } from "client/controller/ChatController";
+import { ChatWindowController, customChatEnabled } from "client/controller/ChatWindowController";
 import { DayCycleController } from "client/controller/DayCycleController";
 import { EngineGlowController } from "client/controller/EngineGlowController";
 import { EnvBlacklistsController } from "client/controller/EnvBlacklistsController";
@@ -283,6 +284,7 @@ export namespace SandboxGame {
 		builder.services.registerService(HelpController);
 		ChatController.initializeAdminPrefix();
 		ChatController.initializeRejoinCommand();
+		if (customChatEnabled) builder.services.registerService(ChatWindowController);
 		builder.services.registerService(PopupController);
 		builder.services.registerSingletonValue(LogControl.instance);
 		builder.services.registerService(AchievementController);

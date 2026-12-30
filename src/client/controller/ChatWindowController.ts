@@ -1,0 +1,478 @@
+import { Players, RunService, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
+import { chatImages, splitChatText } from "client/gui/chat/ChatImages";
+import { FloatingWindow } from "client/gui/FloatingWindow";
+import { Interface } from "engine/client/gui/Interface";
+import { InputController } from "engine/client/InputController";
+import { Keybinds } from "engine/client/Keybinds";
+import { Transforms } from "engine/shared/component/Transforms";
+import { HostedService } from "engine/shared/di/HostedService";
+import { ObservableValue } from "engine/shared/event/ObservableValue";
+import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
+import type { MainScreenLayout } from "client/gui/MainScreenLayout";
+import type { WindowPositionController } from "client/gui/WindowPositions";
+
+/** Players keep Roblox's chat until this one is finished */
+export const customChatEnabled = RunService.IsStudio();
+
+/**
+ * Roblox's platform-integrated chat hides every message from scripts, and only a TextChannelWindow can show them.
+ * To switch, set this together with TextChatService.PlatformIntegratedChat in the place file, which scripts cannot
+ * read. A player's message arriving without its text switches a running client too.
+ */
+const drawnByRoblox = false as boolean;
+
+const maxRows = 100;
+/** The length Roblox's own chat bar allows */
+const maxLength = 200;
+const idleSeconds = 15;
+
+type FlowDefinition = Frame & {
+	readonly WordTemplate: TextLabel;
+	readonly ImageTemplate: ImageLabel;
+};
+type ChatWindowDefinition = FloatingWindowDefinition & {
+	readonly Header: Frame & {
+		readonly Tabs: ScrollingFrame & { readonly Template: TextButton };
+		readonly Minimize: TextButton;
+	};
+	readonly Body: Frame & {
+		readonly Messages: ScrollingFrame & {
+			readonly TextTemplate: TextLabel;
+			readonly FlowTemplate: FlowDefinition;
+		};
+		readonly Newest: TextButton;
+		readonly ImagePicker: ScrollingFrame & {
+			readonly Template: ImageButton & { readonly ImageLabel: ImageLabel };
+		};
+		readonly Input: Frame & {
+			readonly TextBox: TextBox;
+			readonly Images: ImageButton;
+			readonly Send: TextButton;
+		};
+	};
+};
+
+type Tab = {
+	readonly channel: TextChannel;
+	readonly title: string;
+	readonly button: TextButton;
+	unread: number;
+};
+type Row = {
+	readonly id: string;
+	readonly tab: Tab;
+	readonly order: number;
+	text: string;
+	gui?: GuiObject;
+};
+
+@injectable
+export class ChatWindowController extends HostedService {
+	private readonly gui: ChatWindowDefinition;
+	private readonly newText: () => TextLabel;
+	private readonly newFlow: () => FlowDefinition;
+	private readonly newTab: () => TextButton;
+
+	private readonly shown = new ObservableValue(true);
+	private readonly unread = new ObservableValue(false);
+	private readonly tabs = new Map<TextChannel, Tab>();
+	private readonly rows: Row[] = [];
+	private tab?: Tab;
+	private nextOrder = 0;
+	/** Whether the list follows new messages, which it stops doing once scrolled up */
+	private atNewest = true;
+	private robloxWindow?: TextChannelWindow;
+
+	private awake = true;
+	private hovered = false;
+	private idleThread?: thread;
+
+	constructor(
+		@inject mainScreen: MainScreenLayout,
+		@inject keybinds: Keybinds,
+		@inject windowPositions: WindowPositionController,
+	) {
+		super();
+
+		const template = Interface.getInterface<{ Floating: { Chat: ChatWindowDefinition } }>().Floating.Chat;
+		const gui = (this.gui = template.Clone());
+		const { Messages, Input, ImagePicker, Newest } = gui.Body;
+		this.newText = this.asTemplate(Messages.TextTemplate);
+		this.newFlow = this.asTemplate(Messages.FlowTemplate);
+		this.newTab = this.asTemplate(gui.Header.Tabs.Template);
+
+		const viewport = Workspace.CurrentCamera?.ViewportSize;
+		if (viewport) {
+			gui.Size = new UDim2(
+				0,
+				math.min(gui.Size.X.Offset, viewport.X * 0.42),
+				0,
+				math.min(gui.Size.Y.Offset, viewport.Y * 0.45),
+			);
+		}
+
+		const window = this.parent(FloatingWindow.create(gui));
+		this.event.subscribeObservable(this.shown, (shown) => window.setVisibleAndEnabled(shown), true);
+		windowPositions.attach(this.event, gui.Header, gui, "Chat", {
+			min: new Vector2(220, 130),
+			edges: { left: true, right: true, bottom: true },
+		});
+
+		const toggle = this.parentGui(mainScreen.addTopRightButton<GuiButton & { ImageLabel: ImageLabel }>("Chat", 0));
+		toggle.instance.ImageLabel.Image = "rbxasset://textures/ui/TopBar/chatOn.png";
+		toggle.addButtonAction(() => this.shown.toggle());
+		this.event.subscribeObservable(
+			this.unread,
+			(unread) =>
+				(toggle.instance.ImageLabel.ImageColor3 = unread
+					? Color3.fromRGB(255, 215, 0)
+					: Color3.fromRGB(255, 255, 255)),
+			true,
+		);
+
+		this.event.subscribe(gui.Header.Minimize.Activated, () => this.shown.set(false));
+		this.event.subscribeObservable(this.shown, () => this.markRead());
+
+		this.initializeList(Messages, Newest);
+		this.initializeInput(Input, ImagePicker, keybinds);
+		this.initializeIdle();
+		this.initializeChannels();
+		if (drawnByRoblox) this.letRobloxDraw();
+	}
+
+	private initializeList(list: ScrollingFrame, newest: TextButton) {
+		const toNewest = () => (list.CanvasPosition = new Vector2(0, list.AbsoluteCanvasSize.Y));
+		const follow = () => {
+			if (this.atNewest) toNewest();
+		};
+
+		this.event.subscribe(list.GetPropertyChangedSignal("CanvasPosition"), () => {
+			const below = list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - list.CanvasPosition.Y;
+			this.atNewest = below < 12;
+			if (this.atNewest) newest.Visible = false;
+		});
+		this.event.subscribe(list.GetPropertyChangedSignal("AbsoluteCanvasSize"), follow);
+		this.event.subscribe(list.GetPropertyChangedSignal("AbsoluteWindowSize"), follow);
+		this.event.subscribe(newest.Activated, toNewest);
+
+		this.event.subscribe(TextChatService.SendingMessage, (message) => this.show(message));
+		this.event.subscribe(TextChatService.MessageReceived, (message) => this.show(message));
+	}
+
+	private initializeInput(
+		input: ChatWindowDefinition["Body"]["Input"],
+		picker: ChatWindowDefinition["Body"]["ImagePicker"],
+		keybinds: Keybinds,
+	) {
+		const box = input.TextBox;
+		this.event.subscribe(box.GetPropertyChangedSignal("Text"), () => {
+			const cut = utf8.offset(box.Text, maxLength + 1);
+			if (cut !== undefined && cut <= box.Text.size()) box.Text = box.Text.sub(1, cut - 1);
+		});
+
+		const send = () => {
+			const text = box.Text.trim();
+			const channel = this.tab?.channel;
+			if (text === "" || !channel) return;
+
+			box.Text = "";
+			picker.Visible = false;
+			// never returns for a command
+			task.spawn(() => channel.SendAsync(text));
+		};
+		this.event.subscribe(box.Focused, () => this.wake());
+		this.event.subscribe(box.FocusLost, (enter) => {
+			if (enter) send();
+			this.wake();
+		});
+		this.event.subscribe(input.Send.Activated, send);
+
+		// here rather than on load, or the key would be in every player's settings while the window is not
+		const focusKeybind = Keybinds.registerDefinition("chat_focus", ["Interface", "Chat"], [["Slash"]]);
+		this.event.subscribeRegistration(() =>
+			keybinds.fromDefinition(focusKeybind).onDown(() => {
+				if (UserInputService.GetFocusedTextBox() || this.robloxWindow || !input.Visible) return "Pass";
+				if (!FloatingWindow.interfaceVisible.get()) return "Pass";
+
+				this.shown.set(true);
+				// the key that focuses a box is also typed into it
+				task.defer(() => box.CaptureFocus());
+				return "Sink";
+			}),
+		);
+
+		const newImage = this.asTemplate(picker.Template);
+		for (const { name, id } of chatImages) {
+			const button = newImage();
+			button.Name = name;
+			button.ImageLabel.Image = `rbxassetid://${id}`;
+			button.Parent = picker;
+			this.event.subscribe(button.Activated, () => {
+				const before = box.Text;
+				box.Text = `${before}${before === "" || before.sub(-1) === " " ? "" : " "}:${name}: `;
+				// a phone would open its keyboard over the picker
+				if (InputController.inputType.get() === "Touch") return;
+
+				box.CaptureFocus();
+				box.CursorPosition = box.Text.size() + 1;
+			});
+		}
+		this.event.subscribe(input.Images.Activated, () => {
+			picker.Visible = !picker.Visible;
+			this.wake();
+		});
+
+		task.spawn(() => {
+			const [ok, can] = pcall(() => TextChatService.CanUserChatAsync(Players.LocalPlayer.UserId as never));
+			if (ok && !can) input.Visible = false;
+		});
+	}
+
+	private initializeIdle() {
+		const { gui } = this;
+		this.event.subscribe(gui.MouseEnter, () => {
+			this.hovered = true;
+			this.wake();
+		});
+		this.event.subscribe(gui.MouseLeave, () => {
+			this.hovered = false;
+			this.wake();
+		});
+		this.onDestroy(() => {
+			if (this.idleThread) task.cancel(this.idleThread);
+		});
+		this.wake();
+	}
+	/** Shows the frame around the messages, until nobody has touched it for a while */
+	private wake() {
+		this.setAwake(true);
+
+		if (this.idleThread) task.cancel(this.idleThread);
+		this.idleThread = task.delay(idleSeconds, () => {
+			this.idleThread = undefined;
+			if (this.hovered || this.robloxWindow) return;
+			if (this.gui.Body.Input.TextBox.IsFocused() || this.gui.Body.ImagePicker.Visible) return;
+
+			this.setAwake(false);
+		});
+	}
+	private setAwake(awake: boolean) {
+		if (this.awake === awake) return;
+		this.awake = awake;
+
+		const { Header, Body } = this.gui;
+		Header.Visible = awake;
+		Body.Input.Images.Visible = awake;
+		Body.Input.Send.Visible = awake;
+		Body.Messages.ScrollBarImageTransparency = awake ? 0.5 : 1;
+		Transforms.create()
+			.transform(Body, "BackgroundTransparency", awake ? 0.2 : 1, Transforms.quadOut02)
+			.transform(Body.Input.TextBox, "BackgroundTransparency", awake ? 0 : 0.6, Transforms.quadOut02)
+			.run(Body, true);
+	}
+
+	private initializeChannels() {
+		// takes Roblox's chat button off the top bar; speech bubbles stay
+		StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false);
+		for (const name of ["ChatWindowConfiguration", "ChatInputBarConfiguration"]) {
+			task.spawn(() => {
+				const config = TextChatService.WaitForChild(name) as
+					ChatWindowConfiguration | ChatInputBarConfiguration;
+				config.Enabled = false;
+			});
+		}
+
+		const isOwn = (source: Instance): source is TextSource =>
+			source.IsA("TextSource") && source.UserId === Players.LocalPlayer.UserId;
+		const joined = (source: Instance) => {
+			if (!isOwn(source)) return;
+
+			const channel = source.FindFirstAncestorOfClass("TextChannel");
+			if (channel) this.tabOf(channel);
+		};
+		this.event.subscribe(TextChatService.DescendantAdded, joined);
+		this.event.subscribe(TextChatService.DescendantRemoving, (source) => {
+			if (!isOwn(source)) return;
+
+			const channel = source.FindFirstAncestorOfClass("TextChannel");
+			if (channel) this.removeTab(channel);
+		});
+		for (const source of TextChatService.GetDescendants()) joined(source);
+
+		this.event.subscribe(TextChatService.DescendantAdded, (command) => this.watchClear(command));
+		for (const command of TextChatService.GetDescendants()) this.watchClear(command);
+	}
+	private watchClear(command: Instance) {
+		if (!command.IsA("TextChatCommand") || command.PrimaryAlias !== "/clear") return;
+
+		this.event.subscribe(command.Triggered, () => {
+			for (const row of this.rows) row.gui?.Destroy();
+			this.rows.clear();
+		});
+	}
+
+	/** Undefined for the channel of Roblox's own system messages, which show in whichever tab is open */
+	private tabOf(channel: TextChannel | undefined): Tab | undefined {
+		if (!channel || channel.Name === "RBXSystem") return this.tab;
+
+		const existing = this.tabs.get(channel);
+		if (existing) return existing;
+
+		const button = this.newTab();
+		const tab: Tab = { channel, title: this.titleOf(channel), button, unread: 0 };
+		button.LayoutOrder = channel.Name === "RBXGeneral" ? 0 : 1;
+		button.Parent = this.gui.Header.Tabs;
+		button.Activated.Connect(() => this.openTab(tab));
+		this.tabs.set(channel, tab);
+
+		if (!this.tab || channel.Name === "RBXGeneral") this.openTab(tab);
+		else this.refreshTab(tab);
+		return tab;
+	}
+	private titleOf(channel: TextChannel): string {
+		if (channel.Name === "RBXGeneral") return "General";
+		if (channel.Name.sub(1, 7) === "RBXTeam") return "Team";
+
+		for (const [id] of channel.Name.gmatch("-?%d+")) {
+			const userId = tonumber(id);
+			if (userId === undefined || userId === Players.LocalPlayer.UserId) continue;
+
+			const player = Players.GetPlayerByUserId(userId);
+			if (player) return player.DisplayName;
+		}
+		return channel.Name;
+	}
+	private openTab(tab: Tab) {
+		this.tab = tab;
+		this.atNewest = true;
+		this.gui.Body.Newest.Visible = false;
+		for (const row of this.rows) row.gui!.Visible = row.tab === tab;
+		if (this.robloxWindow) this.robloxWindow.Target = tab.channel;
+		for (const [, tab] of this.tabs) this.refreshTab(tab);
+		this.markRead();
+		this.wake();
+	}
+	private removeTab(channel: TextChannel) {
+		const tab = this.tabs.get(channel);
+		if (!tab) return;
+
+		this.tabs.delete(channel);
+		tab.button.Destroy();
+		for (let i = this.rows.size() - 1; i >= 0; i--) {
+			if (this.rows[i].tab === tab) this.rows.remove(i)?.gui?.Destroy();
+		}
+		this.markRead();
+		if (this.tab !== tab) return;
+
+		this.tab = undefined;
+		for (const [, other] of this.tabs) {
+			this.openTab(other);
+			break;
+		}
+	}
+	private refreshTab(tab: Tab) {
+		tab.button.Text = tab.unread > 0 ? `${tab.title.upper()} (${tab.unread})` : tab.title.upper();
+		tab.button.BackgroundTransparency = tab === this.tab ? 0.2 : 1;
+	}
+	private markRead() {
+		if (this.tab && this.shown.get()) {
+			this.tab.unread = 0;
+			this.refreshTab(this.tab);
+		}
+		this.unread.set(this.tabs.any((channel, tab) => tab.unread > 0));
+	}
+
+	private show(message: TextChatMessage) {
+		const sending = message.Status === Enum.TextChatMessageStatus.Sending;
+		const existing = this.rows.find((row) => row.id === message.MessageId);
+		if (message.TextSource && message.Text === "") {
+			// a refused message comes back without its text, next to a line from Roblox that says why
+			if (message.Status === Enum.TextChatMessageStatus.Success) this.letRobloxDraw();
+			else if (existing) this.redraw(existing, `${existing.text} <font color="#FF6B6B">(not sent)</font>`, false);
+			return;
+		}
+
+		const tab = this.tabOf(message.TextChannel);
+		if (!tab) return;
+
+		const prefix = message.PrefixText === "" ? "" : `${message.PrefixText} `;
+		const text = `${prefix}${message.Text}`;
+		if (existing) {
+			this.redraw(existing, text, sending);
+			return;
+		}
+
+		const row: Row = { id: message.MessageId, tab, order: this.nextOrder++, text };
+		this.redraw(row, text, sending);
+		this.rows.push(row);
+		if (this.rows.size() > maxRows) this.rows.remove(0)?.gui?.Destroy();
+
+		if (tab === this.tab && this.shown.get()) {
+			if (!this.atNewest) this.gui.Body.Newest.Visible = true;
+			return;
+		}
+		// Roblox's and the game's own lines are not worth a mark
+		if (!message.TextSource) return;
+
+		tab.unread++;
+		this.refreshTab(tab);
+		this.unread.set(true);
+	}
+	private redraw(row: Row, text: string, sending: boolean) {
+		row.gui?.Destroy();
+		row.text = text;
+
+		const gui = (row.gui = this.draw(text, sending));
+		gui.LayoutOrder = row.order;
+		gui.Visible = row.tab === this.tab;
+		gui.Parent = this.gui.Body.Messages;
+	}
+	private draw(text: string, sending: boolean): GuiObject {
+		const transparency = sending ? 0.5 : 0;
+		const parts = splitChatText(text);
+		if (!parts) {
+			const label = this.newText();
+			label.Text = text;
+			label.TextTransparency = transparency;
+			return label;
+		}
+
+		const flow = this.newFlow();
+		const { WordTemplate, ImageTemplate } = flow;
+		WordTemplate.Parent = undefined;
+		ImageTemplate.Parent = undefined;
+		parts.forEach((part, i) => {
+			if ("text" in part) {
+				const word = WordTemplate.Clone();
+				word.Text = part.text;
+				word.TextTransparency = transparency;
+				word.LayoutOrder = i;
+				word.Parent = flow;
+			} else {
+				const image = ImageTemplate.Clone();
+				image.Image = `rbxassetid://${part.image}`;
+				image.ImageTransparency = transparency;
+				image.LayoutOrder = i;
+				image.Parent = flow;
+			}
+		});
+		WordTemplate.Destroy();
+		ImageTemplate.Destroy();
+		return flow;
+	}
+
+	private letRobloxDraw() {
+		if (this.robloxWindow) return;
+
+		const { Messages, Input, ImagePicker, Newest } = this.gui.Body;
+		for (const own of [Messages, Input, ImagePicker, Newest]) own.Visible = false;
+
+		const window = new Instance("TextChannelWindow");
+		window.Size = UDim2.fromScale(1, 1);
+		window.BackgroundTransparency = 1;
+		window.Target = this.tab?.channel;
+		window.Parent = this.gui.Body;
+		this.robloxWindow = window;
+		this.wake();
+	}
+}
