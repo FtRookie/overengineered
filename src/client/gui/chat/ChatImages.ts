@@ -7,9 +7,10 @@ const maxWordLength = 24;
 
 /**
  * Rich text cut into words and images, for a row that lays them out one after another. Each word carries the tags
- * that were open around it. Undefined when there is no image in it: one label can then hold the whole text.
+ * that were open around it. Undefined when there is no image in it: one label can then hold the whole text. `byDev` when a
+ * developer wrote it, whose own emojis are drawn too.
  */
-export function splitChatText(rich: string): readonly ChatPart[] | undefined {
+export function splitChatText(rich: string, byDev: boolean): readonly ChatPart[] | undefined {
 	const parts: ChatPart[] = [];
 	const open: { readonly tag: string; readonly close: string }[] = [];
 	let hasImage = false;
@@ -48,7 +49,8 @@ export function splitChatText(rich: string): readonly ChatPart[] | undefined {
 		}
 
 		const [code] = rich.match("^:([%w_]+):", at);
-		const image = code !== undefined ? EmojiList[(code as string).lower()]?.icon : undefined;
+		const emoji = code !== undefined ? EmojiList[(code as string).lower()] : undefined;
+		const image = emoji && (byDev || !emoji.devOnly) ? emoji.icon : undefined;
 		if (image !== undefined) {
 			flush();
 			parts.push({ image });

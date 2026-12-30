@@ -5,6 +5,7 @@ import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecke
 import { Interface } from "engine/client/gui/Interface";
 import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
+import { PlayerRank } from "engine/shared/PlayerRank";
 import type { ChatFlowDefinition } from "client/gui/chat/ChatImages";
 
 type FlowBubble = Frame & {
@@ -76,7 +77,7 @@ export class ChatBubbles extends Component {
 		const { gui, bubbles } = shown;
 		gui.Adornee = head;
 
-		const bubble = this.draw(text);
+		const bubble = this.draw(text, PlayerRank.isDev(player));
 		bubble.LayoutOrder = this.nextOrder++;
 		bubble.Parent = gui;
 		bubbles.push(bubble);
@@ -90,8 +91,8 @@ export class ChatBubbles extends Component {
 			bubble.Destroy();
 		});
 	}
-	private draw(text: string): GuiObject {
-		const parts = splitChatText(text);
+	private draw(text: string, byDev: boolean): GuiObject {
+		const parts = splitChatText(text, byDev);
 		if (!parts) {
 			const label = this.newText();
 			label.Text = text;

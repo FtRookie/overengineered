@@ -82,6 +82,7 @@ type Row = {
 	readonly id: string;
 	readonly tab: Tab;
 	readonly order: number;
+	readonly byDev: boolean;
 	text: string;
 	gui?: GuiObject;
 };
@@ -364,9 +365,10 @@ class ChatWindow extends Component {
 		for (const [, { variants }] of pairs(EmojiList)) {
 			for (const id of variants ?? []) variantIds.add(id);
 		}
+		const isDev = PlayerRank.isDev(Players.LocalPlayer);
 		// an object has no order of its own
 		const ids = Objects.keys(EmojiList) //
-			.filter((id) => !variantIds.has(id as string))
+			.filter((id) => !variantIds.has(id as string) && (isDev || !EmojiList[id]!.devOnly))
 			.sort((a, b) => a < b) as string[];
 		ids.forEach((id, i) => {
 			const { icon, variants } = EmojiList[id]!;
@@ -638,7 +640,8 @@ class ChatWindow extends Component {
 			return;
 		}
 
-		const row: Row = { id: message.MessageId, tab, order: this.nextOrder++, text };
+		const byDev = message.TextSource !== undefined && PlayerRank.isDevById(message.TextSource.UserId);
+		const row: Row = { id: message.MessageId, tab, order: this.nextOrder++, byDev, text };
 		this.redraw(row, text, sending);
 		this.rows.push(row);
 		if (this.rows.size() > maxRows) this.rows.remove(0)?.gui?.Destroy();
@@ -658,14 +661,14 @@ class ChatWindow extends Component {
 		row.gui?.Destroy();
 		row.text = text;
 
-		const gui = (row.gui = this.draw(text, sending));
+		const gui = (row.gui = this.draw(text, row.byDev, sending));
 		gui.LayoutOrder = row.order;
 		gui.Visible = row.tab === this.tab;
 		gui.Parent = this.gui.Body.Messages;
 	}
-	private draw(text: string, sending: boolean): GuiObject {
+	private draw(text: string, byDev: boolean, sending: boolean): GuiObject {
 		const transparency = sending ? 0.5 : 0;
-		const parts = splitChatText(text);
+		const parts = splitChatText(text, byDev);
 		if (!parts) {
 			const label = this.newText();
 			label.Text = text;

@@ -3,6 +3,8 @@ export type Emoji = {
 	readonly icon: string;
 	/** Emojis picked by holding this one down, in that order, in place of being in the menu themselves */
 	readonly variants?: readonly string[];
+	/** Not in other players' menu, and left as text in their messages */
+	readonly devOnly?: true;
 };
 
 /**
@@ -15,6 +17,7 @@ export const EmojiList: { readonly [id in string]?: Emoji } = {
 	drool: { icon: "111505314293469" },
 	durr: { icon: "84028111831214" },
 	flowerptp: { icon: "131442568291599" },
+	luau: { icon: "81957196071605" },
 	mux: { icon: "111399173664653" },
 	nails: { icon: "127848500608112" },
 	ptp: {
@@ -29,4 +32,11 @@ export const EmojiList: { readonly [id in string]?: Emoji } = {
 	blueptp: { icon: "139818885545820" },
 	purpleptp: { icon: "120416459786489" },
 	ue: { icon: "86716823764445" },
+
+	angry: { icon: "86540679394619", devOnly: true },
+	earless: { icon: "125726891647476", devOnly: true },
+	squish: { icon: "71143960547062", devOnly: true },
+	stare: { icon: "132283309070107", devOnly: true },
+	think: { icon: "77838915880404", devOnly: true },
+	thumbsup: { icon: "103883330694054", devOnly: true },
 };

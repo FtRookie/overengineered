@@ -151,7 +151,7 @@ end)
 local splitChatText = rbxRequire("out/client/gui/chat/ChatImages").splitChatText
 
 local function describeParts(text: string): string
-	local parts = splitChatText(text)
+	local parts = splitChatText(text, false)
 	if not parts then return "none" end
 	local result = {}
 	for _, part in parts do
@@ -175,10 +175,10 @@ test("chat images are cut out and every word keeps its tags", function()
 	)
 end)
 test("a long run in a chat message is cut between characters", function()
-	local parts = splitChatText(":ptp:" .. string.rep("é", 30))
+	local parts = splitChatText(":ptp:" .. string.rep("é", 30), false)
 	assertEq(#parts, 3, "parts")
 	assertEq(parts[2].text, string.rep("é", 24), "first piece")
-	assertEq(splitChatText(":ptp: \255\128x") ~= nil, true, "invalid bytes end")
+	assertEq(splitChatText(":ptp: \255\128x", false) ~= nil, true, "invalid bytes end")
 end)
 
 --- line editor --------------------------------------------------------------------------------
@@ -246,6 +246,10 @@ test("coloring keeps every line of the code", function()
 	assertEq(table.concat(bare, "\n"), code, "text")
 end)
 
+test("a developer's emoji stays text in another player's message", function()
+	assertEq(describeParts("hi :squish:"), "none", "another player")
+	assertEq(#splitChatText("hi :squish:", true), 2, "a developer")
+end)
 test("every emoji can be typed, and every variant of one is an emoji", function()
 	local EmojiList = rbxRequire("out/client/gui/chat/EmojiList").EmojiList
 	for id, emoji in EmojiList do
