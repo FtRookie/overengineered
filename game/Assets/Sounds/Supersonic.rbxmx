@@ -93,7 +93,7 @@
         <float name="PlaybackSpeed">0.9</float>
         <bool name="Playing">false</bool>
         <float name="xmlRead_MaxDistance_3">3000</float>
-        <float name="EmitterSize">15</float>
+        <float name="EmitterSize">250</float>
         <token name="RollOffMode">3</token>
         <bool name="DefinesCapabilities">false</bool>
         <BinaryString name="SerializedOverrides">
