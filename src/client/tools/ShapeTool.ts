@@ -9,6 +9,7 @@ import { BlockGhoster } from "client/tools/additional/BlockGhoster";
 import { FloatingText } from "client/tools/additional/FloatingText";
 import { MoveGrid } from "client/tools/additional/Grid";
 import { LoftEnds } from "client/tools/LoftEnds";
+import { PlacedShapes, PointsWindow, ShapeEditor } from "client/tools/ShapeEditor";
 import { ToolBase } from "client/tools/ToolBase";
 import { Action } from "engine/client/Action";
 import { ClientComponentChild } from "engine/client/component/ClientComponentChild";
@@ -25,6 +26,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Signal } from "engine/shared/event/Signal";
 import { BB } from "engine/shared/fixes/BB";
 import { Instances } from "engine/shared/fixes/Instances";
+import { Objects } from "engine/shared/fixes/Objects";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockManager } from "shared/building/BlockManager";
@@ -34,21 +36,25 @@ import { Colors } from "shared/Colors";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { PartGeometry } from "shared/utils/PartGeometry";
 import { PolygonGeometry } from "shared/utils/PolygonGeometry";
+import { ShapeGeometry } from "shared/utils/ShapeGeometry";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { CursorHit } from "client/CursorService";
 import type { BlockSelectionControlDefinition } from "client/gui/buildmode/BlockSelection";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
+import type { WindowPositionController } from "client/gui/WindowPositions";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme } from "client/Theme";
 import type { LoftEnd } from "client/tools/LoftEnds";
+import type { PlacedShape } from "client/tools/ShapeEditor";
 import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { SharedPlot } from "shared/building/SharedPlot";
+import type { PlatePiece, ShapePoints, ShapeAlignment, TriangleSplit, ShapeMark } from "shared/utils/ShapeGeometry";
 
 const allowedColor = Colors.blue;
 const forbiddenColor = Colors.red;
@@ -69,6 +75,14 @@ const shapeKeybinds = {
 	alignBottom: Keybinds.registerDefinition("polygon_alignBottom", ["Shape Tool", "Align bottom"], []),
 	confirm: Keybinds.registerDefinition("polygon_confirm", ["Shape Tool", "Confirm"], []),
 	cancel: Keybinds.registerDefinition("polygon_cancel", ["Shape Tool", "Cancel"], []),
+	edit: Keybinds.registerDefinition("polygon_edit", ["Shape Tool", "Edit"], []),
+	extend: Keybinds.registerDefinition("polygon_extend", ["Shape Tool", "Extend edge"], [["E"]]),
+	fill: Keybinds.registerDefinition("polygon_fill", ["Shape Tool", "Fill"], []),
+	flatten: Keybinds.registerDefinition("polygon_flatten", ["Shape Tool", "Flatten"], []),
+	project: Keybinds.registerDefinition("polygon_project", ["Shape Tool", "Project onto surface"], []),
+	lockX: Keybinds.registerDefinition("polygon_lockX", ["Shape Tool", "Lock X"], []),
+	lockY: Keybinds.registerDefinition("polygon_lockY", ["Shape Tool", "Lock Y (height)"], []),
+	lockZ: Keybinds.registerDefinition("polygon_lockZ", ["Shape Tool", "Lock Z"], []),
 	select: Keybinds.registerDefinition("polygon_select", ["Shape Tool", "Equip"], []),
 };
 
@@ -217,6 +231,40 @@ const snapToCenterline = (
 	}
 
 	return best;
+};
+
+/**
+ * Snaps to an edge of what is under the cursor: square to `from` when the cursor is near there, else every `step` along
+ * it from its end
+ */
+const snapToEdge = (
+	hit: CursorHit,
+	edges: readonly (readonly [Vector3, Vector3])[],
+	from: Vector3 | undefined,
+	step: number,
+): CenterlineSnap | undefined => {
+	const camera = PerspectiveService.camera();
+	if (!camera) return;
+
+	let line: readonly [Vector3, Vector3] | undefined;
+	let position = hit.position;
+	let nearest = math.huge;
+	for (const edge of edges) {
+		const point = ShapeGeometry.closestOnSegment(hit.position, edge);
+		const distance = point.sub(hit.position).Magnitude;
+		if (distance >= nearest || !isWithinSnapDistance(camera, point, hit.position)) continue;
+
+		[line, position, nearest] = [edge, point, distance];
+	}
+	if (!line) return;
+
+	const square = from && ShapeGeometry.closestOnSegment(from, line);
+	if (square && isWithinSnapDistance(camera, square, hit.position)) return { position: square, line };
+	if (step <= 0) return { position, line };
+
+	const along = line[1].sub(line[0]);
+	const distance = math.round(position.sub(line[0]).Magnitude / step) * step;
+	return { position: line[0].add(along.Unit.mul(math.min(distance, along.Magnitude))), line };
 };
 
 const getMouseTargetBlockPositionV3 = (
@@ -388,6 +436,7 @@ namespace Scene {
 			this.tool = tool;
 
 			this.parent(di.resolveForeignClass(TouchButtons));
+			this.parent(new PointsWindow(tool.editor, tool.targetPlot, di.resolve<WindowPositionController>()));
 
 			{
 				const blockList = di.resolve<BlockList>();
@@ -449,7 +498,17 @@ namespace Scene {
 				const topLayer = this.parentGui(mainScreen.top.push());
 				topLayer.parentGui(newToggle("Manual Winding", tool.manualWinding));
 				topLayer.parentGui(newToggle("Flip Normal", tool.flippedNormal));
-				topLayer.parentGui(newToggle("Precision mode", tool.precisionMode));
+				const precision = topLayer.parentGui(newToggle("Precision mode", tool.precisionMode));
+				topLayer.parentGui(newToggle("Seal Folds", tool.sealFolds));
+				const adding = topLayer.parentGui(newToggle("Pick Several", tool.editor.adding));
+				this.event.subscribeObservable(
+					tool.editing,
+					(editing) => {
+						precision.setVisibleAndEnabled(!editing);
+						adding.setVisibleAndEnabled(editing);
+					},
+					true,
+				);
 			}
 		}
 	}
@@ -529,6 +588,7 @@ namespace PlaceController {
 					if (hit) {
 						this.prevTarget = hit;
 					}
+					if (this.tool.editing.get()) this.tool.editor.click();
 				}, false);
 			});
 		}
@@ -632,7 +692,12 @@ const formatVecForFloatingText = (vec: Vector3, positive: boolean = true): strin
 };
 
 class HandleMovementController extends Component {
-	constructor(handle: Handles, update: (delta: Vector3, face: Enum.NormalId) => void, release: () => void) {
+	constructor(
+		handle: Handles,
+		grab: () => void,
+		update: (delta: Vector3, face: Enum.NormalId) => void,
+		release: () => void,
+	) {
 		super();
 
 		const findRayPlaneIntersection = (
@@ -695,6 +760,7 @@ class HandleMovementController extends Component {
 		handle.MouseButton1Down.Connect((face) => {
 			if (!handle.Adornee) return;
 
+			grab();
 			f = face;
 			cu = calculateCursorDeltaVecOnPlane(
 				handle.Adornee.Position,
@@ -713,7 +779,7 @@ class HandleMovementController extends Component {
 // #endregion
 
 @injectable
-class ShapePoint extends Component {
+export class ShapePoint extends Component {
 	private readonly floatingText;
 	private handlesEnabled = false;
 	private dotHandle: Model;
@@ -726,6 +792,7 @@ class ShapePoint extends Component {
 		initialPos: Vector3,
 		grid: ReadonlyObservableValue<MoveGrid>,
 		pointChange: () => void,
+		dragged: { readonly grabbed: () => void; readonly released: () => void } | undefined,
 		@inject plot: SharedPlot,
 	) {
 		super();
@@ -809,6 +876,7 @@ class ShapePoint extends Component {
 			this.parent(
 				new HandleMovementController(
 					axis,
+					() => dragged?.grabbed(),
 					(delta, face) => {
 						if (!currentMovement) dragStartPos = this.position;
 
@@ -821,6 +889,7 @@ class ShapePoint extends Component {
 						this.position = BB.fromModel(this.dotHandle).center.Position;
 						dragStartPos = this.position;
 						pointChange();
+						dragged?.released();
 					},
 				),
 			);
@@ -864,130 +933,9 @@ class ShapePoint extends Component {
 	}
 }
 
-type ShapeAlignment = "top" | "center" | "bottom";
-
-const alignOffset = (alignment: ShapeAlignment) => {
-	if (alignment === "top") return -1;
-	if (alignment === "bottom") return 1;
-	return 0;
-};
-
-interface WedgeDetails {
-	cframe: CFrame;
-	size: Vector3;
-}
-
-interface TriangleDetails {
-	wedges: [WedgeDetails, WedgeDetails] | [WedgeDetails];
-	normal: CFrame;
-}
+const alignOffset = ShapeGeometry.alignOffset;
 
 const epsilon = 1e-8;
-const epsilonSq = epsilon * epsilon;
-
-const getTriangleWedges = (
-	v1: Vector3,
-	v2: Vector3,
-	v3: Vector3,
-	thickness: number,
-	alignment: ShapeAlignment,
-	manualWinding: boolean,
-	cameraPos: Vector3,
-	flippedNormal: boolean,
-): TriangleDetails[] => {
-	if (v1.FuzzyEq(v2, epsilon) || v2.FuzzyEq(v3, epsilon) || v3.FuzzyEq(v1, epsilon)) return [];
-
-	const originalNormal = v2.sub(v1).Cross(v3.sub(v1));
-	if (originalNormal.Dot(originalNormal) <= epsilonSq) return [];
-
-	const centroid = v1.add(v2).add(v3).div(3);
-	const offset = (thickness / 2) * alignOffset(alignment);
-
-	const permutations = [
-		[v1, v2, v3],
-		[v2, v3, v1],
-		[v3, v1, v2],
-	];
-
-	const results: TriangleDetails[] = [];
-
-	for (const [p1, p2, p3] of permutations) {
-		const [ab, ac, bc] = [p2.sub(p1), p3.sub(p1), p3.sub(p2)];
-		const [abd, acd, bcd] = [ab.Dot(ab), ac.Dot(ac), bc.Dot(bc)];
-
-		if (abd <= epsilonSq || acd <= epsilonSq || bcd <= epsilonSq) continue;
-
-		if (ab.Dot(bc) > epsilon || ac.Dot(bc) < -epsilon) continue;
-
-		const normal = ab.Cross(ac);
-		if (normal.Dot(normal) <= epsilonSq) continue;
-
-		const right = ac.Cross(ab).Unit;
-		if (right.Magnitude < epsilon) continue;
-
-		const up = bc.Cross(right).Unit;
-		if (up.Magnitude < epsilon) continue;
-
-		const back = bc.Unit;
-		const height = math.abs(ab.Dot(up));
-		if (height < epsilon) continue;
-
-		const winding = originalNormal.Dot(normal) < 0 ? -1 : 1;
-		let faceNormal = normal.Unit;
-
-		if (manualWinding) {
-			faceNormal = faceNormal.mul(winding);
-		} else {
-			const toCamera = cameraPos.sub(centroid);
-			if (toCamera.Dot(faceNormal) < 0) faceNormal = faceNormal.mul(-1);
-		}
-
-		if (flippedNormal) faceNormal = faceNormal.mul(-1);
-
-		// right triangle optimization
-		if (math.abs(ab.Unit.Dot(ac.Unit)) < 1e-4) {
-			const useAbForUp = faceNormal.Dot(normal) < 0;
-			const wedgeUp = useAbForUp ? ab.Unit : ac.Unit;
-
-			results.push({
-				wedges: [
-					{
-						size: new Vector3(
-							thickness,
-							useAbForUp ? ab.Magnitude : ac.Magnitude,
-							useAbForUp ? ac.Magnitude : ab.Magnitude,
-						),
-						cframe: CFrame.fromMatrix(
-							p2.add(p3).div(2),
-							faceNormal,
-							wedgeUp,
-							faceNormal.Cross(wedgeUp),
-						).add(faceNormal.mul(offset)),
-					} as WedgeDetails,
-				],
-				normal: CFrame.lookAt(centroid, centroid.add(faceNormal), wedgeUp),
-			});
-		}
-
-		results.push({
-			wedges: [
-				{
-					size: new Vector3(thickness, height, math.abs(ab.Dot(back))),
-					cframe: CFrame.fromMatrix(p1.add(p2).div(2), right, up, back).add(faceNormal.mul(offset)),
-				} as WedgeDetails,
-				{
-					size: new Vector3(thickness, height, math.abs(ac.Dot(back))),
-					cframe: CFrame.fromMatrix(p1.add(p3).div(2), right.mul(-1), up, back.mul(-1)).add(
-						faceNormal.mul(offset),
-					),
-				} as WedgeDetails,
-			],
-			normal: CFrame.lookAt(centroid, centroid.add(faceNormal), up),
-		});
-	}
-
-	return results;
-};
 
 type ShapePieceKind = "wedge" | "block";
 
@@ -1060,6 +1008,7 @@ interface ShapePiece {
 	readonly kind: ShapePieceKind;
 	readonly cframe: CFrame;
 	readonly size: Vector3;
+	readonly whole?: boolean;
 }
 
 interface ShapeResult {
@@ -1079,8 +1028,8 @@ interface ShapeDefinition {
 	readonly build: (tool: ShapeTool, points: readonly Vector3[]) => ShapeResult | undefined;
 }
 
-const wedgePieces = (wedges: readonly WedgeDetails[]): ShapePiece[] =>
-	wedges.map((w) => ({ kind: "wedge", cframe: w.cframe, size: w.size }));
+const wedgePieces = (wedges: readonly PlatePiece[]): ShapePiece[] =>
+	wedges.map((w) => ({ kind: "wedge", cframe: w.cframe, size: w.size, whole: w.whole }));
 
 const triangleShape: ShapeDefinition = {
 	displayName: "Triangle",
@@ -1151,6 +1100,20 @@ export class ShapeTool extends ToolBase {
 	readonly flippedNormal = new ObservableValue<boolean>(false);
 	readonly manualWinding = new ObservableValue<boolean>(false); // if the normal is based on the shape's winding, or always faces the user
 	readonly precisionMode = new ObservableValue<boolean>(false); // lets the user move the points
+	/** Puts a cylinder along every edge where two plates meet at an angle, closing the gap on its outside */
+	readonly sealFolds = new ObservableValue<boolean>(false);
+	/** Picks and moves the points of placed shapes instead of placing new ones */
+	readonly editing = new ObservableValue<boolean>(false);
+	/** The plot axes along which a new or moved point stays level with the one before */
+	private readonly locks = {
+		x: new ObservableValue(false),
+		y: new ObservableValue(false),
+		z: new ObservableValue(false),
+	};
+	readonly editor: ShapeEditor;
+	/** Placing triangle after triangle, each on an edge of the last, until cancelled */
+	private extending = false;
+	private lastTriangle?: readonly [Vector3, Vector3, Vector3];
 
 	private readonly moveGrid = new ObservableValue(MoveGrid.def);
 	private readonly shapeThickness = new ObservableValue<number>(0.5);
@@ -1272,6 +1235,8 @@ export class ShapeTool extends ToolBase {
 
 		this.building = di.resolve<ClientBuilding>();
 		this.plot = this.targetPlot;
+		this.editor = this.parent(new ShapeEditor(this, this.plot, this.building, this.actionController));
+		this.editing.subscribe(() => this.hideEverything());
 
 		this.parent(di.resolveForeignClass(Scene.ShapeToolScene));
 		this.controller = this.parent(new Component());
@@ -1338,7 +1303,14 @@ export class ShapeTool extends ToolBase {
 		actions.setAlignmentBottom.initKeybind(keybinds.fromDefinition(shapeKeybinds.alignBottom));
 
 		{
-			const cancel = this.parent(new Action(() => this.hideEverything()));
+			const cancel = this.parent(
+				new Action(() => {
+					// extending started from Edit, so ending it goes back there
+					const extending = this.extending;
+					this.hideEverything();
+					if (extending) this.editing.set(true);
+				}),
+			);
 			const confirm = this.parent(new Action(() => this.placeTheShape()));
 			cancel.initKeybind(keybinds.fromDefinition(shapeKeybinds.cancel));
 			confirm.initKeybind(keybinds.fromDefinition(shapeKeybinds.confirm));
@@ -1371,7 +1343,58 @@ export class ShapeTool extends ToolBase {
 
 		{
 			const layer = this.parentGui(mainScreen.bottom.push());
+			const show = () => layer.setVisibleAndEnabled(noController.get() && this.editing.get());
+			noController.subscribe(show);
+			this.event.subscribeObservable(this.editing, show, true);
+
+			const add = (name: string, keybind: KeybindDefinition, func: () => void) => {
+				const action = this.parent(new Action(func));
+				action.subCanExecuteFrom({ noController, editing: this.editing });
+				action.initKeybind(keybinds.fromDefinition(keybind));
+				return layer.addButton(name).initializeSimpleTransform("BackgroundColor3").subscribeToAction(action);
+			};
+			add("Extend", shapeKeybinds.extend, () => this.editor.extend());
+			add("Fill", shapeKeybinds.fill, () => this.editor.fill());
+			add("Flatten", shapeKeybinds.flatten, () => this.editor.flatten());
+			const project = add("Project", shapeKeybinds.project, () => {
+				if (!this.editor.selected.get().isEmpty()) this.editor.projecting.toggle();
+			});
+			this.event.subscribeObservable(
+				this.editor.projecting,
+				(on) => project.overlayValue("BackgroundColor3", theme.get(on ? "buttonActive" : "buttonNormal")),
+				true,
+			);
+		}
+
+		{
+			const layer = this.parentGui(mainScreen.bottom.push());
 			noController.subscribe((nc) => layer.setVisibleAndEnabled(nc));
+
+			for (const [name, lock, keybind] of [
+				["Lock X", this.locks.x, shapeKeybinds.lockX],
+				["Lock Y", this.locks.y, shapeKeybinds.lockY],
+				["Lock Z", this.locks.z, shapeKeybinds.lockZ],
+			] as const) {
+				const action = this.parent(new Action(() => lock.toggle()));
+				action.subCanExecuteFrom({ noController });
+				action.initKeybind(keybinds.fromDefinition(keybind));
+				const button = layer
+					.addButton(name)
+					.initializeSimpleTransform("BackgroundColor3")
+					.subscribeToAction(action);
+				this.event.subscribeObservable(
+					lock,
+					(on) => button.overlayValue("BackgroundColor3", theme.get(on ? "buttonActive" : "buttonNormal")),
+					true,
+				);
+			}
+		}
+
+		{
+			const layer = this.parentGui(mainScreen.bottom.push());
+			const show = () => layer.setVisibleAndEnabled(noController.get() && !this.editing.get());
+			noController.subscribe(show);
+			this.event.subscribeObservable(this.editing, show, true);
 
 			const buttons = {
 				top: layer
@@ -1406,7 +1429,12 @@ export class ShapeTool extends ToolBase {
 			noController.subscribe((nc) => layer.setVisibleAndEnabled(nc));
 
 			const buttons = shapes.map((shape) => {
-				const selectShape = this.parent(new Action(() => this.shape.set(shape)));
+				const selectShape = this.parent(
+					new Action(() => {
+						this.editing.set(false);
+						this.shape.set(shape);
+					}),
+				);
 				selectShape.subCanExecuteFrom({ noController });
 				selectShape.initKeybind(keybinds.fromDefinition(shape.keybind));
 
@@ -1415,18 +1443,24 @@ export class ShapeTool extends ToolBase {
 					.initializeSimpleTransform("BackgroundColor3")
 					.subscribeToAction(selectShape);
 			});
-			this.event.subscribeObservable(
-				this.shape,
-				(current) => {
-					for (let i = 0; i < shapes.size(); i++) {
-						buttons[i].overlayValue(
-							"BackgroundColor3",
-							theme.get(shapes[i] === current ? "buttonActive" : "buttonNormal"),
-						);
-					}
-				},
-				true,
-			);
+			const editAction = this.parent(new Action(() => this.editing.toggle()));
+			editAction.subCanExecuteFrom({ noController });
+			editAction.initKeybind(keybinds.fromDefinition(shapeKeybinds.edit));
+			const editButton = layer
+				.addButton("Edit")
+				.initializeSimpleTransform("BackgroundColor3")
+				.subscribeToAction(editAction);
+
+			const showMode = () => {
+				const editing = this.editing.get();
+				const color = (active: boolean) => theme.get(active ? "buttonActive" : "buttonNormal");
+				for (let i = 0; i < shapes.size(); i++) {
+					buttons[i].overlayValue("BackgroundColor3", color(!editing && shapes[i] === this.shape.get()));
+				}
+				editButton.overlayValue("BackgroundColor3", color(editing));
+			};
+			this.event.subscribeObservable(this.shape, showMode);
+			this.event.subscribeObservable(this.editing, showMode, true);
 
 			// unfinished points belong to the previous shape
 			this.shape.subscribe(() => this.hideEverything());
@@ -1491,7 +1525,7 @@ export class ShapeTool extends ToolBase {
 		BlockGhoster.setColor(canBePlaced ? allowedColor : forbiddenColor);
 		pointParent.highlight.FillColor = canBePlaced ? pointColor : forbiddenColor;
 	}
-	getBestTriangleWedges(v1: Vector3, v2: Vector3, v3: Vector3): TriangleDetails | undefined {
+	getBestTriangleWedges(v1: Vector3, v2: Vector3, v3: Vector3): TriangleSplit | undefined {
 		const plot = this.plot.get();
 
 		if (!v1 || !v2 || !v3) {
@@ -1499,22 +1533,11 @@ export class ShapeTool extends ToolBase {
 			return;
 		}
 
-		const inBounds = (data: TriangleDetails) =>
+		const inBounds = (data: TriangleSplit) =>
 			isAdmin() || data.wedges.all((w) => plot.bounds.isBBInside(new BB(w.cframe, w.size)));
-		const getScore = (sizes: Vector3[]) => {
-			const count = sizes.size();
-			if (count <= 1) return 0; // 1 wedge is the best in every case
-			const mean = sizes.reduce((a, c) => a.add(c), Vector3.zero).div(count);
-			const total = sizes.reduce((a, c) => {
-				const max = c.findMax();
-				const penalty = max > 0 ? math.pow(1 - c.findMin() / max, 2) * 5 : 0;
-				return a + c.sub(mean).Magnitude + penalty;
-			}, 0);
-			return total / count;
-		};
 
 		// get possible triangles and pick the best one
-		const possible = getTriangleWedges(
+		const possible = ShapeGeometry.splitTriangle(
 			v1,
 			v2,
 			v3,
@@ -1524,20 +1547,7 @@ export class ShapeTool extends ToolBase {
 			PerspectiveService.cameraPosition()!,
 			this.flippedNormal.get(),
 		);
-		let chosen: TriangleDetails | undefined;
-		let best: { score: number; data: TriangleDetails | undefined } = { score: math.huge, data: undefined };
-		for (const option of possible) {
-			if (inBounds(option)) {
-				const score = getScore(option.wedges.map((w) => w.size));
-
-				if (score === 0) {
-					chosen = option; // 0 is already the best
-					break;
-				}
-				if (score < best.score) best = { score, data: option };
-			}
-		}
-		chosen ??= best.data ?? possible[0];
+		const chosen = ShapeGeometry.bestSplit(possible.filter(inBounds)) ?? possible[0];
 
 		// cycling starts from the best option and then runs through the rest in order
 		if (this.orientation === 0 || !chosen) return chosen;
@@ -1736,6 +1746,7 @@ export class ShapeTool extends ToolBase {
 		return { pieces, normal, normalScale: newell.Magnitude / 8, warning };
 	}
 	updateView() {
+		if (this.editing.get()) return;
 		if (!this.targetPointPosition) return;
 
 		const points = this.placedPoints.get();
@@ -1780,48 +1791,7 @@ export class ShapeTool extends ToolBase {
 				return;
 			}
 
-			let model = this.shapeView;
-			let partsChanged = false;
-			// ensure model exists (and in correct state)
-			if (!model || this.currentViewMode !== 3) {
-				if (model) model.Destroy();
-
-				model = new Instance("Model");
-				model.Name = "shapeghost";
-				this.shapeView = model;
-				this.currentViewMode = 3;
-				partsChanged = true;
-			}
-			const ghosts = model.GetChildren() as BlockModel[];
-
-			// ghosts of the blocks that would be placed, built from the same requests as the placement
-			const requests = this.shapeRequests(shape, pieces);
-			for (let i = 0; i < requests.size(); i++) {
-				const request = requests[i];
-				const template = this.blockList.blocks[request.id]!.model;
-
-				let ghost: BlockModel | undefined = ghosts[i];
-				if (ghost && ghost.Name !== request.id) {
-					ghost.Destroy();
-					ghost = undefined;
-				}
-				if (!ghost) {
-					partsChanged = true;
-					ghost = template.Clone();
-					ghost.Name = request.id;
-					ghost.Parent = model;
-					ghosts[i] = ghost;
-				}
-
-				SharedBuilding.scale(ghost, template, request.scale);
-				ghost.PivotTo(request.location);
-			}
-			// remove ghosts left over from a shape with more blocks
-			for (let i = requests.size(); i < ghosts.size(); i++) {
-				ghosts[i].Destroy();
-				partsChanged = true;
-			}
-			if (partsChanged) BlockGhoster.ghostModel(model);
+			this.renderGhosts(this.shapeRequests(shape, result));
 
 			if (complete) {
 				if (this.precisionMode.get()) {
@@ -1849,6 +1819,58 @@ export class ShapeTool extends ToolBase {
 		}
 
 		this.updatePlaceColor(shapePoints, shape);
+	}
+	/** Ghosts of the blocks that would be placed, made from the same requests as the placement */
+	private renderGhosts(requests: readonly PlaceBlockRequest[]) {
+		let model = this.shapeView;
+		let partsChanged = false;
+		// ensure model exists (and in correct state)
+		if (!model || this.currentViewMode !== 3) {
+			if (model) model.Destroy();
+
+			model = new Instance("Model");
+			model.Name = "shapeghost";
+			this.shapeView = model;
+			this.currentViewMode = 3;
+			partsChanged = true;
+		}
+		const ghosts = model.GetChildren() as BlockModel[];
+
+		for (let i = 0; i < requests.size(); i++) {
+			const request = requests[i];
+			const template = this.blockList.blocks[request.id]!.model;
+
+			let ghost: BlockModel | undefined = ghosts[i];
+			if (ghost && ghost.Name !== request.id) {
+				ghost.Destroy();
+				ghost = undefined;
+			}
+			if (!ghost) {
+				partsChanged = true;
+				ghost = template.Clone();
+				ghost.Name = request.id;
+				ghost.Parent = model;
+				ghosts[i] = ghost;
+			}
+
+			SharedBuilding.scale(ghost, template, request.scale);
+			ghost.PivotTo(request.location);
+		}
+		// remove ghosts left over from a shape with more blocks
+		for (let i = requests.size(); i < ghosts.size(); i++) {
+			ghosts[i].Destroy();
+			partsChanged = true;
+		}
+		if (partsChanged) BlockGhoster.ghostModel(model);
+	}
+	showGhosts(requests: readonly PlaceBlockRequest[], valid: boolean) {
+		this.renderGhosts(requests);
+		BlockGhoster.setColor(valid ? allowedColor : forbiddenColor);
+	}
+	hideGhosts() {
+		this.shapeView?.Destroy();
+		this.shapeView = undefined;
+		this.currentViewMode = 0;
 	}
 	private updateLinePreview(p1: Vector3, p2: Vector3) {
 		const center = p1.add(p2).div(2);
@@ -1888,7 +1910,7 @@ export class ShapeTool extends ToolBase {
 			this.shapeView = model;
 		}
 	}
-	private showGuide(line: readonly [Vector3, Vector3] | undefined) {
+	showGuide(line: readonly [Vector3, Vector3] | undefined) {
 		const guide = this.centerlineGuide;
 		if (!line) {
 			if (guide.Parent) guide.Parent = undefined;
@@ -1916,6 +1938,8 @@ export class ShapeTool extends ToolBase {
 		guide.Parent = Workspace;
 	}
 	updateTargetPoint() {
+		if (this.editing.get()) return this.editor.update();
+
 		// no target needed once the shape is complete
 		const points = this.placedPoints.get();
 		if (this.isComplete(points.size())) {
@@ -1960,14 +1984,23 @@ export class ShapeTool extends ToolBase {
 			hit && this.shape.get() === lineShape ? LoftEnds.rimAt(this.blockList, hit.part, hit.position) : undefined;
 		this.setHoveredRim(rim);
 
-		const snap =
-			!rim && hit && gridPos && !snapToCorner(hit.part, hit.position, plate)
-				? snapToCenterline(hit, hitFaceNormal(hit), gridPos, drawnMidpoints)
-				: undefined;
+		const corner = !rim && hit ? snapToCorner(hit.part, hit.position, plate) : undefined;
+		let snap: CenterlineSnap | undefined;
+		if (!rim && !corner && hit && gridPos) {
+			snap = snapToCenterline(hit, hitFaceNormal(hit), gridPos, drawnMidpoints);
+			if (!snap) {
+				const placed = hit.block && PlacedShapes.of(this, this.plot.get(), hit.block);
+				const edges = placed ? ShapeGeometry.edgesOf(placed) : PartGeometry.edges(hit.part);
+				const step = this.mode.gridEnabled.get() ? this.mode.moveGrid.get() : 0;
+				snap = snapToEdge(hit, edges, positions[positions.size() - 1], step);
+			}
+		}
 		this.showGuide(snap?.line);
 
-		const pos = rim?.cframe.Position ?? snap?.position ?? gridPos;
+		const snapped = rim?.cframe.Position ?? corner ?? snap?.position;
+		const pos = this.atLock(snapped, positions[positions.size() - 1]) ?? snapped ?? gridPos;
 		if (pos) {
+			if (this.extending) this.extendNearest(pos);
 			this.targetPointPosition = pos;
 			this.targetPoint.PivotTo(new CFrame(pos));
 
@@ -1980,7 +2013,220 @@ export class ShapeTool extends ToolBase {
 		}
 		this.pointsChange.Fire();
 	}
+	/** The plot's own axes that are locked */
+	lockedAxes(): Vector3[] {
+		const rotation = this.plot.get().origin.Rotation;
+		const axes: Vector3[] = [];
+		if (this.locks.x.get()) axes.push(rotation.RightVector);
+		if (this.locks.y.get()) axes.push(rotation.UpVector);
+		if (this.locks.z.get()) axes.push(rotation.LookVector);
+		return axes;
+	}
+	withoutLocked(amount: Vector3): Vector3 {
+		return this.lockedAxes().reduce((left, axis) => left.sub(axis.mul(left.Dot(axis))), amount);
+	}
+	/**
+	 * The point under the cursor level with `anchor` along the locked axes, which no surface has to be behind. One that
+	 * snapped to something is moved level with it instead. Undefined when nothing is locked
+	 */
+	private atLock(snapped: Vector3 | undefined, anchor: Vector3 | undefined): Vector3 | undefined {
+		const axes = this.lockedAxes();
+		if (axes.isEmpty() || !anchor) return;
+		if (snapped) return anchor.add(this.withoutLocked(snapped.sub(anchor)));
+		if (axes.size() === 3) return anchor;
+
+		const { Origin: eye, Direction: look } = getCursorRay();
+		// level along one axis is a plane; along two it is a line, met where the plane through it facing the eye is
+		let normal = axes[0];
+		if (axes.size() === 2) {
+			const line = axes[0].Cross(axes[1]);
+			normal = look.sub(line.mul(look.Dot(line)));
+			if (normal.Magnitude < 1e-3) return;
+			normal = normal.Unit;
+		}
+		const slope = look.Dot(normal);
+		if (math.abs(slope) < 1e-3) return;
+
+		const distance = anchor.sub(eye).Dot(normal) / slope;
+		if (distance < 0 || distance > 1000) return;
+
+		const amount = this.withoutLocked(eye.add(look.mul(distance)).sub(anchor));
+		const step = this.mode.gridEnabled.get() ? this.mode.moveGrid.get() : 0;
+		return anchor.add(MoveGrid.normal(step).constrain(this.plot.get().origin.Rotation, amount));
+	}
+
+	/** Two points of a new triangle on an edge, the third left to place */
+	private startOnEdge(from: Vector3, to: Vector3) {
+		for (const point of this.placedPoints.get()) point.destroy();
+		this.placedPoints.set([]);
+		for (const position of [from, to]) this.placedPoints.get().push(this.createPoint(position));
+
+		this.extending = true;
+		this.pointsChange.Fire();
+		this.updateView();
+	}
+	private createPoint(position: Vector3): ShapePoint {
+		const point = this.di.resolveForeignClass(ShapePoint, [
+			position,
+			this.moveGrid,
+			() => this.updateView(),
+			undefined,
+		]);
+		point.enable();
+		return point;
+	}
+	/** Moves the next triangle to whichever new edge of the last one the cursor is nearer to */
+	private extendNearest(cursor: Vector3) {
+		const last = this.lastTriangle;
+		const points = this.placedPoints.get();
+		if (!last || points.size() !== 2) return;
+
+		const [a, b, c] = last;
+		const away = (edge: readonly [Vector3, Vector3]) =>
+			ShapeGeometry.closestOnSegment(cursor, edge).sub(cursor).Magnitude;
+		const nearest = away([a, c]) < away([b, c]) ? a : b;
+		if (ShapeGeometry.isSamePoint(points[0].position, nearest)) return;
+		this.startOnEdge(nearest, c);
+	}
+	/** Goes on from an edge of a placed shape, with its block, look, thickness and side */
+	extendFrom(from: Vector3, to: Vector3, shape: PlacedShape | undefined) {
+		this.editing.set(false);
+		this.shape.set(triangleShape);
+		if (shape && shape.kind !== "line") {
+			const [block] = shape.blocks;
+			const id = BlockManager.manager.id.get(block);
+			const curated = curatedBlocks.find((c) => c.id === id || c.rectangle === id);
+			if (curated) this.selectedBlock.set(curated);
+			this.selectedMaterial.set(BlockManager.manager.material.get(block));
+			this.selectedColor.set(BlockManager.manager.color.get(block));
+			this.mode.shapeThickness.set(shape.thickness);
+
+			const eye = PerspectiveService.cameraPosition();
+			const towardsEye = eye !== undefined && eye.sub(from).Dot(shape.normal) > 0;
+			this.alignment.set(shape.centered ? "center" : towardsEye ? "bottom" : "top");
+		}
+		this.startOnEdge(from, to);
+	}
+
+	/** One reflection per non-empty combination of the enabled mirror planes, as the planes to reflect across in turn */
+	mirrorCombinations(): readonly (readonly CFrame[])[] {
+		const center = this.plot.get().instance.BuildingArea.GetPivot();
+		const planes = BuildingManager.mirrorPlanes(center, this.mirrorMode.get()).map(([, plane]) => plane);
+
+		const result: CFrame[][] = [];
+		for (let combination = 1; combination < 1 << planes.size(); combination++) {
+			result.push(planes.filter((_, i) => (combination & (1 << i)) !== 0));
+		}
+		return result;
+	}
+	isTriangleBlock(id: BlockId): boolean {
+		return curatedBlocks.any((c) => c.id === id && c.fits === "wedge");
+	}
+	/** The bar a line's block is, along its own Z */
+	linePieceOf(id: BlockId, block: BlockModel): PlatePiece | undefined {
+		const curated = curatedBlocks.find((c) => c.id === id && c.fits === "line");
+		if (!curated) return;
+
+		const part = curated.wholeBlock ? block.PrimaryPart : shapePartOf(block);
+		if (!part) return;
+
+		const turn = curated.lineTurn ?? CFrame.identity;
+		return { cframe: part.CFrame.mul(turn.Inverse()), size: turn.Rotation.mul(part.Size).Abs() };
+	}
+	createDot(position: Vector3, scale: number): Model {
+		const dot = makeTargetBall(position);
+		dot.PrimaryPart!.Size = Vector3.one.mul(pointSize * scale);
+		return dot;
+	}
+	createHandle(
+		position: Vector3,
+		on: { readonly grabbed: () => void; readonly changed: () => void; readonly released: () => void },
+	): ShapePoint {
+		const point = this.di.resolveForeignClass(ShapePoint, [position, this.moveGrid, on.changed, on]);
+		point.enable();
+		point.setHandlesEnabled(true);
+		return point;
+	}
+	fits(plot: SharedPlot, { id, location, scale }: PlaceBlockRequest): boolean {
+		const { model } = this.blockList.blocks[id]!;
+		return BuildingManager.blockCanBePlacedAt(plot, { model }, location, scale ?? Vector3.one);
+	}
+	/**
+	 * What builds the shape out of the same kind of block as `source`, looking like it; `lineBlock` is what a line is
+	 * made of. Undefined when the points make nothing
+	 */
+	requestsFor(
+		shape: ShapePoints,
+		source: BlockModel | undefined,
+		lineBlock?: BlockId,
+	): PlaceBlockRequest[] | undefined {
+		const built = ShapeGeometry.build(shape);
+		if (!built) return;
+
+		const data = source && BlockManager.getBlockDataByBlockModel(source);
+		const id = data?.id ?? this.selectedBlock.get().id;
+		const plates = curatedBlocks.find((c) => c.fits === "wedge" && (c.id === id || c.rectangle === id));
+		const { id: wedge, rectangle } = plates ?? defaultCuratedBlocks.wedge;
+		const blockOf = (kind: ShapeMark["kind"]): CuratedBlock => {
+			if (kind === "triangle") return { id: wedge, fits: "wedge" };
+			if (kind === "quad") return { id: rectangle ?? "block", fits: "wedge" };
+			return (
+				curatedBlocks.find((c) => c.fits === "line" && c.id === (lineBlock ?? id)) ?? defaultCuratedBlocks.line
+			);
+		};
+
+		const requests = built
+			.flatmap(({ kind, mark, ...piece }) =>
+				this.toPlaceRequests({ kind: "block", ...piece }, blockOf(kind)).map((request) => ({ request, mark })),
+			)
+			.filter(({ request }) => (request.scale ?? Vector3.one).findMin() >= BuildingManager.MinScale);
+		if (requests.isEmpty()) return;
+
+		return requests.map(({ request, mark }) => {
+			// what is left of a triangle whose other wedge is too thin to place
+			if (built.size() === 2 && requests.size() === 1 && mark?.kind !== "quad") {
+				mark = { kind: "triangle", side: mark?.side, whole: true };
+			}
+			const merged = { ...(data?.customData ?? {}), [ShapeGeometry.markKey]: mark };
+			const customData = Objects.size(merged) === 0 ? undefined : merged;
+			if (!data) return { ...request, customData };
+
+			const { color, material, group, collidable, unpainted } = data;
+			return { ...request, color, material, group, collidable, unpainted, customData };
+		});
+	}
+	/** Cylinders for the edges the shapes share with a plate at an angle to them, when folds are to be sealed */
+	sealsFor(shapes: readonly ShapePoints[], source: BlockModel | undefined): PlaceBlockRequest[] {
+		if (!this.sealFolds.get()) return [];
+
+		const plot = this.plot.get();
+		const sealed: Vector3[] = [];
+		const result: PlaceBlockRequest[] = [];
+		for (const shape of shapes) {
+			// off-centre plates meet on the side their points are on, and it is the other side that opens
+			if (!shape.centered) continue;
+
+			for (const edge of ShapeGeometry.edgesOf(shape)) {
+				const middle = edge[0].add(edge[1]).div(2);
+				if (sealed.any((p) => ShapeGeometry.isSamePoint(p, middle))) continue;
+
+				const onEdge = [...shapes, ...PlacedShapes.at(this, plot, [edge[0]])].filter(
+					(other) =>
+						other !== shape &&
+						edge.all((corner) => other.points.any((p) => ShapeGeometry.isSamePoint(p, corner))),
+				);
+				if (onEdge.any((other) => other.kind === "line")) continue;
+				if (!onEdge.any((other) => math.abs(other.normal.Dot(shape.normal)) < 0.9998)) continue;
+
+				sealed.push(middle);
+				const line: ShapePoints = { ...shape, kind: "line", points: edge };
+				for (const request of this.requestsFor(line, source, "cylinder1x1") ?? []) result.push(request);
+			}
+		}
+		return result;
+	}
 	addPoint(pos: Vector3 | undefined) {
+		if (this.editing.get()) return this.editor.click();
 		if (!pos) return;
 
 		const existing = this.placedPoints.get();
@@ -2018,9 +2264,7 @@ export class ShapeTool extends ToolBase {
 		}
 
 		const points = this.placedPoints.get();
-		const point = this.di.resolveForeignClass(ShapePoint, [pos, this.moveGrid, () => this.updateView()]);
-		point.enable();
-		points.push(point);
+		points.push(this.createPoint(pos));
 		if (!this.isComplete(points.size())) {
 			SoundController.getUISounds().Build.BlockPlace.PlaybackSpeed = SoundController.randomSoundSpeed();
 			SoundController.getUISounds().Build.BlockPlace.Play();
@@ -2089,13 +2333,26 @@ export class ShapeTool extends ToolBase {
 		const selected = this.selectedBlock.get();
 		return selected.fits === shape.fits ? selected : defaultCuratedBlocks[shape.fits];
 	}
-	private shapeRequests(shape: ShapeDefinition, pieces: readonly ShapePiece[]): PlaceBlockRequest[] {
+	/** What the block has to remember for its points to be edited later; nothing on blocks laid end to end */
+	private markFor(shape: ShapeDefinition, piece: ShapePiece, block: CuratedBlock, normal: CFrame) {
+		if (block.configured || block.tiled || block.segmented) return;
+
+		const kind = shape === lineShape ? "line" : piece.kind === "wedge" ? "triangle" : "quad";
+		const offset = alignOffset(this.alignment.get());
+		const mark = ShapeGeometry.markOf(kind, piece, offset === 0 ? undefined : normal.LookVector.mul(offset));
+		return mark && { [ShapeGeometry.markKey]: mark };
+	}
+	private shapeRequests(shape: ShapeDefinition, { pieces, normal }: ShapeResult): PlaceBlockRequest[] {
 		const block = this.blockFor(shape);
 		const rectangleBlock: CuratedBlock | undefined =
 			block.rectangle !== undefined ? { id: block.rectangle, fits: block.fits } : undefined;
 
 		const requests = pieces
-			.flatmap((piece) => this.toPlaceRequests(piece, piece.kind === "block" ? (rectangleBlock ?? block) : block))
+			.flatmap((piece) => {
+				const used = piece.kind === "block" ? (rectangleBlock ?? block) : block;
+				const customData = this.markFor(shape, piece, used, normal);
+				return this.toPlaceRequests(piece, used).map((request) => ({ ...request, customData }));
+			})
 			// a NaN position can neither key the mirror set nor be placed
 			.filter(({ location: { X, Y, Z } }) => X === X && Y === Y && Z === Z)
 			// the server refuses the whole shape for one sliver
@@ -2113,7 +2370,12 @@ export class ShapeTool extends ToolBase {
 		for (const request of requests) {
 			const mirrored = BuildingManager.getMirroredBlocks(
 				center,
-				{ id: request.id, pos: request.location, scale: request.scale ?? Vector3.one },
+				{
+					id: request.id,
+					pos: request.location,
+					scale: request.scale ?? Vector3.one,
+					customData: request.customData,
+				},
 				mode,
 				this.blockList,
 			);
@@ -2122,7 +2384,13 @@ export class ShapeTool extends ToolBase {
 				if (taken.has(key)) continue;
 
 				taken.add(key);
-				result.push({ ...request, id: mirror.id, location: mirror.pos, scale: mirror.scale });
+				result.push({
+					...request,
+					id: mirror.id,
+					location: mirror.pos,
+					scale: mirror.scale,
+					customData: mirror.customData,
+				});
 			}
 		}
 
@@ -2158,10 +2426,25 @@ export class ShapeTool extends ToolBase {
 		if (!isAdmin() && (!pointsInside || !piecesInside))
 			return this.refuseShape(`${shape.displayName} cannot be formed here`);
 
-		const blocks = this.shapeRequests(shape, pieces);
+		const blocks = this.shapeRequests(shape, result);
 		if (blocks.isEmpty()) return this.refuseShape(`${shape.displayName} is too small to place`);
 
+		const seals = this.sealsFor(
+			[
+				{
+					kind: "triangle",
+					points,
+					normal: result.normal.LookVector,
+					centered: this.alignment.get() === "center",
+					thickness: this.shapeThickness.get(),
+				},
+			],
+			undefined,
+		);
+		for (const seal of this.withMirrors(shape === lineShape ? [] : seals)) blocks.push(seal);
+
 		// placing yields, so the points are cleared before it rather than redrawn mid-request
+		const extending = this.extending;
 		this.hideEverything();
 		if (result?.warning) LogControl.instance.addLine(result.warning, Colors.yellow);
 
@@ -2173,6 +2456,10 @@ export class ShapeTool extends ToolBase {
 		this.actionController.combine(`Place ${shape.displayName}`, () => {
 			const response = this.building.placeOperation.execute({ plot, blocks });
 			processPlaceResponse(response);
+			if (extending && response.success && !this.editing.get() && this.placedPoints.get().isEmpty()) {
+				this.lastTriangle = [points[0], points[1], points[2]];
+				this.startOnEdge(points[1], points[2]);
+			}
 		});
 	}
 	placeTheShape(shape = this.finishedShape ?? this.shape.get()) {
@@ -2219,6 +2506,9 @@ export class ShapeTool extends ToolBase {
 		this.updateView();
 	}
 	hideEverything() {
+		this.extending = false;
+		this.lastTriangle = undefined;
+		this.editor.clear();
 		for (const point of this.placedPoints.get()) point.destroy();
 		this.placedPoints.set([]);
 		this.finishedShape = undefined;

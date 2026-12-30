@@ -1055,6 +1055,7 @@ The corners of box, wedge and corner-wedge parts, alone or across a block's visi
 
 - `PartGeometry.isShapePart(instance: Instance): instance is BasePart`
 - `PartGeometry.localCorners(part: BasePart): readonly Vector3[] | undefined`
+- `PartGeometry.edges(part: BasePart): (readonly [Vector3, Vector3])[]`
 - `PartGeometry.snapPoints(part: BasePart): Vector3[]`
 - `PartGeometry.blockSnapPoints(part: BasePart): Vector3[]`
 - `PartGeometry.nearestSnapPoint(part: BasePart, position: Vector3): { readonly part: BasePart; readonly position: Vector3; } | undefined`
@@ -1082,6 +1083,33 @@ Splitting a flat 2D outline into triangles (ear clipping, concave outlines inclu
 - `PolygonGeometry.rectangles(coords: readonly Vector2[], tolerance?: number): Rectangle[] | undefined`
 - `PolygonGeometry.subtractRectangles(rectangle: Rectangle, holes: readonly Rectangle[], tolerance?: number): Rectangle[]`
 - `PolygonGeometry.earClip(coords: readonly Vector2[]): [number, number, number][] | undefined`
+
+### `shared/utils/ShapeGeometry.ts`
+
+The Shape tool's maths: splits a triangle into wedges, builds the blocks between points, and reads the points back from placed blocks. Also the plane through points, a segment's closest point, and the mark kept in a block's `customData`.
+
+- `type ShapeAlignment`
+- `interface PlatePiece`
+- `interface TriangleSplit`
+- `type ShapeMark`
+- `type ShapePoints`
+- `const ShapeGeometry.markKey: "shape"`
+- `ShapeGeometry.alignOffset(alignment: ShapeAlignment): 0 | 1 | -1`
+- `ShapeGeometry.splitTriangle(v1: Vector3, v2: Vector3, v3: Vector3, thickness: number, alignment: ShapeAlignment, manualWinding: boolean, cameraPos: Vector3, flippedNormal: boolean): TriangleSplit[]`
+- `ShapeGeometry.bestSplit(splits: readonly TriangleSplit[]): TriangleSplit | undefined`
+- `ShapeGeometry.markOf(kind: ShapeMark["kind"], piece: PlatePiece, offset: Vector3 | undefined): ShapeMark | undefined`
+- `ShapeGeometry.readMark(customData: unknown): ShapeMark | undefined`
+- `ShapeGeometry.reflectCustomData<T>(customData: T, behaviour: BlockMirrorBehaviour): T`
+- `ShapeGeometry.pointsOfWedge(piece: PlatePiece, side: ShapeMark["side"]): ShapePoints`
+- `ShapeGeometry.pointsOfPair(a: PlatePiece, sideA: ShapeMark["side"], b: PlatePiece, sideB: ShapeMark["side"]): ShapePoints | undefined`
+- `ShapeGeometry.pointsOfQuad({ cframe, size }: PlatePiece, side: ShapeMark["side"]): ShapePoints`
+- `ShapeGeometry.pointsOfLine({ cframe, size }: PlatePiece, side: ShapeMark["side"]): ShapePoints`
+- `ShapeGeometry.fitPlane(points: readonly Vector3[]): Vector3 | undefined`
+- `ShapeGeometry.edgesOf({ kind, points }: ShapePoints): readonly (readonly [Vector3, Vector3])[]`
+- `ShapeGeometry.closestOnSegment(point: Vector3, [from, to]: readonly [Vector3, Vector3]): Vector3`
+- `ShapeGeometry.isSamePoint(a: Vector3, b: Vector3): boolean`
+- `type ShapeGeometry.Built`
+- `ShapeGeometry.build(shape: ShapePoints): Built[] | undefined`
 
 ### `shared/utils/TagUtils.ts`
 

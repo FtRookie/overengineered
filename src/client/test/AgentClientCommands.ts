@@ -1031,6 +1031,33 @@ export class AgentClientCommands extends HostedService {
 				for (const [x, y, z] of points) tool.addPoint(plot().origin.PointToWorldSpace(new Vector3(x, y, z)));
 				if (!tool.placedPoints.get().isEmpty()) tool.placeTheShape();
 			},
+			// the Shape tool's Edit mode: picks points of placed shapes, given in studs from the plot's origin, then moves
+			// them by `by` or does `run`; answers with the points picked afterwards
+			shapeEdit: ({
+				pick,
+				by,
+				run,
+			}: {
+				readonly pick?: readonly (readonly [number, number, number])[];
+				readonly by?: readonly [number, number, number];
+				readonly run?: "extend" | "fill" | "flatten";
+			}) => {
+				const tool = toolController.selectedTool.get();
+				if (!(tool instanceof ShapeTool)) throw "equip the Shape tool first";
+
+				const { origin } = plot();
+				tool.editing.set(true);
+				if (pick)
+					tool.editor.selected.set(pick.map(([x, y, z]) => origin.PointToWorldSpace(new Vector3(x, y, z))));
+				if (by) {
+					const amount = origin.VectorToWorldSpace(new Vector3(by[0], by[1], by[2]));
+					tool.editor.move(tool.editor.selected.get().map((from) => ({ from, to: from.add(amount) })));
+				}
+				if (run) tool.editor[run]();
+
+				task.wait(1.5);
+				return tool.editor.selected.get().map((p) => tostring(origin.PointToObjectSpace(p)));
+			},
 			// what a placing tool sends, through the client's own place operation (it caches the placed configs);
 			// `at` is in studs from the plot's origin, `yaw` in degrees about its up axis, then `rotation` in degrees about
 			// its own X, Y and Z, as CFrame.Angles turns them

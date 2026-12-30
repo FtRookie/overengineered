@@ -92,6 +92,14 @@ const logs: PreProcess[] = [
 			- ^^^^ Lands by itself when low, slow and not looking up
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- Shape Tool: the Shape mode is called Polygon again
+			- Shape Tool: Edit moves the corners of shapes you already placed
+			- ^^^^ Shapes that share a corner move together, old builds too
+			- ^^^^ Extend adds a triangle to an edge with each click
+			- ^^^^ Fill covers the corners you pick, Flatten and Project level them
+			- ^^^^ Type exact positions in the Points window
+			- Shape Tool: Lock X, Y or Z to keep points level, also in mid-air
+			- Shape Tool: points snap along edges, and square to your last point
+			- Shape Tool: Seal Folds closes the gaps between angled plates
 			- Shape Tool: slivers too small to place are left out of the shape
 			- Build codes import with text around them or the = at the end missing
 			- Export gives a short build number now. Enter it in Import & Load

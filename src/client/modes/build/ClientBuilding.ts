@@ -452,7 +452,13 @@ export class ClientBuilding {
 	}
 
 	updateCustomData({ plot, datas: _datas }: ClientBuildingTypes.UpdateCustomDataArgs) {
-		const newConfigs = asObject(_datas.mapToMap((c) => $tuple(BlockManager.manager.uuid.get(c.block), c.data)));
+		// {} rather than nothing: a table cannot hold the key of a missing value
+		const newDatas = asObject(_datas.mapToMap((c) => $tuple(BlockManager.manager.uuid.get(c.block), c.data ?? {})));
+		const origDatas = asObject(
+			_datas.mapToMap((c) =>
+				$tuple(BlockManager.manager.uuid.get(c.block), BlockManager.manager.customData.get(c.block) ?? {}),
+			),
+		);
 
 		const getBlocks = (
 			data: Record<BlockUuid, PlacedBlockData["customData"]>,
@@ -460,10 +466,13 @@ export class ClientBuilding {
 			return asMap(data).map((k, v) => ({ block: plot.getBlock(k), sdata: JSON.serialize(v) }));
 		};
 
-		this.building.updateCustomData.send({
-			plot: plot.instance,
-			datas: getBlocks(newConfigs),
-		});
+		const send = (data: Record<BlockUuid, PlacedBlockData["customData"]>) =>
+			this.building.updateCustomData.send({ plot: plot.instance, datas: getBlocks(data) });
+		return this.actionController.execute(
+			"Update block data",
+			() => send(origDatas),
+			() => send(newDatas),
+		);
 	}
 
 	updateConfig({ plot, configs: _configs }: ClientBuildingTypes.UpdateConfigArgs) {

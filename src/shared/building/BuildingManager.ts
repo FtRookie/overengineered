@@ -3,6 +3,7 @@ import { GameMaterials } from "engine/shared/data/Materials";
 import { BB } from "engine/shared/fixes/BB";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import { BlockManager } from "shared/building/BlockManager";
+import { ShapeGeometry } from "shared/utils/ShapeGeometry";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { SharedPlot } from "shared/building/SharedPlot";
 
@@ -111,6 +112,8 @@ export namespace BuildingManager {
 		readonly id: BlockId;
 		readonly pos: CFrame;
 		readonly scale: Vector3;
+		/** Comes back as it has to be on the reflection */
+		readonly customData?: PlacedBlockData["customData"];
 	};
 	export function getMirroredBlocks(
 		center: CFrame,
@@ -202,6 +205,12 @@ export namespace BuildingManager {
 					rotated.Rotation,
 				),
 				scale: outScale,
+				customData:
+					block.customData &&
+					ShapeGeometry.reflectCustomData(
+						block.customData,
+						blockList.blocks[origBlock.id]?.mirror.behaviour ?? "normal",
+					),
 			};
 		};
 

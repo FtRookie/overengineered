@@ -457,7 +457,7 @@ namespace Controllers {
 			const reflections = pasted.map((b) =>
 				BuildingManager.getMirroredBlockCombinations(
 					center,
-					{ id: b.id, pos: b.location, scale: b.scale ?? Vector3.one },
+					{ id: b.id, pos: b.location, scale: b.scale ?? Vector3.one, customData: b.customData },
 					mode,
 					this.blockList,
 				),
@@ -469,7 +469,13 @@ namespace Controllers {
 				const copies = pasted
 					.map((b, i) => {
 						const reflection = reflections[i][combination];
-						return { ...b, id: reflection.id, location: reflection.pos, scale: reflection.scale };
+						return {
+							...b,
+							id: reflection.id,
+							location: reflection.pos,
+							scale: reflection.scale,
+							customData: reflection.customData,
+						};
 					})
 					.filter((b) => !taken.has(key(b)));
 
@@ -900,6 +906,7 @@ export class EditTool extends ToolBase {
 					id: BlockManager.manager.id.get(s),
 					pos: s.GetPivot(),
 					scale: BlockManager.manager.scale.get(s) ?? Vector3.one,
+					customData: BlockManager.manager.customData.get(s),
 				},
 				{
 					x: axis === "x" ? 0 : undefined,
@@ -915,6 +922,7 @@ export class EditTool extends ToolBase {
 				location: mirrored[0].pos,
 				id: mirrored[0].id,
 				scale: mirrored[0].scale,
+				customData: mirrored[0].customData,
 			};
 		});
 

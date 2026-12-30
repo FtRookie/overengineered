@@ -512,6 +512,39 @@ export class HelpShapeTool extends HelpArticle {
 				"Polygons with only right-angle corners, like rectangles, are built from square blocks instead of wedges.",
 			);
 		}
+		this.addPage("Editing what you built");
+		{
+			this.addHeader("Moving points");
+			this.addBody(
+				"Press Edit and point at a triangle, rectangle or line. Click a corner to pick it, an edge to pick both its ends, or the middle to pick all of it.",
+			);
+			this.addBody({
+				Desktop: "Hold Shift while clicking to pick more. Pull an arrow to move what you picked.",
+				Touch: "Turn on Pick Several to pick more. Pull an arrow to move what you picked.",
+				Gamepad: "Turn on Pick Several to pick more. Pull an arrow to move what you picked.",
+			});
+			this.addBody(
+				"Everything that shares a point moves with it. The Points window shows where it is on your plot, and you can type a new place there.",
+			);
+			this.addHeader("Building on");
+			this.addBody(
+				"Extend starts a triangle on the edge you picked, so each click adds one more. Press Cancel to stop. Fill covers the points you picked, going around them.",
+			);
+			this.addBody(
+				"Flatten puts 4 or more points on one flat plane. Project puts them on the surface you click next.",
+			);
+		}
+		this.addPage("Locks and folds");
+		{
+			this.addHeader("Staying level");
+			this.addBody(
+				"Lock Y keeps each new point at the height of the one before, even in mid-air. Lock X and Lock Z do the same for the other two directions. Locks also hold when you move points or flatten them.",
+			);
+			this.addHeader("Closing gaps");
+			this.addBody(
+				"Thick plates leave a gap on the outside of a fold. Seal Folds puts a cylinder along each fold you build, which counts as one more block.",
+			);
+		}
 		this.addPage("Facing and thickness");
 		{
 			this.addHeader("Which way it faces");

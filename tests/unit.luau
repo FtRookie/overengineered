@@ -47,6 +47,105 @@ end
 
 report.title("headless unit tests")
 
+--- shapes -------------------------------------------------------------------------------------
+
+local ShapeGeometry = rbxRequire("out/shared/utils/ShapeGeometry").ShapeGeometry
+local V3 = roblox.Vector3
+
+local function holdsPoint(points, wanted, tolerance: number): boolean
+	for _, point in points do
+		if (point - wanted).Magnitude < tolerance then return true end
+	end
+	return false
+end
+local seeded = 7
+local function randomIn(from: number, to: number): number
+	seeded = (seeded * 48271) % 2147483647
+	return from + seeded / 2147483647 * (to - from)
+end
+local function randomPoint()
+	return V3.new(randomIn(-20, 20), randomIn(-20, 20), randomIn(-20, 20))
+end
+local function readBack(built)
+	local function sideOf(piece) return piece.mark and piece.mark.side end
+	if #built == 2 then return ShapeGeometry.pointsOfPair(built[1], sideOf(built[1]), built[2], sideOf(built[2])) end
+	return ShapeGeometry.pointsOfWedge(built[1], sideOf(built[1]))
+end
+
+test("a triangle's points come back from the wedges built for it", function()
+	for i = 1, 500 do
+		local points = { randomPoint(), randomPoint(), randomPoint() }
+		local centered = i % 2 == 0
+		local across = (points[2] - points[1]):Cross(points[3] - points[1]).Unit * (if i % 3 == 0 then -1 else 1)
+		local shape = { kind = "triangle", points = points, normal = across, centered = centered, thickness = 0.5 }
+		local read = readBack(ShapeGeometry.build(shape))
+		assertTrue(read, `triangle {i} reads back`)
+		for _, point in points do
+			assertTrue(holdsPoint(read.points, point, 0.01), `triangle {i} keeps its corner`)
+		end
+		assertEq(read.centered, centered, "centred")
+		if not centered then assertTrue(read.normal:Dot(across) > 0.99, `triangle {i} keeps its side`) end
+	end
+end)
+test("a right triangle is one wedge that is whole", function()
+	local points = { V3.new(0, 0, 0), V3.new(4, 0, 0), V3.new(0, 0, 3) }
+	local shape = { kind = "triangle", points = points, normal = V3.new(0, 1, 0), centered = true, thickness = 1 }
+	local built = ShapeGeometry.build(shape)
+	assertEq(#built, 1, "wedges")
+	assertEq(built[1].mark.whole, true, "whole")
+	for _, point in points do
+		assertTrue(holdsPoint(ShapeGeometry.pointsOfWedge(built[1]).points, point, 0.001), "corner")
+	end
+end)
+test("a rectangle stays one block until a corner moves out of place", function()
+	local points = { V3.new(0, 0, 0), V3.new(6, 0, 0), V3.new(6, 0, 4), V3.new(0, 0, 4) }
+	local shape = { kind = "quad", points = points, normal = V3.new(0, -1, 0), centered = false, thickness = 0.5 }
+	local built = ShapeGeometry.build(shape)
+	assertEq(#built, 1, "blocks")
+	local read = ShapeGeometry.pointsOfQuad(built[1], built[1].mark.side)
+	for _, point in points do assertTrue(holdsPoint(read.points, point, 0.001), "corner") end
+	assertTrue(read.normal:Dot(shape.normal) > 0.999, "side")
+
+	points[3] = V3.new(7, 2, 5)
+	for _, piece in ShapeGeometry.build(shape) do assertEq(piece.kind, "triangle", "kind") end
+end)
+test("a bar's ends come back, on the side they were drawn on", function()
+	local points = { V3.new(1, 2, 3), V3.new(5, 9, -4) }
+	local shape = { kind = "line", points = points, normal = V3.new(0, 1, 0), centered = false, thickness = 0.4 }
+	local built = ShapeGeometry.build(shape)[1]
+	local read = ShapeGeometry.pointsOfLine(built, built.mark.side)
+	for _, point in points do assertTrue(holdsPoint(read.points, point, 0.001), "end") end
+end)
+test("a shape mark from a client is read only when it is one", function()
+	assertEq(ShapeGeometry.readMark(nil), nil, "nothing")
+	assertEq(ShapeGeometry.readMark({ shape = "triangle" }), nil, "text")
+	assertEq(ShapeGeometry.readMark({ shape = { kind = "cone" } }), nil, "unknown kind")
+	local mark = ShapeGeometry.readMark({ shape = { kind = "triangle", side = 5, whole = "yes" } })
+	assertEq(mark.side, nil, "side")
+	assertEq(mark.whole, nil, "whole")
+end)
+test("the plane through points that are nearly flat", function()
+	local normal = V3.new(1, 2, -0.5).Unit
+	local across = normal:Cross(V3.new(0, 1, 0)).Unit
+	local along = normal:Cross(across)
+	local points = {}
+	for i = 1, 12 do
+		points[i] = V3.new(3, 4, 5) + across * randomIn(-9, 9) + along * randomIn(-9, 9) + normal * randomIn(-0.01, 0.01)
+	end
+	assertTrue(math.abs(ShapeGeometry.fitPlane(points):Dot(normal)) > 0.9999, "normal")
+	assertEq(ShapeGeometry.fitPlane({ V3.new(0, 0, 0), V3.new(1, 1, 1), V3.new(2, 2, 2) }), nil, "a line has none")
+end)
+
+local PartGeometry = rbxRequire("out/shared/utils/PartGeometry").PartGeometry
+test("every edge of a block, a wedge and a corner wedge is there to snap to", function()
+	for class, count in { Part = 12, WedgePart = 9, CornerWedgePart = 8 } do
+		local part = roblox.Instance.new(class)
+		part.Size = V3.new(2, 4, 6)
+		local edges = PartGeometry.edges(part)
+		assertEq(#edges, count, class)
+	end
+end)
+
 --- chat ---------------------------------------------------------------------------------------
 
 local splitChatText = rbxRequire("out/client/gui/chat/ChatImages").splitChatText

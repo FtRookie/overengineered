@@ -8,6 +8,16 @@ const bottomCorners = boxCorners.filter((c) => c.Y < 0);
 const wedgeCorners: readonly Vector3[] = [...bottomCorners, new Vector3(-1, 1, 1), new Vector3(1, 1, 1)];
 const cornerWedgeCorners: readonly Vector3[] = [...bottomCorners, new Vector3(1, 1, -1)];
 
+type CornerEdge = readonly [Vector3, Vector3];
+const edgesBetween = (corners: readonly Vector3[], joined: (a: Vector3, b: Vector3) => boolean): CornerEdge[] =>
+	corners
+		.map((a, i) => corners.filter((b, j) => j > i && joined(a, b)).map((b): CornerEdge => [a, b]))
+		.flatmap((edges) => edges);
+const alongAxis = (a: Vector3, b: Vector3) => a.sub(b).Magnitude === 2;
+const boxEdges = edgesBetween(boxCorners, alongAxis);
+const wedgeEdges = edgesBetween(wedgeCorners, (a, b) => alongAxis(a, b) || (a.X === b.X && a.Y !== b.Y));
+const cornerWedgeEdges = edgesBetween(cornerWedgeCorners, (a, b) => alongAxis(a, b) || a.Y !== b.Y);
+
 // the parts of a block that make up its visible shape; invisible parts, collision boxes and folders (WeldRegions) are skipped
 const forEachShapePart = (target: BasePart, func: (part: BasePart) => void) => {
 	const block = BlockManager.tryGetBlockModelByPart(target);
@@ -38,6 +48,17 @@ export namespace PartGeometry {
 		if (part.Shape === Enum.PartType.Block) return boxCorners;
 		if (part.Shape === Enum.PartType.Wedge) return wedgeCorners;
 		if (part.Shape === Enum.PartType.CornerWedge) return cornerWedgeCorners;
+	}
+
+	/** World-space edges of one part; none for a shape without corners */
+	export function edges(part: BasePart): (readonly [Vector3, Vector3])[] {
+		const corners = localCorners(part);
+		if (!corners) return [];
+
+		const edges = corners === boxCorners ? boxEdges : corners === wedgeCorners ? wedgeEdges : cornerWedgeEdges;
+		const half = part.Size.div(2);
+		const at = (corner: Vector3) => part.CFrame.PointToWorldSpace(corner.mul(half));
+		return edges.map(([a, b]) => [at(a), at(b)] as const);
 	}
 
 	/** World-space corners of one part */

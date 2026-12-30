@@ -282,7 +282,11 @@ export class BuildingPlot extends ReadonlyPlot {
 	}
 	updateCustomData(datas: CustomDataUpdateRequest["datas"]): Response {
 		for (const data of datas) {
-			BlockManager.manager.customData.set(data.block, JSON.deserialize(data.sdata));
+			const customData = JSON.deserialize<PlacedBlockData["customData"]>(data.sdata);
+			BlockManager.manager.customData.set(
+				data.block,
+				customData && Objects.size(customData) !== 0 ? customData : undefined,
+			);
 		}
 
 		return success;
