@@ -11,9 +11,9 @@ const WARM_UP_SECONDS = 3;
 const COOL_DOWN_SECONDS = 3;
 /** The heat, of its engine's most, at which the glow begins: about 2 seconds into a full burn */
 const GLOW_FROM = 0.5;
-const HOT = new Color3(1, 0.12, 0);
-/** What a rocket's red turns to by its most heat, which Neon draws more yellow than this */
-const ROCKET_HOT = new Color3(1, 0.3, 0);
+/** A black body's color at 1000 K, as the glow begins, and at 1300 K; Neon draws the second as one at about 1450 K */
+const WARM = new Color3(1, 0.19, 0);
+const HOT = new Color3(1, 0.34, 0);
 /** The glow from which a rocket's parts are Neon: sooner, the light metal they still are would shine white */
 const NEON_FROM = 0.5;
 /** What a textured part reddens from: its texture hides its color, so it is off while the part glows */
@@ -155,7 +155,7 @@ export class EngineGlowController extends HostedService {
 
 			if (painted.texture !== undefined) (part as MeshPart).TextureID = glow === 0 ? painted.texture : "";
 			const cold = painted.texture !== undefined && glow > 0 ? UNTEXTURED : painted.color;
-			part.Color = cold.Lerp(engine.rocket ? HOT.Lerp(ROCKET_HOT, glow) : HOT, glow);
+			part.Color = cold.Lerp(WARM.Lerp(HOT, glow), glow);
 			if (engine.rocket) part.Material = glow >= NEON_FROM ? Enum.Material.Neon : painted.material;
 			// read back, as the engine rounds a part's color
 			painted.left = part.Color;

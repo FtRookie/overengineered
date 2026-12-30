@@ -36,7 +36,7 @@ type Glow = {
 	cooldownRate?: number;
 };
 
-const HOT_COLOR = new Color3(1, 0.2, 0);
+const HOT_COLOR = new Color3(1, 0.34, 0); // a black body at 1300 K
 const LIGHT_COLOR = new Color3(1, 0.7, 0.2);
 const CHAR_COLOR = Color3.fromRGB(25, 25, 25); // burnt-black left behind once a block catches fire
 const HEAT_RATE = 3; // intensity units per second when heating up

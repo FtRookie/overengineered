@@ -53,7 +53,7 @@ const logs: PreProcess[] = [
 			- Weld and Wire Tools: every block gets its markers, also late ones
 			- Laser pointer: at transparency 0 it erases your Synthesizer lines
 			- Synthesizer: removed Clear, use a Laser pointer instead
-			- Jet blades turn red-hot as they run, rocket nozzles glow orange
+			- Jet blades and rocket nozzles glow orange-hot as they run
 			- Trees lean less
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
@@ -86,6 +86,9 @@ const logs: PreProcess[] = [
 			- ^^^^ Works out your slowest safe speed, so you can slow down to land
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- Shape Tool: slivers too small to place are left out of the shape
+			- Build codes import with text around them or the = at the end missing
+			- The export window says when only you can import a code
+			- Searching your slots for [ no longer breaks the search
 			- New players keep the settings from their first visit
 			- Wheels weigh less than half as much in ride mode as before
 			- Bumps and scrapes too weak to hurt a block only throw sparks now
