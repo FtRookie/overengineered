@@ -429,7 +429,7 @@ class DeveloperServersTab extends ConfigControlList {
 class DeveloperSwitchesTab extends ConfigControlList {
 	constructor(gui: ConfigControlListDefinition & ConfigControlTemplateList, value: ObservableValue<PlayerConfig>) {
 		super(gui);
-		this.$onInjectAuto((adminGui: ShowAdminGui, di: DIContainer) => {
+		this.$onInjectAuto((adminGui: ShowAdminGui, di: DIContainer, playerData: PlayerDataStorage) => {
 			this.addCategory("Logs");
 			{
 				for (const [k, v] of asMap(di.resolve<Switches>().registered)) {
@@ -445,6 +445,14 @@ class DeveloperSwitchesTab extends ConfigControlList {
 				this.addToggle("Avatar Mimic")
 					.setDescription("Toggle replacing your avatar with your original account's")
 					.initToObservable(adminGui.avatarMimic);
+
+				const customChat = new ObservableValue(value.get().interface.customChat);
+				this.addToggle("Custom chat")
+					.setDescription("The game's chat window, with images, instead of Roblox's. Only for you")
+					.initToObservable(customChat);
+				this.event.subscribeObservable(customChat, (enabled) =>
+					playerData.sendPlayerConfig({ interface: { customChat: enabled } }),
+				);
 
 				const fly = di.tryResolve<FlyController>();
 				if (fly) {

@@ -16,7 +16,7 @@ import type { WindowPositionController } from "client/gui/WindowPositions";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 /** Players keep Roblox's chat until this one is finished */
-export const canUseCustomChat = () => PlayerRank.isDev(Players.LocalPlayer);
+const canUseCustomChat = () => PlayerRank.isDev(Players.LocalPlayer);
 /** Whether the game's chat window stands in for Roblox's right now */
 export const customChatOpen = new ObservableValue(false);
 
