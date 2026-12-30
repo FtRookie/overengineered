@@ -12,6 +12,10 @@ const COOL_DOWN_SECONDS = 3;
 /** The heat, of its engine's most, at which the glow begins: about 2 seconds into a full burn */
 const GLOW_FROM = 0.5;
 const HOT = new Color3(1, 0.12, 0);
+/** What a rocket's red turns to by its most heat, which Neon draws more yellow than this */
+const ROCKET_HOT = new Color3(1, 0.3, 0);
+/** The glow from which a rocket's parts are Neon: sooner, the light metal they still are would shine white */
+const NEON_FROM = 0.5;
 /** What a textured part reddens from: its texture hides its color, so it is off while the part glows */
 const UNTEXTURED = new Color3(0.15, 0.15, 0.15);
 
@@ -19,11 +23,13 @@ type Painted = {
 	readonly color: Color3;
 	/** Set on a textured part */
 	readonly texture?: string;
+	readonly material: Enum.Material;
 	/** What this last left on the part: another color there means damage heat, fire or paint owns the part's look now */
 	left: Color3;
 };
 type Engine = {
 	readonly parts: readonly BasePart[];
+	readonly rocket: boolean;
 	/** How hard it runs now, 0 to 1 */
 	readonly work: () => number;
 	warmth: number;
@@ -107,7 +113,14 @@ export class EngineGlowController extends HostedService {
 		});
 		if (parts.size() !== heat.glow.size()) return;
 
-		return { parts, work: () => heatAt(heat, work()) / heat.max, warmth: 0, glow: 0, painted: new Map() };
+		return {
+			parts,
+			rocket: heat.kind === "rocket",
+			work: () => heatAt(heat, work()) / heat.max,
+			warmth: 0,
+			glow: 0,
+			painted: new Map(),
+		};
 	}
 
 	private step(dt: number) {
@@ -135,14 +148,15 @@ export class EngineGlowController extends HostedService {
 			if (!painted) {
 				if (glow === 0) continue;
 				const texture = part.IsA("MeshPart") && part.TextureID !== "" ? part.TextureID : undefined;
-				painted = { color: part.Color, texture, left: part.Color };
+				painted = { color: part.Color, texture, material: part.Material, left: part.Color };
 				engine.painted.set(part, painted);
 			}
 			if (part.Color !== painted.left) continue;
 
 			if (painted.texture !== undefined) (part as MeshPart).TextureID = glow === 0 ? painted.texture : "";
 			const cold = painted.texture !== undefined && glow > 0 ? UNTEXTURED : painted.color;
-			part.Color = cold.Lerp(HOT, glow);
+			part.Color = cold.Lerp(engine.rocket ? HOT.Lerp(ROCKET_HOT, glow) : HOT, glow);
+			if (engine.rocket) part.Material = glow >= NEON_FROM ? Enum.Material.Neon : painted.material;
 			// read back, as the engine rounds a part's color
 			painted.left = part.Color;
 			if (glow === 0) engine.painted.delete(part);
