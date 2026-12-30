@@ -8,6 +8,7 @@ export const chatImages: readonly { readonly name: string; readonly id: string }
 	{ name: "durr", id: "84028111831214" },
 	{ name: "drool", id: "111505314293469" },
 	{ name: "clueless", id: "114607091730350" },
+	{ name: "nails", id: "127848500608112" },
 	{ name: "redptp", id: "125167962433802" },
 	{ name: "orangeptp", id: "132389172761835" },
 	{ name: "yellowptp", id: "100518761445907" },
