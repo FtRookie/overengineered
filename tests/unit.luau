@@ -247,8 +247,8 @@ test("coloring keeps every line of the code", function()
 end)
 
 test("a developer's emoji stays text in another player's message", function()
-	assertEq(describeParts("hi :squish:"), "none", "another player")
-	assertEq(#splitChatText("hi :squish:", true), 2, "a developer")
+	assertEq(describeParts("hi :bungs_up:"), "none", "another player")
+	assertEq(#splitChatText("hi :bungs_up:", true), 2, "a developer")
 end)
 test("every emoji can be typed, and every variant of one is an emoji", function()
 	local EmojiList = rbxRequire("out/client/gui/chat/EmojiList").EmojiList
