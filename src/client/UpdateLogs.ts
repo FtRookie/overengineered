@@ -109,6 +109,8 @@ const logs: PreProcess[] = [
 			- Export gives a short build number now. Enter it in Import & Load
 			- ^^^^ Full codes are still there, also for other games
 			- Importing leaves out blocks too small to place, not the whole build
+			- Config: a curve with several positions no longer stops the scrolling
+			- Lua Circuit: typing assists can be turned off in Settings, Interface
 			- The Credits button and the first achievement have their icon again
 			- Exporting asks first when only you could import the code
 			- Searching your slots for [ no longer breaks the search

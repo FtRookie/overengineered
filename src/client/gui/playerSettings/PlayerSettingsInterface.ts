@@ -198,6 +198,9 @@ export class PlayerSettingsInterface extends ConfigControlList {
 		{
 			this.addToggle("Syntax highlight in code editor") //
 				.initToObjectPart(value, ["interface", "syntaxHighlight"]);
+			this.addToggle("Typing assists in code editor")
+				.setDescription("Adds closing brackets and end, and indents, as you type")
+				.initToObjectPart(value, ["interface", "typingAssists"]);
 
 			const dfide = PlayerConfigDefinition.visuals.config.ide;
 			const color = (name: string, token: keyof typeof dfide & string) =>

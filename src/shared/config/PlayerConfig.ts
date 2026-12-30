@@ -333,6 +333,8 @@ declare global {
 			readonly removed?: boolean;
 		};
 		readonly syntaxHighlight: boolean;
+		/** The code editor closes brackets and blocks and indents by itself while typing */
+		readonly typingAssists: boolean;
 		readonly unequipClearSelection: boolean;
 		/** The Building tool paints the blocks it places; off, they keep their model's colors and materials */
 		readonly buildPaint: boolean;
@@ -506,6 +508,7 @@ export const PlayerConfigDefinition = {
 			favoriteBlocks: {} as InterfaceConfiguration["favoriteBlocks"],
 			customSpawn: {} as InterfaceConfiguration["customSpawn"],
 			syntaxHighlight: true as boolean,
+			typingAssists: true as boolean,
 			unequipClearSelection: false as boolean,
 			buildPaint: true as boolean,
 			searchBehaviour: {

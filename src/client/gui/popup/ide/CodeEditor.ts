@@ -52,6 +52,7 @@ export class CodeEditor extends Control<TextBox> {
 	};
 	// set by an InputBegan indent/dedent so the native tab it triggers is discarded
 	private swallowTab = false;
+	private assists = true;
 	private lastSetCursor = 0;
 	// tracked from input events; polling IsKeyDown for the shift modifier is unreliable on some platforms
 	private shiftHeld = false;
@@ -64,6 +65,7 @@ export class CodeEditor extends Control<TextBox> {
 
 		this.$onInjectAuto((dataStorage: PlayerDataStorage) => {
 			Theme.apply(dataStorage.config.get().visuals.ide);
+			this.assists = dataStorage.config.get().interface.typingAssists;
 
 			if (dataStorage.config.get().interface.syntaxHighlight) {
 				// highlight once shown: the box must be parented for TextBounds to settle
@@ -113,6 +115,7 @@ export class CodeEditor extends Control<TextBox> {
 
 			const delta = text.size() - prev.size();
 			this.lastText = text;
+			if (!this.assists) return;
 
 			if (delta === 1 && cursor >= 2 && text.sub(cursor - 1, cursor - 1) === "\n") {
 				this.dedentRestore = undefined;
