@@ -25,11 +25,8 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Signal } from "engine/shared/event/Signal";
 import { BB } from "engine/shared/fixes/BB";
 import { Instances } from "engine/shared/fixes/Instances";
-import { Lock } from "engine/shared/fixes/Lock";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { PlayerRank } from "engine/shared/PlayerRank";
-import { BlockLimits } from "shared/blocks/BlockLimits";
-import { DevShape, DevShapeBlock } from "shared/blocks/blocks/DevShapeBlock";
 import { BlockManager } from "shared/building/BlockManager";
 import { BuildingManager } from "shared/building/BuildingManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
@@ -46,7 +43,7 @@ import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme } from "client/Theme";
-import type { LoftEnd, LoftPlacement } from "client/tools/LoftEnds";
+import type { LoftEnd } from "client/tools/LoftEnds";
 import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
@@ -886,8 +883,6 @@ interface TriangleDetails {
 }
 
 const epsilon = 1e-8;
-/** One preview mesh baked at a time, as the server bakes them */
-const previewBaking = new Lock();
 const epsilonSq = epsilon * epsilon;
 
 const getTriangleWedges = (
@@ -994,7 +989,7 @@ const getTriangleWedges = (
 	return results;
 };
 
-type ShapePieceKind = "wedge" | "block" | "volume";
+type ShapePieceKind = "wedge" | "block";
 
 type PieceFit = "wedge" | "line";
 
@@ -1065,14 +1060,11 @@ interface ShapePiece {
 	readonly kind: ShapePieceKind;
 	readonly cframe: CFrame;
 	readonly size: Vector3;
-	/** A volume's corners, around `cframe` */
-	readonly points?: readonly Vector3[];
 }
 
 interface ShapeResult {
 	readonly pieces: readonly ShapePiece[];
-	/** Where the normal arrow is shown; a volume has none */
-	readonly normal?: CFrame;
+	readonly normal: CFrame;
 	readonly normalScale: number;
 	readonly warning?: string;
 }
@@ -1089,46 +1081,6 @@ interface ShapeDefinition {
 
 const wedgePieces = (wedges: readonly WedgeDetails[]): ShapePiece[] =>
 	wedges.map((w) => ({ kind: "wedge", cframe: w.cframe, size: w.size }));
-
-/** A volume around world `points`, its frame unturned in the middle of their box */
-const volumePiece = (points: readonly Vector3[]): ShapePiece => {
-	let [min, max] = [points[0], points[0]];
-	for (const point of points) {
-		min = min.Min(point);
-		max = max.Max(point);
-	}
-
-	const center = min.add(max).div(2);
-	return {
-		kind: "volume",
-		cframe: new CFrame(center),
-		size: max.sub(min),
-		points: points.map((point) => point.sub(center)),
-	};
-};
-
-const reflectPoint = (planes: readonly CFrame[], point: Vector3): Vector3 => {
-	for (const plane of planes) point = BuildingManager.reflectPoint(plane, point);
-	return point;
-};
-
-/** A loft end reflected across `planes`; both outlines are symmetric about their X, so it keeps its size and sides */
-const reflectEnd = (planes: readonly CFrame[], loftEnd: LoftEnd): LoftEnd => {
-	let [x, y] = [loftEnd.cframe.RightVector, loftEnd.cframe.UpVector];
-	for (const plane of planes) {
-		x = BuildingManager.reflectVector(plane, x);
-		y = BuildingManager.reflectVector(plane, y);
-	}
-
-	return { ...loftEnd, cframe: CFrame.fromMatrix(reflectPoint(planes, loftEnd.cframe.Position), x, y) };
-};
-
-/** The same corners in any order give the same key, so a volume that reflects onto itself is recognised */
-const cornersKey = (points: readonly Vector3[]): string => {
-	const keys = points.map((point) => tostring(VectorUtils.roundVector3To(point, 0.01)));
-	keys.sort();
-	return keys.join(";");
-};
 
 const triangleShape: ShapeDefinition = {
 	displayName: "Triangle",
@@ -1158,8 +1110,8 @@ const lineShape: ShapeDefinition = {
 };
 
 const polygonShape: ShapeDefinition = {
-	displayName: "Shape",
-	keybind: Keybinds.registerDefinition("polygon_shape_polygon", ["Shape Tool", "Shape"], []),
+	displayName: "Polygon",
+	keybind: Keybinds.registerDefinition("polygon_shape_polygon", ["Shape Tool", "Polygon"], []),
 	fits: "wedge",
 	minPoints: 3,
 	build: (tool, points) => tool.getPolygon(points),
@@ -1189,7 +1141,7 @@ const rotateKey = Keybinds.registerDefinition("polygon_rotate", ["Shape Tool", "
 // #region Tool
 // #endregion
 
-/** A tool for creating triangles, lines, flat shapes and, for developers, solids */
+/** A tool for creating triangles, lines and polygons */
 @injectable
 export class ShapeTool extends ToolBase {
 	readonly selectedMaterial = new ObservableValue<GameMaterialId>(GameMaterials.plastic);
@@ -1210,15 +1162,8 @@ export class ShapeTool extends ToolBase {
 	readonly placedPoints = new ObservableValue<ShapePoint[]>([]);
 	private finishedShape?: ShapeDefinition; // closed by clicking the first point in precision mode, waiting for Confirm
 	private targetPoint: Model | undefined = undefined;
-	// a developer's loft in Polygon mode: the end picked first, the rim or face under the cursor, and the preview
-	private loftStart?: LoftEnd;
-	private hoveredEnd?: LoftEnd;
-	private loftView?: Model;
-	private loftAllowed?: boolean;
-	private readonly endMarks = {
-		hover: this.createEndMark(),
-		start: this.createEndMark(),
-	};
+	private hoveredRim?: LoftEnd;
+	private readonly rimMark = this.createRimMark();
 	targetPointPosition: Vector3 | undefined = undefined;
 
 	private currentViewMode = 0;
@@ -1321,8 +1266,7 @@ export class ShapeTool extends ToolBase {
 		});
 		this.normalIndicator = normalPart;
 		this.onDestroy(() => {
-			this.endMarks.hover.holder.Destroy();
-			this.endMarks.start.holder.Destroy();
+			this.rimMark.holder.Destroy();
 		});
 		this.onDisable(() => this.showGuide(undefined));
 
@@ -1413,7 +1357,7 @@ export class ShapeTool extends ToolBase {
 
 			const check = () => {
 				const controller = noController.get();
-				const pointCount = this.placedPoints.get().size() + (this.loftStart ? 1 : 0);
+				const pointCount = this.placedPoints.get().size();
 				const complete = pointCount >= (this.finishedShape ?? this.shape.get()).minPoints;
 				confirmButton.setVisibleAndEnabled(complete);
 				layer.setVisibleAndEnabled(controller && pointCount !== 0);
@@ -1723,22 +1667,6 @@ export class ShapeTool extends ToolBase {
 
 		return { pieces, normal: data.normal.Rotation.add(centroid), normalScale, warning };
 	}
-	/** A developer's solid: the convex hull around points that are not flat, placed as one Shape Block */
-	private getVolume(points: readonly Vector3[]): ShapeResult | undefined {
-		if (!this.canLoft() || !DevShape.enclosesVolume(points)) return;
-		return { pieces: [volumePiece(points)], normalScale: 0 };
-	}
-	/** The enabled mirror planes, one list per combination of them, to reflect across in turn */
-	private mirrorCombinations(): readonly (readonly CFrame[])[] {
-		const center = this.plot.get().instance.BuildingArea.GetPivot();
-		const planes = BuildingManager.mirrorPlanes(center, this.mirrorMode.get()).map(([, plane]) => plane);
-
-		const result: CFrame[][] = [];
-		for (let combination = 1; combination < 1 << planes.size(); combination++) {
-			result.push(planes.filter((_, i) => (combination & (1 << i)) !== 0));
-		}
-		return result;
-	}
 	getPolygon(points: readonly Vector3[]): ShapeResult | undefined {
 		// corners in a straight line with their neighbours can never be cut off as an ear
 		const corners = points.filter((p, i) => {
@@ -1760,7 +1688,7 @@ export class ShapeTool extends ToolBase {
 			centroid = centroid.add(a);
 		}
 		centroid = centroid.div(corners.size());
-		if (newell.Magnitude < epsilon) return this.getVolume(points);
+		if (newell.Magnitude < epsilon) return;
 
 		const planeNormal = newell.Unit;
 		let maxOffset = 0;
@@ -1769,10 +1697,6 @@ export class ShapeTool extends ToolBase {
 			maxOffset = math.max(maxOffset, math.abs(distance));
 			return p.sub(planeNormal.mul(distance));
 		});
-		if (maxOffset > flattenWarnDistance) {
-			const volume = this.getVolume(points);
-			if (volume) return volume;
-		}
 		const warning =
 			maxOffset > flattenWarnDistance
 				? `Points were flattened by up to ${Strings.prettyNumber(maxOffset, 0.01)} studs`
@@ -1891,7 +1815,6 @@ export class ShapeTool extends ToolBase {
 
 				SharedBuilding.scale(ghost, template, request.scale);
 				ghost.PivotTo(request.location);
-				if (request.id === DevShapeBlock.id) this.previewMesh(ghost, request.config);
 			}
 			// remove ghosts left over from a shape with more blocks
 			for (let i = requests.size(); i < ghosts.size(); i++) {
@@ -2033,16 +1956,17 @@ export class ShapeTool extends ToolBase {
 		const positions = points.map((p) => p.position);
 		const drawnMidpoints: Vector3[] = [];
 		for (let i = 1; i < positions.size(); i++) drawnMidpoints.push(positions[i].Lerp(positions[i - 1], 0.5));
-		const loftEnd = hit && this.endAt(hit);
-		this.setHoveredEnd(loftEnd);
+		const rim =
+			hit && this.shape.get() === lineShape ? LoftEnds.rimAt(this.blockList, hit.part, hit.position) : undefined;
+		this.setHoveredRim(rim);
 
 		const snap =
-			!loftEnd && hit && gridPos && !snapToCorner(hit.part, hit.position, plate)
+			!rim && hit && gridPos && !snapToCorner(hit.part, hit.position, plate)
 				? snapToCenterline(hit, hitFaceNormal(hit), gridPos, drawnMidpoints)
 				: undefined;
 		this.showGuide(snap?.line);
 
-		const pos = loftEnd?.cframe.Position ?? snap?.position ?? gridPos;
+		const pos = rim?.cframe.Position ?? snap?.position ?? gridPos;
 		if (pos) {
 			this.targetPointPosition = pos;
 			this.targetPoint.PivotTo(new CFrame(pos));
@@ -2058,7 +1982,6 @@ export class ShapeTool extends ToolBase {
 	}
 	addPoint(pos: Vector3 | undefined) {
 		if (!pos) return;
-		if (this.isPickingLoft()) return this.pickEnd();
 
 		const existing = this.placedPoints.get();
 		if (this.isComplete(existing.size())) return;
@@ -2166,29 +2089,7 @@ export class ShapeTool extends ToolBase {
 		const selected = this.selectedBlock.get();
 		return selected.fits === shape.fits ? selected : defaultCuratedBlocks[shape.fits];
 	}
-	/** The Shape Block holding a volume, sized to the box around the rounded corners the server builds it from */
-	private volumeRequest(piece: ShapePiece): PlaceBlockRequest {
-		const config = {
-			shape: { type: "enum", config: "hull" },
-			points: { type: "string", config: DevShape.writePoints(piece.points ?? []) },
-		} as PlacedBlockConfig;
-		const { min, max } = DevShape.bounds(DevShape.geometry(DevShape.params(config)));
-		const template = this.blockList.blocks[DevShapeBlock.id]!.model.PrimaryPart!.Size;
-
-		return {
-			id: DevShapeBlock.id,
-			color: this.selectedColor.get(),
-			material: this.selectedMaterial.get(),
-			scale: max.sub(min).Max(Vector3.one.mul(0.05)).div(template),
-			location: piece.cframe.mul(new CFrame(min.add(max).div(2))),
-			uuid: undefined,
-			config,
-		};
-	}
 	private shapeRequests(shape: ShapeDefinition, pieces: readonly ShapePiece[]): PlaceBlockRequest[] {
-		const volumes = pieces.filter((piece) => piece.kind === "volume");
-		if (!volumes.isEmpty()) return this.mirroredVolumes(volumes).map((piece) => this.volumeRequest(piece));
-
 		const block = this.blockFor(shape);
 		const rectangleBlock: CuratedBlock | undefined =
 			block.rectangle !== undefined ? { id: block.rectangle, fits: block.fits } : undefined;
@@ -2200,46 +2101,6 @@ export class ShapeTool extends ToolBase {
 			// the server refuses the whole shape for one sliver
 			.filter(({ scale }) => (scale ?? Vector3.one).findMin() >= BuildingManager.MinScale);
 		return this.withMirrors(requests);
-	}
-	/** The volumes and their reflections, reflected corner by corner; one that reflects onto itself is kept once */
-	private mirroredVolumes(volumes: readonly ShapePiece[]): ShapePiece[] {
-		const result = [...volumes];
-		const taken = new Set<string>();
-		const worldCorners = (piece: ShapePiece) =>
-			(piece.points ?? []).map((point) => piece.cframe.PointToWorldSpace(point));
-		for (const piece of volumes) taken.add(cornersKey(worldCorners(piece)));
-
-		for (const planes of this.mirrorCombinations()) {
-			for (const piece of volumes) {
-				const corners = worldCorners(piece).map((point) => reflectPoint(planes, point));
-				const key = cornersKey(corners);
-				if (taken.has(key)) continue;
-
-				taken.add(key);
-				result.push(volumePiece(corners));
-			}
-		}
-
-		return result;
-	}
-	/** The loft from `a` to `b` and its reflections; one that reflects onto itself is kept once */
-	private loftPlacements(a: LoftEnd, b: LoftEnd): LoftPlacement[] | undefined {
-		const placement = LoftEnds.placement(a, b);
-		if (!placement) return;
-
-		const result = [placement];
-		const key = (p: LoftPlacement) =>
-			`${VectorUtils.roundVector3To(p.location.Position, 0.01)}|${DevShape.key(p.params)}`;
-		const taken = new Set([key(placement)]);
-		for (const planes of this.mirrorCombinations()) {
-			const mirrored = LoftEnds.placement(reflectEnd(planes, a), reflectEnd(planes, b));
-			if (!mirrored || taken.has(key(mirrored))) continue;
-
-			taken.add(key(mirrored));
-			result.push(mirrored);
-		}
-
-		return result;
 	}
 	private withMirrors(requests: readonly PlaceBlockRequest[]): PlaceBlockRequest[] {
 		const mode = this.mirrorMode.get();
@@ -2332,11 +2193,6 @@ export class ShapeTool extends ToolBase {
 		SoundController.getUISounds().Build.BlockDelete.PlaybackSpeed = SoundController.randomSoundSpeed();
 		SoundController.getUISounds().Build.BlockDelete.Play();
 
-		if (this.loftStart && this.placedPoints.get().isEmpty()) {
-			this.hideEverything();
-			return;
-		}
-
 		// finishing added no point, so undoing it only reopens the shape
 		if (this.finishedShape) {
 			this.finishedShape = undefined;
@@ -2378,19 +2234,14 @@ export class ShapeTool extends ToolBase {
 		if (this.normalIndicator.Parent) this.normalIndicator.Parent = undefined; // hide the normal instead of deleting it
 		this.showGuide(undefined);
 
-		this.loftStart = undefined;
-		this.hoveredEnd = undefined;
-		this.showEnd(this.endMarks.start, undefined);
-		this.showEnd(this.endMarks.hover, undefined);
-		this.loftView?.Destroy();
-		this.loftView = undefined;
+		this.setHoveredRim(undefined);
 
 		this.pointsChange.Fire();
 	}
-	// fixme: should be Studio assets (the rim ring and face plate)
-	private createEndMark() {
+	// fixme: should be a Studio asset
+	private createRimMark() {
 		const holder = Element.create("Part", {
-			Name: "loftend",
+			Name: "rim",
 			Transparency: 1,
 			Anchored: true,
 			CanCollide: false,
@@ -2398,191 +2249,38 @@ export class ShapeTool extends ToolBase {
 			CanTouch: false,
 			Size: Vector3.one,
 		});
-		// a hollow CylinderHandleAdornment with AlwaysOnTop is not drawn at all
-		const common = { Adornee: holder, AlwaysOnTop: false, Transparency: 0.3, Visible: false };
 		return {
 			holder,
-			ring: Element.create("CylinderHandleAdornment", { ...common, Parent: holder }),
-			face: Element.create("BoxHandleAdornment", { ...common, Parent: holder }),
+			ring: Element.create("CylinderHandleAdornment", {
+				Adornee: holder,
+				// a hollow CylinderHandleAdornment with AlwaysOnTop is not drawn at all
+				AlwaysOnTop: false,
+				Transparency: 0.3,
+				Visible: false,
+				Parent: holder,
+			}),
 		};
 	}
-	/** The ring around a rim or the plate on a face, on a part moved to the end */
-	private showEnd(mark: ReturnType<ShapeTool["createEndMark"]>, loftEnd: LoftEnd | undefined, color = pointColor) {
-		mark.ring.Visible = loftEnd?.round === true;
-		mark.face.Visible = loftEnd?.round === false;
-		if (!loftEnd) return;
+	/** Rings the rim the Line would put its point in the middle of */
+	private setHoveredRim(rim: LoftEnd | undefined) {
+		const previous = this.hoveredRim;
+		if (previous?.part === rim?.part && previous?.cframe === rim?.cframe) return;
 
-		mark.holder.CFrame = loftEnd.cframe;
-		mark.holder.Parent = Workspace;
+		this.hoveredRim = rim;
+		const { holder, ring } = this.rimMark;
+		ring.Visible = rim !== undefined;
+		if (!rim) return;
+
+		holder.CFrame = rim.cframe;
+		holder.Parent = Workspace;
 		const width = 0.08;
-		if (loftEnd.round) {
-			const radius = math.max(loftEnd.size.X, loftEnd.size.Y) / 2;
-			// the adornment's cylinder runs along its Z, the rim's axis is its Y
-			mark.ring.CFrame = CFrame.Angles(math.pi / 2, 0, 0);
-			mark.ring.Radius = radius + width;
-			mark.ring.InnerRadius = math.max(0, radius - width);
-			mark.ring.Height = width;
-			mark.ring.Color3 = color;
-		} else {
-			mark.face.CFrame = CFrame.identity;
-			mark.face.Size = new Vector3(loftEnd.size.X + width, width, loftEnd.size.Y + width);
-			mark.face.Color3 = color;
-		}
-	}
-	/** Whether the player may place the developer Shape Block the loft builds */
-	private canLoft(): boolean {
-		if (this.loftAllowed !== undefined) return this.loftAllowed;
-
-		const block = this.blockList.blocks[DevShapeBlock.id];
-		const player: BlockLimits.Player = {
-			isDev: PlayerRank.isDev(Players.LocalPlayer),
-			isAdmin: isAdmin(),
-			achieved: (id) => this.playerData.data.get().achievements[id]?.completed === true,
-		};
-		return (this.loftAllowed =
-			block !== undefined && BlockLimits.isVisible(block, player, this.playerData.data.get().blocks));
-	}
-	/** A rim the Line puts its point in the middle of, or in a developer's Polygon mode a loft end: a rim to start, then a rim or face */
-	private endAt(hit: CursorHit): LoftEnd | undefined {
-		const shape = this.shape.get();
-		if (shape === lineShape) return LoftEnds.rimAt(this.blockList, hit.part, hit.position);
-		if (shape !== polygonShape || !this.placedPoints.get().isEmpty() || !this.canLoft()) return;
-
-		const start = this.loftStart;
-		const loftEnd =
-			LoftEnds.rimAt(this.blockList, hit.part, hit.position) ??
-			(start ? LoftEnds.faceAt(hit.part, hit.normal) : undefined);
-		if (start && loftEnd && loftEnd.part === start.part && loftEnd.cframe === start.cframe) return;
-
-		return loftEnd;
-	}
-	private isPickingLoft(): boolean {
-		if (this.shape.get() !== polygonShape || !this.placedPoints.get().isEmpty()) return false;
-		return this.loftStart !== undefined || this.hoveredEnd !== undefined;
-	}
-	private setHoveredEnd(loftEnd: LoftEnd | undefined) {
-		const previous = this.hoveredEnd;
-		if (previous?.part === loftEnd?.part && previous?.cframe === loftEnd?.cframe) return;
-
-		this.hoveredEnd = loftEnd;
-		this.showEnd(this.endMarks.hover, loftEnd);
-		this.updateLoftPreview();
-	}
-	private updateLoftPreview() {
-		const start = this.loftStart;
-		const loftEnd = this.hoveredEnd;
-		const placements = start && loftEnd ? this.loftPlacements(start, loftEnd) : undefined;
-		if (!placements) {
-			this.loftView?.Destroy();
-			this.loftView = undefined;
-			return;
-		}
-
-		const template = this.blockList.blocks[DevShapeBlock.id]!.model;
-		let view = this.loftView;
-		if (!view) {
-			view = new Instance("Model");
-			view.Name = "loftghost";
-			this.loftView = view;
-		}
-
-		const ghosts = view.GetChildren() as BlockModel[];
-		for (let i = placements.size(); i < ghosts.size(); i++) ghosts[i].Destroy();
-		if (ghosts.size() < placements.size()) {
-			for (let i = ghosts.size(); i < placements.size(); i++) {
-				const ghost = template.Clone();
-				ghost.Parent = view;
-				ghosts[i] = ghost;
-			}
-			BlockGhoster.ghostModel(view);
-		}
-
-		let canBePlaced = true;
-		placements.forEach((placement, i) => {
-			const ghost = ghosts[i];
-			SharedBuilding.scale(ghost, template, placement.scale);
-			ghost.PivotTo(placement.location);
-			canBePlaced &&= BuildingManager.blockCanBePlacedAt(
-				this.plot.get(),
-				{ model: ghost },
-				placement.location,
-				Vector3.one,
-			);
-			this.previewMesh(ghost, placement.config);
-		});
-		BlockGhoster.setColor(canBePlaced ? allowedColor : forbiddenColor);
-	}
-	/**
-	 * Bakes a Shape Block ghost's mesh on the client, the template having none. A ghost reshaped while its bake waited
-	 * for its turn skips it, and only the newest mesh is applied
-	 */
-	private previewMesh(ghost: BlockModel, config: PlacedBlockConfig | undefined) {
-		const params = DevShape.params(config);
-		const key = DevShape.key(params);
-		if (ghost.GetAttribute("meshKey") === key) return;
-		ghost.SetAttribute("meshKey", key);
-
-		const current = () => ghost.Parent !== undefined && ghost.GetAttribute("meshKey") === key;
-		task.spawn(() => {
-			const source = previewBaking.execute(() => {
-				if (!current()) return;
-
-				const [ok, mesh] = pcall(DevShape.bake, params);
-				if (ok) return mesh;
-				$warn("Shape preview could not be baked:", mesh);
-			});
-			if (!source) return;
-
-			const shape = ghost.FindFirstChild("Shape");
-			if (current() && shape?.IsA("MeshPart")) shape.ApplyMesh(source);
-			source.Destroy();
-		});
-	}
-	private pickEnd() {
-		const refuse = (message: string) => {
-			LogControl.instance.addLine(message, Colors.red);
-			SoundController.getUISounds().Build.BlockPlaceError.Play();
-		};
-
-		const loftEnd = this.hoveredEnd;
-		if (!loftEnd) return refuse("Pick a rim or a face to loft to");
-
-		const start = this.loftStart;
-		if (!start) {
-			this.loftStart = loftEnd;
-			this.showEnd(this.endMarks.start, loftEnd, allowedColor);
-			SoundController.getUISounds().Build.BlockPlace.PlaybackSpeed = SoundController.randomSoundSpeed();
-			SoundController.getUISounds().Build.BlockPlace.Play();
-			this.pointsChange.Fire();
-			return;
-		}
-
-		const placements = this.loftPlacements(start, loftEnd);
-		if (!placements) return refuse("The ends are too far apart or too large for a loft");
-
-		const plot = this.plot.get();
-		const template = this.blockList.blocks[DevShapeBlock.id]!.model;
-		const fits = placements.all((placement) =>
-			BuildingManager.blockCanBePlacedAt(plot, { model: template }, placement.location, placement.scale),
-		);
-		if (!fits) return refuse("Loft cannot be formed here");
-
-		this.hideEverything();
-		this.actionController.combine("Place Loft", () => {
-			const response = this.building.placeOperation.execute({
-				plot,
-				blocks: placements.map((placement) => ({
-					id: DevShapeBlock.id,
-					color: this.selectedColor.get(),
-					material: this.selectedMaterial.get(),
-					scale: placement.scale,
-					location: placement.location,
-					uuid: undefined,
-					config: placement.config,
-				})),
-			});
-			processPlaceResponse(response);
-		});
+		const radius = math.max(rim.size.X, rim.size.Y) / 2;
+		// the adornment's cylinder runs along its Z, the rim's axis is its Y
+		ring.CFrame = CFrame.Angles(math.pi / 2, 0, 0);
+		ring.Radius = radius + width;
+		ring.InnerRadius = math.max(0, radius - width);
+		ring.Height = width;
+		ring.Color3 = pointColor;
 	}
 	pickBlock() {
 		const target = castCursor("world")?.part;

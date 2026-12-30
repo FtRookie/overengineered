@@ -91,6 +91,7 @@ const logs: PreProcess[] = [
 			- ^^^^ Look slightly down on your plane without sinking
 			- ^^^^ Lands by itself when low, slow and not looking up
 			- Shape Tool: snapping lines up with your earlier points and jumps less
+			- Shape Tool: the Shape mode is called Polygon again
 			- Shape Tool: slivers too small to place are left out of the shape
 			- Build codes import with text around them or the = at the end missing
 			- Export gives a short build number now. Enter it in Import & Load

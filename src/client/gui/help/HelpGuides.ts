@@ -468,12 +468,12 @@ export class HelpShapeTool extends HelpArticle {
 
 		this.addPage("What it builds");
 		{
-			this.addHeader("Triangles, lines and shapes");
+			this.addHeader("Triangles, lines and polygons");
 			this.addBody(
-				"The Shape tool builds a shape between points you place. Pick Triangle, Line or Shape from the row at the bottom.",
+				"The Shape tool builds a shape between points you place. Pick Triangle, Line or Polygon from the row at the bottom.",
 			);
 			this.addBody(
-				"Triangles and shapes are made of wedge or wing blocks. A line is one long block, such as a block, cylinder, rope or truss.",
+				"Triangles and polygons are made of wedge or wing blocks. A line is one long block, such as a block, cylinder, rope or truss.",
 			);
 			this.addBody(
 				"Pick the block from the tool's own block menu. Picking a line block switches to Line, and picking a wedge or wing switches to Triangle. Changing the shape clears the points you placed.",
@@ -499,17 +499,17 @@ export class HelpShapeTool extends HelpArticle {
 				"A blue preview can be placed. A red one cannot, often because part of it is outside your plot. A point placed outside the plot clears all the points.",
 			);
 		}
-		this.addPage("Finishing a shape");
+		this.addPage("Finishing a polygon");
 		{
 			this.addHeader("Closing the shape");
 			this.addBody(
-				"A shape can have as many points as you want. To finish it, place a point on the first point again, or press Confirm.",
+				"A polygon can have as many points as you want. To finish it, place a point on the first point again, or press Confirm.",
 			);
 			this.addBody(
 				"The outline must not cross itself. If the points are not flat, they are flattened, and a yellow message says by how much.",
 			);
 			this.addBody(
-				"Shapes with only right-angle corners, like rectangles, are built from square blocks instead of wedges.",
+				"Polygons with only right-angle corners, like rectangles, are built from square blocks instead of wedges.",
 			);
 		}
 		this.addPage("Facing and thickness");
