@@ -449,7 +449,7 @@ export class ServerSlotRequestController extends Component {
 		const validation = (importValidations.get(player) ?? 0) + 1;
 		importValidations.set(player, validation);
 
-		const { code: payloadString, pasted } = DatabaseLoader.cleanCode(args.payloadString);
+		const { pasted } = DatabaseLoader.cleanCode(args.payloadString);
 		// the code's own fields only once its signature checks out: before that they are whatever the sender wrote
 		let code: ImportedCode = pasted;
 		const refuse = (message: string) => {
@@ -459,12 +459,12 @@ export class ServerSlotRequestController extends Component {
 
 		try {
 			$log("Server validating import slot..");
-			const decodeResult = DatabaseLoader.string2packet(payloadString);
+			const decodeResult = DatabaseLoader.string2packet(args.payloadString);
 			if (!decodeResult.success) {
 				$warn("String is not valid packet");
 				if (!pasted.codeLike) return refuse("That isn't a build code. Copy one from the Export window.");
 				return refuse(
-					"That code isn't complete. Copy the whole code again: tapping or clicking it selects all of it.",
+					"That code isn't complete. If it was sent as a text file, download the file and copy from there: a preview shows only its start. Otherwise copy the whole code again.",
 				);
 			}
 

@@ -408,7 +408,11 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 			expiration: this.expirationObv.get(),
 		});
 		if (result.success) {
-			const share = `Share this code to let others import your ${this.slotIdx === "current" ? "build" : "slot"}.`;
+			const build = this.slotIdx === "current" ? "build" : "slot";
+			const onlyOwner = !this.publicExportObv.get() && this.whitelistIds.isEmpty();
+			const share = onlyOwner
+				? `Only you can import this code. To share your ${build}, export it with Public Export on or players on the whitelist.`
+				: `Share this code to let others import your ${build}.`;
 			const parts = ExportCodeParts.split(result.data);
 			// each part's OK opens the next
 			const showPart = (i: number) => {

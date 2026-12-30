@@ -606,7 +606,10 @@ export class DatabaseLoader {
 		// If packet is not public, check whitelist
 		if (!payload.isPublic) {
 			if (!(payload.whitelist.contains(userid) || payload.creatorId === userid))
-				return { success: false, reason: "Player is not whitelisted" };
+				return {
+					success: false,
+					reason: "This code is private and you aren't on its whitelist. Ask its maker to add you or to turn on Public Export.",
+				};
 		}
 		return { success: true };
 	}
@@ -705,14 +708,39 @@ export class DatabaseLoader {
 		};
 	}
 
-	static string2packet(str: string): { success: true; data: GeneralSaveConfirmationPayload } | { success: false } {
-		// a code missing part of itself is no longer valid Base64 or JSON, and both decoders throw rather than fail
-		const [ok, result] = pcall(() =>
-			JSON.deserialize<GeneralSaveConfirmationPayload>(
-				buffer.tostring(Cryptography.Utilities.Base64.Decode(buffer.fromstring(str))),
-			),
-		);
-		if (!ok || !result || !result.payload || !result.signature) return { success: false };
-		return { success: true, data: result };
+	/** The strings `text` may hold a code as, likeliest first: words copied along with a code are letters of Base64 too */
+	private static codesIn(text: string): readonly string[] {
+		const { code } = DatabaseLoader.cleanCode(text);
+		const codes = [code];
+
+		const start = code.find("eyJ", 1, true)[0];
+		if (start !== undefined && start > 1) codes.push(code.sub(start));
+
+		let longest = "";
+		for (const [run] of text.gmatch("eyJ[%w+/]*")) {
+			if (typeIs(run, "string") && run.size() > longest.size()) longest = run;
+		}
+		// the same text again would only fail again, at up to a megabyte each
+		if (longest !== "" && !codes.includes(longest)) codes.push(longest);
+
+		return codes;
+	}
+
+	static string2packet(text: string): { success: true; data: GeneralSaveConfirmationPayload } | { success: false } {
+		for (const code of DatabaseLoader.codesIn(text)) {
+			// the = at the end carry no data and can be left out of a selection, but the decoder needs the exact number
+			const [digits] = code.gsub("=+$", "");
+			const padded = digits + "=".rep(-digits.size() % 4);
+
+			// a code missing part of itself is no longer valid Base64 or JSON, and both decoders throw rather than fail
+			const [ok, result] = pcall(() =>
+				JSON.deserialize<GeneralSaveConfirmationPayload>(
+					buffer.tostring(Cryptography.Utilities.Base64.Decode(buffer.fromstring(padded))),
+				),
+			);
+			if (ok && result && result.payload && result.signature) return { success: true, data: result };
+		}
+
+		return { success: false };
 	}
 }
