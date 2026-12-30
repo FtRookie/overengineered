@@ -5,8 +5,10 @@
 //   node scripts/studio-mcp.js studios                          every connected window and what it is
 //   node scripts/studio-mcp.js luau <target> [file.luau]       run Luau (stdin without a file), print every return value
 //   node scripts/studio-mcp.js console [target]                 the window's console output
-//   node scripts/studio-mcp.js play | stop [target]             solo playtest in the edit window, as the agent's session
-//                                 play waits for the game to load: it fails on block errors or after 90 s, with the console's errors
+//   node scripts/studio-mcp.js play [--placeholder] | stop [target]  solo playtest in the edit window, as the agent's session
+//                                 play waits for the game to load: it fails on block errors or after 90 s, with the console's errors;
+//                                 --placeholder plays on placeholder saves, so no real save is loaded or written, and stops
+//                                 the playtest if the game does not confirm it. Local place files only
 //   node scripts/studio-mcp.js servers start [players] ['<settings json>'] [edit target]  a Server & Clients session, no mouse or window
 //                                 focus needed by the script; returns once every player has loaded. The settings are merged over
 //                                 the defaults the test accounts start with; the edit target is edit:place.rbxl unless given
@@ -35,7 +37,7 @@
 //
 // A target is `edit`, `edit:<window name>` (as `studios` lists it, e.g. edit:newmap.rbxl), `server`, `client` (the
 // only client) or `client:<PlayerName>`, or a raw studio id.
-// A plan is a JSON list of steps: ["agent" | "client", command, arg?], ["play"], ["stop"], ["sleep", ms] or
+// A plan is a JSON list of steps: ["agent" | "client", command, arg?], ["play", "--placeholder"?], ["stop"], ["sleep", ms] or
 // [mcpTool, args, target?]; a failed step skips the rest, except a final ["stop"], which always runs.
 
 const fs = require("node:fs");
@@ -95,8 +97,20 @@ return reply.result`;
 // the same name as `AgentSessionAttribute` in src/shared/debug/AgentMode.ts, which turns on the commands' recording; the
 // edit copy is out of reach during play, so the stamp goes on before play starts and comes off after it stops
 const AgentSession = "AgentSession";
-const stamp = `workspace:SetAttribute("${AgentSession}", os.time()) return "agent session stamped"`;
-const unstamp = `workspace:SetAttribute("${AgentSession}", nil) return "agent session unstamped"`;
+// `PlaceholderSavesAttribute` there
+const PlaceholderSaves = "PlaceholderSaves";
+const stamp = `workspace:SetAttribute("${AgentSession}", os.time()) workspace:SetAttribute("${PlaceholderSaves}", nil) return "agent session stamped"`;
+const unstamp = `workspace:SetAttribute("${AgentSession}", nil) workspace:SetAttribute("${PlaceholderSaves}", nil) return "agent session unstamped"`;
+// refuses before anything starts where the game would go on to real saves: a published place, or scripts without the switch
+const stampPlaceholder = `
+if game.PlaceId ~= 0 then error("placeholder saves need a local place file; this one is a published place") end
+local ts = game:GetService("ServerScriptService"):FindFirstChild("TS")
+local main = ts and ts:FindFirstChild("SandboxGame")
+if not main or not string.find(main.Source, "PlaceholderSession", 1, true) then
+	error("the SandboxGame script in this place does not know placeholder sessions; is Rojo connected?")
+end
+workspace:SetAttribute("${PlaceholderSaves}", os.time())
+return "placeholder saves stamped"`;
 
 const probes = {
 	Edit: `return "edit"`,
@@ -169,10 +183,36 @@ const errorsIn = (text) => {
 
 // a solo playtest's window reports as server + client while it runs, and as edit once stopped; returns once the game's
 // client half has loaded, and fails with the console's errors when block errors appear or it has not loaded in time
-async function play(client, target = "edit") {
+async function play(client, args = []) {
+	const placeholder = args.includes("--placeholder");
+	const [target = "edit", ...unknown] = args.filter((arg) => arg !== "--placeholder");
+	if (target.startsWith("--") || unknown.length > 0)
+		throw new Error(`play takes [--placeholder] [target], not '${args.join(" ")}'`);
+
 	const where = await resolve(client, target);
 	const stamped = await luau(client, where, stamp);
 	if (!stamped.ok) return stamped;
+	if (!placeholder) return await startPlay(client, where);
+
+	const switched = await luau(client, where, stampPlaceholder);
+	if (!switched.ok) {
+		await luau(client, where, unstamp);
+		return switched;
+	}
+	const reply = await startPlay(client, where);
+	const confirmed = await luau(
+		client,
+		{ studio_id: where.studio_id, datamodel_type: "Server" },
+		`return workspace:GetAttribute("${PlaceholderSaves}")`,
+	);
+	if (confirmed.ok && confirmed.values[0] === "active")
+		return reply.ok ? { ok: true, values: [`${reply.values[0]}, on placeholder saves`] } : reply;
+
+	await stop(client, where.studio_id);
+	const reason = "the game did not confirm placeholder saves, so the playtest was stopped";
+	return { ok: false, error: reply.ok ? reason : `${reason}\n${reply.error}` };
+}
+async function startPlay(client, where) {
 	const before = await consoleOf(client, where.studio_id);
 	const res = await client.call("start_stop_play", { studio_id: where.studio_id, is_start: true });
 	if (failed(res)) return { ok: false, error: reasonOf(res) };
@@ -913,7 +953,7 @@ async function runPlan(client, steps, out) {
 			await sleep(step[1]);
 			continue;
 		} else if (step[0] === "play") {
-			reply = await play(client);
+			reply = await play(client, step.slice(1));
 		} else if (step[0] === "stop") {
 			reply = await stop(client);
 		} else if (step[0] === "agent" || step[0] === "client") {
@@ -981,7 +1021,7 @@ async function main() {
 			const where = await resolve(client, rest[0]);
 			print(await client.call("get_console_output", { studio_id: where.studio_id }));
 		} else if (command === "play") {
-			report(await play(client, rest[0]));
+			report(await play(client, rest));
 		} else if (command === "stop") {
 			report(await stop(client, rest[0]));
 		} else if (command === "servers") {

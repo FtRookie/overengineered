@@ -19,7 +19,7 @@ node scripts/studio-mcp.js studios                     # every window and what i
 node scripts/studio-mcp.js luau server  < probe.luau   # Luau from stdin or a file; every return value printed, one per line
 node scripts/studio-mcp.js luau client:Player1 file.luau
 node scripts/studio-mcp.js console server               # console output of that window
-node scripts/studio-mcp.js play | stop [target]         # solo playtest in the edit window, as an agent session
+node scripts/studio-mcp.js play [--placeholder] | stop [target]  # solo playtest in the edit window, as an agent session
 node scripts/studio-mcp.js pull <target> Workspace.Model local/map/Model.rbxm  # an instance of a window, to a model file
 node scripts/studio-mcp.js agent <command> ['<json>']   # the game's server half (below)
 node scripts/studio-mcp.js client <command> ['<json>'] [client target]  # its client half
@@ -36,6 +36,9 @@ node scripts/studio-mcp.js tool <name> '<json>' [target]
   `play edit:newmap.rbxl`. A map's place alone does not load
   the game: it waits on `Plots`, `Obstacles.Spawn.VehiclePlot`, `Map.Permanent.Base`, `Map.Unloadables`, `Triggers`,
   `Atmosphere` and `Assets` in Workspace and the models in ReplicatedStorage, which only `place.rbxl` holds.
+- `play --placeholder` runs the solo playtest on placeholder saves: no real save is loaded and nothing is written
+  upstream. It refuses a published place, and stops the playtest if the game's server does not confirm the switch.
+  Test accounts of `servers start` never have real saves, so it takes no such flag.
 - A solo playtest is one window that answers as edit, server and client at once.
 - `luau` packs every return value into JSON (a raw `execute_luau` returns only the first); Instances and datatypes come
   back through `tostring`, arrays as lists. A Luau error prints `ERROR: <message>` and exits 1.
@@ -75,7 +78,7 @@ node scripts/studio-mcp.js stop
 - The argument is one JSON value; a string needs its quotes inside the shell quotes. `help` lists a half's commands.
 - A command that fails prints `ERROR: <reason>` and exits 1 (Run disabled, no such block, unknown command, not an agent
   session).
-- A plan runs steps in one process and writes every reply to a results file: `["play"]`, `["sleep", ms]`,
+- A plan runs steps in one process and writes every reply to a results file: `["play", "--placeholder"?]`, `["sleep", ms]`,
   `["agent" | "client", command, arg?]`, `[mcpTool, args, target?]`, `["stop"]`. A failed step skips the rest, except a
   final `["stop"]`, which always runs.
 - To add a command, add an entry to the half's command list; it receives the decoded argument, a throw becomes its

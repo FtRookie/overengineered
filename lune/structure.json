@@ -2,7 +2,7 @@
 	"game": {
 		"Workspace": {
 			"path": "./game/Services/Workspace.rbxmx",
-			"stripAttributes": ["AgentSession"],
+			"stripAttributes": ["AgentSession", "PlaceholderSaves"],
 			"children": {
 				"Assets": {
 					"kind": {

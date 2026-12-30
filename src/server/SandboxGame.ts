@@ -1,4 +1,4 @@
-import { DataStoreService, ServerScriptService } from "@rbxts/services";
+import { DataStoreService, ServerScriptService, Workspace } from "@rbxts/services";
 
 import { DataStoreDatabaseBackend } from "engine/server/backend/DataStoreDatabaseBackend";
 import { InMemoryDatabaseBackend } from "engine/server/backend/InMemoryDatabaseBackend";
@@ -41,7 +41,7 @@ import { AgentCommands } from "server/test/AgentCommands";
 import { UsernameGuiController } from "server/UsernameGuiController";
 import { SharedPlots } from "shared/building/SharedPlots";
 import { GameDefinitions } from "shared/data/GameDefinitions";
-import { AgentMode } from "shared/debug/AgentMode";
+import { AgentMode, PlaceholderSavesAttribute, PlaceholderSession } from "shared/debug/AgentMode";
 import { DonationController } from "shared/Donations";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { CreateSandboxBlocks } from "shared/SandboxBlocks";
@@ -72,9 +72,10 @@ export namespace SandboxGame {
 		const awm = Instances.findChild<ModuleScript>(ServerScriptService, "anywaymachines", "SandboxGame");
 		if (awm) {
 			(require(awm) as { SandboxGame: { init: (builder: GameHostBuilder) => void } }).SandboxGame.init(builder);
-		} else if (game.PlaceId === 0 && usePlaceHolderSaves) {
+		} else if (game.PlaceId === 0 && (usePlaceHolderSaves || PlaceholderSession)) {
 			// if local file
 			ExternalDatabase.forceReadOnly();
+			if (PlaceholderSession) Workspace.SetAttribute(PlaceholderSavesAttribute, "active");
 			builder.services
 				.registerSingletonClass(PlayerDatabase) //
 				.withArgs([
