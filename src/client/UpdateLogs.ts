@@ -89,7 +89,7 @@ const logs: PreProcess[] = [
 			- ^^^^ Turns much harder in dives, and steers with your rudder too
 			- ^^^^ Hold Shift past 100% Throttle to go as fast as the plane stays steady
 			- ^^^^ Look slightly down on your plane without sinking
-			- ^^^^ Under 50% Throttle it lands: gently down, wings level, engines off
+			- ^^^^ Lands by itself when low, slow and not looking up
 			- Shape Tool: snapping lines up with your earlier points and jumps less
 			- Shape Tool: slivers too small to place are left out of the shape
 			- Build codes import with text around them or the = at the end missing

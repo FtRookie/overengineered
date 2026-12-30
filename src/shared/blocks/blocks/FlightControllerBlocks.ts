@@ -317,10 +317,16 @@ const lowTrimPace = 6;
 /** Studs per second of climb from which it is climbing away, and the take-off help from which it stands on its wheels */
 const climbingAway = 10;
 const standing = 0.9;
-/** Landing: what a plane does with little throttle once it has flown */
+/** Landing: what a plane does when asked for hardly more than its slowest speed, once it has flown */
 const landing = {
-	/** Share of the throttle below which the player wants down, and the seconds in the air that count as a flight */
+	/**
+	 * Times the slowest speed held below which asking for a speed means the player wants down, and flying at one brings the
+	 * plane down by itself; and the share of the throttle for the first until that speed is known
+	 */
+	asked: 1.2,
+	flown: 1.25,
 	throttle: 0.5,
+	/** Seconds in the air that count as a flight */
 	flownSeconds: 3,
 	/** Studs above the ground from which it comes down by itself, looking also so many seconds ahead for rising ground */
 	probe: 150,
@@ -329,10 +335,13 @@ const landing = {
 	sinkPerStud: 0.3,
 	minSink: 6,
 	maxSink: 30,
+	/** The most of its speed it comes down at, so a slow plane does not dive */
+	maxSlope: 0.1,
 	/** The most it banks there */
 	maxBank: 15,
-	/** Degrees the camera looks up at from which it goes around instead */
-	goAround: 8,
+	/** Degrees the camera may look up at for it to begin, and from which it goes around instead */
+	maxLook: 5,
+	goAround: 10,
 	/** Studs per second on the ground from which the landing is over: more throttle than it had then taxis again */
 	stopped: 10,
 } as const;
@@ -1154,6 +1163,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		let lastSpeed: number | undefined;
 		let speedChange = 0;
 		let flownFor = 0;
+		let isComingDown = false;
 		let parkedAt: number | undefined;
 		const steadySpeed = new SteadySpeed();
 		/** What the gains are multiplied by so that this craft turns as readily as the one they were tuned on */
@@ -1294,9 +1304,17 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				if (flying || throttleShare > parkedAt + 0.01) parkedAt = undefined;
 				else parkedAt = math.min(parkedAt, throttleShare);
 			}
-			const isLanding = flownFor > landing.flownSeconds && throttleShare < landing.throttle;
-			const landingHeight =
-				isLanding && looked < landing.goAround ? heightToLand(pivot.Position, velocity) : undefined;
+			const slowestHeld =
+				slowest === undefined ? (takeoffSpeed ?? 0) : math.max(slowest * speedMargin, leastSpeed);
+			const wantsDown =
+				slowest === undefined ? throttleShare < landing.throttle : targetSpeed < slowestHeld * landing.asked;
+			const isLanding = flownFor > landing.flownSeconds && wantsDown;
+			isComingDown =
+				isLanding &&
+				(isComingDown
+					? looked < landing.goAround
+					: looked < landing.maxLook && speed < slowestHeld * landing.flown);
+			const landingHeight = isComingDown ? heightToLand(pivot.Position, velocity) : undefined;
 			const takeoffHelp = isLanding ? 0 : onGround;
 			const dive = math.clamp((-looked - diveFrom) / (diveAt - diveFrom), 0, 1);
 			// it takes no lift to keep its height, so all of it can turn the plane
@@ -1344,7 +1362,11 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 							(speedMargin - 1);
 			let lifted = looked;
 			if (landingHeight !== undefined) {
-				const sink = math.clamp(landingHeight * landing.sinkPerStud, landing.minSink, landing.maxSink);
+				const sink = math.clamp(
+					landingHeight * landing.sinkPerStud,
+					landing.minSink,
+					math.clamp(speed * landing.maxSlope, landing.minSink, landing.maxSink),
+				);
 				const airflow = pivot.VectorToObjectSpace(velocity);
 				// the path down, and over it the angle the wings need to fly it
 				lifted =
@@ -1471,8 +1493,6 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 					: takeoffFullThrottle && targetSpeed > 0
 						? math.huge
 						: targetSpeed;
-			const slowestHeld =
-				slowest === undefined ? (takeoffSpeed ?? 0) : math.max(slowest * speedMargin, leastSpeed);
 			const wantedSpeed = landingHeight !== undefined ? 0 : targetSpeed;
 			const heldSpeed = flying ? math.max(wantedSpeed, slowestHeld) : groundSpeed;
 			// standing until the check on the ground is done
@@ -1573,7 +1593,7 @@ const page = BlockCreation.page(
 		);
 		article.addHeader("Landing");
 		article.addBody(
-			`After a flight, less than ${landing.throttle * 100}% <b>Throttle</b> means you want to land. Near the ground, the block then comes down gently by itself, keeps the wings almost level and flies at the slowest safe speed. It turns the engines off just before the wheels touch. Look up, or add <b>Throttle</b>, to fly on.`,
+			`After a flight, asking for hardly more than the slowest speed your plane can fly at means you want to land: the block stops helping it to stay up. Once it has slowed to about that speed, within ${landing.probe} studs of the ground, it comes down gently by itself with the wings almost level, and turns the engines off just before the wheels touch. Look more than ${landing.goAround}° up, or add <b>Throttle</b>, to fly on.`,
 		);
 		article.addHeader("Holding speed");
 		article.addBody(
