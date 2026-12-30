@@ -142,6 +142,14 @@ export const WingAerodynamicsInput = definition.input.enabled;
 
 /** Simplified aerodynamics: lift on a wing surface, for as long as {@link owner} is enabled */
 export namespace WingLift {
+	/** Share of the force at sea level that a wing gives at a global height, in air of a density setting */
+	export function airAt(y: number, airDensity: number): number {
+		const height = (y - GameDefinitions.HEIGHT_OFFSET) / GameEnvironment.ZeroAirHeight;
+		const factor = math.clamp(1 - math.pow(height, HEIGHT_FACTOR_EXPONENT), 0, 1);
+		// builds are tuned to lift that fades with height by this much
+		return (airDensity * factor) / (2 - factor);
+	}
+
 	export function simulate(owner: Component, wing: BasePart, block: BlockModel, airDensity: number): void {
 		// Create force constraints
 		const attachment = new Instance("Attachment");
@@ -183,13 +191,19 @@ export namespace WingLift {
 			// where r is the vector from center of mass to wing position
 			const angularVelocity = wing.AssemblyAngularVelocity;
 			const wingPosition = wing.Position;
-			// The force is held until the next frame, and one for the angle the wing had swings a short plane harder
-			// and harder at speed, so it is worked out for the angle the wing is turning to
+			let wingCFrame = wing.CFrame;
+			let relativePosition = wingPosition.sub(wing.AssemblyCenterOfMass);
+
+			// The force is held until the next frame, and one for the angle the wing had swings a short plane harder and
+			// harder at speed, so it is worked out for the angle the wing is turning to. Its place on the craft turns
+			// along, as a propeller's blade would lose thrust otherwise
 			const turn = angularVelocity.mul(dt * FORCE_LEAD);
 			const angle = turn.Magnitude;
-			const wingCFrame =
-				angle > 0 ? CFrame.fromAxisAngle(turn, angle).mul(wing.CFrame.Rotation).add(wingPosition) : wing.CFrame;
-			const relativePosition = wingPosition.sub(wing.AssemblyCenterOfMass);
+			if (angle > 0) {
+				const ahead = CFrame.fromAxisAngle(turn, angle);
+				wingCFrame = ahead.mul(wingCFrame.Rotation).add(wingPosition);
+				relativePosition = ahead.mul(relativePosition);
+			}
 			const rotationalVelocity = angularVelocity.Cross(relativePosition);
 
 			// Total effective velocity
@@ -243,20 +257,8 @@ export namespace WingLift {
 			// Step 8: Cut short spikes, keep lasting changes
 			const smoothedForce = smoothLift(scaledLiftForce);
 
-			// Step 9: Apply height factor (air density decreases with altitude)
-			const heightFactor = math.clamp(
-				1 -
-					math.pow(
-						(wingPosition.Y - GameDefinitions.HEIGHT_OFFSET) / GameEnvironment.ZeroAirHeight,
-						HEIGHT_FACTOR_EXPONENT,
-					),
-				0,
-				1,
-			);
-
-			// Step 10: Apply final force
-			// builds are tuned to lift that fades with height by this much
-			const finalForce = smoothedForce.mul((airDensity * heightFactor) / (2 - heightFactor));
+			// Step 9: Apply the air's thinning with height, and its density setting
+			const finalForce = smoothedForce.mul(airAt(wingPosition.Y, airDensity));
 
 			const enabled = speed > MIN_SPEED;
 			if (lastForceEnabled !== enabled) {
