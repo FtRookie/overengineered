@@ -1,6 +1,6 @@
 import type { DatabaseBackend } from "engine/server/backend/DatabaseBackend";
 
-const digits = 7;
+const digits = 8;
 const attempts = 5;
 
 /** Builds shared by a short number: each stands for a whole static export code, which keeps its own access and expiry */
@@ -14,7 +14,7 @@ export class BuildNumbers {
 		return number.size() === digits && number.match("^%d+$")[0] !== undefined ? number : undefined;
 	}
 	static format(number: string): string {
-		return `${number.sub(1, 3)} ${number.sub(4)}`;
+		return `${number.sub(1, 4)} ${number.sub(5)}`;
 	}
 
 	/** Throws when the storage does not answer. @returns the number, undefined if no free one was found */

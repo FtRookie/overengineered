@@ -1132,12 +1132,12 @@ test("a build number finds its code however it is typed, and nothing else passes
 	local numbers = BuildNumbers.new(InMemory.new())
 
 	local number = numbers:add("the code")
-	assertEq(#number, 7, "digits")
+	assertEq(#number, 8, "digits")
 	local shown = BuildNumbers:format(number)
 	for _, typed in { number, shown, ` {shown}\n`, (string.gsub(shown, " ", "-")) } do
 		assertEq(numbers:find(BuildNumbers:parse(typed)), "the code", `typed as "{typed}"`)
 	end
-	for _, typed in { "", "123456", "12345678", "123 456a", "eyJ1234567" } do
+	for _, typed in { "", "1234567", "123456789", "1234 567a", "eyJ12345678" } do
 		assertEq(BuildNumbers:parse(typed), nil, `"{typed}" as a number`)
 	end
 
