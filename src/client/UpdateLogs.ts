@@ -70,6 +70,7 @@ const logs: PreProcess[] = [
 			- Simplified aerodynamics: level wings resist yaw twice as much
 			- ^^^^ Wings lift about 20% less, and drag half as much at steep angles
 			- ^^^^ Planes shake less, and light gliders no longer tear themselves apart
+			- ^^^^ Short planes no longer spin apart at low frame rates
 			- ^^^^ Lift follows the Air density setting
 			- Wings heat up at hypersonic speed until they catch fire
 			- ^^^^ From 2500 studs/s, or 1500 with realistic aerodynamics

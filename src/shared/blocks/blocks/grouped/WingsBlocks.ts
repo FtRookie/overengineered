@@ -44,7 +44,7 @@ const FORCE_MULTIPLIER = -20.5; // F = -ρ * A * v * CL, ~~ -(5 * 5.3 * 4)
 const HEIGHT_FACTOR_EXPONENT = 2; // for h = 1 - (y/H)^exp
 const MIN_HORIZONTAL_SPEED = 30; // Minimum horizontal speed for full lift (studs/sec) - lower for easier gliding
 const MIN_SPEED = 0.1; // optimization n shit
-/** Frames ahead a wing's angle is worked out for */
+/** Steps ahead a wing's angle is worked out for */
 const FORCE_LEAD = 1;
 /** Lift from the angle of attack, as a share of what the air pushing on the wing's face gives */
 const ANGLE_LIFT = 0.6;
@@ -110,8 +110,8 @@ const driverSeatOf = (block: BlockModel): BasePart | undefined => {
 
 /**
  * Weights each new lift by its rate of change: a change that goes on the same way passes at once, one that flips back
- * and forth between frames is cut. The force is set once per frame, so on a craft light for its wings an uncut one
- * overshoots more every frame until the craft spins apart.
+ * and forth between steps is cut. The force is held for a whole step, so on a craft light for its wings an uncut one
+ * overshoots more every step until the craft spins apart.
  */
 const createLiftSmoothing = (): ((lift: Vector3) => Vector3) => {
 	// simulated on one wing pushing a mass: stable to 1.6 times the lift per mass an even average is, with less delay
@@ -178,7 +178,7 @@ export namespace WingLift {
 		let lastForce = vectorForce.Force;
 		const smoothLift = createLiftSmoothing();
 
-		owner.event.subscribe(RunService.PostSimulation, (dt) => {
+		const step = (dt: number) => {
 			if (wing.Parent === undefined) {
 				return;
 			}
@@ -194,7 +194,7 @@ export namespace WingLift {
 			let wingCFrame = wing.CFrame;
 			let relativePosition = wingPosition.sub(wing.AssemblyCenterOfMass);
 
-			// The force is held until the next frame, and one for the angle the wing had swings a short plane harder and
+			// The force is held until the next step, and one for the angle the wing had swings a short plane harder and
 			// harder at speed, so it is worked out for the angle the wing is turning to. Its place on the craft turns
 			// along, as a propeller's blade would lose thrust otherwise
 			const turn = angularVelocity.mul(dt * FORCE_LEAD);
@@ -271,7 +271,9 @@ export namespace WingLift {
 				lastForce = finalForce;
 				vectorForce.Force = finalForce;
 			}
-		});
+		};
+		// 60 times a second whatever the frame rate: held for a whole frame at 30 FPS, the force spun short planes apart
+		owner.event.eventHandler.register(RunService.BindToSimulation(step));
 	}
 }
 
