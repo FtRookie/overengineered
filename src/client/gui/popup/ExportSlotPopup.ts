@@ -194,7 +194,7 @@ const exportModes: Record<ExportMode, { readonly name: string; readonly descript
 	},
 	static: {
 		name: "Full code",
-		description: "The whole build as one long code, also for other games. <b>Easily cut off when pasted!</b>",
+		description: "One long code, also for other games. <b>Easily cut off when pasted!</b>",
 	},
 };
 
