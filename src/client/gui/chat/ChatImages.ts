@@ -83,3 +83,33 @@ export function splitChatText(rich: string): readonly ChatPart[] | undefined {
 
 	return hasImage ? parts : undefined;
 }
+
+/** A row that lays out words and images one after another, wrapping */
+export type ChatFlowDefinition = Frame & {
+	readonly WordTemplate: TextLabel;
+	readonly ImageTemplate: ImageLabel;
+};
+
+/** Puts the parts in a clone of the row, in place of its templates */
+export function fillChatFlow(flow: ChatFlowDefinition, parts: readonly ChatPart[], transparency = 0) {
+	const { WordTemplate, ImageTemplate } = flow;
+	WordTemplate.Parent = undefined;
+	ImageTemplate.Parent = undefined;
+	parts.forEach((part, i) => {
+		if ("text" in part) {
+			const word = WordTemplate.Clone();
+			word.Text = part.text;
+			word.TextTransparency = transparency;
+			word.LayoutOrder = i;
+			word.Parent = flow;
+		} else {
+			const image = ImageTemplate.Clone();
+			image.Image = `rbxassetid://${part.image}`;
+			image.ImageTransparency = transparency;
+			image.LayoutOrder = i;
+			image.Parent = flow;
+		}
+	});
+	WordTemplate.Destroy();
+	ImageTemplate.Destroy();
+}

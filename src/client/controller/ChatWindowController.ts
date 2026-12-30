@@ -1,5 +1,6 @@
 import { GuiService, Players, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
-import { chatImages, splitChatText } from "client/gui/chat/ChatImages";
+import { ChatBubbles } from "client/gui/chat/ChatBubbles";
+import { chatImages, fillChatFlow, splitChatText } from "client/gui/chat/ChatImages";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
@@ -10,6 +11,7 @@ import { Transforms } from "engine/shared/component/Transforms";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { PlayerRank } from "engine/shared/PlayerRank";
+import type { ChatFlowDefinition } from "client/gui/chat/ChatImages";
 import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { WindowPositionController } from "client/gui/WindowPositions";
@@ -38,20 +40,16 @@ const phoneHeight = 600;
 /** Heights for a finger, in place of the template's */
 const touchSizes = { header: 36, input: 42, gap: 4 } as const;
 
-type FlowDefinition = Frame & {
-	readonly WordTemplate: TextLabel;
-	readonly ImageTemplate: ImageLabel;
-};
 type ChatWindowDefinition = FloatingWindowDefinition & {
 	readonly Header: Frame & {
 		readonly Tabs: ScrollingFrame & { readonly Template: TextButton };
-		readonly Minimize: TextButton;
+		readonly Minimize: TextButton & { readonly ImageLabel: ImageLabel };
 	};
 	readonly Grip: Frame;
 	readonly Body: Frame & {
 		readonly Messages: ScrollingFrame & {
 			readonly TextTemplate: TextLabel;
-			readonly FlowTemplate: FlowDefinition;
+			readonly FlowTemplate: ChatFlowDefinition;
 		};
 		readonly Newest: TextButton;
 		readonly ImagePicker: ScrollingFrame & {
@@ -99,11 +97,13 @@ export class ChatWindowController extends HostedService {
 class ChatWindow extends Component {
 	private readonly gui: ChatWindowDefinition;
 	private readonly newText: () => TextLabel;
-	private readonly newFlow: () => FlowDefinition;
+	private readonly newFlow: () => ChatFlowDefinition;
 	private readonly newTab: () => TextButton;
 
 	private readonly touch = InputController.inputType.get() === "Touch";
 	private readonly shown = new ObservableValue(true);
+	/** Down to its header */
+	private readonly collapsed = new ObservableValue(false);
 	private readonly unread = new ObservableValue(false);
 	private readonly tabs = new Map<TextChannel, Tab>();
 	private readonly rows: Row[] = [];
@@ -111,6 +111,7 @@ class ChatWindow extends Component {
 	private nextOrder = 0;
 	/** Whether the list follows new messages, which it stops doing once scrolled up */
 	private atNewest = true;
+	private readonly bubbles: ChatBubbles;
 	private robloxWindow?: TextChannelWindow;
 
 	private awake = true;
@@ -162,7 +163,15 @@ class ChatWindow extends Component {
 			true,
 		);
 
-		this.event.subscribe(gui.Header.Minimize.Activated, () => this.shown.set(false));
+		const { Minimize } = gui.Header;
+		this.event.subscribe(Minimize.Activated, () => this.collapsed.toggle());
+		this.event.subscribeObservable(this.collapsed, (collapsed) => {
+			Minimize.ImageLabel.Visible = !collapsed;
+			Minimize.Text = collapsed ? "+" : "";
+			this.markRead();
+			this.wake();
+			this.refreshFrame();
+		});
 		this.event.subscribeObservable(this.shown, (shown) => {
 			this.markRead();
 			if (shown) this.wake();
@@ -170,6 +179,7 @@ class ChatWindow extends Component {
 
 		this.initializeList(Messages, Newest);
 		this.initializeInput(Input, ImagePicker, keybinds);
+		this.bubbles = this.parent(new ChatBubbles());
 		this.initializeIdle();
 		if (this.touch) this.initializeKeyboard();
 		this.initializeChannels();
@@ -288,6 +298,7 @@ class ChatWindow extends Component {
 				if (!FloatingWindow.interfaceVisible.get()) return "Pass";
 
 				this.shown.set(true);
+				this.collapsed.set(false);
 				// the key that focuses a box is also typed into it
 				task.defer(() => box.CaptureFocus());
 				return "Sink";
@@ -361,15 +372,13 @@ class ChatWindow extends Component {
 		if (this.awake === awake) return;
 		this.awake = awake;
 
-		const { Header, Body, Grip } = this.gui;
-		Header.Visible = awake;
-		Grip.Visible = awake;
+		this.refreshFrame();
+		const { Body } = this.gui;
 		Body.Input.Images.Visible = awake;
 		Body.Input.Send.Visible = awake;
 		Body.Messages.ScrollBarImageTransparency = awake ? 0.5 : 1;
 		if (this.touch) {
 			// touches on the faded window go to the thumbstick and the camera
-			this.gui.Active = awake;
 			Body.Messages.ScrollingEnabled = awake;
 			Body.Input.TextBox.Visible = awake;
 		}
@@ -379,15 +388,26 @@ class ChatWindow extends Component {
 			.run(Body, true);
 	}
 
+	/** The parts that depend on both being awake and collapsed */
+	private refreshFrame() {
+		const collapsed = this.collapsed.get();
+		const { gui } = this;
+		gui.Header.Visible = this.awake || collapsed;
+		gui.Body.Visible = !collapsed;
+		gui.Grip.Visible = this.awake && !collapsed;
+		// inactive it takes no presses, which are the resizing and, on a touch screen, in the thumbstick's way
+		gui.Active = !collapsed && (this.awake || !this.touch);
+	}
+
 	private initializeChannels() {
 		const setRobloxChat = (enabled: boolean) => {
 			customChatOpen.set(!enabled);
-			// takes Roblox's chat button off the top bar; speech bubbles stay
+			// takes Roblox's chat button off the top bar
 			StarterGui.SetCoreGuiEnabled(Enum.CoreGuiType.Chat, enabled && FloatingWindow.interfaceVisible.get());
-			for (const name of ["ChatWindowConfiguration", "ChatInputBarConfiguration"]) {
+			for (const name of ["ChatWindowConfiguration", "ChatInputBarConfiguration", "BubbleChatConfiguration"]) {
 				task.spawn(() => {
 					const config = TextChatService.WaitForChild(name) as
-						ChatWindowConfiguration | ChatInputBarConfiguration;
+						ChatWindowConfiguration | ChatInputBarConfiguration | BubbleChatConfiguration;
 					config.Enabled = !customChatOpen.get();
 				});
 			}
@@ -490,8 +510,11 @@ class ChatWindow extends Component {
 		tab.button.Text = tab.unread > 0 ? `${tab.title.upper()} (${tab.unread})` : tab.title.upper();
 		tab.button.BackgroundTransparency = tab === this.tab ? 0.2 : 1;
 	}
+	private isRead(): boolean {
+		return this.shown.get() && !this.collapsed.get();
+	}
 	private markRead() {
-		if (this.tab && this.shown.get()) {
+		if (this.tab && this.isRead()) {
 			this.tab.unread = 0;
 			this.refreshTab(this.tab);
 		}
@@ -523,7 +546,7 @@ class ChatWindow extends Component {
 		this.rows.push(row);
 		if (this.rows.size() > maxRows) this.rows.remove(0)?.gui?.Destroy();
 
-		if (tab === this.tab && this.shown.get()) {
+		if (tab === this.tab && this.isRead()) {
 			if (!this.atNewest) this.gui.Body.Newest.Visible = true;
 			return;
 		}
@@ -554,26 +577,7 @@ class ChatWindow extends Component {
 		}
 
 		const flow = this.newFlow();
-		const { WordTemplate, ImageTemplate } = flow;
-		WordTemplate.Parent = undefined;
-		ImageTemplate.Parent = undefined;
-		parts.forEach((part, i) => {
-			if ("text" in part) {
-				const word = WordTemplate.Clone();
-				word.Text = part.text;
-				word.TextTransparency = transparency;
-				word.LayoutOrder = i;
-				word.Parent = flow;
-			} else {
-				const image = ImageTemplate.Clone();
-				image.Image = `rbxassetid://${part.image}`;
-				image.ImageTransparency = transparency;
-				image.LayoutOrder = i;
-				image.Parent = flow;
-			}
-		});
-		WordTemplate.Destroy();
-		ImageTemplate.Destroy();
+		fillChatFlow(flow, parts, transparency);
 		return flow;
 	}
 
@@ -582,6 +586,8 @@ class ChatWindow extends Component {
 
 		const { Messages, Input, ImagePicker, Newest } = this.gui.Body;
 		for (const own of [Messages, Input, ImagePicker, Newest]) own.Visible = false;
+		this.bubbles.destroy();
+		(TextChatService.FindFirstChild("BubbleChatConfiguration") as BubbleChatConfiguration).Enabled = true;
 
 		const window = new Instance("TextChannelWindow");
 		window.Size = UDim2.fromScale(1, 1);

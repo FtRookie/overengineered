@@ -151305,13 +151305,10 @@ Drag</string>
               <bool name="Draggable">false</bool>
               <Font name="FontFace">
                 <Family>
-                  <url>rbxasset://fonts/families/LegacyArial.json</url>
+                  <url>rbxasset://fonts/families/GothamSSm.json</url>
                 </Family>
-                <Weight>400</Weight>
+                <Weight>700</Weight>
                 <Style>Normal</Style>
-                <CachedFaceId>
-                  <url>rbxasset://fonts/Arimo-Regular.ttf</url>
-                </CachedFaceId>
               </Font>
               <Ref name="HoverHapticEffect">null</Ref>
               <bool name="Interactable">true</bool>
@@ -151361,13 +151358,13 @@ Drag</string>
               <BinaryString name="Tags"></BinaryString>
               <string name="Text"></string>
               <Color3 name="TextColor3">
-                <R>0.10588236</R>
-                <G>0.16470589</G>
-                <B>0.20784315</B>
+                <R>1</R>
+                <G>1</G>
+                <B>1</B>
               </Color3>
               <token name="TextDirection">0</token>
               <bool name="TextScaled">false</bool>
-              <float name="TextSize">8</float>
+              <float name="TextSize">18</float>
               <Color3 name="TextStrokeColor3">
                 <R>0</R>
                 <G>0</G>

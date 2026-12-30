@@ -131,6 +131,7 @@ interface ReplicatedStorage {
 				readonly ImageLabel: ImageLabel;
 			};
 			CheckpointGui: SurfaceGui;
+			ChatBubbles: BillboardGui;
 		};
 		Wires: Folder & {
 			readonly WireMarker: BillboardGui & {
