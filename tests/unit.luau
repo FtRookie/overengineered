@@ -165,20 +165,20 @@ test("a chat message without a known image stays one label", function()
 	assertEq(describeParts(""), "none", "empty")
 end)
 test("chat images are cut out and every word keeps its tags", function()
-	assertEq(describeParts("hi :fire: there"), "hi|[image]|there", "spaces")
-	assertEq(describeParts(":Fire::fire:"), "[image]|[image]", "adjacent, any case")
-	assertEq(describeParts("a:fire:b"), "a|[image]|b", "no spaces")
+	assertEq(describeParts("hi :ptp: there"), "hi|[image]|there", "spaces")
+	assertEq(describeParts(":Ptp::ptp:"), "[image]|[image]", "adjacent, any case")
+	assertEq(describeParts("a:ptp:b"), "a|[image]|b", "no spaces")
 	assertEq(
-		describeParts("<font color='#FFF'>[A] <b>bob:</b></font> <b>go :fire: x &lt;b&gt;</b>"),
+		describeParts("<font color='#FFF'>[A] <b>bob:</b></font> <b>go :ptp: x &lt;b&gt;</b>"),
 		"<font color='#FFF'>[A]</font>|<font color='#FFF'><b>bob:</b></font>|<b>go</b>|[image]|<b>x</b>|<b>&lt;b&gt;</b>",
 		"tags"
 	)
 end)
 test("a long run in a chat message is cut between characters", function()
-	local parts = splitChatText(":fire:" .. string.rep("é", 30))
+	local parts = splitChatText(":ptp:" .. string.rep("é", 30))
 	assertEq(#parts, 3, "parts")
 	assertEq(parts[2].text, string.rep("é", 24), "first piece")
-	assertEq(splitChatText(":fire: \255\128x") ~= nil, true, "invalid bytes end")
+	assertEq(splitChatText(":ptp: \255\128x") ~= nil, true, "invalid bytes end")
 end)
 
 --- save data ------------------------------------------------------------------------------------

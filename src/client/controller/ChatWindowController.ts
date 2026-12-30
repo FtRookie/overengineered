@@ -1,4 +1,4 @@
-import { Players, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
+import { GuiService, Players, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
 import { chatImages, splitChatText } from "client/gui/chat/ChatImages";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { Interface } from "engine/client/gui/Interface";
@@ -33,6 +33,11 @@ const maxRows = 100;
 const maxLength = 200;
 const idleSeconds = 15;
 
+/** A touch screen lower than this is a phone's, where the window would cover the movement thumbstick */
+const phoneHeight = 600;
+/** Heights for a finger, in place of the template's */
+const touchSizes = { header: 36, input: 42, gap: 4 } as const;
+
 type FlowDefinition = Frame & {
 	readonly WordTemplate: TextLabel;
 	readonly ImageTemplate: ImageLabel;
@@ -50,6 +55,7 @@ type ChatWindowDefinition = FloatingWindowDefinition & {
 		};
 		readonly Newest: TextButton;
 		readonly ImagePicker: ScrollingFrame & {
+			readonly UIGridLayout: UIGridLayout;
 			readonly Template: ImageButton & { readonly ImageLabel: ImageLabel };
 		};
 		readonly Input: Frame & {
@@ -96,6 +102,7 @@ class ChatWindow extends Component {
 	private readonly newFlow: () => FlowDefinition;
 	private readonly newTab: () => TextButton;
 
+	private readonly touch = InputController.inputType.get() === "Touch";
 	private readonly shown = new ObservableValue(true);
 	private readonly unread = new ObservableValue(false);
 	private readonly tabs = new Map<TextChannel, Tab>();
@@ -125,7 +132,9 @@ class ChatWindow extends Component {
 		this.newTab = this.asTemplate(gui.Header.Tabs.Template);
 
 		const viewport = Workspace.CurrentCamera?.ViewportSize;
+		if (this.touch) this.fitTouch();
 		if (viewport) {
+			if (this.touch && viewport.Y < phoneHeight) this.shown.set(false);
 			gui.Size = new UDim2(
 				0,
 				math.min(gui.Size.X.Offset, viewport.X * 0.42),
@@ -154,13 +163,73 @@ class ChatWindow extends Component {
 		);
 
 		this.event.subscribe(gui.Header.Minimize.Activated, () => this.shown.set(false));
-		this.event.subscribeObservable(this.shown, () => this.markRead());
+		this.event.subscribeObservable(this.shown, (shown) => {
+			this.markRead();
+			if (shown) this.wake();
+		});
 
 		this.initializeList(Messages, Newest);
 		this.initializeInput(Input, ImagePicker, keybinds);
 		this.initializeIdle();
+		if (this.touch) this.initializeKeyboard();
 		this.initializeChannels();
 		if (drawnByRoblox) this.letRobloxDraw();
+	}
+
+	private fitTouch() {
+		const { Header, Body } = this.gui;
+		const { Input, Messages, ImagePicker, Newest } = Body;
+		const { header, input, gap } = touchSizes;
+
+		Header.Size = new UDim2(1, 0, 0, header);
+		Header.Tabs.Size = new UDim2(1, -header - 6, 1, 0);
+		Header.Minimize.Size = UDim2.fromOffset(header - 6, header - 6);
+		Body.Position = UDim2.fromOffset(0, header + gap);
+		Body.Size = new UDim2(1, 0, 1, -header - gap);
+
+		const above = input + 14;
+		Input.Size = new UDim2(Input.Size.X.Scale, Input.Size.X.Offset, 0, input);
+		Input.Images.Size = UDim2.fromOffset(input, input);
+		Input.Send.Size = UDim2.fromOffset(Input.Send.Size.X.Offset + 8, input);
+		Input.TextBox.PlaceholderText = "Tap to chat";
+		Messages.Size = new UDim2(1, -4, 1, -above);
+		Newest.Position = new UDim2(0.5, 0, 1, -above);
+		ImagePicker.Position = new UDim2(0, 6, 1, -above + gap);
+		ImagePicker.Size = new UDim2(ImagePicker.Size.X.Scale, ImagePicker.Size.X.Offset, 0, input + 12);
+		ImagePicker.UIGridLayout.CellSize = UDim2.fromOffset(input, input);
+	}
+	/** Keeps the window above the on-screen keyboard while typing in it, then puts it back */
+	private initializeKeyboard() {
+		const { gui } = this;
+		const box = gui.Body.Input.TextBox;
+		let before: { readonly position: UDim2; readonly size: UDim2 } | undefined;
+
+		const refresh = () => {
+			if (!UserInputService.OnScreenKeyboardVisible || !box.IsFocused()) {
+				if (!before) return;
+
+				gui.Position = before.position;
+				gui.Size = before.size;
+				before = undefined;
+				return;
+			}
+
+			before ??= { position: gui.Position, size: gui.Size };
+			const { position, size } = before;
+			const [inset] = GuiService.GetGuiInset();
+			const room = UserInputService.OnScreenKeyboardPosition.Y - inset.Y - touchSizes.gap;
+			const height = math.max(math.min(size.Y.Offset, room), touchSizes.header + touchSizes.input + 20);
+			gui.Size = new UDim2(size.X.Scale, size.X.Offset, 0, height);
+			gui.Position = new UDim2(
+				position.X.Scale,
+				position.X.Offset,
+				0,
+				math.max(math.min(position.Y.Offset, room - height), 0),
+			);
+		};
+		this.event.subscribe(UserInputService.GetPropertyChangedSignal("OnScreenKeyboardVisible"), refresh);
+		this.event.subscribe(UserInputService.GetPropertyChangedSignal("OnScreenKeyboardPosition"), refresh);
+		this.event.subscribe(box.FocusLost, refresh);
 	}
 
 	private initializeList(list: ScrollingFrame, newest: TextButton) {
@@ -208,6 +277,7 @@ class ChatWindow extends Component {
 			if (enter) send();
 			this.wake();
 		});
+		this.event.subscribe(box.ReturnPressedFromOnScreenKeyboard, send);
 		this.event.subscribe(input.Send.Activated, send);
 
 		// here rather than on load, or the key would be in every player's settings while the window is not
@@ -253,14 +323,22 @@ class ChatWindow extends Component {
 
 	private initializeIdle() {
 		const { gui } = this;
-		this.event.subscribe(gui.MouseEnter, () => {
-			this.hovered = true;
-			this.wake();
+		// a finger that lifts does not leave, and one held on the faded window is moving the character
+		this.event.subscribe(UserInputService.TouchTap, (touches) => {
+			const at = (touches[0] as Vector2 | undefined)?.sub(gui.AbsolutePosition);
+			if (!at || !this.shown.get()) return;
+			if (at.X >= 0 && at.Y >= 0 && at.X <= gui.AbsoluteSize.X && at.Y <= gui.AbsoluteSize.Y) this.wake();
 		});
-		this.event.subscribe(gui.MouseLeave, () => {
-			this.hovered = false;
-			this.wake();
-		});
+		if (!this.touch) {
+			this.event.subscribe(gui.MouseEnter, () => {
+				this.hovered = true;
+				this.wake();
+			});
+			this.event.subscribe(gui.MouseLeave, () => {
+				this.hovered = false;
+				this.wake();
+			});
+		}
 		this.onDestroy(() => {
 			if (this.idleThread) task.cancel(this.idleThread);
 		});
@@ -289,6 +367,12 @@ class ChatWindow extends Component {
 		Body.Input.Images.Visible = awake;
 		Body.Input.Send.Visible = awake;
 		Body.Messages.ScrollBarImageTransparency = awake ? 0.5 : 1;
+		if (this.touch) {
+			// touches on the faded window go to the thumbstick and the camera
+			this.gui.Active = awake;
+			Body.Messages.ScrollingEnabled = awake;
+			Body.Input.TextBox.Visible = awake;
+		}
 		Transforms.create()
 			.transform(Body, "BackgroundTransparency", awake ? 0.2 : 1, Transforms.quadOut02)
 			.transform(Body.Input.TextBox, "BackgroundTransparency", awake ? 0 : 0.6, Transforms.quadOut02)
