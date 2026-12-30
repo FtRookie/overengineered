@@ -3,6 +3,7 @@ export const chatImages: readonly { readonly name: string; readonly id: string }
 	{ name: "ue", id: "86716823764445" },
 	{ name: "ptp", id: "72104882766716" },
 	{ name: "flowerptp", id: "131442568291599" },
+	{ name: "cee", id: "111950662534833" },
 ];
 const idOf = new Map(chatImages.map(({ name, id }) => [name, id] as const));
 
