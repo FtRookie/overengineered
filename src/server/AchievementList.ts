@@ -46,13 +46,6 @@ for (const f of Workspace.FindFirstChild("Triggers")?.GetChildren() ?? []) {
 
 const hasCourse = (n: CourseName) => getTriggerList(Courses[n].folder) !== undefined;
 
-type Hydrant = Model & { Main: BasePart & { TriggeredSound: Sound } };
-const hydrants = () =>
-	(mapObject<Folder>("Destructibles")?.GetChildren() ?? []).filter(
-		(o): o is Hydrant =>
-			o.Name === "Fire Hydrant" && Instances.findChild(o, "Main", "TriggeredSound") !== undefined,
-	);
-
 /*
 	PLEASE DO NOT SPOIL THE ACHIEVEMENTS FOR OTHER PLAYERS!!!
 	PLEASE DO NOT SPOIL THE ACHIEVEMENTS FOR OTHER PLAYERS!!!
@@ -1283,29 +1276,6 @@ class AchievementPushCee extends Achievement {
 }
 
 @injectable
-class AchievementBreakSomething extends Achievement {
-	static readonly available = () => !hydrants().isEmpty();
-
-	constructor(@inject player: Player) {
-		super(player, {
-			id: "BREAK_MAP_DESTRUCTABLE",
-			name: "Breaking Change",
-			description: "Break a hydrant or something, or be near when it happens",
-			imageID: "79485719904367",
-		});
-
-		const activationDistance = 15;
-		for (const obj of hydrants()) {
-			this.event.subscribe(obj.Main.TriggeredSound.Played, () => {
-				const character = PerspectiveService.rootOf(player);
-				if (!character) return;
-				this.set({ completed: character.Position.sub(obj.Main.Position).Magnitude < activationDistance });
-			});
-		}
-	}
-}
-
-@injectable
 class AchievementFOVMax extends Achievement {
 	constructor(@inject player: Player, @inject serverPlayerController: ServerPlayerController) {
 		super(player, {
@@ -1674,6 +1644,7 @@ export const allAchievements = [
 	["SPEED_TARGET_9000", AchievementRotationalSpeedRecord9K],
 
 	["CATCH_ON_FIRE", AchievementCatchOnFire],
+	["WHEEL_ON_FIRE", AchievementWheelOnFire],
 	["FIRE_EXTINGUISH", AchievementFireExtinguished],
 	["PLAYER_EXTINGUISH", AchievementPlayerExtinguished],
 	["EVERY_MATERIAL", AchievementEveryMaterial],
@@ -1701,7 +1672,6 @@ export const allAchievements = [
 	["FOV_MIN", AchievementFOVMin],
 
 	// map-specific ones
-	["BREAK_MAP_DESTRUCTABLE", AchievementBreakSomething],
 	["FIND_BANANA", AchievementFindBanana],
 	["FIND_UFO", AchievementFindUFO],
 	["CEE_SPLASH", AchievementPushCee],

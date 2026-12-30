@@ -96,4 +96,4 @@ Measured in Studio on 2026-12-07; the Creator Docs say none of it.
 - **A sound the server plays is left loaded.** The server sets `Playing` on its own copy, which replicates, and a
   client copy with an empty id has nothing to play. A clone the server makes and destroys is the only holder of its
   audio, so the client would load it again for every play. This is why the ragdoll impacts and the map's sounds
-  (the fire hydrants) are not deferred; doing so needs the client to load the sound when it sees `Playing` change.
+  are not deferred; doing so needs the client to load the sound when it sees `Playing` change.
