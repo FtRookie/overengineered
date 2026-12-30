@@ -6,6 +6,7 @@
 	Refuses the place when any of these hold:
 	- a script under a Rojo-mapped folder differs from out/, or a compiled script is missing from the place
 	- a test hook is left in it: an instance whose name starts with "zz", or "TEST ONLY" in any script
+	- a Workspace property the game depends on has another value than tests/_workspace.luau lists
 
 	Only warns about the Rojo-synced studioconfig a Studio save captures: it sits in ServerScriptService, which never
 	replicates, and ExternalDatabase reads it only in Studio.
@@ -14,6 +15,7 @@
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local report = require("./_report")
+local workspaceProperties = require("./_workspace")
 
 report.command = "npm run checkplace"
 report.title("place.rbxl matches the repo")
@@ -85,5 +87,10 @@ for _, instance in game:GetDescendants() do
 	end
 end
 
-report.detail(`{checked} scripts compared with out/`)
-report.finish(`place.rbxl holds exactly the compiled code, with no test hooks`)
+local differences, properties = workspaceProperties.differences(game:GetService("Workspace"))
+for _, difference in differences do
+	report.fail(`{difference}; set it in Studio's Properties window and save, or change tests/_workspace.luau`)
+end
+
+report.detail(`{checked} scripts compared with out/, {properties} Workspace properties checked`)
+report.finish(`place.rbxl holds exactly the compiled code and Workspace properties, with no test hooks`)

@@ -21,6 +21,8 @@ opens the place and refuses it when:
 - **a script differs from `out/`, or a compiled script is missing.** With Rojo disconnected, the place holds only
   what was synced by hand, so a feature switched off in the repo can still be switched on in the place.
 - **a test hook is left in it:** any instance whose name starts with `zz`, or `TEST ONLY` in a script's source.
+- **a Workspace property the game depends on was changed.** `tests/_workspace.luau` lists them; the unit tests hold
+  `game/Services/Workspace.rbxmx` to the same list. Several, such as `UseFixedSimulation`, cannot be read by a script.
 
 It only warns when `ServerScriptService.studioconfig` is a script. Rojo syncs `.studioconfig.json` into the edit
 place, so a Studio save carries it, write token included, into `place.rbxl`. That is accepted: `ServerScriptService`

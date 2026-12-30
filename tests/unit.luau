@@ -10,9 +10,11 @@
 	not need the engine.
 ]]
 
+local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
 local assets = require("./_assets")
 local report = require("./_report")
+local workspaceProperties = require("./_workspace")
 local rbxRequire = require("../node_modules/@rbxts/lunit/scripts/lune-shim")
 
 local fail = report.fail
@@ -1119,6 +1121,14 @@ test("SurfaceMapping gives up on an axis nothing turns", function()
 	for i, angle in angles do
 		assertTrue(math.abs(angle) < 2, `output {i} at {angle} degrees`)
 	end
+end)
+
+--- place properties -----------------------------------------------------------------------------
+
+test("game/Services/Workspace.rbxmx has the properties the game depends on", function()
+	local workspace = roblox.deserializeModel(fs.readFile("game/Services/Workspace.rbxmx"))[1]
+	local differences = workspaceProperties.differences(workspace)
+	if #differences > 0 then error(table.concat(differences, "; "), 0) end
 end)
 
 report.detail(`{passed} passed, {report.failures} failed`)
