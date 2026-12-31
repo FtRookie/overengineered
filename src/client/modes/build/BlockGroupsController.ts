@@ -37,12 +37,17 @@ const HIDDEN_ICON = "rbxassetid://125716871945612";
 const LOCK_ICON = "rbxassetid://138299995195175";
 const OPEN_ICON = "rbxassetid://71984938082856";
 const ARROW_ICON = "rbxassetid://121443116751749";
+// Roblox's icon font, which writes an icon by its name
+const ICON_FONT = "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json";
+const GRIP_ICON = "six-dots-two-column-grid";
 const HEADER_HEIGHT = 30;
 const NAME_HEIGHT = 34;
 const BAR_HEIGHT = 50;
 const ROW_HEIGHT = 60;
 const ICON_SIZE = 36;
 const ARROW_SIZE = 28;
+const GRIP_WIDTH = 18;
+const GRIP_TEXT_SIZE = 26;
 const INDENT = 26;
 const BUTTON_TEXT_SIZE = 20;
 const BUTTON_ICON_SIZE = 24;
@@ -596,7 +601,7 @@ export class BlockGroupsController extends Component {
 			readonly row: TreeRowDefinition;
 			readonly from: Vector2;
 		};
-		/** A press on a row's name: a click selects the group's blocks, a second click renames it, a held press drags it */
+		/** A press on a row's name: a click selects the group's blocks, a second click renames it, a held press or its grip drags it */
 		let press: Press | undefined;
 		let dragging = false;
 		let lastClick: { readonly path: string; readonly at: number } | undefined;
@@ -841,6 +846,25 @@ export class BlockGroupsController extends Component {
 					});
 					addBranches(row.instance, path, tree);
 					shownRows.push({ path, instance: row.instance });
+
+					const grip = new Instance("TextButton");
+					grip.Name = "Grip";
+					grip.Size = new UDim2(0, GRIP_WIDTH, 1, 0);
+					grip.BackgroundTransparency = 1;
+					grip.AutoButtonColor = false;
+					grip.Selectable = false;
+					grip.FontFace = new Font(ICON_FONT, Enum.FontWeight.Bold);
+					grip.Text = GRIP_ICON;
+					grip.TextSize = GRIP_TEXT_SIZE;
+					grip.TextColor3 = Colors.white;
+					grip.TextTransparency = INHERITED_TRANSPARENCY;
+					grip.LayoutOrder = -5;
+					grip.Parent = row.instance;
+					row.event.subscribe(grip.InputBegan, (input) => {
+						if (!isPress(input)) return;
+						press = { path, row: row.instance, from: positionOf(input) };
+						pickUp(path);
+					});
 
 					const expand = iconButton(row, "Expand", -3, ARROW_ICON);
 					expand.button.Size = UDim2.fromOffset(ARROW_SIZE, ARROW_SIZE);

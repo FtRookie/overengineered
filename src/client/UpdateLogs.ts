@@ -61,6 +61,7 @@ const logs: PreProcess[] = [
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
 			- Logic gates show their circuit symbol on top
+			- Groups: drag a group by the dots on its left to put it in another
 			- Touch: ride mode buttons no longer start under the top bar or off screen
 			- Edit Tool: letting go of a handle over a menu ends the drag
 			- Edit Tool: moving or turning a big selection is about 10 times faster
