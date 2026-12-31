@@ -36,11 +36,11 @@ const splitBetween = (outputs: number): ProjectileModifier =>
 		return { speedModifier: share, lifetimeModifier: share, heatDamage: share, explosiveDamage: share };
 	});
 
-/** Of a muzzle in build mode, by what it leads to */
+/** Of a muzzle in build mode, by what it leads to. Red is taken: the models color the side a shot comes in by */
 const markerColors = {
 	free: Color3.fromRGB(255, 200, 60),
 	connected: Color3.fromRGB(80, 220, 110),
-	blocked: Color3.fromRGB(255, 70, 70),
+	blocked: Color3.fromRGB(190, 60, 255),
 } as const;
 const ROTATION_ALIGNMENT_DEGREES = 5;
 const ROTATION_ALIGNMENT_COS = math.cos(math.rad(ROTATION_ALIGNMENT_DEGREES));

@@ -29,7 +29,7 @@ The `BlockBuilder` export lives at the **bottom of the block's own file** (e.g. 
 - `UPGRADE` (ammunition) adds its modifier to the block it touches, from whichever of the two has the marker. It never fires.
 
 A marker with `emitsProjectiles` and nothing in front fires. Any block touching it closes it: in build mode muzzles are
-yellow when free, green when they lead on and red when blocked. The client agent's `weapons` command prints the graph.
+yellow when free, green when they lead on and purple when blocked; red marks the side a shot comes in by. The client agent's `weapons` command prints the graph.
 
 ## Defining a block
 
