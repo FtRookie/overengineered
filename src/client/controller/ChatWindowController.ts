@@ -1,5 +1,6 @@
 import { GuiService, Players, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
 import { ChatBubbles } from "client/gui/chat/ChatBubbles";
+import { ChatField } from "client/gui/chat/ChatField";
 import { fillChatFlow, splitChatText } from "client/gui/chat/ChatImages";
 import { EmojiList, emojiMenu } from "client/gui/chat/EmojiList";
 import { FloatingWindow } from "client/gui/FloatingWindow";
@@ -12,6 +13,7 @@ import { Transforms } from "engine/shared/component/Transforms";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { PlayerRank } from "engine/shared/PlayerRank";
+import type { ChatFieldDefinition } from "client/gui/chat/ChatField";
 import type { ChatFlowDefinition } from "client/gui/chat/ChatImages";
 import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -63,7 +65,7 @@ type ChatWindowDefinition = FloatingWindowDefinition & {
 			readonly Template: ImageButton & { readonly ImageLabel: ImageLabel };
 		};
 		readonly Input: Frame & {
-			readonly TextBox: TextBox;
+			readonly Field: ChatFieldDefinition;
 			readonly Images: ImageButton;
 			readonly Send: TextButton;
 		};
@@ -209,7 +211,7 @@ class ChatWindow extends Component {
 		Input.Size = new UDim2(Input.Size.X.Scale, Input.Size.X.Offset, 0, input);
 		Input.Images.Size = UDim2.fromOffset(input, input);
 		Input.Send.Size = UDim2.fromOffset(Input.Send.Size.X.Offset + 8, input);
-		Input.TextBox.PlaceholderText = "Tap to chat";
+		Input.Field.TextBox.PlaceholderText = "Tap to chat";
 		Messages.Size = new UDim2(1, -4, 1, -above);
 		Newest.Position = new UDim2(0.5, 0, 1, -above);
 		ImagePicker.Position = new UDim2(0, 6, 1, -above + gap);
@@ -221,7 +223,7 @@ class ChatWindow extends Component {
 	/** Keeps the window above the on-screen keyboard while typing in it, then puts it back */
 	private initializeKeyboard() {
 		const { gui } = this;
-		const box = gui.Body.Input.TextBox;
+		const box = gui.Body.Input.Field.TextBox;
 		let before: { readonly position: UDim2; readonly size: UDim2 } | undefined;
 
 		const refresh = () => {
@@ -272,14 +274,13 @@ class ChatWindow extends Component {
 	}
 
 	private initializeInput(input: ChatWindowDefinition["Body"]["Input"], keybinds: Keybinds) {
-		const box = input.TextBox;
-		this.event.subscribe(box.GetPropertyChangedSignal("Text"), () => {
-			const cut = utf8.offset(box.Text, maxLength + 1);
-			if (cut !== undefined && cut <= box.Text.size()) box.Text = box.Text.sub(1, cut - 1);
-		});
+		const field = this.parent(
+			new ChatField(input.Field, PlayerRank.isDev(Players.LocalPlayer), maxLength, this.touch),
+		);
+		const { box } = field;
 
 		const send = () => {
-			const text = box.Text.trim();
+			const text = field.getText().trim();
 			const channel = this.tab?.channel;
 			if (text === "" || !channel) return;
 
@@ -319,7 +320,7 @@ class ChatWindow extends Component {
 
 	private initializePicker() {
 		const { Input, ImagePicker, Variants } = this.gui.Body;
-		const box = Input.TextBox;
+		const box = Input.Field.TextBox;
 		const newImage = this.asTemplate(ImagePicker.Template);
 		const newVariant = this.asTemplate(Variants.Template);
 
@@ -452,7 +453,7 @@ class ChatWindow extends Component {
 		this.idleThread = task.delay(idleSeconds, () => {
 			this.idleThread = undefined;
 			if (this.hovered || this.robloxWindow) return;
-			if (this.gui.Body.Input.TextBox.IsFocused() || this.gui.Body.ImagePicker.Visible) return;
+			if (this.gui.Body.Input.Field.TextBox.IsFocused() || this.gui.Body.ImagePicker.Visible) return;
 
 			this.setAwake(false);
 		});
@@ -469,11 +470,16 @@ class ChatWindow extends Component {
 		if (this.touch) {
 			// touches on the faded window go to the thumbstick and the camera
 			Body.Messages.ScrollingEnabled = awake;
-			Body.Input.TextBox.Visible = awake;
+			Body.Input.Field.Visible = awake;
 		}
 		Transforms.create()
 			.transform(Body, "BackgroundTransparency", awake ? 0.2 : 1, Transforms.quadOut02)
-			.transform(Body.Input.TextBox, "BackgroundTransparency", awake ? 0 : 0.6, Transforms.quadOut02)
+			.transform(
+				Body.Input.Field,
+				"BackgroundTransparency",
+				awake || Body.Input.Field.TextBox.Text !== "" ? 0 : 0.6,
+				Transforms.quadOut02,
+			)
 			.run(Body, true);
 	}
 

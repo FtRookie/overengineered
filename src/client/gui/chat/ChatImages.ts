@@ -2,6 +2,49 @@ import { EmojiList } from "client/gui/chat/EmojiList";
 
 export type ChatPart = { readonly text: string } | { readonly image: string };
 
+/** The icon of the emoji a code like `:ptp:` names, if whoever wrote it may use it */
+const iconOf = (id: string, byDev: boolean): string | undefined => {
+	const emoji = EmojiList[id.lower()];
+	return emoji && (byDev || !emoji.devOnly) ? emoji.icon : undefined;
+};
+
+/** Private-use characters, all as wide as each other in the font: one for each emoji while it is being written */
+const firstGlyph = 0xf0000;
+const trailing = `[${string.char(0x80)}-${string.char(0xbf)}]`;
+export const glyphPattern = `${string.char(0xf3, 0xb0)}${trailing}${trailing}`;
+const glyphIds = asMap(EmojiList)
+	.keys()
+	.sort((a, b) => a < b);
+const glyphs = new Map(glyphIds.map((id, i) => [id, utf8.char(firstGlyph + i)] as const));
+const idOf = (glyph: string): string | undefined => glyphIds[utf8.codepoint(glyph)[0] - firstGlyph];
+
+export const glyphIcon = (glyph: string): string | undefined => {
+	const id = idOf(glyph);
+	return id === undefined ? undefined : EmojiList[id]?.icon;
+};
+export function glyphsToCodes(text: string): string {
+	return text.gsub(glyphPattern, (glyph) => {
+		const id = idOf(glyph);
+		return id === undefined ? "" : `:${id}:`;
+	})[0];
+}
+export function codesToGlyphs(text: string, byDev: boolean): string {
+	let result = "";
+	let at = 1;
+	while (at <= text.size()) {
+		const [code] = text.match("^:([%w_]+):", at);
+		if (code !== undefined && iconOf(code as string, byDev) !== undefined) {
+			result += glyphs.get((code as string).lower())!;
+			at += (code as string).size() + 2;
+			continue;
+		}
+
+		result += text.sub(at, at);
+		at++;
+	}
+	return result;
+}
+
 /** A longer run without spaces is cut, so that it can wrap */
 const maxWordLength = 24;
 
@@ -49,8 +92,7 @@ export function splitChatText(rich: string, byDev: boolean): readonly ChatPart[]
 		}
 
 		const [code] = rich.match("^:([%w_]+):", at);
-		const emoji = code !== undefined ? EmojiList[(code as string).lower()] : undefined;
-		const image = emoji && (byDev || !emoji.devOnly) ? emoji.icon : undefined;
+		const image = code !== undefined ? iconOf(code as string, byDev) : undefined;
 		if (image !== undefined) {
 			flush();
 			parts.push({ image });
