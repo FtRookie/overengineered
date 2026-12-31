@@ -64,12 +64,17 @@ export class BlockLogicRunner extends Component {
 		this.tickingLoop = undefined;
 	}
 
+	/** Seconds the blocks have taken in all, over how many frames; what runs after a tick is not counted */
+	readonly spent = { seconds: 0, frames: 0 };
+
 	private ticksSinceLast = 0;
 	tick(overriddenDt?: number) {
+		this.spent.frames++;
 		const overclock = this.overclock.get();
 		if (this.unsorted) this.sortBlocks();
 
 		const tick = (ctx: BlockLogicTickContext) => {
+			const started = os.clock();
 			for (const register of this.registers) {
 				register.snapshotOutputs();
 			}
@@ -91,6 +96,7 @@ export class BlockLogicRunner extends Component {
 				$warn(err);
 				register.disableAndBurn();
 			}
+			this.spent.seconds += os.clock() - started;
 			this.ticked.Fire(ctx);
 		};
 

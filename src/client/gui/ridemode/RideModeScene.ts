@@ -36,6 +36,7 @@ import { GameDefinitions } from "shared/data/GameDefinitions";
 import { Physics } from "shared/Physics";
 import { CustomRemotes } from "shared/Remotes";
 import type { ClientMachine } from "client/blocks/ClientMachine";
+import type { LogicStatDefinition } from "client/blocks/LogicHeatVisualizer";
 import type { CheckBoxControlDefinition } from "client/gui/controls/CheckBoxControl";
 import type { ProgressBarControlDefinition } from "client/gui/controls/ProgressBarControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
@@ -73,6 +74,12 @@ const rideModeKeybinds = {
 	logicPause: Keybinds.registerDefinition("rideMode_logicPause", ["Ride mode", "Pause or resume logic"], []),
 	logicStep: Keybinds.registerDefinition("rideMode_logicStep", ["Ride mode", "Step logic"], []),
 	logicVisualizer: Keybinds.registerDefinition("rideMode_logicVisualizer", ["Ride mode", "Logic visualizer"], []),
+	logicTimeHeat: Keybinds.registerDefinition("rideMode_logicTimeHeat", ["Ride mode", "Logic time heat"], []),
+	logicActivityHeat: Keybinds.registerDefinition(
+		"rideMode_logicActivityHeat",
+		["Ride mode", "Logic activity heat"],
+		[],
+	),
 } as const;
 
 type Telemetry = PlayerConfig["interface"]["telemetry"];
@@ -767,6 +774,14 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 					readonly Visualizer: GuiObject & {
 						readonly Control: CheckBoxControlDefinition;
 					};
+					readonly TimeHeat: GuiObject & {
+						readonly Control: CheckBoxControlDefinition;
+					};
+					readonly ActivityHeat: GuiObject & {
+						readonly Control: CheckBoxControlDefinition;
+					};
+					readonly TotalActivity: LogicStatDefinition;
+					readonly FrameTime: LogicStatDefinition;
 					readonly Content: GuiObject & {
 						readonly Pause: TextButtonDefinition & {
 							readonly ImageLabel: ImageLabel;
@@ -802,6 +817,38 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		component
 			.parent(new Action(() => vcb.value.set(!vcb.value.get())))
 			.initKeybind(this.keybinds.fromDefinition(rideModeKeybinds.logicVisualizer));
+
+		// one at a time, as both color the same blocks
+		const heat = component.parent(new ComponentChild(true));
+		const timeHeat = logicDebug.add(new CheckBoxControl(logicDebug.instance.TimeHeat.Control));
+		const activityHeat = logicDebug.add(new CheckBoxControl(logicDebug.instance.ActivityHeat.Control));
+		for (const [kind, box, other, key] of [
+			["time", timeHeat, activityHeat, rideModeKeybinds.logicTimeHeat],
+			["activity", activityHeat, timeHeat, rideModeKeybinds.logicActivityHeat],
+		] as const) {
+			box.value.subscribe((on) => {
+				if (on) {
+					other.value.set(false);
+					heat.set(machine.createHeatVisualizer(kind));
+				} else if (!other.value.get()) {
+					heat.clear();
+				}
+			});
+			component
+				.parent(new Action(() => box.value.set(!box.value.get())))
+				.initKeybind(this.keybinds.fromDefinition(key));
+		}
+
+		const stats = component.parent(new ComponentChild(true));
+		const { TotalActivity, FrameTime } = logicDebug.instance;
+		component.event.subscribeObservable(
+			this.logicVisible,
+			(visible) => {
+				if (visible) stats.set(machine.createLogicStats(TotalActivity, FrameTime));
+				else stats.clear();
+			},
+			true,
+		);
 
 		const step = component.parent(new Action(() => machine.runner.tick()));
 		step.initKeybind(this.keybinds.fromDefinition(rideModeKeybinds.logicStep));

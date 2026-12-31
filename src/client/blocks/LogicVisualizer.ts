@@ -12,6 +12,39 @@ import type { BlockLogicRunner } from "shared/blockLogic/BlockLogicRunner";
 const HIGHLIGHT_TRANSPARENCY = { GARBAGE: 0.45, AVAILABLELATER: 0.8 } as const;
 type HighlightedType = keyof typeof HIGHLIGHT_TRANSPARENCY;
 
+type LogicLabel = BillboardGui & { readonly Label: TextLabel };
+export const createLogicLabel = (
+	block: GenericBlockLogic,
+	parent: Instance,
+	config: PlayerConfig["visuals"]["logicDebug"],
+): LogicLabel => {
+	const label = ReplicatedAssets.waitForAsset<LogicLabel>("Wires", "MarkerValue").Clone();
+	label.AlwaysOnTop = true;
+	label.Name = block.instance!.Name;
+	label.Adornee = block.instance!;
+	label.Parent = parent;
+	label.Label.TextStrokeColor3 = config.textStroke.color;
+	label.Label.TextStrokeTransparency = 1 - config.textStroke.alpha;
+	label.Label.TextSize = config.fontSize;
+
+	return label;
+};
+
+/** A box around the block: Roblox draws only a limited number of Highlights at once */
+export const createBlockBox = (block: GenericBlockLogic, parent: Instance): BoxHandleAdornment | undefined => {
+	const part = block.instance?.PrimaryPart;
+	if (!part) return;
+
+	const [center, size] = block.instance.GetBoundingBox();
+	return Element.create("BoxHandleAdornment", {
+		Name: "Highlight",
+		Adornee: part,
+		CFrame: part.CFrame.ToObjectSpace(center),
+		Size: size.add(Vector3.one.mul(0.05)),
+		Parent: parent,
+	});
+};
+
 @injectable
 export class LogicVisualizer extends Component {
 	constructor(runner: BlockLogicRunner, blocks: readonly GenericBlockLogic[], @inject playerData: PlayerDataStorage) {
@@ -22,10 +55,7 @@ export class LogicVisualizer extends Component {
 		parent.Name = "LogicVisualizer";
 		ComponentInstance.init(this, parent);
 
-		type label = BillboardGui & { readonly Label: TextLabel };
-		const labelMap = new Map<GenericBlockLogic, label>();
-
-		const labelTemplate = this.asTemplate(ReplicatedAssets.waitForAsset<label>("Wires", "MarkerValue"), false);
+		const labelMap = new Map<GenericBlockLogic, LogicLabel>();
 
 		const setLabelsEnabled = (enabled: boolean) => {
 			for (const [, label] of labelMap) {
@@ -37,24 +67,15 @@ export class LogicVisualizer extends Component {
 
 		const config = playerData.config.get().visuals.logicDebug;
 
-		// boxes, as Roblox draws only a limited number of Highlights at once
 		const highlights = new Map<GenericBlockLogic, { readonly box: BoxHandleAdornment; shown?: HighlightedType }>();
 		const setHighlight = (block: GenericBlockLogic, shown: HighlightedType | undefined) => {
 			let highlight = highlights.get(block);
 			if (highlight?.shown === shown) return;
 
 			if (!highlight) {
-				const part = block.instance?.PrimaryPart;
-				if (!part) return;
+				const box = createBlockBox(block, parent);
+				if (!box) return;
 
-				const [center, size] = block.instance.GetBoundingBox();
-				const box = Element.create("BoxHandleAdornment", {
-					Name: "Highlight",
-					Adornee: part,
-					CFrame: part.CFrame.ToObjectSpace(center),
-					Size: size.add(Vector3.one.mul(0.05)),
-					Parent: parent,
-				});
 				highlights.set(block, (highlight = { box }));
 			}
 
@@ -131,18 +152,7 @@ export class LogicVisualizer extends Component {
 		};
 		const tick = (ctx: BlockLogicTickContext) => {
 			for (const block of blocks) {
-				const label = labelMap.getOrSet(block, () => {
-					const label = labelTemplate();
-					label.AlwaysOnTop = true;
-					label.Name = block.instance!.Name;
-					label.Adornee = block.instance!;
-					label.Parent = parent;
-					label.Label.TextStrokeColor3 = config.textStroke.color;
-					label.Label.TextStrokeTransparency = 1 - config.textStroke.alpha;
-					label.Label.TextSize = config.fontSize;
-
-					return label;
-				});
+				const label = labelMap.getOrSet(block, () => createLogicLabel(block, parent, config));
 
 				const info = block.getDebugInfo(ctx);
 				const isOutputting = (kind: HighlightedType) => info.any((i) => i.kind === "output" && i.type === kind);

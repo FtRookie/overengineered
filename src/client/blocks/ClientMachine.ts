@@ -1,4 +1,5 @@
 import { ClientBlockControls } from "client/blocks/ClientBlockControls";
+import { LogicHeatVisualizer, LogicStats } from "client/blocks/LogicHeatVisualizer";
 import { LogicVisualizer } from "client/blocks/LogicVisualizer";
 import { LogControl } from "client/gui/static/LogControl";
 import { Colors } from "engine/shared/Colors";
@@ -6,6 +7,7 @@ import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { SharedMachine } from "shared/blockLogic/SharedMachine";
 import type { IClientBlockControl } from "client/blocks/ClientBlockControls";
+import type { LogicHeatKind, LogicStatDefinition } from "client/blocks/LogicHeatVisualizer";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { ImpactController } from "shared/block/impact/ImpactController";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
@@ -32,6 +34,24 @@ export class ClientMachine extends SharedMachine {
 			this.runner,
 			this.blocksMap.map((k, v) => v.logic),
 			this.playerData,
+		);
+	}
+
+	createHeatVisualizer(kind: LogicHeatKind) {
+		return new LogicHeatVisualizer(
+			this.runner,
+			this.blocksMap.map((k, v) => v.logic),
+			kind,
+			this.playerData,
+		);
+	}
+
+	createLogicStats(activity: LogicStatDefinition, frameTime: LogicStatDefinition) {
+		return new LogicStats(
+			this.runner,
+			this.blocksMap.map((k, v) => v.logic),
+			activity,
+			frameTime,
 		);
 	}
 

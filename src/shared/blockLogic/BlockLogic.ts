@@ -665,6 +665,10 @@ export abstract class BlockLogic<TDef extends BlockLogicBothDefinitions> extends
 	getOutputSnapshot(key: string): TypedLogicValue<PrimitiveKeys> | BlockLogicValueResults {
 		return this.outputSnapshot[key] ?? BlockLogicValueResults.availableLater;
 	}
+	/** What an output holds now; unlike {@link getOutputValue} it calculates nothing */
+	peekOutput(key: string): unknown {
+		return this._output[key]?.tryJustGet()?.value;
+	}
 	/** Runs the provided function when another block requests a value from this one, but no more than once per tick. */
 	private onRecalc(func: (ctx: BlockLogicTickContext) => void): SignalConnection {
 		return this.recalculated.Connect(func);
