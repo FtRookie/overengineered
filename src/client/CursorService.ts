@@ -262,6 +262,31 @@ export class CursorService extends HostedService {
 
 		let holding = false;
 		let pressTouch: InputObject | undefined;
+
+		let pendingPress: RBXScriptConnection | undefined;
+		let releasedMeanwhile = false;
+		/**
+		 * Input comes at the start of a frame, when physics has moved the build and the camera has not followed yet: at 100
+		 * studs per second the ray misses a button the cursor is on. After rendering both are where the player sees them
+		 */
+		const pressButton = () => {
+			pendingPress?.Disconnect();
+			releasedMeanwhile = false;
+			pendingPress = RunService.PreAnimation.Once(() => {
+				pendingPress = undefined;
+				ButtonPresses.press(LocalPlayer.mouse.UnitRay);
+				if (releasedMeanwhile) ButtonPresses.release();
+			});
+		};
+		const releaseButton = () => {
+			if (pendingPress) releasedMeanwhile = true;
+			else ButtonPresses.release();
+		};
+		this.onDisable(() => {
+			pendingPress?.Disconnect();
+			pendingPress = undefined;
+		});
+
 		this.event.subscribe(UserInputService.InputBegan, (input, processed) => {
 			if (processed) return;
 
@@ -274,7 +299,7 @@ export class CursorService extends HostedService {
 			if (!holding && isLMB(input)) {
 				holding = true;
 				pressTouch = input.UserInputType === Enum.UserInputType.Touch ? input : undefined;
-				if (isCursorUsable()) ButtonPresses.press(getCursorRay());
+				if (isCursorUsable()) pressButton();
 				const hit = this.getHit();
 				if (hit) this.pressed.Fire(hit);
 				return;
@@ -286,7 +311,7 @@ export class CursorService extends HostedService {
 			// a touch is one InputObject from start to end; another finger lifting is not this press ending
 			if (input.UserInputType === Enum.UserInputType.MouseButton1 || input === pressTouch) {
 				pressTouch = undefined;
-				ButtonPresses.release();
+				releaseButton();
 			}
 			// ignore if nothing was pressed in the world
 			if (!holding) return;

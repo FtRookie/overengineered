@@ -78,6 +78,7 @@ const logs: PreProcess[] = [
 			- New block: Volatile Constant, for long text that need not be saved
 			- Driver seat: zooming in now centers the view on your head
 			- Driver seat: big builds no longer pull the camera in close
+			- Buttons: clicks no longer miss while your build is moving
 			- Merge alike parts, in Settings, Physics: big builds run smoother
 			- ^^^^ For plain blocks, with Impact destruction off
 			- Catalogue: search Roblox images from any image setting, like Texture ID
