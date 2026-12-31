@@ -1,6 +1,7 @@
 import { RunService, ServerStorage, Workspace } from "@rbxts/services";
 import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
+import { BB } from "engine/shared/fixes/BB";
 import { BlockWeldInitializer } from "shared/blocks/BlockWeldInitializer";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
 import { BlockManager } from "shared/building/BlockManager";
@@ -37,6 +38,18 @@ const slicer = () => {
 	};
 };
 
+/** Studs, and each number of a rotation: positions this far from the world's centre are only this exact */
+const togetherPosition = 0.01;
+const togetherRotation = 1e-3;
+/** How far apart two scales may be, as a ratio: the client works the scale out from sizes */
+const sameScale = 1e-4;
+
+/** Blocks of one edit that move as one piece, each by the number of its piece */
+type MovingTogether = {
+	readonly blocks: ReadonlyMap<BlockModel, number>;
+	readonly parts: ReadonlyMap<BasePart, number>;
+};
+
 type PartWelds = {
 	/** Each part it is welded to, to the weld between them */
 	readonly others: Map<BasePart, WeldConstraint>;
@@ -68,15 +81,21 @@ export class AutoPlotWelder extends Component {
 			}
 		});
 
+		const moving = new WeakMap<EditBlocksRequest["blocks"], MovingTogether>();
 		this.event.subscribe(plot.editOperation.executing, (arg) => {
 			const breathe = slicer();
+			const together = welder.findMovingTogether(arg, breathe);
+			moving.set(arg, together);
 			for (const edit of arg) {
 				breathe();
-				welder.unweldFromOtherBlocks(edit.instance);
+				welder.unweldFromOtherBlocks(edit.instance, together);
 			}
 		});
 		this.event.subscribe(plot.editOperation.executed, (arg) => {
-			welder.moveCollisions(arg.map((edit) => edit.instance));
+			welder.moveCollisions(
+				arg.map((edit) => edit.instance),
+				moving.get(arg)!,
+			);
 		});
 		this.event.subscribe(BlockConfigStore.changed, (folder, uuid) => {
 			if (folder !== plot.instance || uuid === undefined) return;
@@ -99,6 +118,10 @@ export class PlotWelder extends Component {
 	/** Each block by its regions: finding one by uuid searches the whole plot, 50 µs in one of 5,000 blocks */
 	private readonly blockByRegions = new Map<Instance, BlockModel>();
 	private readonly regionsByBlock = new Map<BlockModel, Model>();
+	/** Blocks whose welds are all there: the others are solved in full, as an edit that failed halfway left some out */
+	private readonly settled = new Set<BlockModel>();
+	/** Blocks with a neighbour they touch but have no weld to, see {@link denseWelds} */
+	private readonly crowded = new Set<BlockModel>();
 
 	constructor(
 		private readonly plot: BuildingPlot,
@@ -332,13 +355,24 @@ export class PlotWelder extends Component {
 		collider.Destroying.Connect(() => {
 			this.blockByRegions.delete(collider);
 			// ignore if the block has newer regions, as this can run after they are added
-			if (this.regionsByBlock.get(block) === collider) this.regionsByBlock.delete(block);
+			if (this.regionsByBlock.get(block) !== collider) return;
+			this.regionsByBlock.delete(block);
+			this.settled.delete(block);
+			this.crowded.delete(block);
 		});
 		collider.Parent = this.collidersParent;
 	}
 
-	/** `later` holds the regions still to be welded, which weld to this block themselves when their turn comes */
-	private weld(colliders: Model, block: BlockModel, later?: ReadonlySet<Instance>) {
+	/**
+	 * `later` holds the regions still to be welded, which weld to this block themselves when their turn comes;
+	 * `touching` the regions each of this block's touches, when they are already known
+	 */
+	private weld(
+		colliders: Model,
+		block: BlockModel,
+		later?: ReadonlySet<Instance>,
+		touching?: ReadonlyMap<Instance, readonly BasePart[]>,
+	) {
 		const getTarget = (collider: BasePart): BasePart | undefined => {
 			const regions = collider.Parent!;
 			const known = this.blockByRegions.get(regions);
@@ -366,8 +400,10 @@ export class PlotWelder extends Component {
 				continue;
 			}
 
-			const touchingWith = (colliders.Parent as WorldRoot).GetPartsInPart(collider);
-			if (touchingWith.size() === 0) continue;
+			const touchingWith = touching
+				? touching.get(collider)
+				: (colliders.Parent as WorldRoot).GetPartsInPart(collider);
+			if (!touchingWith || touchingWith.size() === 0) continue;
 
 			const targetPart = getTarget(collider);
 			if (!targetPart) continue;
@@ -380,7 +416,12 @@ export class PlotWelder extends Component {
 				if (!anotherTargetPart) continue;
 
 				if (weldedTo.has(anotherTargetPart)) continue;
-				if (this.isJoinedThroughOthers(targetPart, anotherTargetPart)) continue;
+				if (this.isJoinedThroughOthers(targetPart, anotherTargetPart)) {
+					this.crowded.add(block);
+					const other = this.blockByRegions.get(anotherCollider.Parent!);
+					if (other) this.crowded.add(other);
+					continue;
+				}
 				weldedTo.add(anotherTargetPart);
 
 				this.makeJoints(targetPart, anotherTargetPart);
@@ -401,10 +442,61 @@ export class PlotWelder extends Component {
 				SharedBuilding.applyWelds(otherBlock, this.plot, weldData);
 			}
 		}
+
+		this.settled.add(block);
+	}
+
+	/**
+	 * Which blocks of an edit keep their place relative to one another, so the welds between them stay right. Call
+	 * before anything moves. Leaves out blocks that change scale, whose welds may be incomplete, or with a loose part,
+	 * which a weld would drag along
+	 */
+	findMovingTogether(edits: EditBlocksRequest["blocks"], breathe: () => void): MovingTogether {
+		const blocks = new Map<BlockModel, number>();
+		const parts = new Map<BasePart, number>();
+		if (edits.size() < 2) return { blocks, parts };
+
+		const seen = new Set<BlockModel>();
+		const pieces: { readonly from: CFrame; readonly to: CFrame }[] = [];
+		for (const { instance: block, position, scale } of edits) {
+			breathe();
+			// ignore edits naming a block twice, as only the last of the two places counts
+			if (seen.has(block)) return { blocks: new Map(), parts: new Map() };
+			seen.add(block);
+
+			if (!this.settled.has(block) || this.crowded.has(block)) continue;
+			if (this.blockList.blocks[BlockManager.manager.id.get(block)]?.weldRegionsOf) continue;
+
+			const oldScale = BlockManager.manager.scale.get(block) ?? Vector3.one;
+			if (scale && !scale.div(oldScale).FuzzyEq(Vector3.one, sameScale)) continue;
+
+			const blockParts = block.GetDescendants().filter((d): d is BasePart => d.IsA("BasePart"));
+			if (blockParts.any((part) => !part.Anchored)) continue;
+
+			const from = block.GetPivot();
+			const to = position ?? from;
+			let piece = pieces.findIndex(
+				(p) =>
+					p.from.ToObjectSpace(from).FuzzyEq(p.to.ToObjectSpace(to), togetherRotation) &&
+					p.from.PointToObjectSpace(from.Position).sub(p.to.PointToObjectSpace(to.Position)).Magnitude <
+						togetherPosition,
+			);
+			if (piece === -1) {
+				// ignore blocks that all go their own way, as comparing each to every other would take too long
+				if (pieces.size() >= 8) continue;
+				piece = pieces.size();
+				pieces.push({ from, to });
+			}
+
+			blocks.set(block, piece);
+			for (const part of blockParts) parts.set(part, piece);
+		}
+
+		return { blocks, parts };
 	}
 
 	/** Welds blocks again where they now stand: all their regions move first, so none is welded to a place just left. Yields */
-	moveCollisions(blocks: readonly BlockModel[]) {
+	moveCollisions(blocks: readonly BlockModel[], together: MovingTogether) {
 		const breathe = slicer();
 
 		const later = new Set<Instance>();
@@ -414,8 +506,16 @@ export class PlotWelder extends Component {
 			const child = this.regionsByBlock.get(block);
 			if (!child) continue;
 
-			this.unweldFromOtherBlocks(block);
+			this.unweldFromOtherBlocks(block, together);
 			later.add(this.moveRegions(block, child));
+		}
+
+		const pieces = new Map<number, BlockModel[]>();
+		for (const [block, piece] of together.blocks) {
+			pieces.getOrSet(piece, () => []).push(block);
+		}
+		for (const [, piece] of pieces) {
+			this.weldPiece(piece, later, breathe);
 		}
 
 		for (const block of blocks) {
@@ -426,6 +526,50 @@ export class PlotWelder extends Component {
 
 			this.weld(child, block, later);
 		}
+	}
+	/** Welds blocks that moved together to whatever they touch outside of themselves, from the side with fewer regions */
+	private weldPiece(blocks: readonly BlockModel[], later: Set<Instance>, breathe: () => void) {
+		const own = new Map<Instance, BlockModel>();
+		let ownCount = 0;
+		for (const block of blocks) {
+			const regions = this.regionsByBlock.get(block);
+			if (!regions || !later.has(regions)) continue;
+
+			own.set(regions, block);
+			ownCount += regions.GetChildren().size();
+		}
+		if (own.isEmpty()) return;
+
+		const params = new OverlapParams();
+		params.ExcludeInstances = own.keys();
+		const box = BB.fromModels(own.keys() as Model[]);
+		const near = this.collidersParent
+			.GetPartBoundsInBox(box.center, box.originalSize.add(Vector3.one), params)
+			.filter((region) => !later.has(region.Parent!));
+
+		let touching: Map<Instance, BasePart[]> | undefined;
+		if (near.size() < ownCount) {
+			touching = new Map();
+			for (const region of near) {
+				breathe();
+				// ignore if it was deleted during a wait
+				if (!region.IsDescendantOf(this.collidersParent)) continue;
+
+				for (const found of this.collidersParent.GetPartsInPart(region)) {
+					if (own.has(found.Parent!)) touching.getOrSet(found, () => []).push(region);
+				}
+			}
+		}
+
+		for (const [regions, block] of own) {
+			breathe();
+			// ignore if it was deleted or already welded again during a wait
+			if (this.regionsByBlock.get(block) !== regions || !later.has(regions)) continue;
+
+			// the piece stays in `later` until all of it is done, so it is not welded to itself
+			this.weld(regions as Model, block, later, touching);
+		}
+		for (const [regions] of own) later.delete(regions);
 	}
 	private moveRegions(block: BlockModel, regions: Model): Model {
 		const info = this.blockList.blocks[BlockManager.manager.id.get(block)]!;
@@ -535,7 +679,8 @@ export class PlotWelder extends Component {
 		return connected;
 	}
 
-	getWeldsToOtherBlocks(model: BlockModel): Set<WeldConstraint> {
+	private getWeldsToOtherBlocks(model: BlockModel, together?: MovingTogether): Set<WeldConstraint> {
+		const piece = together?.blocks.get(model);
 		const result = new Set<WeldConstraint>();
 
 		const modelParts = model
@@ -546,7 +691,8 @@ export class PlotWelder extends Component {
 			const welds = this.weldCache.get(modelPart);
 			if (!welds) continue;
 
-			for (const [, weld] of welds.others) {
+			for (const [other, weld] of welds.others) {
+				if (piece !== undefined && together!.parts.get(other) === piece) continue;
 				if ((weld.Part0?.IsDescendantOf(model) ?? true) && (weld.Part1?.IsDescendantOf(model) ?? true)) {
 					continue;
 				}
@@ -557,8 +703,11 @@ export class PlotWelder extends Component {
 
 		return result;
 	}
-	unweldFromOtherBlocks(model: BlockModel): void {
-		for (const weld of this.getWeldsToOtherBlocks(model)) {
+	unweldFromOtherBlocks(model: BlockModel, together?: MovingTogether): void {
+		this.settled.delete(model);
+		if (!together?.blocks.has(model)) this.crowded.delete(model);
+
+		for (const weld of this.getWeldsToOtherBlocks(model, together)) {
 			weld.Destroy();
 		}
 	}

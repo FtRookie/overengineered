@@ -42,6 +42,9 @@ export class BuildingPlot extends ReadonlyPlot {
 		@inject private readonly blockList: BlockList,
 	) {
 		super(instance, origin, boundingBox);
+
+		// before `executing`, where the welder takes the blocks' welds off
+		this.editOperation.addMiddleware((blocks) => this.checkEdit(blocks));
 	}
 
 	initializeTimeBasedDelay() {
@@ -201,11 +204,7 @@ export class BuildingPlot extends ReadonlyPlot {
 
 		return success;
 	}
-	private edit(blocks: EditBlocksRequest["blocks"]): Response {
-		if (blocks.size() === 0) {
-			return success;
-		}
-
+	private checkEdit(blocks: EditBlocksRequest["blocks"]): Response {
 		for (const { instance, position, scale } of blocks) {
 			const origInstance = this.blockList.blocks[BlockManager.manager.id.get(instance)]!.model;
 
@@ -218,6 +217,9 @@ export class BuildingPlot extends ReadonlyPlot {
 			}
 		}
 
+		return success;
+	}
+	private edit(blocks: EditBlocksRequest["blocks"]): Response {
 		for (const req of blocks) {
 			const { instance, position, scale } = req;
 			if (position) instance.PivotTo(position);

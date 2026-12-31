@@ -63,6 +63,7 @@ const logs: PreProcess[] = [
 			- Logic gates show their circuit symbol on top
 			- Touch: ride mode buttons no longer start under the top bar or off screen
 			- Edit Tool: letting go of a handle over a menu ends the drag
+			- Edit Tool: moving or turning a big selection is about 10 times faster
 			- Edit Tool: Incremental scales each block by the same step, in Local
 			- Displays: bigger ones are visible from farther away, as Screens are
 			- Ride mode: with PvP off, Alt+R or the new button respawns you in place
