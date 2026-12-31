@@ -1172,12 +1172,15 @@ class AchievementFOVMin extends Achievement {
 	}
 }
 
+// fixme: picked, not measured. Placing faster is a paste, an undo or placing for the achievement rather than building
+const countedBlocksPerMinute = 200;
+
 abstract class AchievementBlocksPlacedPlaceholder extends Achievement<{ placedBlocks: number }> {
 	constructor(player: Player, plot: PlayerDataStorageRemotesBuilding, info: Partial<BaseAchievementStats>) {
 		super(player, {
 			id: "PLACED_BLOCKS_PLACEHOLDER",
 			name: "Placed Blocks Achievement Placeholder",
-			description: `Place ${info.max} blocks in total`,
+			description: `Place ${info.max} blocks in total. Up to ${countedBlocksPerMinute} a minute count`,
 			hidden: false,
 			max: 0,
 			imageID: "80735728329955",
@@ -1187,9 +1190,19 @@ abstract class AchievementBlocksPlacedPlaceholder extends Achievement<{ placedBl
 
 		this.onEnable(() => {
 			let placedBlocks = this.getData()?.placedBlocks ?? 0;
+			let allowance = countedBlocksPerMinute;
+			let refilledAt = os.clock();
 			this.event.subscribe(plot.placeBlocks.processed, (p, _, response) => {
 				if (p !== player) return;
-				placedBlocks += response.uuids.size();
+
+				const now = os.clock();
+				const refill = ((now - refilledAt) / 60) * countedBlocksPerMinute;
+				allowance = math.min(allowance + refill, countedBlocksPerMinute);
+				refilledAt = now;
+
+				const counted = math.min(response.uuids.size(), math.floor(allowance));
+				allowance -= counted;
+				placedBlocks += counted;
 				this.set({ progress: placedBlocks, placedBlocks });
 			});
 		});

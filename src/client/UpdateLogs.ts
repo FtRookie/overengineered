@@ -41,6 +41,7 @@ const logs: PreProcess[] = [
 			- New achievements for finishing each race, and for fast runs
 			- Two more new achievements, for you to find
 			- Removed five achievements that were impossible, or unlocked by accident
+			- Achievements for placing blocks count up to 200 blocks a minute
 			- Logic visualizer: blocks giving GARBAGE or AVAILABLELATER are colored
 			- Logic debug: Time heat colors blocks by how long they take to calculate
 			- ^^^^ Activity heat colors them by how often their values change
