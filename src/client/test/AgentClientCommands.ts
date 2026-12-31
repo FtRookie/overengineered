@@ -1076,10 +1076,13 @@ export class AgentClientCommands extends HostedService {
 			shapeEdit: ({
 				pick,
 				by,
+				drag,
 				run,
 			}: {
 				readonly pick?: readonly (readonly [number, number, number])[];
 				readonly by?: readonly [number, number, number];
+				/** Moves as a drag's release does: with the handle still held for a moment */
+				readonly drag?: boolean;
 				readonly run?: "extend" | "fill" | "flatten";
 			}) => {
 				const tool = toolController.selectedTool.get();
@@ -1090,6 +1093,11 @@ export class AgentClientCommands extends HostedService {
 				if (pick)
 					tool.editor.selected.set(pick.map(([x, y, z]) => origin.PointToWorldSpace(new Vector3(x, y, z))));
 				if (by) {
+					if (drag) {
+						const held = tool.editor as unknown as { grabbed: boolean };
+						held.grabbed = true;
+						task.delay(0.05, () => (held.grabbed = false));
+					}
 					const amount = origin.VectorToWorldSpace(new Vector3(by[0], by[1], by[2]));
 					tool.editor.move(tool.editor.selected.get().map((from) => ({ from, to: from.add(amount) })));
 				}
