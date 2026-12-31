@@ -115,6 +115,10 @@ export class ChatField extends Component {
 			}
 			image.ImageLabel.Image = `rbxassetid://${icon}`;
 			image.Position = new UDim2(0, (left + right) / 2 - this.scroll, 0.5, 0);
+			// no wider than its character, or each emoji of a row covers the one before it
+			const size = right - left;
+			image.Size = new UDim2(0, size, image.Size.Y.Scale, image.Size.Y.Offset);
+			image.ImageLabel.Size = UDim2.fromOffset(size, size);
 			shown++;
 		}
 		for (let i = this.images.size() - 1; i >= shown; i--) this.images.remove(i)!.Destroy();

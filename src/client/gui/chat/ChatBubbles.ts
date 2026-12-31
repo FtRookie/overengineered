@@ -6,6 +6,7 @@ import { Interface } from "engine/client/gui/Interface";
 import { Component } from "engine/shared/component/Component";
 import { Element } from "engine/shared/Element";
 import { PlayerRank } from "engine/shared/PlayerRank";
+import { PerspectiveService } from "shared/PerspectiveService";
 import type { ChatFlowDefinition } from "client/gui/chat/ChatImages";
 
 type FlowBubble = Frame & {
@@ -63,19 +64,24 @@ export class ChatBubbles extends Component {
 
 	private show(player: Player, text: string, folder: Folder) {
 		const head = player.Character?.FindFirstChild("Head") as BasePart | undefined;
-		if (!head) return;
+		const root = PerspectiveService.rootOf(player);
+		if (!head || !root) return;
 
 		let shown = this.guis.get(player);
 		if (!shown) {
 			const gui = this.newGui();
-			gui.StudsOffsetWorldSpace = new Vector3(0, player === Players.LocalPlayer ? height.own : height.others, 0);
 			gui.Enabled = FloatingWindow.interfaceVisible.get();
 			gui.Parent = folder;
 			shown = { gui, bubbles: [] };
 			this.guis.set(player, shown);
 		}
 		const { gui, bubbles } = shown;
-		gui.Adornee = head;
+		// the head bobs as its character walks; once for each character, or the bubbles would jump at every message
+		if (gui.Adornee !== root) {
+			gui.Adornee = root;
+			const above = player === Players.LocalPlayer ? height.own : height.others;
+			gui.StudsOffsetWorldSpace = new Vector3(0, root.CFrame.PointToObjectSpace(head.Position).Y + above, 0);
+		}
 
 		const bubble = this.draw(text, PlayerRank.isDev(player));
 		bubble.LayoutOrder = this.nextOrder++;

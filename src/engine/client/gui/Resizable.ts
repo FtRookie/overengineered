@@ -35,6 +35,8 @@ export type ResizeConfig = {
 		readonly top?: boolean;
 		readonly bottom?: boolean;
 	};
+	/** A drag handle that never resizes, not at its ends either, where the side edges pass it */
+	readonly handle?: GuiObject;
 	/**
 	 * Hover cursors per grab direction, as uploaded image asset ids. Omitted directions leave the cursor alone,
 	 * and omitting the whole table skips hover tracking entirely. Roblox's built-in `SystemCursors` are Studio
@@ -85,10 +87,15 @@ function grabAt(
 	target: GuiObject,
 	absoluteX: number,
 	absoluteY: number,
-	edges: ResizeConfig["edges"],
+	{ edges, handle }: ResizeConfig,
 ): Grab | undefined {
 	const pos = target.AbsolutePosition;
 	const size = target.AbsoluteSize;
+	if (handle?.Visible) {
+		const x = absoluteX - handle.AbsolutePosition.X;
+		const y = absoluteY - handle.AbsolutePosition.Y;
+		if (x >= 0 && x <= handle.AbsoluteSize.X && y >= 0 && y <= handle.AbsoluteSize.Y) return undefined;
+	}
 
 	const left = absoluteX - pos.X;
 	const right = pos.X + size.X - absoluteX;
@@ -230,7 +237,7 @@ export function initResizing(event: ComponentEvents, target: GuiObject, config: 
 			return;
 		}
 
-		grab = grabAt(target, input.Position.X, input.Position.Y, config.edges);
+		grab = grabAt(target, input.Position.X, input.Position.Y, config);
 		if (!grab) return;
 
 		activeInput = input;
@@ -275,7 +282,7 @@ export function initResizing(event: ComponentEvents, target: GuiObject, config: 
 		// Hover feedback, only while idle: during a gesture the cursor keeps the grabbed edge's icon even once
 		// it has travelled off that edge.
 		if (!grab && config.cursors) {
-			const hover = grabAt(target, input.Position.X, input.Position.Y, config.edges);
+			const hover = grabAt(target, input.Position.X, input.Position.Y, config);
 			setCursor(token, hover ? cursorFor(hover, config.cursors) : undefined);
 		}
 

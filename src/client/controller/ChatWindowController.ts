@@ -72,6 +72,9 @@ type ChatWindowDefinition = FloatingWindowDefinition & {
 };
 
 /** Beside Roblox's own buttons, which nothing can be added to */
+/** Seconds after the chat key in which the letter it also types into the box is taken back out */
+const focusKeySeconds = 0.15;
+
 type ChatTopBarDefinition = ScreenGui & { readonly Button: GuiButton & { readonly Icon: TextLabel } };
 
 type Tab = {
@@ -158,7 +161,8 @@ class ChatWindow extends Component {
 		this.event.subscribeObservable(this.shown, (shown) => window.setVisibleAndEnabled(shown), true);
 		windowPositions.attach(this.event, gui.Header, gui, windowKey, {
 			min: new Vector2(220, 130),
-			edges: { left: true, right: true, bottom: true },
+			edges: { top: false },
+			handle: gui.Header,
 		});
 
 		const topBar = Interface.getInterface<{
@@ -312,14 +316,21 @@ class ChatWindow extends Component {
 		// here rather than on load, or the key would be in every player's settings while the window is not
 		const focusKeybind = Keybinds.registerDefinition("chat_focus", ["Interface", "Chat"], [["Slash"]]);
 		this.event.subscribeRegistration(() =>
-			keybinds.fromDefinition(focusKeybind).onDown(() => {
+			keybinds.fromDefinition(focusKeybind).onDown((key) => {
 				if (UserInputService.GetFocusedTextBox() || this.robloxWindow || !input.Visible) return "Pass";
 				if (!FloatingWindow.interfaceVisible.get()) return "Pass";
 
 				this.shown.set(true);
 				this.collapsed.set(false);
-				// the key that focuses a box is also typed into it
-				task.defer(() => box.CaptureFocus());
+				// during the press: focused any later, the box takes the release and the key counts as still held
+				box.CaptureFocus();
+
+				const letter = UserInputService.GetStringForKeyCode(key.KeyCode).lower();
+				const before = box.Text;
+				const typed = box.GetPropertyChangedSignal("Text").Once(() => {
+					if (box.Text === before + letter) box.Text = before;
+				});
+				task.delay(focusKeySeconds, () => typed.Disconnect());
 				return "Sink";
 			}),
 		);
