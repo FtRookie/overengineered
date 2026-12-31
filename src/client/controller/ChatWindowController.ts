@@ -473,7 +473,8 @@ class ChatWindow extends Component {
 			Body.Input.Field.Visible = awake;
 		}
 		Transforms.create()
-			.transform(Body, "BackgroundTransparency", awake ? 0.2 : 1, Transforms.quadOut02)
+			// with only the typing bar left it would look collapsed; on touch the bar is hidden too
+			.transform(Body, "BackgroundTransparency", awake ? 0.2 : this.touch ? 1 : 0.6, Transforms.quadOut02)
 			.transform(
 				Body.Input.Field,
 				"BackgroundTransparency",
