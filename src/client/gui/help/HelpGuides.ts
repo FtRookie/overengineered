@@ -589,6 +589,9 @@ export class HelpGroupTool extends HelpArticle {
 		this.addPage("Making a group");
 		{
 			this.addHeader("Name a set of blocks");
+			this.addBody(
+				"{ui:TopRight.Groups} opens the Groups window, and pressed again takes you back to your tool.",
+			);
 			this.addBody({
 				Desktop:
 					"Click blocks to select them. Hold {key:selection_assembly} to grab everything stuck to a block, {key:selection_machine} for the whole machine, or {key:selection_box} to draw a box.",
@@ -626,7 +629,10 @@ export class HelpGroupTool extends HelpArticle {
 		}
 		this.addPage("Renaming and removing");
 		{
-			this.addBody("Click a group's name to rename it.");
+			this.addBody("Double-click a group's name to rename it.");
+			this.addBody(
+				"Drag a group by the dots on its left. Drop it on the top or bottom of another group to put it above or below, or on the middle to put it inside.",
+			);
 			this.addBody(
 				"Type a name with a slash, like Car/Wheels, to move the group inside another one. Start it with a slash to move it out to the top.",
 			);

@@ -123,6 +123,8 @@ declare global {
 			readonly uuid: BlockUuid;
 			readonly group: string | undefined;
 		}[];
+		/** The groups' new order, where it changes too */
+		readonly order?: readonly string[];
 	};
 
 	type PlayerUpdateSettingsRequest = PartialThrough<PlayerConfig>;

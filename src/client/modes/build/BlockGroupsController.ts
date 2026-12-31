@@ -9,10 +9,12 @@ import {
 } from "client/gui/graph/GraphManagerWindow";
 import { LogControl } from "client/gui/static/LogControl";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
+import { GROUP_TOOL_ICON } from "client/tools/GroupTool";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { HoldPress, holdSeconds, holdSlop } from "engine/client/gui/HoldPress";
 import { Interface } from "engine/client/gui/Interface";
+import { ancestry } from "engine/client/gui/WindowGeometry";
 import { InputController } from "engine/client/InputController";
 import { Keybinds } from "engine/client/Keybinds";
 import { Component } from "engine/shared/component/Component";
@@ -30,6 +32,7 @@ import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme, ThemeColorKey } from "client/Theme";
 import type { GroupTool } from "client/tools/GroupTool";
+import type { ToolBase } from "client/tools/ToolBase";
 import type { ToolController } from "client/tools/ToolController";
 
 const VISIBLE_ICON = "rbxassetid://13321848320";
@@ -53,8 +56,6 @@ const BUTTON_TEXT_SIZE = 20;
 const BUTTON_ICON_SIZE = 24;
 const NAME_TEXT_SIZE = 24;
 const HINT_TEXT_SIZE = 24;
-const OPEN_LABEL_HEIGHT = 30;
-const OPEN_LABEL_GAP = 6;
 // the Blocks panel's corner
 const PANEL_CORNER = 8;
 // how see-through a row's eye or lock is when it is off, and when a group around it already hides or locks it
@@ -65,10 +66,13 @@ const HIDDEN_TEXT_TRANSPARENCY = 0.5;
 const BRANCH_WIDTH = 2;
 const BRANCH_TRANSPARENCY = 0.6;
 const DOUBLE_CLICK = 0.4;
-// how much of a row's height at its top and bottom edge drops beside it rather than inside it
-const DROP_EDGE = 0.25;
+// how much of a row's height at its top drops above it, and at its bottom below it; between them, inside it
+const DROP_EDGE = 1 / 3;
 const DROP_STROKE = 2;
-const DRAGGED_TRANSPARENCY = 0.5;
+const DROP_LINE = 4;
+const GAP_TRANSPARENCY = 0.75;
+const LIFTED_SCALE = 1.04;
+const LIFTED_ZINDEX = 100;
 
 const groupKeybinds = {
 	open: Keybinds.registerDefinition("group_open", ["Group tool", "Open hovered group"], []),
@@ -199,42 +203,30 @@ export class BlockGroupsController extends Component {
 		const left = Interface.getInterface<{ Main: { Left: GuiObject } }>().Main.Left;
 		gui.Parent = left;
 
-		// names the open group just above the left column whichever tool is out, since every tool then works inside it.
-		// A sibling of the column rather than a child, which its list layout would stack with the panels
-		const openLabel = new Instance("TextLabel");
-		openLabel.Name = "OpenGroup";
-		const columnY = (at: number, gap: number) =>
-			new UDim(
-				left.Position.Y.Scale + left.Size.Y.Scale * (at - left.AnchorPoint.Y),
-				left.Position.Y.Offset + left.Size.Y.Offset * (at - left.AnchorPoint.Y) + gap,
-			);
-		// above the column's panels, or at the column's middle while none of them is shown
-		const placeOpenLabel = () => {
-			const panelShown = left.GetChildren().any((child) => child.IsA("GuiObject") && child.Visible);
-			openLabel.AnchorPoint = new Vector2(0, panelShown ? 1 : 0.5);
-			openLabel.Position = new UDim2(left.Position.X, panelShown ? columnY(0, -OPEN_LABEL_GAP) : columnY(0.5, 0));
-		};
-		placeOpenLabel();
-		this.onEnable(placeOpenLabel);
-		for (const child of left.GetChildren()) {
-			if (!child.IsA("GuiObject")) continue;
-			this.event.subscribe(child.GetPropertyChangedSignal("Visible"), placeOpenLabel);
-		}
-		openLabel.Size = new UDim2(left.Size.X, new UDim(0, OPEN_LABEL_HEIGHT));
-		openLabel.BackgroundTransparency = 1;
-		openLabel.FontFace = new Font(gui.TextLabel.FontFace.Family, Enum.FontWeight.Bold);
-		openLabel.TextColor3 = Colors.white;
-		openLabel.TextStrokeTransparency = 0.6;
-		openLabel.TextScaled = true;
-		openLabel.TextXAlignment = Enum.TextXAlignment.Left;
-		openLabel.Visible = false;
-		ServiceIntegrityChecker.whitelistInstance(openLabel);
-		openLabel.Parent = left.Parent;
-		this.onDestroy(() => openLabel.Destroy());
-
 		const panel = this.parent(mainScreen.registerLeft<ManagerDefinition>(gui.Name));
 		this.event.subscribeObservable(groupTool.enabledState, (v) => panel.setVisibleAndEnabled(v), true);
 		this.onDisable(() => panel.setVisibleAndEnabled(false));
+
+		// opens the panel from any tool, and goes back to that tool
+		let toolBefore: ToolBase | undefined;
+		const buttonColor = new ObservableValue<ThemeColorKey>("buttonNormal");
+		const groupsButton = this.parent(mainScreen.addTopRightButton("Groups", GROUP_TOOL_ICON))
+			.subscribeVisibilityFrom({ main_enabled: this.enabledState })
+			.themeButton(theme, buttonColor)
+			.addButtonAction(() => {
+				if (toolController.selectedTool.get() === groupTool) toolController.selectedTool.set(toolBefore);
+				else if (toolController.enabledTools.isEnabled(groupTool)) toolController.selectedTool.set(groupTool);
+			});
+		const showOpened = (opened: string | undefined) => {
+			buttonColor.set(opened !== undefined || groupTool.isEnabled() ? "buttonActive" : "buttonNormal");
+			groupsButton.setTooltipText(opened === undefined ? "Groups" : `Groups. Open: ${opened}`);
+		};
+		this.event.subscribeRegistration(() =>
+			toolController.selectedTool.subscribePrev((tool, previous) => {
+				if (tool === groupTool) toolBefore = previous;
+			}),
+		);
+		this.event.subscribeObservable(groupTool.enabledState, () => showOpened(openBlockGroup.get()), true);
 
 		const plot = () => mode.targetPlot.get();
 		const groupOf = (block: BlockModel) => BlockManager.manager.group.get(block);
@@ -257,8 +249,15 @@ export class BlockGroupsController extends Component {
 					children.getOrSet(BlockGroups.parentOf(path) ?? "", () => []).push(path);
 				}
 			}
+			const places = new Map(
+				BlockGroups.getOrder(plot().instance.WaitForChild("Blocks")).map((path, i) => [path, i] as const),
+			);
 			for (const [, paths] of children) {
-				paths.sort((a, b) => BlockGroups.nameOf(a).lower() < BlockGroups.nameOf(b).lower());
+				paths.sort((a, b) => {
+					const [placeA, placeB] = [places.get(a) ?? math.huge, places.get(b) ?? math.huge];
+					if (placeA !== placeB) return placeA < placeB;
+					return BlockGroups.nameOf(a).lower() < BlockGroups.nameOf(b).lower();
+				});
 			}
 
 			return children;
@@ -574,8 +573,30 @@ export class BlockGroupsController extends Component {
 		for (const square of [list.Template.Visibility, list.Template.Delete]) {
 			square.Size = UDim2.fromOffset(ICON_SIZE, ICON_SIZE);
 		}
-		/** Moves group `path` and the groups inside it to `to`; false when that would be too deep or too long */
-		const moveGroup = (path: string, to: string, description: string): boolean => {
+		/** Every group as it is listed, folded ones included, once `path` has become `to`, which stands next to `beside` */
+		const orderAfter = (path: string, to: string, beside?: { readonly path: string; readonly below: boolean }) => {
+			const tree = groupTree();
+			const listed = (parent: string): string[] =>
+				(tree.get(parent) ?? []).flatmap((group) => [group, ...listed(group)]);
+			const order = listed("").map((group) =>
+				BlockGroups.isIn(group, path) ? (BlockGroups.moved(group, path, to) ?? group) : group,
+			);
+			if (!beside) return order;
+
+			const others = order.filter((group) => group !== to);
+			others.insert(others.indexOf(beside.path) + (beside.below ? 1 : 0), to);
+			return others;
+		};
+		/**
+		 * Moves group `path` and the groups inside it to `to`, next to the group `beside` where given; false when that
+		 * would be too deep or too long
+		 */
+		const moveGroup = (
+			path: string,
+			to: string,
+			description: string,
+			beside?: { readonly path: string; readonly below: boolean },
+		): boolean => {
 			const blocks = blocksIn(path);
 			const regroup = (group: string | undefined) =>
 				group === undefined ? undefined : BlockGroups.moved(group, path, to);
@@ -583,10 +604,14 @@ export class BlockGroupsController extends Component {
 				invalidName();
 				return false;
 			}
-			if (to === path) return true;
+			if (to === path && !beside) return true;
 
+			// nothing to keep up while the player has not ordered any
+			const ordered =
+				beside !== undefined || !BlockGroups.getOrder(plot().instance.WaitForChild("Blocks")).isEmpty();
+			const order = ordered ? orderAfter(path, to, beside) : undefined;
 			const followed = follow(path, to, false);
-			clientBuilding.regroupOperation.execute({ plot: plot(), blocks, group: regroup, description });
+			clientBuilding.regroupOperation.execute({ plot: plot(), blocks, group: regroup, description, order });
 			followed();
 			return true;
 		};
@@ -605,18 +630,26 @@ export class BlockGroupsController extends Component {
 		let press: Press | undefined;
 		let dragging = false;
 		let lastClick: { readonly path: string; readonly at: number } | undefined;
-		let marked: { readonly into: string | undefined; readonly stroke: UIStroke } | undefined;
+		let marked: { readonly key: string; readonly mark: Instance } | undefined;
+		/** The copy of a dragged row that follows the pointer, and what its own row hides meanwhile to leave a gap */
+		let lifted:
+			{ readonly copy: GuiObject; readonly grabbed: Vector2; readonly hidden: readonly GuiObject[] } | undefined;
 
 		const isPress = (input: InputObject) =>
 			input.UserInputType === Enum.UserInputType.MouseButton1 || input.UserInputType === Enum.UserInputType.Touch;
 		// an InputObject's position is in the same space as AbsolutePosition, as TouchButtonController notes
 		const positionOf = (input: InputObject) => new Vector2(input.Position.X, input.Position.Y);
 
+		type DropTarget = {
+			readonly into: string | undefined;
+			readonly beside?: { readonly path: string; readonly below: boolean };
+		};
 		/**
-		 * Where a dragged group lands: a row's middle puts it inside that row's group, the row's edges and the gap below
-		 * it beside the row, below the last row at the top. Undefined off the list, or where it is already or cannot go
+		 * Where a dragged group lands: a row's top third puts it above that row, the bottom third and the gap under it
+		 * below, the middle inside that row's group. Under the last row it goes last at the top. Undefined off the list,
+		 * or where it is already or cannot go
 		 */
-		const dropTarget = (dragged: string, at: Vector2): { readonly into: string | undefined } | undefined => {
+		const dropTarget = (dragged: string, at: Vector2): DropTarget | undefined => {
 			const min = list.AbsolutePosition;
 			const max = min.add(list.AbsoluteSize);
 			if (at.X < min.X || at.X > max.X || at.Y < min.Y || at.Y > max.Y) return;
@@ -625,46 +658,110 @@ export class BlockGroupsController extends Component {
 			for (const row of shownRows) {
 				if (row.instance.AbsolutePosition.Y <= at.Y) over = row;
 			}
+			over ??= shownRows[0];
+			if (!over) return;
 
-			let into: string | undefined;
-			if (over) {
-				const along = (at.Y - over.instance.AbsolutePosition.Y) / over.instance.AbsoluteSize.Y;
-				const isLastRow = over === shownRows[shownRows.size() - 1];
-				into =
-					along > DROP_EDGE && along < 1 - DROP_EDGE
-						? over.path
-						: along >= 1 && isLastRow
-							? undefined
-							: BlockGroups.parentOf(over.path);
+			const along = (at.Y - over.instance.AbsolutePosition.Y) / over.instance.AbsoluteSize.Y;
+			if (along > DROP_EDGE && along < 1 - DROP_EDGE) {
+				if (BlockGroups.isIn(over.path, dragged) || over.path === BlockGroups.parentOf(dragged)) return;
+				return { into: over.path };
 			}
-			if (into !== undefined && BlockGroups.isIn(into, dragged)) return;
-			if (into === BlockGroups.parentOf(dragged)) return;
+			if (along >= 1 && over === shownRows[shownRows.size() - 1]) {
+				const top = groupTree().get("") ?? [];
+				const last = top[top.size() - 1];
+				return last === dragged ? undefined : { into: undefined, beside: { path: last, below: true } };
+			}
 
-			return { into };
+			if (BlockGroups.isIn(over.path, dragged)) return;
+			return { into: BlockGroups.parentOf(over.path), beside: { path: over.path, below: along >= 0.5 } };
 		};
+
+		const scale = () => ancestry(gui)[0];
+		/** A point on the screen as a position inside the layer that drags are drawn on, which is scaled as the panel is */
+		const inLayer = (at: Vector2) => at.sub(ancestry(gui)[1]?.AbsolutePosition ?? Vector2.zero).div(scale());
+		const drawOnTop = (instance: GuiObject) => {
+			ServiceIntegrityChecker.whitelistInstance(instance);
+			instance.Parent = left.Parent;
+		};
+
 		const unmark = () => {
-			marked?.stroke.Destroy();
+			marked?.mark.Destroy();
 			marked = undefined;
 		};
-		/** Outlines the group a drop would go into, or the whole list for the top */
-		const mark = (target: { readonly into: string | undefined } | undefined) => {
-			if (marked && target && marked.into === target.into) return;
+		/** Outlines the group a drop would go into, or draws a line where it would go between two */
+		const mark = (target: DropTarget | undefined) => {
+			const key = target && `${target.into}|${target.beside?.path}|${target.beside?.below}`;
+			if (marked?.key === key) return;
 			unmark();
-			if (!target) return;
+			if (!target || key === undefined) return;
 
-			const holder =
-				target.into === undefined ? list : shownRows.find((row) => row.path === target.into)?.instance;
+			const path = target.beside?.path ?? target.into;
+			const holder = shownRows.find((row) => row.path === path)?.instance;
 			if (!holder) return;
 
+			if (!target.beside) {
+				const stroke = new Instance("UIStroke");
+				stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+				stroke.Thickness = DROP_STROKE;
+				stroke.Color = color("buttonActive");
+				stroke.Parent = holder;
+				marked = { key, mark: stroke };
+				return;
+			}
+
+			const edge = holder.AbsolutePosition.add(new Vector2(0, target.beside.below ? holder.AbsoluteSize.Y : 0));
+			const at = inLayer(edge);
+			const line = new Instance("Frame");
+			line.Name = "GroupDropLine";
+			line.BorderSizePixel = 0;
+			line.BackgroundColor3 = color("buttonActive");
+			line.AnchorPoint = new Vector2(0, 0.5);
+			line.Position = UDim2.fromOffset(at.X, at.Y);
+			line.Size = UDim2.fromOffset(holder.AbsoluteSize.X / scale(), DROP_LINE);
+			line.ZIndex = LIFTED_ZINDEX * 2;
+			drawOnTop(line);
+			marked = { key, mark: line };
+		};
+
+		const moveLifted = (at: Vector2) => {
+			if (!lifted) return;
+
+			const position = inLayer(at.sub(lifted.grabbed));
+			lifted.copy.Position = UDim2.fromOffset(position.X, position.Y);
+		};
+		const lift = (row: TreeRowDefinition, at: Vector2) => {
+			const copy = row.Clone();
+			copy.Name = "LiftedGroup";
+			copy.AnchorPoint = Vector2.zero;
+			copy.Size = UDim2.fromOffset(row.AbsoluteSize.X / scale(), row.AbsoluteSize.Y / scale());
+			copy.FindFirstChild("Branches")?.Destroy();
+			copy.BackgroundColor3 = color("backgroundSecondaryLight");
+			// the interface draws by ZIndex alone, whatever is inside what
+			for (const instance of [copy, ...copy.GetDescendants()]) {
+				if (instance.IsA("GuiObject")) instance.ZIndex += LIFTED_ZINDEX;
+			}
 			const stroke = new Instance("UIStroke");
 			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
 			stroke.Thickness = DROP_STROKE;
 			stroke.Color = color("buttonActive");
-			stroke.Parent = holder;
-			marked = { into: target.into, stroke };
+			stroke.Parent = copy;
+			const grown = new Instance("UIScale");
+			grown.Scale = LIFTED_SCALE;
+			grown.Parent = copy;
+
+			const hidden = row.GetChildren().filter((c): c is GuiObject => c.IsA("GuiObject") && c.Visible);
+			for (const child of hidden) child.Visible = false;
+			row.BackgroundTransparency = GAP_TRANSPARENCY;
+
+			lifted = { copy, grabbed: at.sub(row.AbsolutePosition), hidden };
+			moveLifted(at);
+			drawOnTop(copy);
 		};
 		const endPress = () => {
 			unmark();
+			for (const child of lifted?.hidden ?? []) child.Visible = true;
+			lifted?.copy.Destroy();
+			lifted = undefined;
 			if (press) press.row.BackgroundTransparency = 0;
 			list.ScrollingEnabled = true;
 			press = undefined;
@@ -689,6 +786,7 @@ export class BlockGroupsController extends Component {
 				return;
 			}
 
+			moveLifted(at);
 			mark(dropTarget(p.path, at));
 		});
 		const pickUp = (path: string) => {
@@ -696,7 +794,7 @@ export class BlockGroupsController extends Component {
 			if (!p || p.path !== path || dragging) return;
 
 			dragging = true;
-			p.row.BackgroundTransparency = DRAGGED_TRANSPARENCY;
+			lift(p.row, p.from);
 			list.ScrollingEnabled = false;
 			mark(dropTarget(p.path, p.from));
 		};
@@ -712,7 +810,9 @@ export class BlockGroupsController extends Component {
 				if (!target) return;
 
 				const to = BlockGroups.join(target.into, BlockGroups.nameOf(p.path));
-				task.defer(() => moveGroup(p.path, to, `Move group ${p.path} to ${to}`));
+				const { beside } = target;
+				const description = to === p.path ? `Reorder group ${to}` : `Move group ${p.path} to ${to}`;
+				task.defer(() => moveGroup(p.path, to, description, beside));
 				return;
 			}
 
@@ -798,8 +898,7 @@ export class BlockGroupsController extends Component {
 				set.removeRange(gone(set.getArr()));
 			}
 
-			openLabel.Visible = opened !== undefined;
-			openLabel.Text = `GROUP: ${opened ?? ""}`;
+			showOpened(opened);
 			const anyHidden = hiddenBlockGroups.size() > 0;
 			hideAllLabel.label.Text = anyHidden ? "SHOW ALL" : "HIDE ALL";
 			hideAllLabel.icon.Image = anyHidden ? VISIBLE_ICON : HIDDEN_ICON;
@@ -986,6 +1085,10 @@ export class BlockGroupsController extends Component {
 		this.event.subscribe(lockedBlockGroups.changed, reequip);
 		this.event.subscribe(collapsed.changed, refresh);
 		this.event.subscribe(plot().changed, refresh);
+		this.event.subscribe(
+			BlockGroups.orderChanged(plot().instance.WaitForChild("Blocks")),
+			() => groupTool.isEnabled() && refresh(),
+		);
 		// a slot load places its blocks on the server and does not fire the plot's changed
 		this.event.subscribeObservable(groupTool.enabledState, (enabled) => enabled && refresh());
 		this.event.subscribeObservable(isolated, refresh);

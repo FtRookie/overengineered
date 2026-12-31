@@ -620,7 +620,7 @@ export class DatabaseLoader {
 	// Blocks are not verified, might be invalid!
 	getBlocksForPacket(
 		payload: GeneralSaveConfirmationPayload["payload"],
-	): { success: true; blocks: LatestSerializedBlocks["blocks"] } | { success: false; error: string } {
+	): ({ success: true } & Pick<LatestSerializedBlocks, "blocks" | "groupOrder">) | { success: false; error: string } {
 		const behaviourVersion = TRUSTED_GAMES[payload.originGameId]?.behaviourVersion;
 		const cleanBlocks = (blockData: LatestSerializedBlocks) => {
 			if (behaviourVersion !== undefined && blockData.version > behaviourVersion) {
@@ -669,12 +669,12 @@ export class DatabaseLoader {
 
 			$debug(`Loading slot ${payload.body.slotIndex} using savev${blockData.version}`);
 
-			return { success: true, blocks: blockData.blocks };
+			return { success: true, blocks: blockData.blocks, groupOrder: blockData.groupOrder };
 		} else {
 			// Static
 			let blockData = uncompressBlocks(payload.body.version, payload.body.blocks);
 			blockData = cleanBlocks(blockData);
-			return { success: true, blocks: blockData.blocks };
+			return { success: true, blocks: blockData.blocks, groupOrder: blockData.groupOrder };
 		}
 	}
 

@@ -299,6 +299,7 @@ export class ServerBuildingRequestController extends Component {
 		}
 
 		if (!t.typeCheck(request.datas, regroupType)) return errInvalid;
+		if (request.order !== undefined && !BlockGroups.isValidOrder(request.order)) return errInvalid;
 		for (const { uuid } of request.datas) {
 			const block = this.plot.tryGetBlock(uuid);
 			if (!block || !isBlockOnPlot(block, request.plot)) {
@@ -306,6 +307,7 @@ export class ServerBuildingRequestController extends Component {
 			}
 		}
 
+		if (request.order !== undefined) BlockGroups.setOrder(this.blocks.instance, request.order);
 		return this.blocks.regroup(request.datas);
 	}
 }

@@ -3,6 +3,7 @@ import { JSON } from "engine/shared/fixes/Json";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockWireManager } from "shared/blockLogic/BlockWireManager";
 import { _BlockConfigRegistrySave } from "shared/building/BlockConfigRegistrySave";
+import { BlockGroups } from "shared/building/BlockGroups";
 import { BlockManager } from "shared/building/BlockManager";
 import { Config } from "shared/config/Config";
 import { Serializer } from "shared/Serializer";
@@ -39,6 +40,8 @@ type SerializedBlocks<TBlocks extends SerializedBlockBase> = {
 	readonly blocks: readonly TBlocks[];
 	/** Wall-clock ms the build was serialized for saving. Absent on legacy saves — treat those as oldest. */
 	readonly savedAt?: number;
+	/** See {@link BlockGroups.getOrder}; absent when the player has not ordered any */
+	readonly groupOrder?: readonly string[];
 };
 
 interface SerializedBlockBase {
@@ -2310,6 +2313,8 @@ export namespace BlocksSerializer {
 
 	export const latestVersion = current.version;
 
+	const nonEmptyOrder = (order: readonly string[] | undefined) => (order?.isEmpty() ? undefined : order);
+
 	export function serializeBlockToObject(plot: ReadonlyPlot, block: BlockModel): LatestSerializedBlock {
 		return read.blockV3(block, plot.origin);
 	}
@@ -2319,6 +2324,7 @@ export namespace BlocksSerializer {
 			blocks: plot.getBlocks().map((block) => serializeBlockToObject(plot, block)),
 			// freshness marker used to pick a winner between the external db and the datastore copy
 			savedAt: DateTime.now().UnixTimestampMillis,
+			groupOrder: nonEmptyOrder(BlockGroups.getOrder(plot.instance)),
 		};
 	}
 
@@ -2358,6 +2364,7 @@ export namespace BlocksSerializer {
 			version: slot.version,
 			blocks: slot.blocks.map(fix),
 			savedAt: slot.savedAt,
+			groupOrder: slot.groupOrder,
 		};
 	}
 
@@ -2367,7 +2374,7 @@ export namespace BlocksSerializer {
 	}
 
 	export function upgradeSave(data: SerializedBlocks<SerializedBlockBase>, blockList: BlockList) {
-		const version = data.version;
+		const { version, groupOrder } = data;
 		for (let i = version + 1; i <= current.version; i++) {
 			const version = getVersion(i);
 			if (!version) continue;
@@ -2377,7 +2384,8 @@ export namespace BlocksSerializer {
 			$log(`Upgrading a slot to savev${version.version}`);
 		}
 
-		return data;
+		// an upgrade returns the version and the blocks alone
+		return groupOrder === undefined ? data : { ...data, groupOrder };
 	}
 
 	export function jsonToObject(slot: JsonSerializedBlocks): LatestSerializedBlocks {
@@ -2404,6 +2412,7 @@ export namespace BlocksSerializer {
 			version: slot.version,
 			blocks: slot.blocks.map(fix),
 			savedAt: slot.savedAt,
+			groupOrder: slot.groupOrder,
 		};
 	}
 	export function deserializeFromObject(

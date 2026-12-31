@@ -85,6 +85,34 @@ export namespace BlockGroups {
 		return ancestors[at + 1];
 	}
 
+	const orderAttribute = "groupOrder";
+	/** Between the paths in the attribute; no path may hold one */
+	const orderSeparator = "\n";
+	export const maxOrdered = 1000;
+
+	export function isValidOrder(order: unknown): order is readonly string[] {
+		return (
+			typeIs(order, "table") &&
+			(order as defined[]).size() <= maxOrdered &&
+			(order as defined[]).all((path) => isValidPath(path) && !path.find(orderSeparator, 1, true)[0])
+		);
+	}
+	/**
+	 * The groups the player has put in an order, kept on the plot's Blocks folder; one not among them comes after those
+	 * that are, by name
+	 */
+	export function getOrder(blocks: Instance): readonly string[] {
+		const order = blocks.GetAttribute(orderAttribute) as string | undefined;
+		return order === undefined || order === "" ? [] : order.split(orderSeparator);
+	}
+	/** On the server it reaches the clients by itself */
+	export function setOrder(blocks: Instance, order: readonly string[] | undefined) {
+		blocks.SetAttribute(orderAttribute, order && !order.isEmpty() ? order.join(orderSeparator) : undefined);
+	}
+	export function orderChanged(blocks: Instance): RBXScriptSignal {
+		return blocks.GetAttributeChangedSignal(orderAttribute);
+	}
+
 	/** The group's path once `from` is renamed to `to`, groups inside `from` moving with it */
 	export function moved(group: string, from: string, to: string | undefined): string | undefined {
 		if (group === from) return to;

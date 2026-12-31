@@ -4,6 +4,7 @@ import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { JSON } from "engine/shared/fixes/Json";
 import { Operation } from "engine/shared/Operation";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
+import { BlockGroups } from "shared/building/BlockGroups";
 import { BlockManager } from "shared/building/BlockManager";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import { Color4 } from "shared/Color4";
@@ -107,6 +108,8 @@ export namespace ClientBuildingTypes {
 		readonly group: string | undefined | ((group: string | undefined) => string | undefined);
 		/** The undo entry's name, when the group is a function */
 		readonly description?: string;
+		/** The groups' new order, where it changes too */
+		readonly order?: readonly string[];
 	};
 }
 
@@ -660,7 +663,8 @@ export class ClientBuilding {
 		);
 	}
 
-	regroup({ plot, blocks, group, description }: ClientBuildingTypes.RegroupArgs) {
+	regroup({ plot, blocks, group, description, order }: ClientBuildingTypes.RegroupArgs) {
+		const previousOrder = order && BlockGroups.getOrder(plot.instance.WaitForChild("Blocks"));
 		const uuids = blocks.map((b) => BlockManager.manager.uuid.get(b));
 		const previous = blocks.map((b, i) => ({ uuid: uuids[i], group: BlockManager.manager.group.get(b) }));
 		const datas = previous.map(({ uuid, group: from }) => ({
@@ -670,8 +674,8 @@ export class ClientBuilding {
 
 		const result = this.actionController.execute(
 			description ?? (group === undefined ? "Ungroup blocks" : `Group blocks as ${group}`),
-			() => this.building.regroup.send({ plot: plot.instance, datas: previous }),
-			() => this.building.regroup.send({ plot: plot.instance, datas }),
+			() => this.building.regroup.send({ plot: plot.instance, datas: previous, order: previousOrder }),
+			() => this.building.regroup.send({ plot: plot.instance, datas, order }),
 		);
 		plot.changed.Fire();
 

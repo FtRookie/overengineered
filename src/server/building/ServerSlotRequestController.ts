@@ -11,6 +11,7 @@ import { Kafka } from "server/kafka/Kafka";
 import { SaveShareEvents } from "server/kafka/SaveShareEvents";
 import { BlockLimits } from "shared/blocks/BlockLimits";
 import { BlockConfigStore } from "shared/building/BlockConfigStore";
+import { BlockGroups } from "shared/building/BlockGroups";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { SharedBuilding } from "shared/building/SharedBuilding";
 import { SharedPlots } from "shared/building/SharedPlots";
@@ -32,6 +33,7 @@ import type { PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRem
 interface ImportRequest {
 	reqId: string;
 	blocks: LatestSerializedBlock[];
+	readonly groupOrder: readonly string[] | undefined;
 	issues: {
 		invalidBlocks: Record<string, number>;
 		lockedBlocks: Record<string, string>;
@@ -366,6 +368,7 @@ export class ServerSlotRequestController extends Component {
 		if (blocks === undefined || blocks.blocks.size() === 0) {
 			this.startReplacing();
 			this.blocks.deleteOperation.execute("all");
+			BlockGroups.setOrder(this.blocks.instance, undefined);
 			return { success: true, isEmpty: true, configs: {} };
 		}
 
@@ -389,6 +392,7 @@ export class ServerSlotRequestController extends Component {
 
 		this.startReplacing();
 		this.blocks.deleteOperation.execute("all");
+		BlockGroups.setOrder(this.blocks.instance, blocks.groupOrder);
 		const dblocks = BlocksSerializer.deserializeFromObject(blocks, this.blocks, this.blockList);
 		$log(`Loaded ${userid} slot ${index} in ${os.clock() - start}`);
 
@@ -544,6 +548,7 @@ export class ServerSlotRequestController extends Component {
 			const importRequest: ImportRequest = {
 				reqId,
 				blocks: blockResult.blocks as LatestSerializedBlock[],
+				groupOrder: blockResult.groupOrder,
 				issues: {
 					invalidBlocks,
 					lockedBlocks,
@@ -709,6 +714,10 @@ export class ServerSlotRequestController extends Component {
 			this.startReplacing();
 			this.blocks.deleteOperation.execute("all");
 			this.loadedIndex = undefined;
+			BlockGroups.setOrder(
+				this.blocks.instance,
+				BlockGroups.isValidOrder(req.groupOrder) ? req.groupOrder : undefined,
+			);
 			const placeResponse = this.blocks.multiPlaceOperation.execute(deserializedData);
 			if (!placeResponse.success) {
 				error(`Could not place blocks: ${placeResponse.message}`);
