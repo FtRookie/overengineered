@@ -76,6 +76,7 @@ const logs: PreProcess[] = [
 			- Driver seat: big builds no longer pull the camera in close
 			- Catalogue: search Roblox images from any image setting, like Texture ID
 			- ^^^^ Filter them by shape, background, color or creator
+			- TNT and Shaped Charges break through about twice as much
 			- Camera block: the one you switched on last has the view
 			- Races: a new top 10 time is announced in chat
 			- Space spawn: get the SPAAAAACE achievement to unlock it

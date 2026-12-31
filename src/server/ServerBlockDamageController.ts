@@ -47,7 +47,7 @@ const profiling = RunService.IsStudio();
 
 const cfgImpact = PlayerConfigDefinition.environment.config.physics.impactDestruction;
 const DEFAULT_BLOCK_STRENGTH = cfgImpact.blockHealthModifier;
-const BLAST_ENERGY_PER_PRESSURE = 4;
+const BLAST_ENERGY_PER_PRESSURE = 8;
 const DEFAULT_MIN_DAMAGE_PERCENT = cfgImpact.blockMinimalDamageThreshold;
 
 /** Every spark goes to all players, and a rolling or grinding block touches something nearly every frame */
