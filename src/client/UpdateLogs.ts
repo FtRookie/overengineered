@@ -61,6 +61,9 @@ const logs: PreProcess[] = [
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
 			- Logic gates show their circuit symbol on top
+			- Touch: ride mode buttons no longer start under the top bar or off screen
+			- Edit Tool: letting go of a handle over a menu ends the drag
+			- Edit Tool: Incremental scales each block by the same step, in Local
 			- Displays: bigger ones are visible from farther away, as Screens are
 			- Ride mode: with PvP off, Alt+R or the new button respawns you in place
 			- Spawn map: right-click or double-tap to place your own spawn
@@ -103,6 +106,7 @@ const logs: PreProcess[] = [
 			- ^^^^ Fill covers the corners you pick, Flatten and Project level them
 			- ^^^^ Type exact positions in the Points window
 			- Shape Tool: Lock X, Y or Z to keep points level, also in mid-air
+			- Shape Tool: Wireframe shows every point and edge of placed shapes
 			- Shape Tool: points snap along edges, and square to your last point
 			- Shape Tool: Seal Folds closes the gaps between angled plates
 			- Shape Tool: slivers too small to place are left out of the shape

@@ -121,6 +121,8 @@ declare global {
 		readonly point: Color4;
 		readonly handleTransparency: number;
 		readonly fillTransparency: number;
+		/** Whether wireframe mode shows the points and edges alone */
+		readonly wireframeHidesShapes: boolean;
 	};
 	type VisualsConfiguration = {
 		readonly selection: VisualsSelectionBox;
@@ -691,6 +693,7 @@ export const PlayerConfigDefinition = {
 				point: { color: Colors.blue, alpha: 0.6 },
 				handleTransparency: 0,
 				fillTransparency: 0.4,
+				wireframeHidesShapes: true,
 			},
 			wires: {
 				wireTransparency: 0.6,

@@ -4,6 +4,7 @@ import { TooltipsHolder } from "client/gui/static/TooltipsControl";
 import { FloatingText } from "client/tools/additional/FloatingText";
 import { MoveGrid, ScaleGrid } from "client/tools/additional/Grid";
 import { RotateGrid } from "client/tools/additional/Grid";
+import { followHandlePress } from "client/tools/additional/HandlePress";
 import { Action } from "engine/client/Action";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
@@ -144,7 +145,7 @@ class HandleMovementController extends Component {
 				handle.Adornee.CFrame.VectorToWorldSpace(Vector3.FromNormalId(face)),
 			);
 		});
-		this.event.subscribe(handle.MouseButton1Up, () => {
+		followHandlePress(this.event, handle, () => {
 			cu = undefined;
 			f = undefined;
 			release();
@@ -191,6 +192,47 @@ const reposition = (editing: Editing, originalBB: BB, currentBB: BB) => {
 
 	SharedBuilding.movePreviews(editing.previews, locations, scales);
 };
+
+/**
+ * Makes every block longer by as much as the bounds became along `axis`, one of the bounds' axes that each block has
+ * too, however it is turned about it. Each keeps the end that the bounds keep.
+ */
+const lengthen = (editing: Editing, axis: Vector3, originalBB: BB, currentBB: BB) => {
+	const applied = editing.applied;
+	if (applied && applied.center === currentBB.center && applied.originalSize === currentBB.originalSize) return;
+	editing.applied = currentBB;
+	editing.revision++;
+
+	const along = originalBB.center.VectorToWorldSpace(axis);
+	const moved = currentBB.center.Position.sub(originalBB.center.Position);
+	const amount = currentBB.originalSize.sub(originalBB.originalSize).Dot(axis);
+	const locations: CFrame[] = [];
+	const scales: Vector3[] = [];
+
+	for (const { baseLocation, baseScale, origModel } of editing.blocks) {
+		const ownAxis = baseLocation.VectorToObjectSpace(along).Abs().apply(math.round);
+		const length = origModel.PrimaryPart!.Size.Dot(ownAxis);
+		const from = baseScale.Dot(ownAxis);
+		// a block at the limit stops there, and moves only by what it still grew
+		const to = math.clamp(from + amount / length, BuildingManager.MinScale, BuildingManager.MaxScale);
+
+		scales.push(baseScale.add(ownAxis.mul(to - from)));
+		locations.push(baseLocation.add(amount === 0 ? moved : moved.mul(((to - from) * length) / amount)));
+	}
+
+	SharedBuilding.movePreviews(editing.previews, locations, scales);
+};
+const boundsAxes = [Vector3.xAxis, Vector3.yAxis, Vector3.zAxis] as const;
+const sameAxisCos = math.cos(math.rad(0.2));
+/** The axes of the bounds that every block has as well */
+const sharedAxes = (editing: Editing, bounds: BB): readonly Vector3[] =>
+	boundsAxes.filter((axis) => {
+		const along = bounds.center.VectorToWorldSpace(axis);
+		return editing.blocks.every(({ block }) => {
+			const own = block.GetPivot().VectorToObjectSpace(along).Abs();
+			return own.findMax() >= sameAxisCos;
+		});
+	});
 
 interface EditComponent extends Component {
 	readonly error?: ReadonlyObservableValue<string | undefined>;
@@ -605,20 +647,21 @@ class RotateComponent extends Component implements EditComponent {
 			});
 
 		const sub = (handle: ArcHandles) => {
-			this.event.subscribe(handle.MouseDrag, (axis, relativeAngle, deltaRadius) => {
-				currentRotation ??= { axis, relativeAngle, pivot: pivotPoint() };
-				currentRotation.relativeAngle = relativeAngle;
-
-				updateFromCurrentRotation();
-			});
-
-			this.event.subscribe(handle.MouseButton1Up, () => {
+			const isPressed = followHandlePress(this.event, handle, () => {
 				currentRotation = undefined;
 				centerGizmo(handles.CFrame, pivotPoint());
 
 				bb = BB.fromPart(handles);
 				reposition(editing, originalBB, bb);
 				updateMarker();
+			});
+			this.event.subscribe(handle.MouseDrag, (axis, relativeAngle, deltaRadius) => {
+				if (!isPressed()) return;
+
+				currentRotation ??= { axis, relativeAngle, pivot: pivotPoint() };
+				currentRotation.relativeAngle = relativeAngle;
+
+				updateFromCurrentRotation();
 			});
 		};
 		forEachHandle(sub);
@@ -636,6 +679,9 @@ class ScaleComponent extends Component implements EditComponent {
 		editing: Editing,
 		originalBB: BB,
 		grid: ReadonlyObservableValue<ScaleGrid>,
+		inLocal: boolean,
+		/** Makes where the blocks are now what they are moved and scaled from, and returns their bounds */
+		rebase: () => BB,
 		@inject keybinds: Keybinds,
 		@inject mainScreen: MainScreenLayout,
 		@inject theme: Theme,
@@ -655,6 +701,25 @@ class ScaleComponent extends Component implements EditComponent {
 
 		const centerBased = OverlayValueStorage.bool();
 		const sameSize = OverlayValueStorage.bool();
+
+		const areRotations90DegreesApart = (cframeA: CFrame, cframeB: CFrame): boolean => {
+			const rotationDifference = cframeA.ToObjectSpace(cframeB);
+			const [_1, _2, _3, m00, m01, m02, m10, m11, m12, m20, m21, m22] = rotationDifference.GetComponents();
+
+			const is90DegreeMultiple = (value: number): boolean => {
+				const degrees = math.deg(math.acos(math.clamp(value, 0, 1)));
+				return math.abs(degrees % 90) < 0.1 || math.abs((degrees % 90) - 90) < 0.1;
+			};
+			return is90DegreeMultiple(m00) && is90DegreeMultiple(m11) && is90DegreeMultiple(m22);
+		};
+		const rotated = blocks.any((b) => !areRotations90DegreesApart(bb.center, b.block.GetPivot()));
+		const shared = inLocal && blocks.size() > 1 ? sharedAxes(editing, bb) : [];
+		/** Along a shared axis every block grows by the same amount, instead of by its share of the whole */
+		const incremental = OverlayValueStorage.bool();
+		if (rotated && !shared.isEmpty()) incremental.and("kb", true);
+
+		const isIncremental = (axis: Vector3) => incremental.get() && !sameSize.get() && shared.includes(axis);
+		const axisOf = (face: Enum.NormalId) => Vector3.FromNormalId(face).Abs();
 
 		const pivot = Element.create(
 			"Part",
@@ -709,9 +774,11 @@ class ScaleComponent extends Component implements EditComponent {
 				return vector.div(axisValue);
 			};
 
-			const gn = sameSize.get() //
-				? makeUnitWithAxis1(bb.originalSize, globalNormal)
-				: globalNormal.mul(negative ? -1 : 1);
+			const inSteps = isIncremental(axisOf(face));
+			const gn =
+				sameSize.get() || (rotated && !inSteps) //
+					? makeUnitWithAxis1(bb.originalSize, globalNormal)
+					: globalNormal.mul(negative ? -1 : 1);
 			let g = gn.mul(distance * distanceMul);
 			g = grid.get().constrain(globalNormal, handles.GetPivot(), g);
 
@@ -723,7 +790,8 @@ class ScaleComponent extends Component implements EditComponent {
 					new CFrame(localPivot.add(localPivot.apply(math.sign).mul(handles.Size.div(-2)))),
 				),
 			);
-			reposition(editing, originalBB, BB.fromPart(handles));
+			if (inSteps) lengthen(editing, axisOf(face), originalBB, BB.fromPart(handles));
+			else reposition(editing, originalBB, BB.fromPart(handles));
 
 			// a block removed mid-drag, by undo or another player, has no PrimaryPart left to measure
 			const scaleOf = (b: EditingBlock) => b.block.PrimaryPart?.Size.div(b.origModel.PrimaryPart!.Size);
@@ -763,7 +831,14 @@ class ScaleComponent extends Component implements EditComponent {
 		// #endregion
 
 		forEachHandle((handle) => {
+			const isPressed = followHandlePress(this.event, handle, () => {
+				currentMovement = undefined;
+				pivot.CFrame = CFrame.identity;
+				bb = BB.fromPart(handles);
+			});
 			this.event.subscribe(handle.MouseDrag, (face, distance) => {
+				if (!isPressed()) return;
+
 				currentMovement ??= { face, distance };
 				currentMovement.distance = distance;
 
@@ -771,20 +846,16 @@ class ScaleComponent extends Component implements EditComponent {
 			});
 
 			this.event.subscribe(handle.MouseButton1Down, (face) => {
+				// a drag can scale in another way than the one before it
+				originalBB = rebase();
 				pivot.Position = bb.center.PointToWorldSpace(calculatePivotPosition(face));
-			});
-			this.event.subscribe(handle.MouseButton1Up, () => {
-				currentMovement = undefined;
-				pivot.CFrame = CFrame.identity;
-
-				bb = BB.fromPart(handles);
-				reposition(editing, originalBB, bb);
 			});
 		});
 
-		const [{ centered, uniform }, buttons] = createButtonSwitchList(this, mainScreen, theme, {
+		const [{ centered, uniform }, buttons] = createButtonSwitchList<string>(this, mainScreen, theme, {
 			centered: { state: centerBased },
 			uniform: { state: sameSize },
+			...(shared.isEmpty() ? {} : { incremental: { state: incremental } }),
 		});
 		const sameSizeErr = (uniform as Control<ControlWithErrorDefinition>).getComponent(ControlWithError);
 
@@ -806,18 +877,7 @@ class ScaleComponent extends Component implements EditComponent {
 			});
 
 		// #region Block rotation check
-		const areRotations90DegreesApart = (cframeA: CFrame, cframeB: CFrame): boolean => {
-			const rotationDifference = cframeA.ToObjectSpace(cframeB);
-			const [_1, _2, _3, m00, m01, m02, m10, m11, m12, m20, m21, m22] = rotationDifference.GetComponents();
-
-			const is90DegreeMultiple = (value: number): boolean => {
-				const degrees = math.deg(math.acos(math.clamp(value, 0, 1)));
-				return math.abs(degrees % 90) < 0.1 || math.abs((degrees % 90) - 90) < 0.1;
-			};
-			return is90DegreeMultiple(m00) && is90DegreeMultiple(m11) && is90DegreeMultiple(m22);
-		};
-
-		if (blocks.any((b) => !areRotations90DegreesApart(bb.center, b.block.GetPivot()))) {
+		if (rotated && shared.isEmpty()) {
 			sameSize.and("multipleBlocks", true);
 			sameSizeErr.setError(
 				"Uniform scaling is forced because the selection has blocks with non-aligned rotations.",
@@ -1130,6 +1190,15 @@ export class BlockEditor extends Component {
 		};
 		alignHandles();
 
+		const rebaseBlocks = () => {
+			for (const b of editBlocks) {
+				if (!b.block.PrimaryPart) continue;
+
+				b.baseLocation = b.block.GetPivot();
+				b.baseScale = b.block.PrimaryPart.Size.div(b.origModel.PrimaryPart!.Size);
+			}
+			this.editing.applied = undefined;
+		};
 		const modes: { readonly [k in EditMode]: () => Component } = {
 			move: () => di.resolveForeignClass(MoveComponent, [handles, this.editing, bb, this.moveGrid]),
 			drag: () =>
@@ -1142,7 +1211,18 @@ export class BlockEditor extends Component {
 					() => actions.cancel.execute(),
 				]),
 			rotate: () => di.resolveForeignClass(RotateComponent, [handles, this.editing, bb, this.rotateGrid]),
-			scale: () => di.resolveForeignClass(ScaleComponent, [handles, this.editing, bb, this.scaleGrid]),
+			scale: () =>
+				di.resolveForeignClass(ScaleComponent, [
+					handles,
+					this.editing,
+					bb,
+					this.scaleGrid,
+					editMode.get() === "local",
+					() => {
+						rebaseBlocks();
+						return (bb = BB.fromPart(handles));
+					},
+				]),
 		};
 
 		const container = this.parent(new ComponentChild<EditComponent>());
@@ -1152,13 +1232,7 @@ export class BlockEditor extends Component {
 		});
 		this.event.subscribeObservable(this.currentMode, (mode) => container.set(modes[mode]()), true);
 		this.event.subscribeObservable(editMode, () => {
-			for (const b of editBlocks) {
-				if (!b.block.PrimaryPart) continue;
-
-				b.baseLocation = b.block.GetPivot();
-				b.baseScale = b.block.PrimaryPart.Size.div(b.origModel.PrimaryPart!.Size);
-			}
-			this.editing.applied = undefined;
+			rebaseBlocks();
 
 			container.clear();
 			alignHandles();

@@ -1,4 +1,4 @@
-import { Players, ReplicatedStorage, RunService, UserInputService, Workspace } from "@rbxts/services";
+import { Players, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
 import { SoundController } from "client/controller/SoundController";
 import { castCursor, getCursorRay, hitFaceNormal } from "client/CursorService";
 import { BlockSelectionControl } from "client/gui/buildmode/BlockSelection";
@@ -8,8 +8,10 @@ import { LogControl } from "client/gui/static/LogControl";
 import { BlockGhoster } from "client/tools/additional/BlockGhoster";
 import { FloatingText } from "client/tools/additional/FloatingText";
 import { MoveGrid } from "client/tools/additional/Grid";
+import { followHandlePress } from "client/tools/additional/HandlePress";
 import { LoftEnds } from "client/tools/LoftEnds";
 import { PlacedShapes, PointsWindow, ShapeEditor } from "client/tools/ShapeEditor";
+import { ShapeWireframe } from "client/tools/ShapeWireframe";
 import { ToolBase } from "client/tools/ToolBase";
 import { Action } from "engine/client/Action";
 import { ClientComponentChild } from "engine/client/component/ClientComponentChild";
@@ -500,6 +502,7 @@ namespace Scene {
 				topLayer.parentGui(newToggle("Flip Normal", tool.flippedNormal));
 				const precision = topLayer.parentGui(newToggle("Precision mode", tool.precisionMode));
 				topLayer.parentGui(newToggle("Seal Folds", tool.sealFolds));
+				topLayer.parentGui(newToggle("Wireframe", tool.wireframe));
 				const adding = topLayer.parentGui(newToggle("Pick Several", tool.editor.adding));
 				this.event.subscribeObservable(
 					tool.editing,
@@ -767,18 +770,10 @@ class HandleMovementController extends Component {
 				handle.Adornee.CFrame.VectorToWorldSpace(Vector3.FromNormalId(face)),
 			);
 		});
-		const finish = () => {
-			if (!cu) return;
-
+		followHandlePress(this.event, handle, () => {
 			cu = undefined;
 			f = undefined;
 			release();
-		};
-		handle.MouseButton1Up.Connect(finish);
-		// a handle is not told of a release over a gui
-		this.event.subscribe(UserInputService.InputEnded, ({ UserInputType }) => {
-			if (UserInputType === Enum.UserInputType.MouseButton1 || UserInputType === Enum.UserInputType.Touch)
-				finish();
 		});
 	}
 }
@@ -1116,6 +1111,8 @@ export class ShapeTool extends ToolBase {
 	readonly sealFolds = new ObservableValue<boolean>(false);
 	/** Picks and moves the points of placed shapes instead of placing new ones */
 	readonly editing = new ObservableValue<boolean>(false);
+	/** Shows the points and edges of every placed shape */
+	readonly wireframe = new ObservableValue<boolean>(false);
 	/** The plot axes along which a new or moved point stays level with the one before */
 	private readonly locks = {
 		x: new ObservableValue(false),
@@ -1249,6 +1246,14 @@ export class ShapeTool extends ToolBase {
 		this.plot = this.targetPlot;
 		this.editor = this.parent(new ShapeEditor(this, this.plot, this.building, this.actionController));
 		this.editing.subscribe(() => this.hideEverything());
+		this.parent(
+			new ShapeWireframe(
+				this,
+				this.plot,
+				this.wireframe,
+				playerData.config.createBased((c) => c.visuals.polygon),
+			),
+		);
 
 		this.parent(di.resolveForeignClass(Scene.ShapeToolScene));
 		this.controller = this.parent(new Component());

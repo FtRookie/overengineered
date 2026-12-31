@@ -86,6 +86,9 @@ export class PlayerSettingsTheme extends ConfigControlList {
 			this.addSlider("Fill transparency", { min: 0, max: 1, inputStep: 0.01 }) //
 				.setDescription("Transparency of the shape preview")
 				.initToObjectPart(value, ["visuals", "polygon", "fillTransparency"]);
+			this.addToggle("Hide shapes in Wireframe")
+				.setDescription("Shows only the points and edges of placed shapes") //
+				.initToObjectPart(value, ["visuals", "polygon", "wireframeHidesShapes"]);
 		}
 
 		this.addCategory("Weld tool");
