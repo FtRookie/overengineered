@@ -8,6 +8,7 @@ import { ConfigControlCode } from "client/gui/configControls/ConfigControlCode";
 import { ConfigControlColor3 } from "client/gui/configControls/ConfigControlColor";
 import { ConfigControlEmpty } from "client/gui/configControls/ConfigControlEmpty";
 import { ConfigControlExpression } from "client/gui/configControls/ConfigControlExpression";
+import { ConfigControlImage } from "client/gui/configControls/ConfigControlImage";
 import { ConfigControlKeyOrString } from "client/gui/configControls/ConfigControlKey";
 import { ConfigControlMulti } from "client/gui/configControls/ConfigControlMulti";
 import { ConfigControlMultiKeys } from "client/gui/configControls/ConfigControlMultiKeys";
@@ -1432,8 +1433,13 @@ class ConfigAutoValueWrapper extends Control<ConfigValueWrapperDefinition> {
 						).setValues(values);
 					},
 					string: (values, blockdef, stype) => {
-						const unlimited = definition.types[stype]?.unlimited;
-						return new ConfigControlString(clone(templates.String), blockdef.displayName, unlimited) //
+						const def = definition.types[stype];
+						if (def?.imageId) {
+							return new ConfigControlImage(clone(templates.Image), blockdef.displayName) //
+								.setValues(values);
+						}
+
+						return new ConfigControlString(clone(templates.String), blockdef.displayName, def?.unlimited) //
 							.setValues(values);
 					},
 					expression: (values, blockdef) => {

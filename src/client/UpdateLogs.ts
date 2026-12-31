@@ -74,6 +74,7 @@ const logs: PreProcess[] = [
 			- New block: Volatile Constant, for long text that need not be saved
 			- Driver seat: zooming in now centers the view on your head
 			- Driver seat: big builds no longer pull the camera in close
+			- Catalogue: search Roblox images from any image setting, like Texture ID
 			- Camera block: the one you switched on last has the view
 			- Races: a new top 10 time is announced in chat
 			- Space spawn: get the SPAAAAACE achievement to unlock it
