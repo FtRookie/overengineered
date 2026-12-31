@@ -72,7 +72,7 @@ type ChatWindowDefinition = FloatingWindowDefinition & {
 };
 
 /** Beside Roblox's own buttons, which nothing can be added to */
-type ChatTopBarDefinition = ScreenGui & { readonly Button: GuiButton & { readonly ImageLabel: ImageLabel } };
+type ChatTopBarDefinition = ScreenGui & { readonly Button: GuiButton & { readonly Icon: TextLabel } };
 
 type Tab = {
 	readonly channel: TextChannel;
@@ -167,16 +167,20 @@ class ChatWindow extends Component {
 		topBar.Parent = Interface.getPlayerGui();
 		this.onDestroy(() => topBar.Destroy());
 		this.event.subscribeObservable(FloatingWindow.interfaceVisible, (visible) => (topBar.Enabled = visible), true);
-		const { ImageLabel: icon } = topBar.Button;
+		const { Icon: icon } = topBar.Button;
 		this.event.subscribe(topBar.Button.Activated, () => this.shown.toggle());
 		this.event.subscribeObservable(
 			this.shown,
-			(shown) => (icon.Image = `rbxasset://textures/ui/TopBar/chat${shown ? "On" : "Off"}.png`),
+			(shown) =>
+				(icon.FontFace = new Font(
+					icon.FontFace.Family,
+					shown ? Enum.FontWeight.Bold : Enum.FontWeight.Regular,
+				)),
 			true,
 		);
 		this.event.subscribeObservable(
 			this.unread,
-			(unread) => (icon.ImageColor3 = unread ? Color3.fromRGB(255, 215, 0) : Color3.fromRGB(255, 255, 255)),
+			(unread) => (icon.TextColor3 = unread ? Color3.fromRGB(255, 215, 0) : Color3.fromRGB(255, 255, 255)),
 			true,
 		);
 
