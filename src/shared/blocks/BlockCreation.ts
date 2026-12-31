@@ -111,8 +111,13 @@ export namespace BlockCreation {
 			ReplicatedAssets.assets,
 			"Prefabs",
 		);
-		export function fAutoCreated(prefab: PrefabName, text: string): BlockBuilder["modelSource"]["model"] {
-			const createOrGet = (id: string, prefab: PrefabName, text: string): BlockModel => {
+		/** `image` is an asset id shown over the whole face in place of the text; only prefabs with a `SymbolImage` take one */
+		export function fAutoCreated(
+			prefab: PrefabName,
+			text: string,
+			image?: string,
+		): BlockBuilder["modelSource"]["model"] {
+			const createOrGet = (id: string): BlockModel => {
 				if (RunService.IsClient()) {
 					return folder[id];
 				}
@@ -125,11 +130,20 @@ export namespace BlockCreation {
 					textInstance.Text = text;
 				}
 
+				const symbol = model.FindFirstChild("SymbolImage", true) as ImageLabel | undefined;
+				if (image === undefined) {
+					symbol?.Destroy();
+				} else {
+					if (!symbol) throw `Prefab ${prefab} of block ${id} has no SymbolImage`;
+					symbol.Image = image;
+					textInstance?.Destroy();
+				}
+
 				model.Parent = folder;
 				return model;
 			};
 
-			return (block) => createOrGet(block.id, prefab, text);
+			return (block) => createOrGet(block.id);
 		}
 	}
 	export namespace Category {

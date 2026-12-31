@@ -22,9 +22,14 @@ import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { LogicValueStorageContainer } from "shared/blockLogic/BlockLogicValueStorage";
 import type { BlockBuilder, BlockCategoryPath, BlockModelSource } from "shared/blocks/Block";
 
-const autoModel = (prefab: BlockCreation.Model.PrefabName, text: string, category: BlockCategoryPath) => {
+const autoModel = (
+	prefab: BlockCreation.Model.PrefabName,
+	text: string,
+	category: BlockCategoryPath,
+	image?: string,
+) => {
 	return {
-		model: BlockCreation.Model.fAutoCreated(prefab, text),
+		model: BlockCreation.Model.fAutoCreated(prefab, text, image),
 		category: () => category,
 	} satisfies BlockModelSource;
 };
@@ -106,7 +111,12 @@ namespace And {
 		displayName: "AND Gate",
 		description: "Returns true when both inputs are true",
 		search: { aliases: ["&"] },
-		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "AND", BlockCreation.Categories.bool),
+		modelSource: autoModel(
+			"DoubleGenericLogicBlockPrefab",
+			"AND",
+			BlockCreation.Categories.bool,
+			"rbxassetid://90167891291830",
+		),
 
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;
@@ -130,7 +140,12 @@ namespace Or {
 		displayName: "OR Gate",
 		description: "Returns true when either input is true",
 		search: { aliases: ["|"] },
-		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "OR", BlockCreation.Categories.bool),
+		modelSource: autoModel(
+			"DoubleGenericLogicBlockPrefab",
+			"OR",
+			BlockCreation.Categories.bool,
+			"rbxassetid://116038365822553",
+		),
 
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;
@@ -153,7 +168,12 @@ namespace Nand {
 		id: "nand",
 		displayName: "NAND Gate",
 		description: "Returns true while any input is false",
-		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "NAND", BlockCreation.Categories.bool),
+		modelSource: autoModel(
+			"DoubleGenericLogicBlockPrefab",
+			"NAND",
+			BlockCreation.Categories.bool,
+			"rbxassetid://71885536482854",
+		),
 
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;
@@ -176,7 +196,12 @@ namespace Nor {
 		id: "nor",
 		displayName: "NOR Gate",
 		description: "Returns true when none of the inputs are true",
-		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "NOR", BlockCreation.Categories.bool),
+		modelSource: autoModel(
+			"DoubleGenericLogicBlockPrefab",
+			"NOR",
+			BlockCreation.Categories.bool,
+			"rbxassetid://135299528608572",
+		),
 
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;
@@ -200,7 +225,12 @@ namespace Imply {
 		displayName: "IMPLY Gate",
 		description: "Returns false only when Value 1 is true and Value 2 is false",
 		search: { aliases: ["->", "implication"] },
-		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "IMPLY", BlockCreation.Categories.bool),
+		modelSource: autoModel(
+			"DoubleGenericLogicBlockPrefab",
+			"IMPLY",
+			BlockCreation.Categories.bool,
+			"rbxassetid://84263449032717",
+		),
 
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;
@@ -224,7 +254,12 @@ namespace Nimply {
 		displayName: "NIMPLY Gate",
 		description: "Returns true only when Value 1 is true and Value 2 is false",
 		search: { aliases: ["abjunction"] },
-		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "NIMPLY", BlockCreation.Categories.bool),
+		modelSource: autoModel(
+			"DoubleGenericLogicBlockPrefab",
+			"NIMPLY",
+			BlockCreation.Categories.bool,
+			"rbxassetid://78131409674921",
+		),
 
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;
@@ -251,7 +286,12 @@ namespace Xor {
 		id: "xor",
 		displayName: "XOR Gate",
 		description: "Returns true when only one of the inputs is true",
-		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "XOR", BlockCreation.Categories.bool),
+		modelSource: autoModel(
+			"DoubleGenericLogicBlockPrefab",
+			"XOR",
+			BlockCreation.Categories.bool,
+			"rbxassetid://99530699598835",
+		),
 
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;
@@ -278,7 +318,12 @@ namespace Xnor {
 		id: "xnor",
 		displayName: "XNOR Gate",
 		description: "Returns true when both of the inputs are the same",
-		modelSource: autoModel("DoubleGenericLogicBlockPrefab", "XNOR", BlockCreation.Categories.bool),
+		modelSource: autoModel(
+			"DoubleGenericLogicBlockPrefab",
+			"XNOR",
+			BlockCreation.Categories.bool,
+			"rbxassetid://122153447125770",
+		),
 
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;
@@ -306,7 +351,12 @@ namespace Not {
 		displayName: "NOT Gate",
 		description: "Returns true when input is false, and vice versa",
 		search: { aliases: ["!"] },
-		modelSource: autoModel("GenericLogicBlockPrefab", "NOT", BlockCreation.Categories.bool),
+		modelSource: autoModel(
+			"GenericLogicBlockPrefab",
+			"NOT",
+			BlockCreation.Categories.bool,
+			"rbxassetid://106758317470694",
+		),
 
 		logic: { definition, ctor: Logic },
 	} as const satisfies BlockBuilder;

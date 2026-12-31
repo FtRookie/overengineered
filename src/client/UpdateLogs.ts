@@ -60,6 +60,7 @@ const logs: PreProcess[] = [
 			- Radars: a long-range radar pointing down no longer stops working
 			- Lua Circuit: code can be up to 12 kilobytes, up from 8
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
+			- Logic gates show their circuit symbol on top
 			- Displays: bigger ones are visible from farther away, as Screens are
 			- Ride mode: with PvP off, Alt+R or the new button respawns you in place
 			- Spawn map: right-click or double-tap to place your own spawn

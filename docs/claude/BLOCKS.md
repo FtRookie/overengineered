@@ -22,7 +22,7 @@ The `BlockBuilder` export lives at the **bottom of the block's own file** (e.g. 
 `weaponConfig.type` decides a block's part in a gun, worked out by `WeaponModuleSystem` from what each marker in the model's
 `moduleMarkers` touches:
 
-- `CORE` fires. It reads `module.outputs`, the free muzzles its shots leave through; the array is a new one only when
+- `CORE` fires what its `projectile` names. It reads `module.outputs`, the free muzzles its shots leave through; the array is a new one only when
   something in it changed. A core never leads into another core.
 - `PROCESSOR` (barrel, muzzle, lens) passes the shot on. `allowedBlockIds` of a marker names what may follow, and the bore
   has to line up within 5°; turning about the bore is fine.
@@ -30,6 +30,10 @@ The `BlockBuilder` export lives at the **bottom of the block's own file** (e.g. 
 
 A marker with `emitsProjectiles` and nothing in front fires. Any block touching it closes it: in build mode muzzles are
 yellow when free, green when they lead on and purple when blocked; red marks the side a shot comes in by. The client agent's `weapons` command prints the graph.
+
+The server builds the same graph from the build as it stands when a ride starts (`ServerWeapons`, agent `weapons`). On the server and
+for other players a marker stays where the ride began, so take a muzzle's place from its block's pivot (`ServerWeapons.muzzleAt`), never
+from the marker part.
 
 ## Defining a block
 
@@ -43,7 +47,7 @@ export const MyBlock = {
     description: "...",
     logic: { definition, ctor: Logic },
     modelSource: {
-        model: BlockCreation.Model.fAutoCreated("GenericLogicBlockPrefab", "LABEL"),
+        model: BlockCreation.Model.fAutoCreated("GenericLogicBlockPrefab", "LABEL"), // or a third argument: an image id in place of the text
         category: () => BlockCreation.Categories.other,
     },
 } as const satisfies BlockBuilder;
