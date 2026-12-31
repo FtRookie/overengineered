@@ -48,6 +48,8 @@ export type ExternalRead<T> =
 	| { readonly ok: true; readonly value: T | undefined } //
 	| { readonly ok: false; readonly error: string };
 
+type PlayerRead = ExternalRead<PlayerDatabaseData> & { readonly banned?: PlayerBanned };
+
 export type ExternalSaveRead =
 	| {
 			readonly ok: true;
@@ -97,7 +99,10 @@ export type MigrationResponse = {
 	saves: "SUCCESS" | "FAIL";
 };
 
-/** Every save goes to all of these, and the newest copy is the one loaded; the last wins a tie */
+/**
+ * The main one, then its backup. Every save goes to all of these, and the newest copy is the one loaded; the last wins a
+ * tie
+ */
 const productionUrls = [
 	"https://oe.butterco.ru:1367/overengineered",
 	"https://www.ftrookie.com/overengineered",
@@ -185,11 +190,8 @@ const urlsText = () =>
 		.get()
 		.map((backend) => backend.url)
 		.join(", ");
-/** The one the Discord bot writes bans, block limits and storage grants to; the others only mirror player rows */
-const botBackend = () => {
-	const all = backends.get();
-	return all[all.size() - 1];
-};
+/** Where the Discord bot's bans, block limits and storage grants count; the others are backups of it */
+const mainBackend = () => backends.get()[0];
 
 /**
  * Asks every backend at once and returns the answers in their order. Once one has succeeded the others get
@@ -584,14 +586,19 @@ export namespace ExternalDatabase {
 	export const isAvailable = () => isHealthy() && (RunService.IsStudio() || writeToken.get() !== undefined);
 
 	/**
-	 * The bot's backend only. A row carries no time to compare copies by, and one a mirror is missing would read as a new
-	 * player, whose blank row then replaces the real one
+	 * The main backend's, or a backup's while that one is down or has none. A player is new only when every backend says
+	 * so: a blank row would replace the real one
 	 */
-	export const GetPlayer = (UID: number) => getPlayer(botBackend(), UID);
-	const getPlayer = (
-		backend: Backend,
-		UID: number,
-	): ExternalRead<PlayerDatabaseData> & { readonly banned?: PlayerBanned } => {
+	export const GetPlayer = (UID: number): PlayerRead => {
+		let failed: PlayerRead | undefined;
+		for (const backend of backends.get()) {
+			const read = getPlayer(backend, UID);
+			if (read.banned || (read.ok && read.value !== undefined)) return read;
+			if (!read.ok) failed ??= read;
+		}
+		return failed ?? { ok: true, value: undefined };
+	};
+	const getPlayer = (backend: Backend, UID: number): PlayerRead => {
 		if (backend.isDown()) return { ok: false, error: backend.downError() };
 
 		try {
@@ -635,10 +642,10 @@ export namespace ExternalDatabase {
 		}
 	};
 
-	/** Goes to every backend; the answer is the bot's, as that is the row {@link GetPlayer} reads */
+	/** Goes to every backend; the answer is the main one's, as that is the row {@link GetPlayer} reads */
 	export const SetPlayer = (UID: number, data: PlayerDatabaseData): ExternalWrite => {
 		const answers = askAll((backend) => setPlayer(backend, UID, data));
-		return answers[answers.size() - 1];
+		return answers[0];
 	};
 	const setPlayer = (backend: Backend, UID: number, data: PlayerDatabaseData): { readonly ok: true } | Failed => {
 		if (backend.isDown()) return { ok: false, error: backend.downError() };
@@ -681,7 +688,7 @@ export namespace ExternalDatabase {
 
 	/** Row keys the backend changed and this game has not pushed back yet; empty when there are none. */
 	export const GetPendingChanges = (UID: number): ExternalRead<Partial<PlayerDatabaseData>> => {
-		const backend = botBackend();
+		const backend = mainBackend();
 		if (backend.isDown()) return { ok: false, error: backend.downError() };
 
 		try {
@@ -711,7 +718,7 @@ export namespace ExternalDatabase {
 		blockId: string,
 		limit: number | undefined,
 	): ExternalRead<PlayerBlockLimits> => {
-		const backend = botBackend();
+		const backend = mainBackend();
 		if (backend.isDown()) return { ok: false, error: backend.downError() };
 
 		const token = liveWriteToken();
