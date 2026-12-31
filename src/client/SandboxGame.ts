@@ -76,7 +76,12 @@ import { LuaCircuitWorkers } from "client/luaCircuit/LuaCircuitWorkers";
 import { PlayModeController } from "client/modes/PlayModeController";
 import { PlayerDataStorage } from "client/PlayerDataStorage";
 import { Cutscene } from "client/scene/Cutscene";
-import { updateCutscene, updateCutsceneId, updateCutsceneMusic } from "client/scene/UpdateCutscene";
+import {
+	updateCutscene,
+	updateCutsceneEnabled,
+	updateCutsceneId,
+	updateCutsceneMusic,
+} from "client/scene/UpdateCutscene";
 import { AsteroidFieldController } from "client/space/AsteroidFieldController";
 import { TerrainController } from "client/terrain/TerrainController";
 import { AgentClientCommands } from "client/test/AgentClientCommands";
@@ -166,7 +171,7 @@ export namespace SandboxGame {
 			// marked first, so leaving partway through does not show it again; Studio plays it only when previewing
 			if (RunService.IsStudio()) {
 				cutscenePending = Workspace.GetAttribute("CutscenePreview") === true;
-			} else if (data.data.lastSeenCutscene !== updateCutsceneId) {
+			} else if (updateCutsceneEnabled && data.data.lastSeenCutscene !== updateCutsceneId) {
 				remotes.player.updateData.send({ key: "lastSeenCutscene", value: updateCutsceneId });
 				cutscenePending = true;
 			}

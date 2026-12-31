@@ -22,6 +22,9 @@ const logo: CutsceneTitle = {
 	},
 };
 
+/** Whether players are shown it; while off, nobody is marked as having seen it */
+export const updateCutsceneEnabled: boolean = false;
+
 /** Saved as the player's `lastSeenCutscene` once they have been shown it */
 export const updateCutsceneId = "2026-12-25";
 
