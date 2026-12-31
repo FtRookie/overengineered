@@ -2,6 +2,7 @@ import { RunService, Workspace } from "@rbxts/services";
 import { LocalPlayerController } from "client/controller/LocalPlayerController";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { Component } from "engine/shared/component/Component";
+import { BuildingManager } from "shared/building/BuildingManager";
 import { Physics } from "shared/Physics";
 import type { PlayModeController } from "client/modes/PlayModeController";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -81,7 +82,7 @@ export class GameEnvironmentController extends Component {
 				wind = new Vector3(wind.X, 0, wind.Z).add(gust);
 				const max = wind.div(10).Abs();
 
-				const apply = (part: BasePart, wind: Vector3) => {
+				const apply = (part: BasePart, wind: Vector3, times = 1) => {
 					// per axis in plain numbers: this runs for every part of the build every tick
 					const delta = wind.sub(part.AssemblyLinearVelocity);
 					const signX = math.sign(wind.X);
@@ -89,7 +90,9 @@ export class GameEnvironmentController extends Component {
 					const x = math.min(math.abs(delta.X), max.X) * math.sign(delta.X);
 					const z = math.min(math.abs(delta.Z), max.Z) * math.sign(delta.Z);
 
-					part.ApplyImpulse(new Vector3(math.sign(x) === signX ? x : 0, 0, math.sign(z) === signZ ? z : 0));
+					part.ApplyImpulse(
+						new Vector3(math.sign(x) === signX ? x * times : 0, 0, math.sign(z) === signZ ? z * times : 0),
+					);
 				};
 
 				const config = playerData.config.get().environment.physics;
@@ -105,6 +108,7 @@ export class GameEnvironmentController extends Component {
 						apply(part, vel);
 					}
 				}
+				for (const [part, { blocks }] of BuildingManager.merged) apply(part, vel, blocks.size());
 
 				const playerPart = LocalPlayer.humanoid.get()?.RootPart;
 				if (playerPart) {

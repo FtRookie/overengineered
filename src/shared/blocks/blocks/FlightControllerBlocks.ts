@@ -3,6 +3,7 @@ import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { WingGeometry, WingLift } from "shared/blocks/blocks/grouped/WingsBlocks";
 import { BlockManager } from "shared/building/BlockManager";
+import { BuildingManager } from "shared/building/BuildingManager";
 import { GameEnvironment } from "shared/data/GameEnvironment";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { Physics } from "shared/Physics";
@@ -974,16 +975,20 @@ const measureResponse = (
 	let mass = 0;
 	let moment = Vector3.zero;
 	const parts: { readonly mass: number; readonly position: Vector3; readonly own: number }[] = [];
+	const add = ({ Mass, Position }: BasePart, size: Vector3) => {
+		// a box's inertia about its own centre, averaged over the axes
+		parts.push({ mass: Mass, position: Position, own: size.Dot(size) / 18 });
+		mass += Mass;
+		moment = moment.add(Position.mul(Mass));
+	};
 	for (const block of blocks) {
 		for (const part of block.GetDescendants()) {
 			if (!part.IsA("BasePart") || (part.Massless && part.AssemblyRootPart !== part)) continue;
 
-			// a box's inertia about its own centre, averaged over the axes
-			parts.push({ mass: part.Mass, position: part.Position, own: part.Size.Dot(part.Size) / 18 });
-			mass += part.Mass;
-			moment = moment.add(part.Position.mul(part.Mass));
+			add(part, part.Size);
 		}
 	}
+	for (const [union, { weight }] of BuildingManager.merged) add(weight, union.Size);
 	const center = moment.div(mass);
 
 	const { LookVector: forward, RightVector: right, UpVector: up } = controller.GetPivot();

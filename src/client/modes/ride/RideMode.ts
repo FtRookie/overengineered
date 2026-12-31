@@ -1,4 +1,5 @@
 import { ClientMachine } from "client/blocks/ClientMachine";
+import { MergedShapes } from "client/blocks/MergedShapes";
 import { ClientTelemetry } from "client/ClientTelemetry";
 import { SoundController } from "client/controller/SoundController";
 import { RideModeScene } from "client/gui/ridemode/RideModeScene";
@@ -31,6 +32,7 @@ export class RideMode extends PlayMode {
 	private currentMachine?: ClientMachine;
 	/** Stopped, until the server has deleted its blocks: destroying it removes every block with logic in one frame */
 	private leavingMachine?: ClientMachine;
+	private mergedShapes?: MergedShapes;
 	readonly rideModeScene;
 
 	static readonly buildModeScheduler = new RideToBuildModeSlotScheduler();
@@ -156,14 +158,21 @@ export class RideMode extends PlayMode {
 		this.leavingMachine = undefined;
 	}
 
+	private destroyMergedShapes() {
+		this.mergedShapes?.destroy();
+		this.mergedShapes = undefined;
+	}
+
 	onSwitchToNext(mode: PlayModes | undefined) {
 		this.destroyLeavingMachine();
+		this.destroyMergedShapes();
 	}
 	onSwitchFromPrev(prev: PlayModes | undefined) {
 		if (prev === undefined) {
 			//
 		} else if (prev === "build") {
 			this.destroyLeavingMachine();
+			this.destroyMergedShapes();
 			this.currentMachine?.destroy();
 			this.currentMachine = undefined;
 
@@ -185,6 +194,8 @@ export class RideMode extends PlayMode {
 			}
 
 			this.rideModeScene.start(this.currentMachine, runLogic);
+			this.mergedShapes = di.resolveForeignClass(MergedShapes);
+			this.mergedShapes.enable();
 
 			if (startErr) {
 				LogControl.instance.addLine(`Error while starting the machine: ${startErr}`, Colors.red);

@@ -15,6 +15,12 @@ export namespace BuildingManager {
 	export const MinScale = 1 / 128;
 	export const MaxScale = 512;
 
+	/**
+	 * The parts that stand for several blocks of the player's own ride, see MergedShapes; empty on the server. The
+	 * blocks are without their parts meanwhile, and `weight` has their mass where they had it
+	 */
+	export const merged = new Map<BasePart, { readonly blocks: readonly BlockModel[]; readonly weight: BasePart }>();
+
 	export function getAssemblyBlocks(block: BlockModel): BlockModel[] {
 		// a block being destroyed has lost its parts
 		const part = block.PrimaryPart;
@@ -26,8 +32,8 @@ export namespace BuildingManager {
 			.distinct();
 	}
 	export function getMachineBlocks(block: BlockModel): BlockModel[] {
-		const find = (result: Set<BlockModel>, visited: Set<Instance>, instance: BlockModel) => {
-			for (const part of instance.GetDescendants()) {
+		const find = (result: Set<BlockModel>, visited: Set<Instance>, instance: BlockModel | BasePart) => {
+			for (const part of [instance, ...instance.GetDescendants()]) {
 				if (!part.IsA("BasePart")) continue;
 
 				const assemblyConnected = part.GetConnectedParts(false);
@@ -36,6 +42,14 @@ export namespace BuildingManager {
 					if (visited.has(cpart)) continue;
 
 					visited.add(cpart);
+
+					const inside = merged.get(cpart);
+					if (inside) {
+						for (const block of inside.blocks) result.add(block);
+						find(result, visited, cpart);
+						continue;
+					}
+					if (cpart.Parent?.Name === "MergedShapes") continue; // a union's weight
 
 					const connected = BlockManager.getBlockDataByPart(cpart)?.instance;
 					if (!connected) {

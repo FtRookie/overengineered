@@ -570,6 +570,13 @@ export const CustomRemotes = {
 		detachCharacter: new C2S2CRemoteFunction("md_detach"),
 		ride: {
 			teleportOnSeat: new C2SRemoteEvent("mdr_seat"),
+			/**
+			 * Parts of the player's own ride to be the roots of their bodies, and the ones to be so if a body splits. A
+			 * client that merges blocks would otherwise pick another root than the server, which freezes the build
+			 */
+			pinRoots: new C2SRemoteEvent<{ readonly roots: readonly BasePart[]; readonly hubs: readonly BasePart[] }>(
+				"mdr_roots",
+			),
 			/** Streams the map around a spawn away from the plot for a while; answers with the parts there, to wait for */
 			loadSpawn: new C2S2CRemoteFunction<SpawnPosition, Response<{ readonly parts: number }>>("mdr_load"),
 		},

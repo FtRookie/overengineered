@@ -83,8 +83,10 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 	private getBuildingMass() {
 		let mass = 0;
 		const add = (part: BasePart) => (mass += part.Mass);
-		for (const block of BuildingManager.getMachineBlocks(this.instance)) {
-			PartUtils.applyToAllDescendantsOfType("BasePart", block, add);
+		const blocks = new Set(BuildingManager.getMachineBlocks(this.instance));
+		for (const block of blocks) PartUtils.applyToAllDescendantsOfType("BasePart", block, add);
+		for (const [, merged] of BuildingManager.merged) {
+			if (blocks.has(merged.blocks[0])) add(merged.weight);
 		}
 
 		return mass;

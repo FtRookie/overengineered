@@ -232,6 +232,8 @@ declare global {
 		};
 		readonly impactFire: boolean;
 		readonly impactDestruction: ImpactDestructionConfiguration;
+		/** The plain blocks of one's own ride are merged into a few parts, on this client only */
+		readonly mergeParts: boolean;
 	};
 	type MusicTrackVolume = {
 		readonly assetID: string;
@@ -608,6 +610,7 @@ export const PlayerConfigDefinition = {
 					blockHealthModifier: 2000 as number,
 					blockMinimalDamageThreshold: 15 as number, // in percents
 				},
+				mergeParts: false as boolean,
 			},
 			suspensionTest: "" as string,
 			mapUnload: asObject(GetUnloadables().mapToMap((e) => $tuple(e.Name, true))), // i3ym

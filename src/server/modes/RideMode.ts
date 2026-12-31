@@ -38,6 +38,9 @@ const MAX_SPOT_HEIGHT = 25_000;
 const BESIDE_PLOT = 50;
 
 const spotType = t.interface({ position: t.vector3, turn: t.number });
+const pinnedPartsType = t.array(t.instance("BasePart"));
+const pinnedRootsType = t.interface({ roots: pinnedPartsType, hubs: pinnedPartsType });
+const MAX_PINNED_ROOTS = 200;
 
 @injectable
 export class RideMode implements PlayModeBase {
@@ -56,6 +59,7 @@ export class RideMode implements PlayModeBase {
 		@inject private readonly achievements: AchievementController,
 	) {
 		CustomRemotes.modes.ride.teleportOnSeat.invoked.Connect(this.sit.bind(this));
+		CustomRemotes.modes.ride.pinRoots.invoked.Connect(this.pinRoots.bind(this));
 		CustomRemotes.modes.ride.loadSpawn.subscribe((player, pos) => this.loadSpawn(player, pos));
 		CustomRemotes.modes.detachCharacter.subscribe((player) => {
 			const humanoid = player.Character?.FindFirstChildOfClass("Humanoid");
@@ -109,6 +113,24 @@ export class RideMode implements PlayModeBase {
 		});
 
 		return { success: true, parts: Workspace.GetPartBoundsInRadius(position, SPAWN_LOAD_RADIUS).size() };
+	}
+
+	private pinRoots(player: Player, arg: { readonly roots: readonly BasePart[]; readonly hubs: readonly BasePart[] }) {
+		if (!t.typeCheck(arg, pinnedRootsType)) return;
+		if (arg.roots.size() + arg.hubs.size() > MAX_PINNED_ROOTS) return;
+
+		const blocks = this.serverControllers.controllers.get(player.UserId)?.plotController.blocks.instance;
+		if (!blocks) return;
+
+		// above every part of the build, below a character that wears it (BackMountBlockServerLogic)
+		for (const [parts, priority] of [
+			[arg.roots, 2],
+			[arg.hubs, 1],
+		] as const) {
+			for (const part of parts) {
+				if (part.IsDescendantOf(blocks) && !part.Anchored) part.RootPriority = priority;
+			}
+		}
 	}
 
 	// potentially redundant now

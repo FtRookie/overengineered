@@ -1,4 +1,5 @@
 import { CollectionService, RunService, Workspace } from "@rbxts/services";
+import { MergedShapes } from "client/blocks/MergedShapes";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
 import { BlockManager } from "shared/building/BlockManager";
@@ -108,6 +109,8 @@ export class MapCrusherController extends HostedService {
 			const include: Instance[] = [];
 			if (blocks) include.push(blocks);
 			if (character) include.push(character);
+			const merged = MergedShapes.currentFolder();
+			if (merged) include.push(merged);
 			own.IncludeInstances = include;
 
 			const now = time();
@@ -118,6 +121,7 @@ export class MapCrusherController extends HostedService {
 				for (const part of Workspace.GetPartBoundsInBox(home, size, own)) {
 					// the doors lie within reach of the rollers
 					if (nearDoors.any((door) => isOnDoor(door, part.Position))) continue;
+					if (MergedShapes.release(part)) continue;
 
 					if (character && part.IsDescendantOf(character)) {
 						hit.add(part);

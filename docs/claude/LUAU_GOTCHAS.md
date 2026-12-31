@@ -64,6 +64,12 @@ flags it.
 
 **Never use `for...in`.** It has zero usages in the codebase. In roblox-ts it compiles to Luau behavior that iterates string keys of objects (JavaScript semantics), which is meaningless for typed arrays or maps. Use `for...of` for arrays and `pairs()` for key-value iteration.
 
+## A loop over a list that grows
+
+`for (let i = 0; i < list.size(); i++)` compiles to `for i = 0, #list - 1`, which reads the length once. A body that
+pushes to `list` never reaches what it pushed: a flood fill written this way stops after its first item, without an
+error. Take from the end instead: `while (!open.isEmpty()) { const item = open.pop()!; … }`.
+
 ## Compiler macros
 
 **The project's own array macros pass a 1-based index.** `count`, `all`, `any`, `flatmap`, `flatmapToSet`,

@@ -77,6 +77,8 @@ const logs: PreProcess[] = [
 			- New block: Volatile Constant, for long text that need not be saved
 			- Driver seat: zooming in now centers the view on your head
 			- Driver seat: big builds no longer pull the camera in close
+			- Merge alike parts, in Settings, Physics: big builds run smoother
+			- ^^^^ For plain blocks, with Impact destruction off
 			- Catalogue: search Roblox images from any image setting, like Texture ID
 			- ^^^^ Filter them by shape, background, color or creator
 			- TNT and Shaped Charges break through about twice as much

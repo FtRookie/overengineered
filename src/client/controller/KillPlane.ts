@@ -1,3 +1,4 @@
+import { MergedShapes } from "client/blocks/MergedShapes";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { BlockDamageController } from "engine/shared/BlockDamageController";
 import { RemoteEvents } from "shared/RemoteEvents";
@@ -7,6 +8,8 @@ import { TagUtils } from "shared/utils/TagUtils";
 export const initKillPlane = (instance: BasePart, onTouch?: (part: BasePart) => void): SignalConnection => {
 	return instance.Touched.Connect((part) => {
 		if (part.HasTag(TagUtils.allTags.OBSTACLEPROOF_MATERIAL)) return;
+		// the real blocks touch it once they are back
+		if (MergedShapes.release(part)) return;
 
 		let parent: Instance = part;
 		while (true as boolean) {

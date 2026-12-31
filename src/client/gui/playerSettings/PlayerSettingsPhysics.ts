@@ -31,6 +31,16 @@ export class PlayerSettingsPhysics extends ConfigControlList {
 				...ImpactDestructionBounds.blockMinimalDamageThreshold,
 				inputStep: 0.1,
 			}).initToObjectPart(value, ["environment", "physics", "impactDestruction", "blockMinimalDamageThreshold"]);
+
+			const merge = this.addToggle("Merge alike parts")
+				.setDescription("Big builds of plain blocks run smoother in ride mode")
+				.initToObjectPart(value, ["environment", "physics", "mergeParts"]);
+			merge.setTooltipText("Does not work with Impact Destruction");
+			this.event.subscribeObservable(
+				value,
+				(config) => merge.setInteractable(!config.environment.physics.impactDestruction.enabled),
+				true,
+			);
 		}
 
 		this.addCategory("World Physics");
