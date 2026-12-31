@@ -1,6 +1,6 @@
 import { Players, RunService } from "@rbxts/services";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
-import { OptionFilter } from "client/gui/popup/CatalogueOptions";
+import { OptionFilter, ToggleFilter } from "client/gui/popup/CatalogueOptions";
 import { Control } from "engine/client/gui/Control";
 import { TextBoxControl } from "engine/client/gui/TextBoxControl";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
@@ -10,7 +10,7 @@ import { Serializer } from "shared/Serializer";
 import type { SaveImportController } from "client/controller/SaveImportController";
 import type { PopupController } from "client/gui/PopupController";
 import type { Theme, ThemeColorKey } from "client/Theme";
-import type { CatalogueBuild, CatalogueSearch } from "shared/Remotes";
+import type { CatalogueBuild, CatalogueGenre, CatalogueSearch } from "shared/Remotes";
 
 type FilterDefinition = GuiObject & { readonly Options: GuiObject };
 type DetailDefinition = GuiObject & { readonly ValueLabel: TextLabel };
@@ -25,9 +25,9 @@ export type CatalogueCreationsDefinition = GuiObject & {
 		readonly Heading: GuiObject & { readonly Reset: GuiButton };
 		readonly Content: GuiObject & {
 			readonly Sort: FilterDefinition;
-			readonly Owner: FilterDefinition;
 			readonly Blocks: FilterDefinition;
-			readonly Creator: GuiObject & { readonly TextBox: TextBox };
+			readonly Creator: FilterDefinition & { readonly TextBox: TextBox };
+			readonly Genres: FilterDefinition;
 		};
 	};
 	readonly Creations: GuiObject & {
@@ -47,6 +47,7 @@ type PropertiesDefinition = GuiObject & {
 		readonly Title: TextLabel;
 		readonly Creator: TextLabel;
 		readonly Description: TextLabel;
+		readonly Genres: TextLabel;
 		readonly Details: GuiObject & {
 			readonly Blocks: DetailDefinition;
 			readonly FileSize: DetailDefinition;
@@ -102,11 +103,13 @@ class Properties extends Control<PropertiesDefinition> {
 		this.gui.Visible = build !== undefined;
 		if (!build) return;
 
-		const { Preview, Title, Creator, Description, Details } = this.gui.Content;
+		const { Preview, Title, Creator, Description, Details, Genres } = this.gui.Content;
 		this.gui.Content.CanvasPosition = Vector2.zero;
 		Preview.Icon.ImageColor3 = colorOf(build);
 		Title.Text = build.name;
 		Creator.Text = `by ${build.author.name}`;
+		Genres.Text = build.genres.join(", ");
+		Genres.Visible = !build.genres.isEmpty();
 		Description.Text = build.description;
 		Description.Visible = build.description !== "";
 		Details.Blocks.ValueLabel.Text = Strings.commaSeparated(build.blocks);
@@ -146,10 +149,11 @@ export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
 		this.template = this.asTemplate(this.list.Template);
 		this.properties = this.parent(new Properties(gui.Properties, loaded));
 
-		const { Sort, Owner, Blocks, Creator } = gui.Filters.Content;
+		const { Sort, Blocks, Creator, Genres } = gui.Filters.Content;
 		const sort = this.parent(new OptionFilter(Sort.Options, "Newest"));
-		const owner = this.parent(new OptionFilter(Owner.Options, "Any"));
+		const owner = this.parent(new OptionFilter(Creator.Options, "Any"));
 		const blocks = this.parent(new OptionFilter(Blocks.Options, "Any"));
+		const genres = this.parent(new ToggleFilter(Genres.Options));
 		const query = this.parent(new TextBoxControl(content.Search));
 		const creator = this.parent(new TextBoxControl(Creator.TextBox));
 
@@ -159,15 +163,27 @@ export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
 				sort: sort.value.get() as CatalogueSearch["sort"],
 				mine: owner.value.get() === "Mine" || undefined,
 				creator: Strings.nonEmpty(creator.text.get().trim()),
+				genres: genres.value.get() as readonly CatalogueGenre[],
 				...(blockRanges[blocks.value.get()] ?? {}),
 			});
 			this.restart();
 		};
-		for (const { value } of [sort, owner, blocks]) this.event.subscribeObservable(value, update);
-		for (const box of [query, creator]) this.event.subscribe(box.submitted, update);
+		for (const { value } of [sort, blocks]) this.event.subscribeObservable(value, update);
+		// one's own builds or those of a name, never both
+		this.event.subscribeObservable(owner.value, (value) => {
+			if (value === "Mine") creator.text.set("");
+			update();
+		});
+		this.event.subscribeObservable(genres.value, update);
+		this.event.subscribe(query.submitted, update);
+		this.event.subscribe(creator.submitted, (name) => {
+			if (name.trim() !== "") owner.reset();
+			update();
+		});
 		this.parent(new Control(gui.Filters.Heading.Reset)).addButtonAction(() => {
 			creator.text.set("");
 			for (const option of [sort, owner, blocks]) option.reset();
+			genres.reset();
 			update();
 		});
 		this.event.subscribe(this.list.GetPropertyChangedSignal("CanvasPosition"), () => this.loadMore());

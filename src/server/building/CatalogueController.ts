@@ -1,9 +1,9 @@
 import { Players, RunService } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { t } from "engine/shared/t";
-import { CustomRemotes } from "shared/Remotes";
+import { catalogueGenres, CustomRemotes } from "shared/Remotes";
 import { Serializer } from "shared/Serializer";
-import type { CatalogueBuild, CatalogueSearch } from "shared/Remotes";
+import type { CatalogueBuild, CatalogueGenre, CatalogueSearch } from "shared/Remotes";
 
 const pageSize = 24;
 
@@ -16,6 +16,7 @@ const searchType = t.intersection(
 	t.partial({
 		mine: t.boolean,
 		creator: t.string,
+		genres: t.array(t.string).as<CatalogueGenre[]>(),
 		minBlocks: t.number,
 		maxBlocks: t.number,
 	}),
@@ -49,6 +50,7 @@ const makeUpBuilds = (player: Player): readonly CatalogueBuild[] => {
 				: { id: i + 1, name: authors[random.NextInteger(0, authors.size() - 1)] },
 			blocks,
 			size: blocks * random.NextInteger(150, 400),
+			genres: catalogueGenres.filter(() => random.NextNumber() < 0.25),
 			loads: math.floor(10 ** random.NextNumber(0, 4)),
 			publishedAt: DateTime.now().UnixTimestamp - random.NextInteger(0, 90 * 86400),
 		});
@@ -89,15 +91,16 @@ export class CatalogueController extends HostedService {
 		builds: readonly CatalogueBuild[],
 		search: CatalogueSearch,
 	): readonly CatalogueBuild[] {
-		const { query, sort, mine, creator = "", minBlocks = 0, maxBlocks = math.huge } = search;
+		const { query, sort, mine, creator = "", genres = [], minBlocks = 0, maxBlocks = math.huge } = search;
 		const has = (text: string, part: string) => text.lower().find(part.lower(), 1, true)[0] !== undefined;
 
 		return builds
 			.filter(
-				({ name, author, blocks }) =>
+				({ name, author, blocks, genres: own }) =>
 					(!mine || author.id === player.UserId) &&
 					(has(name, query) || has(author.name, query)) &&
 					has(author.name, creator) &&
+					genres.all((genre) => own.includes(genre)) &&
 					blocks >= minBlocks &&
 					blocks <= maxBlocks,
 			)

@@ -333,6 +333,27 @@ export const enum SampleState {
 	Moved = 8,
 }
 
+export const catalogueGenres = [
+	"Aircraft",
+	"Car",
+	"Boat",
+	"Train",
+	"Space",
+	"Mech",
+	"Structures",
+	"Military",
+	"Recreation",
+	"Mechanics",
+	"Logic",
+	"Lua",
+	"Aesthetic",
+	"Realistic",
+	"Meme",
+	"Easy To Use",
+	"Advanced",
+] as const;
+export type CatalogueGenre = (typeof catalogueGenres)[number];
+
 export type CatalogueBuild = {
 	/** What it is imported by, see BuildNumbers */
 	readonly number: string;
@@ -344,6 +365,7 @@ export type CatalogueBuild = {
 	/** In bytes */
 	readonly size: number;
 	readonly loads: number;
+	readonly genres: readonly CatalogueGenre[];
 	/** Unix time in seconds */
 	readonly publishedAt: number;
 };
@@ -353,6 +375,8 @@ export type CatalogueSearch = {
 	readonly sort: "Newest" | "Popular";
 	readonly mine?: boolean;
 	readonly creator?: string;
+	/** Builds that have all of these */
+	readonly genres?: readonly CatalogueGenre[];
 	readonly minBlocks?: number;
 	readonly maxBlocks?: number;
 	readonly page: number;
