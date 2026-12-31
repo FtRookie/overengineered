@@ -769,7 +769,14 @@ export class SavePopup extends PartialControl<SlotsPopupParts> {
 
 				this.parts.CatalogueButton.Visible = creationsReady;
 				this.parent(new Control(this.parts.CatalogueButton)) //
-					.addButtonAction(() => popupController.showPopup(new CataloguePopup("Creations")));
+					.addButtonAction(() => {
+						const catalogue = new CataloguePopup("Creations");
+						this.visibilityComponent().hide("catalogue");
+						catalogue.onDisable(() => {
+							if (!this.isDestroyed()) this.visibilityComponent().show("catalogue");
+						});
+						popupController.showPopup(catalogue);
+					});
 
 				const slots = this.parent(new SaveSlots(this.parts.SlotList, playerData));
 				this.parent(new SaveBottom(this.parts.Bottom, slots.current));
