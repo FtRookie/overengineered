@@ -761,7 +761,7 @@
           <CoordinateFrame name="CFrame">
             <X>110.822</X>
             <Y>-16330.707</Y>
-            <Z>153.002</Z>
+            <Z>153.45201</Z>
             <R00>1</R00>
             <R01>0</R01>
             <R02>0</R02>
@@ -829,7 +829,7 @@
           <Vector3 name="size">
             <X>0.1</X>
             <Y>0.6</Y>
-            <Z>1.2</Z>
+            <Z>0.5</Z>
           </Vector3>
           <int64 name="SourceAssetId">-1</int64>
           <BinaryString name="Tags"></BinaryString>
@@ -860,8 +860,8 @@
           <token name="BottomSurface">4</token>
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
-            <X>106.822</X>
-            <Y>-16330.207</Y>
+            <X>108.972</X>
+            <Y>-16330.307</Y>
             <Z>153.002</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -928,9 +928,9 @@
           </BinaryString>
           <token name="shape">1</token>
           <Vector3 name="size">
-            <X>7</X>
+            <X>1.1</X>
             <Y>0.1</Y>
-            <Z>1.2</Z>
+            <Z>1.4</Z>
           </Vector3>
           <int64 name="SourceAssetId">-1</int64>
           <BinaryString name="Tags"></BinaryString>
@@ -961,8 +961,8 @@
           <token name="BottomSurface">4</token>
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
-            <X>106.822</X>
-            <Y>-16331.207</Y>
+            <X>109.022</X>
+            <Y>-16331.007</Y>
             <Z>153.002</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -1029,7 +1029,7 @@
           </BinaryString>
           <token name="shape">1</token>
           <Vector3 name="size">
-            <X>7</X>
+            <X>1.2</X>
             <Y>0.1</Y>
             <Z>1.2</Z>
           </Vector3>
@@ -1062,9 +1062,9 @@
           <token name="BottomSurface">4</token>
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
-            <X>106.822</X>
+            <X>109.572</X>
             <Y>-16330.707</Y>
-            <Z>154.002</Z>
+            <Z>153.802</Z>
             <R00>1</R00>
             <R01>0</R01>
             <R02>0</R02>
@@ -1130,8 +1130,8 @@
           </BinaryString>
           <token name="shape">1</token>
           <Vector3 name="size">
-            <X>7</X>
-            <Y>0.6</Y>
+            <X>2.3</X>
+            <Y>0.5</Y>
             <Z>0.1</Z>
           </Vector3>
           <int64 name="SourceAssetId">-1</int64>
@@ -1163,9 +1163,9 @@
           <token name="BottomSurface">4</token>
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
-            <X>106.822</X>
+            <X>108.972</X>
             <Y>-16330.707</Y>
-            <Z>152.002</Z>
+            <Z>152.202</Z>
             <R00>1</R00>
             <R01>0</R01>
             <R02>0</R02>
@@ -1231,7 +1231,7 @@
           </BinaryString>
           <token name="shape">1</token>
           <Vector3 name="size">
-            <X>7</X>
+            <X>1.3000001</X>
             <Y>0.6</Y>
             <Z>0.1</Z>
           </Vector3>
