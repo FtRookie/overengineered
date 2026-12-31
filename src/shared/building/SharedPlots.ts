@@ -43,13 +43,13 @@ export class SharedPlots {
 		return this.getPlotComponentByOwnerID(userid);
 	}
 
-	/** The plots whose building region the box, taken along the world's axes, reaches into */
-	overlapping(box: BB): SharedPlot[] {
+	/** The plots whose building region, grown by `margin` studs on every side, the box, taken along the world's axes, reaches into */
+	overlapping(box: BB, margin = 0): SharedPlot[] {
 		const { center, originalSize } = box.toAxisAligned();
 		return this.plots.filter((plot) => {
 			const region = plot.bounds.toAxisAligned();
 			const apart = region.center.Position.sub(center.Position).Abs();
-			const reach = region.originalSize.add(originalSize).div(2);
+			const reach = region.originalSize.add(originalSize).div(2).add(Vector3.one.mul(margin));
 			return apart.X < reach.X && apart.Y < reach.Y && apart.Z < reach.Z;
 		});
 	}

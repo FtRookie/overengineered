@@ -99,6 +99,9 @@ const Respawning = {
 	raysPerHalf: 2,
 } as const;
 
+/** Studs a spawn picked on the map keeps from every plot */
+const customSpawnPlotMargin = 512;
+
 const yawOf = (look: Vector3) => math.atan2(-look.X, -look.Z);
 
 /** The height at which something `size` large, turned by `rotation`, stands on the highest ground or water under it */
@@ -379,7 +382,8 @@ export class BuildingMode extends PlayMode {
 		trySet: (at) => {
 			const plot = this.targetPlot.get();
 			const bounds = plot.localBuildBounds();
-			if (bounds && !this.plotsAt(plot, this.spotOnMap(plot, bounds, at), bounds).isEmpty()) return false;
+			const spot = bounds && this.spotOnMap(plot, bounds, at);
+			if (bounds && spot && !this.plotsAt(plot, spot, bounds, customSpawnPlotMargin).isEmpty()) return false;
 
 			this.playerData.sendPlayerConfig({ interface: { customSpawn: { x: at.X, z: at.Z, removed: false } } });
 			return true;
@@ -659,7 +663,7 @@ export class BuildingMode extends PlayMode {
 		if (!spot && bounds && spawnPosition === CUSTOM_SPAWN) {
 			const at = this.customSpawn.get()?.position;
 			spot = at && this.spotOnMap(plot, bounds, at);
-			if (spot && !this.isClearOfPlots(plot, spot, bounds)) return false;
+			if (spot && !this.isClearOfPlots(plot, spot, bounds, customSpawnPlotMargin)) return false;
 		}
 
 		const direction = spot
@@ -675,12 +679,15 @@ export class BuildingMode extends PlayMode {
 		const ground = groundUnder(from, plot.plotDirection, bounds.originalSize, [plot.instance]);
 		return { position: new Vector3(at.X, ground, at.Z), turn: 0 };
 	}
-	private plotsAt(plot: SharedPlot, spot: SpawnSpot, bounds: BB): SharedPlot[] {
+	private plotsAt(plot: SharedPlot, spot: SpawnSpot, bounds: BB, margin?: number): SharedPlot[] {
 		const origin = plot.originAt(spot, bounds);
-		return SharedPlots.instance.overlapping(bounds.withCenter((center) => origin.mul(center)));
+		return SharedPlots.instance.overlapping(
+			bounds.withCenter((center) => origin.mul(center)),
+			margin,
+		);
 	}
-	private isClearOfPlots(plot: SharedPlot, spot: SpawnSpot, bounds: BB): boolean {
-		if (this.plotsAt(plot, spot, bounds).isEmpty()) return true;
+	private isClearOfPlots(plot: SharedPlot, spot: SpawnSpot, bounds: BB, margin?: number): boolean {
+		if (this.plotsAt(plot, spot, bounds, margin).isEmpty()) return true;
 
 		LogControl.instance.addLine("Too close to a plot to spawn there", Colors.red);
 		return false;
