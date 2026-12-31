@@ -111,6 +111,8 @@ export type TypedLogicValue<TTypes extends PrimitiveKeys> = {
 
 export type ReadonlyLogicValueStorage<TTypes extends PrimitiveKeys> = {
 	get(ctx: BlockLogicTickContext): TypedLogicValue<TTypes> | BlockLogicValueResults;
+	/** The value held now; unlike {@link get} it calculates nothing */
+	peek?(): unknown;
 };
 export type WriteonlyLogicValueStorage<TTypes extends PrimitiveKeys> = {
 	set<TType extends TTypes & PrimitiveKeys>(valueType: TType, value: Primitives[TType]["default"]): void;
@@ -188,6 +190,9 @@ export class LogicValueStorageContainer<TType extends PrimitiveKeys>
 
 		return this.value;
 	}
+	peek(): unknown {
+		return this.value?.value;
+	}
 	/** Returns the currently stored value. Use only inside BlockLogic. */
 	tryJustGet(): typeof this.value {
 		return this.value;
@@ -213,6 +218,10 @@ export class BlockBackedInputLogicValueStorage<
 	private readsStartOfTick = false;
 	readStartOfTick(): void {
 		this.readsStartOfTick = true;
+	}
+
+	peek(): unknown {
+		return this.outputBlock.peekOutput(this.key);
 	}
 
 	// The output storage hands out one never-mutated result per stored value, and filtering is a pure function of

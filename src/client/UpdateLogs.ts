@@ -43,7 +43,7 @@ const logs: PreProcess[] = [
 			- Removed five achievements that were impossible, or unlocked by accident
 			- Logic visualizer: blocks giving GARBAGE or AVAILABLELATER are colored
 			- Logic debug: Time heat colors blocks by how long they take to calculate
-			- ^^^^ Activity heat colors them by how often their outputs change
+			- ^^^^ Activity heat colors them by how often their values change
 			- ^^^^ Shows the total activity and how long logic takes each frame
 			- Touch: the block you are placing stays where you tapped
 			- Touch: placing several blocks ends once they are placed

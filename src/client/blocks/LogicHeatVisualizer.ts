@@ -7,7 +7,7 @@ import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockLogicTickContext, GenericBlockLogic } from "shared/blockLogic/BlockLogic";
 import type { BlockLogicRunner } from "shared/blockLogic/BlockLogicRunner";
 
-/** `time`: how long each block takes to calculate. `activity`: how often any of its outputs changes */
+/** `time`: how long each block takes to calculate. `activity`: how often any of its values changes */
 export type LogicHeatKind = "time" | "activity";
 
 /** Seconds a block's average reaches back: over less, one that works in bursts jumps between cold and hot */
@@ -25,18 +25,27 @@ type Entry = {
 	readonly block: GenericBlockLogic;
 	average?: number;
 	spent: number;
-	readonly outputs: Map<string, unknown>;
+	readonly watched: ReturnType<typeof watchedValues>;
 	drawn?: { readonly box: BoxHandleAdornment; readonly label: BillboardGui & { readonly Label: TextLabel } };
 };
 
-/** Whether any output holds another value than in `outputs`, which is brought up to date */
-const changedOutputs = (block: GenericBlockLogic, outputs: Map<string, unknown>): boolean => {
-	let changed = false;
-	for (const [key] of pairs(block.definition.output)) {
-		const value = block.peekOutput(key);
-		if (outputs.get(key) === value) continue;
+/** What a block's activity goes by: its outputs or, for one without any, like a lamp, the inputs that can be wired */
+const watchedValues = (block: GenericBlockLogic): readonly { readonly peek: () => unknown; last?: unknown }[] => {
+	const outputs = asMap(block.definition.output).map((key) => ({ peek: () => block.peekOutput(key as string) }));
+	if (!outputs.isEmpty()) return outputs;
 
-		outputs.set(key, value);
+	return asMap(block.definition.input)
+		.filter((_, input) => !input.connectorHidden)
+		.map((key) => ({ peek: () => block.input[key]?.peek?.() }));
+};
+/** Whether any holds another value than at the last call */
+const haveChanged = (watched: ReturnType<typeof watchedValues>): boolean => {
+	let changed = false;
+	for (const entry of watched) {
+		const value = entry.peek();
+		if (entry.last === value) continue;
+
+		entry.last = value;
 		changed = true;
 	}
 	return changed;
@@ -66,7 +75,7 @@ export class LogicHeatVisualizer extends Component {
 		parent.Parent = Workspace;
 		ComponentInstance.init(this, parent);
 
-		this.entries = blocks.map((block): Entry => ({ block, spent: 0, outputs: new Map() }));
+		this.entries = blocks.map((block): Entry => ({ block, spent: 0, watched: watchedValues(block) }));
 		const finishTick = kind === "time" ? this.measureTime() : undefined;
 
 		const config = playerData.config.get().visuals.logicDebug;
@@ -77,14 +86,10 @@ export class LogicHeatVisualizer extends Component {
 				if (ctx.dt > 0) this.secondsPerTick += (ctx.dt - this.secondsPerTick) * newest;
 
 				for (const entry of this.entries) {
-					// every output counts as changed the first time it is seen
+					// every value counts as changed the first time it is seen
 					const first = entry.average === undefined;
 					const now =
-						kind === "time"
-							? entry.spent * 1_000_000
-							: changedOutputs(entry.block, entry.outputs) && !first
-								? 1
-								: 0;
+						kind === "time" ? entry.spent * 1_000_000 : haveChanged(entry.watched) && !first ? 1 : 0;
 					entry.spent = 0;
 					entry.average = first ? now : entry.average! + (now - entry.average!) * newest;
 				}
@@ -143,7 +148,7 @@ export class LogicHeatVisualizer extends Component {
 
 	private draw(entry: Entry, parent: Instance, config: PlayerConfig["visuals"]["logicDebug"]) {
 		const { block, average = 0 } = entry;
-		if (this.kind === "activity" && next(block.definition.output)[0] === undefined) return;
+		if (this.kind === "activity" && entry.watched.isEmpty()) return;
 
 		if (!entry.drawn) {
 			const box = createBlockBox(block, parent);
@@ -177,16 +182,14 @@ export class LogicStats extends Component {
 	) {
 		super();
 
-		const seen = blocks
-			.filter((block) => next(block.definition.output)[0] !== undefined)
-			.map((block) => ({ block, outputs: new Map<string, unknown>() }));
-		for (const { block, outputs } of seen) changedOutputs(block, outputs);
+		const seen = blocks.map(watchedValues);
+		for (const watched of seen) haveChanged(watched);
 
 		let changes = 0;
 		this.event.subscribeRegistration(() =>
 			runner.onAfterTick(() => {
-				for (const { block, outputs } of seen) {
-					if (changedOutputs(block, outputs)) changes++;
+				for (const watched of seen) {
+					if (haveChanged(watched)) changes++;
 				}
 			}),
 		);
