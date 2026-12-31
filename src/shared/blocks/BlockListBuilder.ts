@@ -5,6 +5,7 @@ import { BlockAssertions } from "shared/blocks/BlockAssertions";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockModelValidators } from "shared/blocks/BlockModelValidators.generated";
 import { BlockWeldInitializer } from "shared/blocks/BlockWeldInitializer";
+import { SimpleShapes } from "shared/blocks/SimpleShapes";
 import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { BlockBuilder, BlockCategoryPath } from "shared/blocks/Block";
@@ -98,7 +99,11 @@ export namespace BlockListBuilder {
 						}
 					}
 
-					// add colboxes to single-part blocks for radar performance
+					if (category[0] === "Blocks" && !b.logic && SimpleShapes.use(model)) {
+						return $tuple(b.id, { model, category, markerPositions, weldRegions, weldRegionsV46 });
+					}
+
+					// radars only see colboxes, one for each block
 					const instncs = model?.GetChildren().filter((v) => !v.IsA("Folder"));
 					if (instncs.size() === 1) {
 						const cb = colbox.Clone();

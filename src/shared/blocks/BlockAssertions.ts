@@ -2,6 +2,9 @@ import { Objects } from "engine/shared/fixes/Objects";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { BlockLogicFullBothDefinitions } from "shared/blockLogic/BlockLogic";
 
+/** The collision group of blocks without a ColBox ({@link SimpleShapes}); here for the headless checks to load */
+export const simpleShapesGroup = "SimpleBlocks";
+
 export namespace BlockAssertions {
 	type AssertedModel = Model & { PrimaryPart: BasePart };
 
@@ -122,7 +125,8 @@ export namespace BlockAssertions {
 			if (!child.CanCollide) continue;
 
 			// check for exceptions
-			if (child.CollisionGroup !== "Blocks" && !allowedExceptions.includes(child.Name.fullLower())) {
+			const isInGroup = child.CollisionGroup === "Blocks" || child.CollisionGroup === simpleShapesGroup;
+			if (!isInGroup && !allowedExceptions.includes(child.Name.fullLower())) {
 				yield `Block ${block.Name} part ${child.Name} has a wrong collision group ${child.CollisionGroup}!`;
 			}
 		}

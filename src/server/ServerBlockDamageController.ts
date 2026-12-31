@@ -161,9 +161,10 @@ class BlockDamageable implements Damageable {
 		return BlockManager.manager.id.get(this.block);
 	}
 	ignitableParts(): BasePart[] {
-		return this.block
-			.GetDescendants()
-			.filter((v): v is BasePart => v.IsA("BasePart") && v !== this.block.PrimaryPart);
+		const primary = this.block.PrimaryPart;
+		const parts = this.block.GetDescendants().filter((v): v is BasePart => v.IsA("BasePart") && v !== primary);
+		// a simple shape is its primary part alone
+		return parts.isEmpty() && primary ? [primary] : parts;
 	}
 	break(queue: BasePart[]): void {
 		PartUtils.applyToAllDescendantsOfType("BasePart", this.block, (p) => queue.push(p));
