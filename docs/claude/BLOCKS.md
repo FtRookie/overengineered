@@ -17,6 +17,20 @@ The `id` field on a `BlockBuilder` is the stable identifier used to persist play
 
 The `BlockBuilder` export lives at the **bottom of the block's own file** (e.g. `LuaCircuitBlock.ts` exports `LuaCircuitBlock` at the end). Logicless blocks (no `BlockLogic`) go in `src/shared/blocks/blocks/grouped/BuildingBlocks.ts`. Once defined, the export is imported and added to the array in `src/shared/SandboxBlocks.ts` to appear in-game.
 
+## Weapon blocks
+
+`weaponConfig.type` decides a block's part in a gun, worked out by `WeaponModuleSystem` from what each marker in the model's
+`moduleMarkers` touches:
+
+- `CORE` fires. It reads `module.outputs`, the free muzzles its shots leave through; the array is a new one only when
+  something in it changed. A core never leads into another core.
+- `PROCESSOR` (barrel, muzzle, lens) passes the shot on. `allowedBlockIds` of a marker names what may follow, and the bore
+  has to line up within 5°; turning about the bore is fine.
+- `UPGRADE` (ammunition) adds its modifier to the block it touches, from whichever of the two has the marker. It never fires.
+
+A marker with `emitsProjectiles` and nothing in front fires. Any block touching it closes it: in build mode muzzles are
+yellow when free, green when they lead on and red when blocked. The client agent's `weapons` command prints the graph.
+
 ## Defining a block
 
 A block is a plain object `satisfying BlockBuilder`, exported as a `const`. The `BlockCreation.defaults` spread covers model/weld/category resolution for standard cases:

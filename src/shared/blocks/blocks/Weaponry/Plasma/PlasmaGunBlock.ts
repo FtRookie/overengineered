@@ -49,9 +49,6 @@ type PlasmaGunModel = BlockModel & {
 
 export type { Logic as PlasmaGunBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, PlasmaGunModel> {
-	/** Absent only when the block failed to find its weapon module and burned itself. */
-	readonly reload?: WeaponReloadController;
-
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
@@ -61,12 +58,7 @@ class Logic extends InstanceBlockLogic<typeof definition, PlasmaGunModel> {
 			return;
 		}
 
-		// Read live rather than captured: collections merge as the chain is built, and the survivor is
-		// whichever module happened to update first — so an array captured here can be superseded, leaving
-		// the weapon reading one that is never recalculated again.
-		const outputsOf = () => module.parentCollection.calculatedOutputs;
-		const reload = new WeaponReloadController(this, module.block.weaponConfig?.fireRate);
-		this.reload = reload;
+		const reload = new WeaponReloadController();
 
 		const fireTrigger = this.initializeInputCache("fireTrigger");
 		const projectileColor = this.initializeInputCache("projectileColor");
@@ -77,26 +69,24 @@ class Logic extends InstanceBlockLogic<typeof definition, PlasmaGunModel> {
 		// Everyone stops hearing it when the gun burns, not just when the trigger is released.
 		this.onDisable(() => {
 			if (this.isDestroying()) return;
-			fireSound.set(false, 0, () => []);
+			fireSound.stop();
 		});
 
 		this.onTicc(() => {
 			if (!fireTrigger.get()) {
-				fireSound.set(false, 0, () => []);
+				fireSound.stop();
 				return;
 			}
+			const fireRate = module.fireRate();
 			// Replicated as a toggle, not per round: the cadence is fixed while the trigger is held, so every
 			// client can reproduce it from the interval alone.
-			const resolved = module.block.weaponConfig?.fireRate;
-			fireSound.set(true, resolved === undefined ? 0 : 1 / resolved, () =>
-				outputsOf().map((e) => e.module.instance),
-			);
+			fireSound.fire(fireRate === undefined ? 0 : 1 / fireRate, module.outputs);
 
-			if (!reload.tryFire()) return;
+			if (!reload.tryFire(fireRate)) return;
 
 			const color = projectileColor.get();
 
-			for (const e of outputsOf()) {
+			for (const e of module.outputs) {
 				for (const o of e.outputs) {
 					const pp = e.module.instance.PrimaryPart;
 					if (!pp) continue;

@@ -4,20 +4,20 @@ import type { EffectCreator } from "shared/effects/EffectBase";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
 export class BulletProjectile extends WeaponProjectile {
-	// startPosition / baseVelocity / firingBlock / platformVelocity are derived from the marker
+	// muzzle / baseVelocity / firingBlock / platformVelocity are derived from the marker
 	// in the spawn handler — see below.
 	constructor(
-		startPosition: Vector3,
+		muzzle: Vector3,
 		baseVelocity: Vector3,
 		baseDamage: number,
-		modifiers: ProjectileModifier[],
+		modifiers: readonly ProjectileModifier[],
 		owner: Player,
 		color: Color3,
 		platformVelocity: Vector3,
 		firingBlock: Instance | undefined,
 	) {
 		super(
-			startPosition,
+			muzzle.add(baseVelocity.Unit),
 			"KINETIC",
 			WeaponProjectile.BULLET_PROJECTILE,
 			baseVelocity,
@@ -30,7 +30,7 @@ export class BulletProjectile extends WeaponProjectile {
 		);
 		// Bullets are fast and thin — sweep the path so they can't tunnel through walls.
 		this.continuousCollision = true;
-		this.setFiringBlock(firingBlock);
+		this.setFiringBlock(firingBlock, muzzle);
 		// operators-ts RicochetAngles: 10-16° across its solid materials
 		this.glanceBelowDegrees = 15;
 
@@ -62,7 +62,7 @@ export class BulletProjectile extends WeaponProjectile {
 type SpawnArgs = {
 	readonly originPart: BasePart;
 	readonly baseDamage: number;
-	readonly modifiers: ProjectileModifier[];
+	readonly modifiers: readonly ProjectileModifier[];
 	readonly color: Color3;
 };
 
@@ -88,7 +88,7 @@ export class BulletProjectileSpawner extends EffectBase<SpawnArgs> {
 		const firingBlock = originPart.FindFirstAncestorWhichIsA("Model");
 		const platformVelocity = firingBlock?.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
 		new BulletProjectile(
-			originPart.Position.add(direction),
+			originPart.Position,
 			direction,
 			baseDamage,
 			modifiers,

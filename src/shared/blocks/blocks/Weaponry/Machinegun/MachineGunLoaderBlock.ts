@@ -1,7 +1,6 @@
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { ArmoredMachineGunBarrels } from "shared/blocks/blocks/Weaponry/Machinegun/ArmoredMachineGunBarrels";
-import { MachineGunAmmoBlocks } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunAmmoBlocks";
 import { MachineGunBarrels } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunBarrels";
 import { MachineGunMuzzleBrakes } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunMuzzleBrakes";
 import { WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
@@ -13,7 +12,6 @@ import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 import { WeaponReloadController } from "shared/weaponProjectiles/WeaponReloadController";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
-import type { WeaponSound } from "shared/weaponProjectiles/WeaponFireSound";
 
 /**
  * Recoil per point of impact damage.
@@ -64,9 +62,6 @@ type MachineGunLoaderModel = BlockModel & {
 
 export { Logic as MachineGunLoaderBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, MachineGunLoaderModel> {
-	/** Absent only when the block failed to find its weapon module and burned itself. */
-	readonly reload?: WeaponReloadController;
-
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
@@ -76,25 +71,7 @@ class Logic extends InstanceBlockLogic<typeof definition, MachineGunLoaderModel>
 			return;
 		}
 
-		// Read live rather than captured: collections merge as the chain is built, and the survivor is
-		// whichever module happened to update first — so an array captured here can be superseded, leaving
-		// the weapon reading one that is never recalculated again.
-		const outputsOf = () => module.parentCollection.calculatedOutputs;
-		const reload = new WeaponReloadController(this, module.block.weaponConfig?.fireRate);
-		this.reload = reload;
-
-		// Cache each muzzle's body part + Sound once rather than FindFirstChild on every shot.
-		//
-		// Not every model names its body "MainPart" — the whole medium set uses MediumBarrel/MediumMuzzle,
-		// and so does AmmoBox — so this resolves rather than indexes. Indexing a missing child throws, and
-		// inside the firing tick that took the entire weapon out on its first shot.
-		const muzzleParts = new Map<BlockModel, { mainpart: BasePart | undefined; sound: WeaponSound | undefined }>();
-		const getMuzzle = (moduleInstance: BlockModel) =>
-			muzzleParts.getOrSet(moduleInstance, () => ({
-				mainpart:
-					(moduleInstance.FindFirstChild("MainPart") as BasePart | undefined) ?? moduleInstance.PrimaryPart,
-				sound: moduleInstance.FindFirstChild("Sound", true) as WeaponSound | undefined,
-			}));
+		const reload = new WeaponReloadController();
 
 		const fireTrigger = this.initializeInputCache("fireTrigger");
 		const projectileColor = this.initializeInputCache("projectileColor");
@@ -105,40 +82,26 @@ class Logic extends InstanceBlockLogic<typeof definition, MachineGunLoaderModel>
 		// Everyone stops hearing it when the gun burns, not just when the trigger is released.
 		this.onDisable(() => {
 			if (this.isDestroying()) return;
-			fireSound.set(false, 0, () => []);
+			fireSound.stop();
 		});
 
 		this.onTicc((ctx) => {
 			if (!fireTrigger.get()) {
-				fireSound.set(false, 0, () => []);
+				fireSound.stop();
 				return;
 			}
 
-			// Calibre lives in the barrels and muzzles, not the loader — one loader serves light and heavy —
-			// so the rate comes from whatever is doing the emitting. Slowest wins when several chains hang off
-			// one loader, and the loader's own rate stands in for a bare one. Re-read per tick because the
-			// chain is recalculated live and a barrel can be shot off mid-ride.
-			let rate: number | undefined;
-			for (const e of outputsOf()) {
-				const own = e.module.block.weaponConfig?.fireRate;
-				if (own === undefined) continue;
-				if (rate === undefined || own < rate) rate = own;
-			}
-			const resolved = rate ?? module.block.weaponConfig?.fireRate;
-			reload.setFireRate(resolved);
-
+			const fireRate = module.fireRate();
 			// Replicated as a toggle, not per round: the cadence is fixed while the trigger is held, so every
 			// client can reproduce it from the interval alone.
-			fireSound.set(true, resolved === undefined ? 0 : 1 / resolved, () =>
-				outputsOf().map((e) => e.module.instance),
-			);
+			fireSound.fire(fireRate === undefined ? 0 : 1 / fireRate, module.outputs);
 
-			if (!reload.tryFire()) return;
+			if (!reload.tryFire(fireRate)) return;
 
 			const color = projectileColor.get();
 
-			for (const e of outputsOf()) {
-				const { mainpart } = getMuzzle(e.module.instance);
+			for (const e of module.outputs) {
+				const body = e.module.getBody();
 
 				for (const o of e.outputs) {
 					const direction = o.markerInstance.GetPivot().RightVector.mul(-1);
@@ -146,7 +109,7 @@ class Logic extends InstanceBlockLogic<typeof definition, MachineGunLoaderModel>
 					// Recoil scales with damage, so a bigger barrel costs more than weight. Base 0 to match the
 					// projectile: the loader's own 130 arrives as a modifier, not as a starting value.
 					const punch = applyModifiers(0, e.modifiers, "impactDamage") * RECOIL_PER_DAMAGE;
-					mainpart?.ApplyImpulse(direction.mul(-punch));
+					body?.ApplyImpulse(direction.mul(-punch));
 					BulletProjectileSpawner.instance?.send(o.markerInstance, {
 						originPart: o.markerInstance,
 						baseDamage: 0,
@@ -181,14 +144,11 @@ export const MachineGunLoader = {
 		markers: {
 			output1: {
 				emitsProjectiles: true,
-				allowedBlockIds: [
-					...MachineGunBarrels,
-					...ArmoredMachineGunBarrels,
-					...MachineGunMuzzleBrakes,
-					...MachineGunAmmoBlocks,
-				].map((v) => v.id),
+				allowedBlockIds: [...MachineGunBarrels, ...ArmoredMachineGunBarrels, ...MachineGunMuzzleBrakes].map(
+					(v) => v.id,
+				),
 			},
-			upgradeMarker: {},
+			upgradeMarker: { allowedBlockIds: [`ammunitionblock`, `incendiaryammunition`] },
 		},
 	},
 

@@ -75,7 +75,7 @@ const muzzleWc: BlockBuilder["weaponConfig"] = {
 };
 
 const drumWc: BlockBuilder["weaponConfig"] = {
-	type: "PROCESSOR" as WeaponBlockType,
+	type: "UPGRADE" as WeaponBlockType,
 	modifier: {
 		speedModifier: {
 			value: 50,
@@ -117,9 +117,9 @@ export const HeavyMachineGunBlocks = [
 			markers: {
 				output1: {
 					emitsProjectiles: true,
-					allowedBlockIds: [`heavymachinegundrum`, `heavymachinegunbarrel`, `heavymachinegunmuzzle`],
+					allowedBlockIds: [`heavymachinegunbarrel`, `heavymachinegunmuzzle`],
 				},
-				upgradeMarker: {},
+				upgradeMarker: { allowedBlockIds: [`heavymachinegundrum`, `apammo`] },
 			},
 		},
 		logic: { definition: receiverDefinition, ctor: MachineGunLoaderBlockLogic },
@@ -178,7 +178,6 @@ export const HeavyMachineGunBlocks = [
 			markers: {
 				...drumWc.markers,
 				upgradeMarker: {
-					emitsProjectiles: true,
 					allowedBlockIds: [...heavyMachineGunBlockIds],
 				},
 			},

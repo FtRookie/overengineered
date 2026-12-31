@@ -41,6 +41,10 @@ import { AgentCalls } from "shared/debug/AgentCalls";
 import { CustomRemotes } from "shared/Remotes";
 import { TestFramework } from "shared/test/TestFramework";
 import { VectorUtils } from "shared/utils/VectorUtils";
+import { applyModifiers } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { LaserProjectile } from "shared/weaponProjectiles/LaserProjectileLogic";
+import { WeaponFireSound } from "shared/weaponProjectiles/WeaponFireSound";
+import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 import type { SaveImportController } from "client/controller/SaveImportController";
 import type { SkyEffectsController, SkyEffectsForce } from "client/controller/SkyEffectsController";
 import type { SurveyController } from "client/controller/SurveyController";
@@ -952,6 +956,42 @@ export class AgentClientCommands extends HostedService {
 				if (!response.success) throw response.message;
 
 				return BlockManager.manager.config.get(block) ?? "none";
+			},
+			// every weapon of the server's plots as the module graph has it: what each firing block fires from, and how
+			// many modules, markers and collections are held
+			weapons: () => {
+				const modules = asMap(WeaponModule.allModules).values();
+				const cores = modules.filter((m) => m.block.weaponConfig?.type === "CORE");
+				return {
+					modules: modules.size(),
+					held: WeaponFireSound.held(),
+					beams: LaserProjectile.projectileMap.size(),
+					projectiles: Workspace.FindFirstChild("Projectiles")?.GetChildren().size(),
+					removed: modules.filter((m) => m.instance.Parent === undefined).map((m) => m.block.id),
+					collections: new Set(modules.map((m) => m.parentCollection)).size(),
+					cores: cores.map((core) => ({
+						uuid: core.uuid,
+						id: core.block.id,
+						linked: core.parentCollection.modules.map((m) => m.block.id).sort((a, b) => a < b),
+						blocked: core.parentCollection.modules.flatmap((m) =>
+							m.allMarkers
+								.map((name, { occupiedWith }) =>
+									name !== "inputMarker" && occupiedWith.block && !occupiedWith.module
+										? `${m.block.id}.${name} by ${BlockManager.manager.id.get(occupiedWith.block)}`
+										: "",
+								)
+								.filter((text) => text !== ""),
+						),
+						fires: core.outputs.map(({ module, outputs, modifiers }) => ({
+							from: module.block.id,
+							uuid: module.uuid,
+							markers: outputs.size(),
+							speed: applyModifiers(1, modifiers, "speedModifier"),
+							impact: applyModifiers(0, modifiers, "impactDamage"),
+							heat: applyModifiers(0, modifiers, "heatDamage"),
+						})),
+					})),
+				};
 			},
 			// the config tool with one block selected, as a click on it would
 			configSelect: (uuid: string) => {

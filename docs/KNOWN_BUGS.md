@@ -12,15 +12,6 @@ it uses `getPlotComponentByOwnerID`, which throws when there is no plot, where t
 
 Rests on: the code.
 
-## Laser beams are absorbed by accessories added after firing starts
-
-`src/shared/weaponProjectiles/LaserProjectileLogic.ts:66-71` snapshots `ProjectileHitboxes.all()` into its own
-`RaycastParams` once, in the constructor. `BaseProjectileLogic.ts:64` rebuilds the shared params on
-`ProjectileHitboxes.changed`; the laser never subscribes. A continuous beam therefore stops at the hat of a
-character that spawned or equipped an accessory after firing began, and the body behind it takes no damage.
-
-Rests on: the code.
-
 ## Helium lift ignores custom gravity
 
 `src/shared/blocks/blocks/HeliumBlock.ts:64` computes its counterforce with `Physics.GetGravityOnHeight(height)`,

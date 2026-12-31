@@ -1,6 +1,5 @@
 import { Players, RunService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
-import { Logger } from "engine/shared/Logger";
 import { BlockManager } from "shared/building/BlockManager";
 import { WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
 import type { PlayModeController } from "client/modes/PlayModeController";
@@ -8,7 +7,7 @@ import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { SharedPlot } from "shared/building/SharedPlot";
 import type { SharedPlots } from "shared/building/SharedPlots";
 import type { PlayerDataStorageRemotes } from "shared/remotes/PlayerDataRemotes";
-import type { ModifierValue, ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
+import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
 type WeaponMarker = {
 	markerInstance: BasePart;
@@ -20,21 +19,32 @@ type WeaponMarker = {
 
 type MarkerName = string;
 type uuid = string;
-type RecalcOut = {
-	module: WeaponModule;
-	extraModifier?: ProjectileModifier;
-	activeOutputs: WeaponMarker[];
+/** The free muzzles of one block, and what everything between it and the firing block does to the shot */
+export type WeaponOutput = {
+	readonly module: WeaponModule;
+	readonly outputs: readonly WeaponMarker[];
+	readonly modifiers: readonly ProjectileModifier[];
 };
 
-const ROTATION_ALIGNMENT_DEGREES = 5; //
+const noOutputs: readonly WeaponOutput[] = [];
+
+const splits = new Map<number, ProjectileModifier>();
+/** One object per count, so that outputs worked out again compare as the same */
+const splitBetween = (outputs: number): ProjectileModifier =>
+	splits.getOrSet(outputs, () => {
+		const share = { value: 1 / outputs, isRelative: true };
+		return { speedModifier: share, lifetimeModifier: share, heatDamage: share, explosiveDamage: share };
+	});
+
+/** Of a muzzle in build mode, by what it leads to */
+const markerColors = {
+	free: Color3.fromRGB(255, 200, 60),
+	connected: Color3.fromRGB(80, 220, 110),
+	blocked: Color3.fromRGB(255, 70, 70),
+} as const;
+const ROTATION_ALIGNMENT_DEGREES = 5;
 const ROTATION_ALIGNMENT_COS = math.cos(math.rad(ROTATION_ALIGNMENT_DEGREES));
 const UPDATE_PASS_SECONDS = 0.1; // for one read of every local module's markers in ride mode
-
-// Constant apart from the filter, which is rewritten per call: ExcludeInstances is assigned a new array each
-// time, as the one read back is frozen and cannot be added to.
-//temp — same exclusions, but no collision-group restriction, to tell "nothing is there" from "filtered out"
-const dbgOverlapParams = new OverlapParams();
-dbgOverlapParams.MaxParts = 12;
 
 const createModuleOverlapParams = () => {
 	const params = new OverlapParams();
@@ -62,7 +72,9 @@ export class WeaponModule {
 	private readonly assetOffsets: CFrame[] = []; // each pinned marker from the block's pivot, in the unscaled asset
 	private offsets?: CFrame[]; // the same at the block's current scale
 	private pinnedAt?: CFrame;
-	private readonly dbgMarkers = new Map<MarkerName, string>(); //temp
+
+	/** What this block fires from, for a firing block of the local player. A new array only when something in it changed */
+	outputs: readonly WeaponOutput[] = noOutputs;
 
 	pregeneratedCollection: ModuleCollection = new ModuleCollection(this);
 	parentCollection: ModuleCollection = this.pregeneratedCollection;
@@ -150,6 +162,16 @@ export class WeaponModule {
 
 	static readonly shownMarkerTransparency = 0.8;
 
+	/** Colors the muzzles by whether they are free to fire, lead into the next block or have something in front */
+	paintMarkers() {
+		for (const [name, { markerInstance, occupiedWith }] of this.allMarkers) {
+			if (!this.block.weaponConfig!.markers[name].emitsProjectiles) continue;
+
+			const state = occupiedWith.module ? "connected" : occupiedWith.block ? "blocked" : "free";
+			markerInstance.Color = markerColors[state];
+		}
+	}
+
 	setOwnMarkersShown(shown: boolean) {
 		for (const m of this.getModuleMarkers()) {
 			m.markerInstance.Transparency = shown ? WeaponModule.shownMarkerTransparency : 1;
@@ -168,83 +190,68 @@ export class WeaponModule {
 		return params;
 	}
 
+	private body?: BasePart;
+	/** The part recoil pushes. Not every model names it MainPart */
+	getBody(): BasePart | undefined {
+		const main = (this.body ??= this.instance.FindFirstChild("MainPart") as BasePart | undefined);
+		return main ?? this.instance.PrimaryPart;
+	}
+
+	/** The slowest fire rate among what it fires from, as the calibre is in the barrels; its own without any */
+	fireRate(): number | undefined {
+		let slowest: number | undefined;
+		for (const { module } of this.outputs) {
+			const rate = module.block.weaponConfig?.fireRate;
+			if (rate !== undefined && (slowest === undefined || rate < slowest)) slowest = rate;
+		}
+		return slowest ?? this.block.weaponConfig?.fireRate;
+	}
+
+	/** Whether a shot leaving through a marker of this block carries on through the bore of another */
+	private continuesInto(marker: BasePart, other: WeaponModule): boolean {
+		// Only the bore has to line up: shots leave along the marker's RightVector, so a module turned
+		// any amount about its own length still carries them the same way.
+		return marker.CFrame.RightVector.Dot(other.instance.GetPivot().RightVector) >= ROTATION_ALIGNMENT_COS;
+	}
+
+	/** Reads what each marker touches, and joins the collections of the modules it connects to */
 	update() {
-		//get all colided marker touches with
-		//iterate through the touched parts
-		//	if occupiedWithBlock !== undefined
-		//	if a block
-		//	if the same type
-		//	set module
-		const foundMarkers = this.allMarkers;
-		const configMarkers = this.block.weaponConfig!.markers;
 		const params = this.getOverlapParams();
+		const config = this.block.weaponConfig!;
 
-		const allCollidedCollections = collidedCollections;
-		allCollidedCollections.clear();
-		for (const [k, v] of pairs(configMarkers)) {
-			// A config can declare a marker key that has no physical part in moduleMarkers —
-			// skip it instead of indexing nil.
-			const marker = foundMarkers.get(k);
-			if (!marker) continue;
-			const touching = Workspace.GetPartsInPart(marker.markerInstance, params);
+		collidedCollections.clear();
+		for (const [name, marker] of this.allMarkers) {
+			const { occupiedWith, markerInstance } = marker;
+			occupiedWith.block = undefined;
+			occupiedWith.module = undefined;
 
-			marker.occupiedWith.block = undefined;
-			marker.occupiedWith.module = undefined;
+			const { allowedBlockIds } = config.markers[name];
+			for (const part of Workspace.GetPartsInPart(markerInstance, params)) {
+				const block = BlockManager.tryGetBlockModelByPart(part);
+				if (!block) continue;
+				occupiedWith.block = block;
 
-			for (const t of touching) {
-				const touchingBlock = BlockManager.tryGetBlockModelByPart(t); //get the first one
-				marker.occupiedWith.block = touchingBlock;
-				if (!touchingBlock) continue;
-				const mod = WeaponModule.allModules[BlockManager.manager.uuid.get(touchingBlock)];
-				if (!mod || mod.plot !== this.plot) continue;
-				const config = this.block.weaponConfig!.markers[k];
+				const other = WeaponModule.forBlock(block);
+				if (!other || other.plot !== this.plot || !allowedBlockIds?.includes(other.block.id)) continue;
+				const otherType = other.block.weaponConfig!.type;
+				// ammunition feeds in from any side
+				const feeds = config.type === "UPGRADE" || otherType === "UPGRADE";
+				// into another gun from behind is into a wall: its own shots leave through its muzzles
+				if (!feeds && (otherType === "CORE" || !this.continuesInto(markerInstance, other))) continue;
 
-				//check if the id of the block is the same as allowed for this module
-				if (config.allowedBlockIds === undefined) continue;
-				if (config.allowedBlockIds.indexOf(mod.block.id) < 0) continue;
-				marker.occupiedWith.module = mod;
-
-				if (marker.occupiedWith.module.parentCollection !== this.parentCollection)
-					allCollidedCollections.add(marker.occupiedWith.module.parentCollection);
-
+				occupiedWith.module = other;
+				if (other.parentCollection !== this.parentCollection) collidedCollections.add(other.parentCollection);
 				break;
-			}
-
-			//temp
-			// Gated on the level actually being on: every level is disabled by default, so the whole block below
-			// — including a second GetPartsInPart per marker per frame — was building a string to throw away.
-			if (!Logger.enabledLevels.isEnabled(Logger.levels.info)) continue;
-
-			const touchedIds: string[] = [];
-			for (const t of touching) {
-				const b = BlockManager.getBlockDataByPart(t);
-				if (b && !touchedIds.includes(b.id)) touchedIds.push(b.id);
-			}
-			dbgOverlapParams.ExcludeInstances = params.ExcludeInstances;
-			const anything = Workspace.GetPartsInPart(marker.markerInstance, dbgOverlapParams).map(
-				(t) => `${t.Name}:${t.CollisionGroup}`,
-			);
-
-			const off = this.instance.GetPivot().ToObjectSpace(marker.markerInstance.CFrame).Position;
-			const sig = `blk=${marker.occupiedWith.block ? BlockManager.manager.id.get(marker.occupiedWith.block) : "-"} mod=${marker.occupiedWith.module?.block.id ?? "-"} touched=[${touchedIds.join(",")}] ANY=[${anything.join(" ")}] localOffset=(${string.format("%.2f, %.2f, %.2f", off.X, off.Y, off.Z)}) size=${string.format("%.2f", marker.markerInstance.Size.X)}`;
-			if (this.dbgMarkers.get(k) !== sig) {
-				this.dbgMarkers.set(k, sig);
-				$log(`[wm] ${this.block.id}.${k} ${sig}`);
 			}
 		}
 
-		this.parentCollection.combineWithModuleCollections(...allCollidedCollections);
+		this.parentCollection.combineWithModuleCollections(...collidedCollections);
 	}
 }
 
 export class ModuleCollection {
 	readonly modules: Set<WeaponModule> = new Set();
 	readonly emitters: Set<WeaponModule> = new Set();
-	readonly calculatedOutputs: {
-		module: WeaponModule;
-		outputs: WeaponMarker[];
-		modifiers: ProjectileModifier[];
-	}[] = [];
 
 	markersFrozen = false;
 
@@ -283,7 +290,6 @@ export class ModuleCollection {
 	reset() {
 		this.modules.clear();
 		this.emitters.clear();
-		this.calculatedOutputs.clear();
 		this.modules.add(this.mainModule);
 		this.init();
 	}
@@ -293,6 +299,7 @@ export class ModuleCollection {
 			m.parentCollection = m.pregeneratedCollection;
 			this.modules.delete(m);
 			this.emitters.delete(m);
+			m.outputs = noOutputs;
 		}
 	}
 
@@ -307,152 +314,96 @@ export class ModuleCollection {
 		}
 	}
 
-	recursivePath(
-		outputArray: RecalcOut[][],
-		nextModule: WeaponModule,
-		path: RecalcOut[] = [],
-	): RecalcOut[] | undefined {
-		//check if there's a loop
-		for (const p of path) if (p.module === nextModule) return;
+	/** Works out what each firing block fires from, by following its muzzles from block to block */
+	recalc() {
+		if (this.emitters.isEmpty()) return;
 
-		const connectedModules: WeaponModule[] = [];
-		const activeOutputs: WeaponMarker[] = [];
-
-		//get all markers
-		for (const [n, e] of pairs(nextModule.allMarkers)) {
-			if (e.occupiedWith.module) {
-				// Only the bore has to line up: shots leave along the marker's RightVector, so a module turned
-				// any amount about its own length still carries them the same way.
-				const markerCf = e.markerInstance.GetPivot();
-				const moduleCf = e.occupiedWith.module.instance.GetPivot();
-
-				if (markerCf.RightVector.Dot(moduleCf.RightVector) >= ROTATION_ALIGNMENT_COS)
-					connectedModules.push(e.occupiedWith.module);
-
-				continue;
-			}
-
-			// fixme: `occupiedWith.block` is set by ANY touching block, including one this marker does not
-			// accept — so armour or a fairing in front of a muzzle silently disables the whole weapon, with
-			// no error and no feedback. It reads to a player exactly like the chain being broken.
-			if (!e.occupiedWith.block && nextModule.block.weaponConfig!.markers[n].emitsProjectiles) {
-				activeOutputs.push(e);
-				// print(e);
-			}
+		const upgrades = this.findUpgrades();
+		for (const emitter of this.emitters) {
+			const outputs = this.outputsFrom(emitter, upgrades);
+			if (!sameOutputs(emitter.outputs, outputs)) emitter.outputs = outputs;
 		}
-
-		const obj: RecalcOut = {
-			module: nextModule,
-			activeOutputs,
-		};
-
-		// print(obj.activeOutputs);
-		// add modifier because outputs split, i.e. divide output between modules.
-		// Both counts must be non-zero: a module whose outputs are all occupied divides by zero, and the
-		// resulting `inf` rides through applyModifiers into damage, speed and lifetime alike.
-		if (connectedModules.size() > 0 && activeOutputs.size() > 0) {
-			const baseModifierValue: ModifierValue = { value: 1 / activeOutputs.size(), isRelative: true };
-			obj.extraModifier = {
-				speedModifier: baseModifierValue,
-				lifetimeModifier: baseModifierValue,
-				heatDamage: baseModifierValue,
-				explosiveDamage: baseModifierValue,
-			};
-		}
-
-		//if size === 0 then there's only one block
-		// therefore just stop iterations on it
-		if (path.size() + connectedModules.size() === 0) {
-			outputArray.push([obj]);
-			return;
-		}
-		// print(path);
-		//just add last module to the path at this point
-		path.push(obj);
-
-		//if there are modules attached to the markers
-		if (connectedModules.size() === 0) return path;
-
-		for (const e of connectedModules) {
-			const p = this.recursivePath(outputArray, e, [...path]);
-			if (!p) continue;
-			outputArray.push(p);
-		}
-		return;
 	}
 
-	recalc() {
-		const paths: RecalcOut[][] = [];
-		for (const e of this.emitters) this.recursivePath(paths, e);
-		// print("paths:", paths);
-		this.calculatedOutputs.clear();
+	/** The upgrades feeding each module, whichever of the two has the marker that touches the other */
+	private findUpgrades(): ReadonlyMap<WeaponModule, ReadonlySet<WeaponModule>> {
+		const upgrades = new Map<WeaponModule, Set<WeaponModule>>();
+		for (const module of this.modules) {
+			for (const [, { occupiedWith }] of module.allMarkers) {
+				const other = occupiedWith.module;
+				if (!other) continue;
 
-		// Collect every UPGRADE modifier reachable from `a`, in walk order — flat list.
-		// The projectile will apply them sequentially (additive vs multiplicative).
-		// Memoized for the duration of this recalc: a module appears in as many paths as it has routes to an
-		// emitter, and each visit re-walked the whole graph from it. The graph cannot change mid-recalc.
-		const upgradeCache = new Map<WeaponModule, ProjectileModifier[]>();
-		const collectUpgrades = (a: WeaponModule): ProjectileModifier[] => {
-			const cached = upgradeCache.get(a);
-			if (cached) return cached;
+				const isUpgrade = module.block.weaponConfig!.type === "UPGRADE";
+				if (isUpgrade === (other.block.weaponConfig!.type === "UPGRADE")) continue;
 
-			const result: ProjectileModifier[] = [];
-			const upgradePaths: RecalcOut[][] = [];
-			this.recursivePath(upgradePaths, a);
+				const [upgrade, fed] = isUpgrade ? [module, other] : [other, module];
+				upgrades.getOrSet(fed, () => new Set()).add(upgrade);
+			}
+		}
+		return upgrades;
+	}
 
-			for (const upgradePath of upgradePaths) {
-				for (const m of upgradePath) {
-					if (m.module.block.weaponConfig?.type !== "UPGRADE") continue;
-					result.push(m.module.block.weaponConfig!.modifier);
-					if (m.extraModifier) result.push(m.extraModifier);
+	private outputsFrom(
+		emitter: WeaponModule,
+		upgrades: ReadonlyMap<WeaponModule, ReadonlySet<WeaponModule>>,
+	): readonly WeaponOutput[] {
+		const result: WeaponOutput[] = [];
+		const visited = new Set<WeaponModule>();
+
+		// a module reached by two routes still has its muzzles once
+		const visit = (module: WeaponModule, before: readonly ProjectileModifier[]) => {
+			visited.add(module);
+
+			const config = module.block.weaponConfig!;
+			const modifiers = [...before, config.modifier];
+			for (const upgrade of upgrades.get(module) ?? new Set<WeaponModule>()) {
+				modifiers.push(upgrade.block.weaponConfig!.modifier);
+			}
+
+			const connected: WeaponModule[] = [];
+			const outputs: WeaponMarker[] = [];
+			for (const [name, marker] of module.allMarkers) {
+				const { module: following, block } = marker.occupiedWith;
+				if (!following) {
+					// fixme: ANY block touching the marker closes the muzzle, armour or a fairing in front of it included.
+					// Build mode shows it by the marker's color; in ride mode nothing tells.
+					if (!block && config.markers[name].emitsProjectiles) outputs.push(marker);
+					continue;
+				}
+
+				if (following.block.weaponConfig!.type !== "UPGRADE" && !visited.has(following)) {
+					connected.push(following);
 				}
 			}
 
-			upgradeCache.set(a, result);
-			return result;
-		};
-
-		for (const path of paths) {
-			const buf: ProjectileModifier[] = [];
-			for (const p of path) {
-				//if upgrade then do not iterate trough it
-				if (p.module.block!.weaponConfig!.type === "UPGRADE") continue;
-
-				// add effect from the block itself
-				buf.push(p.module.block.weaponConfig!.modifier);
-
-				// add effects from connected upgrades
-				for (const u of collectUpgrades(p.module)) buf.push(u);
-
-				//if there are no holes to shoot from then skip
-				if (p.activeOutputs.size() === 0) continue;
-
-				//otherwise add the split-ratio modifier, which a module with nothing connected never got
-				if (p.extraModifier) buf.push(p.extraModifier);
-
-				// snapshot the ordered list — buf keeps mutating for downstream modules
-				this.calculatedOutputs.push({
-					module: p.module,
-					modifiers: [...buf],
-					outputs: p.activeOutputs,
-				});
+			if (outputs.size() > 0) {
+				// the outputs split the shot between them, when some of it also goes on into other blocks
+				if (connected.size() > 0) {
+					modifiers.push(splitBetween(outputs.size()));
+				}
+				result.push({ module, outputs, modifiers: [...modifiers] });
 			}
-		}
+			for (const following of connected) {
+				if (!visited.has(following)) visit(following, modifiers);
+			}
+		};
+		visit(emitter, []);
 
-		//temp
-		if (!Logger.enabledLevels.isEnabled(Logger.levels.info)) return;
-		const shape = paths
-			.map((p) => p.map((r) => `${r.module.block.id}(${r.activeOutputs.size()})`).join("->"))
-			.join(" | ");
-		const sig = `emitters=${this.emitters.size()} modules=${this.modules.size()} outputs=${this.calculatedOutputs.size()} paths=${shape}`;
-		if (this.dbgSig !== sig) {
-			this.dbgSig = sig;
-			$log(`[wm] recalc ${this.mainModule.block.id}: ${sig}`);
-		}
+		return result;
 	}
-
-	private dbgSig?: string; //temp
 }
+
+const sameList = <T extends defined>(left: readonly T[], right: readonly T[]) =>
+	left.size() === right.size() && left.every((item, i) => item === right[i]);
+
+const sameOutputs = (left: readonly WeaponOutput[], right: readonly WeaponOutput[]) =>
+	left.size() === right.size() &&
+	left.every(
+		({ module, outputs, modifiers }, i) =>
+			module === right[i].module &&
+			sameList(outputs, right[i].outputs) &&
+			sameList(modifiers, right[i].modifiers),
+	);
 
 @injectable
 export class WeaponModuleSystem extends HostedService {
@@ -470,87 +421,93 @@ export class WeaponModuleSystem extends HostedService {
 		// the projectile visibility setting, read by WeaponProjectile.shouldSpawnFor
 		WeaponProjectile.playerData = playerData;
 
-		// only the edited plot; ride-mode collections recalc themselves each pass (PostSimulation below)
-		function updateAll(plot: SharedPlot) {
+		const localUserId = Players.LocalPlayer.UserId;
+		// the graph is only ever read for the local player's own weapons
+		const isLocalPlot = (plot: SharedPlot) => plot.ownerId.get() === localUserId;
+		const isLocalModule = (m: WeaponModule) => isLocalPlot(m.plot);
+
+		// Merging alone cannot undo itself, so every collection first drops back to its own module and merges again from
+		// the geometry as it now stands
+		const rebuild = () => {
+			const modules: WeaponModule[] = [];
 			for (const [_, m] of pairs(WeaponModule.allModules)) {
-				if (m.plot !== plot) continue;
-				if (m.parentCollection.markersFrozen) continue;
-				m.update();
+				if (isLocalModule(m) && !m.parentCollection.markersFrozen) modules.push(m);
 			}
-
-			const arr = new Set<ModuleCollection>();
-			for (const [_, m] of pairs(WeaponModule.allModules)) {
-				if (m.plot !== plot) continue;
-				if (m.parentCollection.markersFrozen) continue;
-				arr.add(m.parentCollection);
-			}
-			for (const c of arr) c.recalc();
-		}
-
-		// Merging alone cannot undo itself, so a rebuild drops every collection back to its own module and
-		// lets updateAll re-merge from the geometry as it now stands. Moving blocks apart otherwise left
-		// them joined until one was deleted.
-		function rebuildAll(plot: SharedPlot) {
-			for (const [_, m] of pairs(WeaponModule.allModules)) {
-				if (m.plot !== plot) continue;
-				if (m.parentCollection.markersFrozen) continue;
-
+			for (const m of modules) {
 				m.parentCollection = m.pregeneratedCollection;
 				m.pregeneratedCollection.reset();
 			}
 
-			updateAll(plot);
+			const collections = new Set<ModuleCollection>();
+			for (const m of modules) m.update();
+			for (const m of modules) {
+				m.paintMarkers();
+				collections.add(m.parentCollection);
+			}
+			for (const collection of collections) collection.recalc();
+		};
+
+		/** Whether the local build changed since the last rebuild. Loading a slot adds its blocks one by one */
+		let changed = false;
+		const markChanged = (plot: SharedPlot) => {
+			if (isLocalPlot(plot)) changed = true;
+		};
+
+		const remove = (module: WeaponModule) => {
+			module.parentCollection.removeModules(module);
+			// a block put back under the same uuid may already be registered
+			if (WeaponModule.allModules[module.uuid] === module) delete WeaponModule.allModules[module.uuid];
+		};
+		const add = (plot: SharedPlot, block: Instance) => {
+			// a block that is not a weapon can close a muzzle
+			markChanged(plot);
+
+			const info = BlockManager.getBlockDataByBlockModel(block as BlockModel);
+			const definition = blockList.blocks[info.id];
+			if (!definition?.weaponConfig) return;
+
+			// a block can arrive ahead of what is in it, and a marker missed here would never fire
+			const markers = block.WaitForChild("moduleMarkers", 10);
+			for (const marker of definition.model.FindFirstChild("moduleMarkers")?.GetChildren() ?? []) {
+				markers?.WaitForChild(marker.Name, 10);
+			}
+			if (!block.Parent) return;
+
+			const module = di.resolveForeignClass(WeaponModule, [info]);
+			// Markers default hidden (replicated) so other players never see them; reveal them
+			// only on the local owner's own plot as a build-time connection guide. In ride mode
+			// they're anchored+hidden again on ride enter (below); on ride→build the block
+			// regenerates and re-fires ChildAdded, re-revealing them.
+			if (isLocalPlot(plot)) module.setOwnMarkersShown(true);
+			markChanged(plot);
+		};
+
+		const watch = (plot: SharedPlot, blocks: Instance) => {
+			// connected directly: a folder and its connections go with the player who claimed the plot
+			blocks.ChildAdded.Connect((block) => add(plot, block));
+			blocks.ChildRemoved.Connect((block) => {
+				markChanged(plot);
+				const module = WeaponModule.forBlock(block as BlockModel);
+				if (module?.instance === block) remove(module);
+			});
+			blocks.Destroying.Connect(() => {
+				for (const [_, m] of pairs(WeaponModule.allModules)) {
+					if (m.plot === plot && !m.instance.IsDescendantOf(Workspace)) remove(m);
+				}
+			});
+			for (const block of blocks.GetChildren()) task.spawn(add, plot, block);
+		};
+		for (const plot of plots.plots) {
+			const blocks = plot.instance.FindFirstChild("Blocks");
+			if (blocks) watch(plot, blocks);
+			// made anew each time a player claims the plot
+			this.event.subscribe(plot.instance.ChildAdded, (child) => {
+				if (child.Name === "Blocks") watch(plot, child);
+			});
 		}
 
-		// Moving a block has no ChildAdded/ChildRemoved, so edits are caught from the remote instead. `sent`
-		// carries the batch and fires before the server applies it; `completed` fires after, but carries only
-		// the response — hence deciding on the first and acting on the second.
-		//
-		// Only weapon blocks are worth a rebuild. A non-weapon block moved into or out of a marker also
-		// changes the graph (see the fixme in recursivePath), but ride mode recalculates every pass, so the
-		// staleness lasts no longer than build mode and costs nothing but marker visuals.
-		let editedPlot: SharedPlot | undefined;
-		this.event.subscribe(remotes.building.editBlocks.sent, ({ plot, blocks }) => {
-			editedPlot = blocks.any((b) => WeaponModule.forBlock(b.instance) !== undefined)
-				? plots.getPlotComponent(plot)
-				: undefined;
-		});
-		this.event.subscribe(remotes.building.editBlocks.completed, () => {
-			if (!editedPlot) return;
-
-			rebuildAll(editedPlot);
-			editedPlot = undefined;
-		});
-
-		for (const p of plots.plots) {
-			const folder = p.instance.FindFirstChild("Blocks");
-			if (folder === undefined) continue;
-
-			this.event.subscribe(folder.ChildAdded, (block) => {
-				const blockInfo = BlockManager.getBlockDataByBlockModel(block as BlockModel);
-				if (!blockList.blocks[blockInfo.id]?.weaponConfig) return;
-				const mod = di.resolveForeignClass(WeaponModule, [blockInfo]);
-
-				// Markers default hidden (replicated) so other players never see them; reveal them
-				// only on the local owner's own plot as a build-time connection guide. In ride mode
-				// they're anchored+hidden again on ride enter (below); on ride→build the block
-				// regenerates and re-fires ChildAdded, re-revealing them.
-				if (p.ownerId.get() === Players.LocalPlayer.UserId) mod.setOwnMarkersShown(true);
-
-				updateAll(p);
-			});
-
-			this.event.subscribe(folder.ChildRemoved, (block) => {
-				const uuid = BlockManager.getBlockDataByBlockModel(block as BlockModel).uuid;
-				// drop it from its collection too, or the ride-mode recalc keeps walking a dead module
-				WeaponModule.allModules[uuid]?.parentCollection.removeModules(WeaponModule.allModules[uuid]!);
-				delete WeaponModule.allModules[uuid];
-				updateAll(p);
-			});
-		}
-
-		const localUserId = Players.LocalPlayer.UserId;
-		const isLocalModule = (m: WeaponModule) => m.plot.ownerId.get() === localUserId;
+		// Moving a block has no ChildAdded/ChildRemoved
+		this.event.subscribe(remotes.building.editBlocks.completed, () => (changed = true));
 
 		// On ride enter, anchor+hide markers of EVERY local collection — including coreless ones (a lone
 		// lens), which have no emitter block and so were never anchored before and dropped to the floor.
@@ -592,6 +549,8 @@ export class WeaponModuleSystem extends HostedService {
 			// graph is recalculated when a pass ends.
 			if (playModeController.get() !== "ride") {
 				pass.clear();
+				if (changed) rebuild();
+				changed = false;
 				return;
 			}
 

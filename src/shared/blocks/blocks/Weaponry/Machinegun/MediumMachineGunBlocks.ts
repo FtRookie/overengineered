@@ -1,6 +1,5 @@
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { ArmoredMachineGunBarrelBlockLogic } from "shared/blocks/blocks/Weaponry/Machinegun/ArmoredMachineGunBarrels";
-import { MachineGunAmmoBlocks } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunAmmoBlocks";
 import { MachineGunBarrelBlockLogic } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunBarrels";
 import { MachineGunLoaderBlockLogic } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunLoaderBlock";
 import { MachineGunMuzzleBlockLogic } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunMuzzleBrakes";
@@ -114,14 +113,9 @@ export const MediumMachineGunBlocks = [
 			markers: {
 				output1: {
 					emitsProjectiles: true,
-					allowedBlockIds: [
-						MachineGunAmmoBlocks[2].id,
-						`mediummgbarrel`,
-						`armoredmediummgbarrel`,
-						`mediummuzzlebrake`,
-					],
+					allowedBlockIds: [`mediummgbarrel`, `armoredmediummgbarrel`, `mediummuzzlebrake`],
 				},
-				upgradeMarker: {},
+				upgradeMarker: { allowedBlockIds: [`ammobox`] },
 			},
 		},
 		logic: { definition: receiverDefinition, ctor: MachineGunLoaderBlockLogic },

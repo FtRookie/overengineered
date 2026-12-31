@@ -26,13 +26,13 @@ export class LaserProjectile extends WeaponProjectile {
 	private shownSegments?: number;
 	private damage;
 	// Per-beam params (like BaseProjectile, exclude the Projectiles folder; plus this beam's own emitter).
-	// Per-instance and set once — freed with the projectile, so the exclude list never grows for the session.
+	// Per-instance — freed with the projectile, so the exclude list never grows for the session.
 	private readonly raycastParams = new RaycastParams();
 
 	constructor(
 		private originPart: BasePart,
 		baseDamage: number,
-		modifiers: ProjectileModifier[],
+		modifiers: readonly ProjectileModifier[],
 		color: Color3,
 		owner: Player,
 	) {
@@ -40,12 +40,14 @@ export class LaserProjectile extends WeaponProjectile {
 			originPart.CFrame.Position,
 			"ENERGY",
 			WeaponProjectile.LASER_PROJECTILE,
-			originPart.Rotation,
+			originPart.CFrame.RightVector.mul(-1),
 			baseDamage,
 			modifiers,
 			owner,
 		);
 		this.projectilePart.Transparency = 1;
+		// it lies at the muzzle to cast from, where touching the lens around it would count as a hit
+		this.projectilePart.CanTouch = false;
 		this.damage = this.baseDamage;
 		// fatter beam for a stronger laser
 		const width = math.clamp(
@@ -64,11 +66,15 @@ export class LaserProjectile extends WeaponProjectile {
 		}
 		// exclude the block the beam fires from — at speed / with a wide beam the cast starts inside it
 		const originBlock = originPart.FindFirstAncestorWhichIsA("Model");
-		this.raycastParams.ExcludeInstances = [
-			projectileFolder,
-			originBlock ?? originPart,
-			...ProjectileHitboxes.all(),
-		];
+		const refreshFilter = () => {
+			this.raycastParams.ExcludeInstances = [
+				projectileFolder,
+				originBlock ?? originPart,
+				...ProjectileHitboxes.all(),
+			];
+		};
+		refreshFilter();
+		this.event.subscribe(ProjectileHitboxes.changed, refreshFilter);
 
 		// Never let the static registry retain a dead laser.
 		this.onDestroy(() => LaserProjectile.projectileMap.delete(this.originPart));
@@ -134,7 +140,7 @@ type BeamArgs = {
 	readonly firing: boolean;
 	readonly color: Color3;
 	readonly baseDamage: number;
-	readonly modifiers: ProjectileModifier[];
+	readonly modifiers: readonly ProjectileModifier[];
 };
 
 /**

@@ -23,7 +23,7 @@ class Logic extends InstanceBlockLogic<typeof definition, MachineGunAmmoModel> {
 }
 
 const wc: BlockBuilder["weaponConfig"] = {
-	type: "PROCESSOR" as WeaponBlockType,
+	type: "UPGRADE" as WeaponBlockType,
 	modifier: {},
 	markers: {},
 };
@@ -41,7 +41,6 @@ export const MachineGunAmmoBlocks = [
 			markers: {
 				...wc.markers,
 				upgradeMarker: {
-					emitsProjectiles: true,
 					allowedBlockIds: [`heavymachinegunreceiver`, `heavymachinegunbarrel`, `heavymachinegunmuzzle`],
 				},
 			},
@@ -65,7 +64,6 @@ export const MachineGunAmmoBlocks = [
 			markers: {
 				...wc.markers,
 				upgradeMarker: {
-					emitsProjectiles: true,
 					allowedBlockIds: MachineGunBarrels[0].weaponConfig.markers.output1.allowedBlockIds,
 				},
 			},
@@ -90,7 +88,6 @@ export const MachineGunAmmoBlocks = [
 			markers: {
 				...wc.markers,
 				upgradeMarker: {
-					emitsProjectiles: true,
 					allowedBlockIds: [`mediumreceiver`, `mediummgbarrel`, `armoredmediummgbarrel`, `mediummuzzlebrake`],
 				},
 			},
@@ -106,7 +103,7 @@ export const MachineGunAmmoBlocks = [
 	{
 		...BlockCreation.defaults,
 		id: "incendiaryammunition",
-		displayName: "Machine Gun Ammo Box",
+		displayName: "Machine Gun Incendiary Ammo Box",
 		description: "",
 		limit: WeaponConfig.limits.mgAmmo,
 
@@ -115,7 +112,6 @@ export const MachineGunAmmoBlocks = [
 			markers: {
 				...wc.markers,
 				upgradeMarker: {
-					emitsProjectiles: true,
 					allowedBlockIds: MachineGunBarrels[0].weaponConfig.markers.output1.allowedBlockIds,
 				},
 			},

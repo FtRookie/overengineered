@@ -233,7 +233,9 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 		newModel.AssemblyLinearVelocity = fired.add(platformVelocity);
 	}
 
-	protected setFiringBlock(block: Instance | undefined) {
+	/** `muzzle` is where the shot leaves it, behind the start position: the first sweep covers the way in between */
+	protected setFiringBlock(block: Instance | undefined, muzzle: Vector3) {
+		this.lastPosition = muzzle;
 		this.ignoredRoot = block;
 		const part = block?.IsA("Model") ? block.PrimaryPart : block?.IsA("BasePart") ? block : undefined;
 		this.firer = part && { part, at: part.Position };

@@ -11,13 +11,13 @@ import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectile
 const FALLBACK_BLAST = { radius: 8, pressure: 1200 } as const;
 
 export class ShellProjectile extends WeaponProjectile {
-	// startPosition / baseVelocity / firingBlock / platformVelocity are all derived from the marker
+	// muzzle / baseVelocity / firingBlock / platformVelocity are all derived from the marker
 	// in the spawn handler — see below.
 	constructor(
-		startPosition: Vector3,
+		muzzle: Vector3,
 		baseVelocity: Vector3,
 		baseDamage: number,
-		modifiers: ProjectileModifier[],
+		modifiers: readonly ProjectileModifier[],
 		owner: Player,
 		platformVelocity: Vector3,
 		firingBlock: Instance | undefined,
@@ -25,7 +25,7 @@ export class ShellProjectile extends WeaponProjectile {
 	) {
 		// lifetime (s): self-destruct on a miss so stray shells don't leak forever
 		super(
-			startPosition,
+			muzzle.add(baseVelocity.Unit),
 			"KINETIC",
 			WeaponProjectile.SHELL_PROJECTILE,
 			baseVelocity,
@@ -38,7 +38,7 @@ export class ShellProjectile extends WeaponProjectile {
 		);
 		// Cannon shells move fast — sweep the path so they can't tunnel through walls.
 		this.continuousCollision = true;
-		this.setFiringBlock(firingBlock);
+		this.setFiringBlock(firingBlock, muzzle);
 		// operators-ts RicochetAngles: 10-16° across its solid materials
 		this.glanceBelowDegrees = 12;
 	}
@@ -75,7 +75,7 @@ export class ShellProjectile extends WeaponProjectile {
 type SpawnArgs = {
 	readonly originPart: BasePart;
 	readonly baseDamage: number;
-	readonly modifiers: ProjectileModifier[];
+	readonly modifiers: readonly ProjectileModifier[];
 	/** Comes from the emitting block, so calibre decides the blast rather than one shared constant. */
 	readonly blast?: { readonly radius: number; readonly pressure: number };
 };
@@ -99,7 +99,7 @@ export class ShellProjectileSpawner extends EffectBase<SpawnArgs> {
 		const firingBlock = originPart.FindFirstAncestorWhichIsA("Model");
 		const platformVelocity = firingBlock?.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
 		new ShellProjectile(
-			originPart.Position.add(direction),
+			originPart.Position,
 			direction,
 			baseDamage,
 			modifiers,

@@ -58,14 +58,8 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 			return;
 		}
 
-		// Read live rather than captured: collections merge as the chain is built, and the survivor is
-		// whichever module happened to update first — so an array captured here can be superseded, leaving
-		// the weapon reading one that is never recalculated again.
-		const outputsOf = () => module.parentCollection.calculatedOutputs;
-
 		// The model ships no Sound, so every use below is guarded rather than assumed.
-		const sound = this.instance.MainPart.FindFirstChild("Sound") as
-			(Sound & { pitch: PitchShiftSoundEffect }) | undefined;
+		const sound = this.instance.MainPart.FindFirstChild("Sound") as Sound | undefined;
 
 		this.onk(["projectileColor"], ({ projectileColor }) => {
 			this.instance.Lens.Color = projectileColor;
@@ -98,7 +92,7 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 			for (const marker of activeLasers) stopBeam(marker);
 			activeLasers.clear();
 			sound?.Stop();
-			firingState.set(false, 0, () => []);
+			firingState.stop();
 			firing = false;
 			lastColor = undefined;
 		};
@@ -118,19 +112,17 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 
 			if (!firing) {
 				firing = true;
-				firingState.set(true, 0, () => []);
-				if (sound) {
-					sound.pitch.Octave = math.random(1000, 1200) / 10000;
-					sound.Play();
-				}
+				if (sound) WeaponFireSound.playOnce(sound);
 			}
+
+			firingState.fire(0, module.outputs);
 
 			const color = projectileColor.tryGet() ?? Colors.pink;
 			const refreshAll = color !== lastColor; // color changed -> respawn beams with the new color
 			lastColor = color;
 
 			currentMarkers.clear();
-			for (const e of outputsOf()) {
+			for (const e of module.outputs) {
 				for (const o of e.outputs) currentMarkers.add(o.markerInstance);
 			}
 
@@ -140,7 +132,7 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 				activeLasers.delete(marker);
 			}
 
-			for (const e of outputsOf()) {
+			for (const e of module.outputs) {
 				for (const o of e.outputs) {
 					if (activeLasers.has(o.markerInstance)) continue;
 					LaserProjectileSpawner.instance?.send(o.markerInstance, {

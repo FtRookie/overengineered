@@ -10,9 +10,6 @@ import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 import { WeaponReloadController } from "shared/weaponProjectiles/WeaponReloadController";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
-import type { WeaponSound } from "shared/weaponProjectiles/WeaponFireSound";
-
-type WeaponMuzzle = BlockModel & { MainPart: BasePart & { Sound: Sound } };
 
 /** Recoil per point of impact damage. Kept in step with the machine gun, whose loader documents the choice. */
 const RECOIL_PER_DAMAGE = 0.08;
@@ -57,9 +54,6 @@ type CannonBreechModel = BlockModel & {
 
 export { Logic as CannonBreechBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, CannonBreechModel> {
-	/** Absent only when the block failed to find its weapon module and burned itself. */
-	readonly reload?: WeaponReloadController;
-
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
@@ -69,23 +63,7 @@ class Logic extends InstanceBlockLogic<typeof definition, CannonBreechModel> {
 			return;
 		}
 
-		// Read live rather than captured: collections merge as the chain is built, and the survivor is
-		// whichever module happened to update first — so an array captured here can be superseded, leaving
-		// the weapon reading one that is never recalculated again.
-		const outputsOf = () => module.parentCollection.calculatedOutputs;
-		const reload = new WeaponReloadController(this, module.block.weaponConfig?.fireRate);
-		this.reload = reload;
-
-		// Cache each muzzle's MainPart + Sound once rather than FindFirstChild on every shot.
-		const muzzleParts = new Map<BlockModel, { mainpart: BasePart; sound: WeaponSound | undefined }>();
-		const getMuzzle = (moduleInstance: BlockModel) =>
-			muzzleParts.getOrSet(moduleInstance, () => {
-				// fixme: indexes MainPart rather than resolving it. Every emitter model happens to have one
-				// today, but indexing a missing child throws — that is what took the whole medium machine
-				// gun set out. MachineGunLoaderBlock resolves via PrimaryPart instead; match it when touched.
-				const mainpart = (moduleInstance as WeaponMuzzle).MainPart;
-				return { mainpart, sound: mainpart.FindFirstChild("Sound") as WeaponSound | undefined };
-			});
+		const reload = new WeaponReloadController();
 
 		const fireTrigger = this.initializeInputCache("fireTrigger");
 
@@ -95,37 +73,23 @@ class Logic extends InstanceBlockLogic<typeof definition, CannonBreechModel> {
 		// Everyone stops hearing it when the gun burns, not just when the trigger is released.
 		this.onDisable(() => {
 			if (this.isDestroying()) return;
-			fireSound.set(false, 0, () => []);
+			fireSound.stop();
 		});
 
 		this.onTicc(() => {
 			if (!fireTrigger.get()) {
-				fireSound.set(false, 0, () => []);
+				fireSound.stop();
 				return;
 			}
 
-			// Calibre lives in the bases and barrels, not the breech — one breech serves all three — so the
-			// rate comes from whatever is doing the emitting. Slowest wins when several chains hang off one
-			// breech, and the breech's own rate stands in for a bare one. Re-read per tick because the chain
-			// is recalculated live and a barrel can be shot off mid-ride.
-			let rate: number | undefined;
-			for (const e of outputsOf()) {
-				const own = e.module.block.weaponConfig?.fireRate;
-				if (own === undefined) continue;
-				if (rate === undefined || own < rate) rate = own;
-			}
-			const resolved = rate ?? module.block.weaponConfig?.fireRate;
-			reload.setFireRate(resolved);
-
+			const fireRate = module.fireRate();
 			// Replicated as a toggle, not per round: the cadence is fixed while the trigger is held, so every
 			// client can reproduce it from the interval alone.
-			fireSound.set(true, resolved === undefined ? 0 : 1 / resolved, () =>
-				outputsOf().map((e) => e.module.instance),
-			);
+			fireSound.fire(fireRate === undefined ? 0 : 1 / fireRate, module.outputs);
 
-			if (!reload.tryFire()) return;
-			for (const e of outputsOf()) {
-				const { mainpart } = getMuzzle(e.module.instance);
+			if (!reload.tryFire(fireRate)) return;
+			for (const e of module.outputs) {
+				const body = e.module.getBody();
 
 				for (const o of e.outputs) {
 					const direction = o.markerInstance.GetPivot().RightVector.mul(-1);
@@ -133,7 +97,7 @@ class Logic extends InstanceBlockLogic<typeof definition, CannonBreechModel> {
 					// Was a flat impulse shared by every calibre, so a bigger barrel cost only weight. Base 0
 					// to match the projectile: the breech's own damage arrives as a modifier, not as a start.
 					const punch = applyModifiers(0, e.modifiers, "impactDamage") * RECOIL_PER_DAMAGE;
-					mainpart.ApplyImpulse(direction.mul(-punch));
+					body?.ApplyImpulse(direction.mul(-punch));
 					ShellProjectileSpawner.instance?.send(o.markerInstance, {
 						originPart: o.markerInstance,
 						baseDamage: 0,

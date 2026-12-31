@@ -4,9 +4,7 @@ import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { heatWorkAttribute } from "shared/HeatSources";
 import { WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
-
-/** A weapon's firing sound, with the pitch effect every weapon jitters per shot. */
-export type WeaponSound = Sound & { pitch: PitchShiftSoundEffect };
+import type { WeaponOutput } from "shared/weaponProjectiles/WeaponModuleSystem";
 
 const fireStateType = t.interface({
 	block: t.instance("Model").nominal("blockModel"),
@@ -21,13 +19,25 @@ type FireState = t.Infer<typeof fireStateType>;
 const active = new Map<BlockModel, RBXScriptConnection>();
 /** The blocks each firing weapon heats, to cool when it stops */
 const heating = new Map<BlockModel, BlockModel[]>();
+/** The blocks above with a handler on their removal */
+const watched = new Set<BlockModel>();
+
+/** Each shot at a slightly different pitch. The effect is named `pitch`, which on a Sound is a number of its own */
+const play = (sound: Sound) => {
+	const effect = sound.FindFirstChildOfClass("PitchShiftSoundEffect");
+	if (effect) effect.Octave = math.random(1000, 1200) / 1000;
+	sound.Play();
+};
+
+const stop = (block: BlockModel) => {
+	active.get(block)?.Disconnect();
+	active.delete(block);
+};
 
 const setHeated = (block: BlockModel, heated: readonly BlockModel[]) => {
 	const previous = heating.get(block);
 	if (previous) for (const b of previous) b.SetAttribute(heatWorkAttribute, 0);
 	heating.delete(block);
-	// a weapon removed while it fires never sends its stop
-	for (const [b] of heating) if (b.Parent === undefined) heating.delete(b);
 
 	// the sender names the blocks, so only the weapon's own build heats
 	const own = heated.filter((b) => b.Parent === block.Parent);
@@ -35,11 +45,15 @@ const setHeated = (block: BlockModel, heated: readonly BlockModel[]) => {
 
 	for (const b of own) b.SetAttribute(heatWorkAttribute, 1);
 	heating.set(block, own);
-};
 
-const stop = (block: BlockModel) => {
-	active.get(block)?.Disconnect();
-	active.delete(block);
+	// a weapon removed while it fires, as when the ride ends with the trigger held, never sends its stop
+	if (watched.has(block)) return;
+	watched.add(block);
+	block.Destroying.Once(() => {
+		watched.delete(block);
+		heating.delete(block);
+		stop(block);
+	});
 };
 
 /**
@@ -61,12 +75,12 @@ const apply = ({ block, firing, interval, emitters, heated }: FireState) => {
 	const ownerId = block.Parent?.Parent?.GetAttribute("ownerid") as number | undefined;
 	if (!WeaponProjectile.shouldSpawnFor(ownerId)) return;
 
-	const sounds: WeaponSound[] = [];
+	const sounds: Sound[] = [];
 	for (const emitter of emitters) {
 		// the sender names the emitters, so only the weapon's own build plays
 		if (emitter.Parent !== block.Parent) continue;
 
-		const sound = emitter.FindFirstChild("Sound", true) as WeaponSound | undefined;
+		const sound = emitter.FindFirstChild("Sound", true) as Sound | undefined;
 		if (sound) sounds.push(sound);
 	}
 	if (sounds.isEmpty()) return;
@@ -85,17 +99,17 @@ const apply = ({ block, firing, interval, emitters, heated }: FireState) => {
 			if (now < nextShot) return;
 			nextShot = now + interval;
 
-			// fixme: the same jitter is written out again in LaserEmitterBlock — one of the two should
-			// move to whichever module ends up owning weapon audio.
-			for (const sound of sounds) {
-				sound.pitch.Octave = math.random(1000, 1200) / 10000;
-				sound.Play();
-			}
+			for (const sound of sounds) play(sound);
 		}),
 	);
 };
 
 export namespace WeaponFireSound {
+	export const playOnce = play;
+
+	/** How many weapons are held as firing, for the agent's `weapons` command */
+	export const held = () => ({ sounding: active.size(), heating: heating.size(), watched: watched.size() });
+
 	export const event = new BlockSynchronizer("b_weapon_fire", fireStateType, apply);
 
 	/**
@@ -105,34 +119,34 @@ export namespace WeaponFireSound {
 	 */
 	export const events = { fire: event } as const;
 
-	/**
-	 * Holds a weapon's last replicated state so the remote only goes out when it actually changes.
-	 *
-	 * fixme: emitter identity is not part of the comparison — losing one of two identical barrels mid-burst
-	 * leaves the interval unchanged, so spectators keep hearing the lost barrel until the trigger is
-	 * released. Losing the only barrel changes the rate, which does resend.
-	 */
+	/** Holds a weapon's last replicated state so the remote only goes out when it actually changes */
 	export class Broadcaster {
-		private firing = false;
+		/** Undefined while not firing */
+		private outputs?: readonly WeaponOutput[];
 		private interval = 0;
 
 		constructor(private readonly block: BlockModel) {}
 
-		/** `emitters` is read only when something changed, so the caller can build it lazily. */
-		set(firing: boolean, interval: number, emitters: () => BlockModel[]) {
-			if (firing === this.firing && interval === this.interval) return;
+		/** `outputs` is a new array only once they change ({@link WeaponModule.outputs}), as when a barrel is shot off */
+		fire(interval: number, outputs: readonly WeaponOutput[]) {
+			if (outputs === this.outputs && interval === this.interval) return;
 
-			this.firing = firing;
+			this.outputs = outputs;
 			this.interval = interval;
-			// interval and emitters are sent, not derived: a spectator's copy of the module graph is only recalculated
-			// for its own plot in ride mode, so it can't work the fire rate out for itself
+			// interval and emitters are sent, not derived: a spectator has no module graph of anyone else's weapons
 			event.send({
 				block: this.block,
-				firing,
+				firing: true,
 				interval,
-				emitters: firing ? emitters() : [],
-				heated: firing ? this.heated() : [],
+				emitters: outputs.map((output) => output.module.instance),
+				heated: this.heated(),
 			});
+		}
+		stop() {
+			if (!this.outputs) return;
+
+			this.outputs = undefined;
+			event.send({ block: this.block, firing: false, interval: 0, emitters: [], heated: [] });
 		}
 
 		private heated(): BlockModel[] {

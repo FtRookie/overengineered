@@ -18,7 +18,7 @@ export class PlasmaProjectile extends WeaponProjectile {
 		startPosition: Vector3,
 		baseVelocity: Vector3,
 		baseDamage: number,
-		modifiers: ProjectileModifier[],
+		modifiers: readonly ProjectileModifier[],
 		owner: Player,
 		firingBlock: BlockModel,
 		color?: Color3,
@@ -47,15 +47,15 @@ export class PlasmaProjectile extends WeaponProjectile {
 		this.vectorForce.ApplyAtCenterOfMass = true;
 		this.vectorForce.Enabled = true;
 
-		// Cancel gravity so the plasma flies straight
+		// Elongate the ball along its travel axis by speed — constant per projectile
+		this.projectilePart.Size = this.startSize.mul(new Vector3(1, 1 + baseVelocity.Magnitude / 100, 1));
+
+		// Cancel gravity so the plasma flies straight, by the mass it has at that size
 		const applyGravityCancel = () =>
 			(this.vectorForce.Force = new Vector3(0, this.projectilePart.AssemblyMass * Workspace.Gravity, 0));
 
 		applyGravityCancel();
 		this.event.subscribe(Workspace.GetPropertyChangedSignal("Gravity"), applyGravityCancel);
-
-		// Elongate the ball along its travel axis by speed — constant per projectile
-		this.projectilePart.Size = this.startSize.mul(new Vector3(1, 1 + baseVelocity.Magnitude / 100, 1));
 
 		// The projectile weakens over its lifetime
 		this.rawModifiers[0] = {
@@ -118,7 +118,7 @@ type SpawnArgs = {
 	readonly startPosition: Vector3;
 	readonly baseVelocity: Vector3;
 	readonly baseDamage: number;
-	readonly modifiers: ProjectileModifier[];
+	readonly modifiers: readonly ProjectileModifier[];
 	readonly color?: Color3;
 	readonly platformVelocity?: Vector3;
 	readonly firingBlock: BlockModel;
