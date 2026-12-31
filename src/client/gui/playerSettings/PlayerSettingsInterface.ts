@@ -55,6 +55,9 @@ export class PlayerSettingsInterface extends ConfigControlList {
 			this.addToggle("Paint placed blocks")
 				.setDescription("Off: the building tool places blocks in their own colors and materials")
 				.initToObjectPart(value, ["interface", "buildPaint"]);
+			this.addToggle("Rotate by grid step")
+				.setDescription("The building tool turns blocks by the Grid's rotation, not 90 degrees")
+				.initToObjectPart(value, ["interface", "buildRotateByGrid"]);
 			this.addSlider("Group fade", { min: 0, max: 1, inputStep: 0.01 })
 				.setDescription("How see-through blocks outside an open group are. At 1 they are hidden")
 				.initToObjectPart(value, ["interface", "groupFade"]);

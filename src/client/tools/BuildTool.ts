@@ -113,7 +113,7 @@ const getMouseTargetBlockPositionV2 = (
 ): Vector3 | undefined => {
 	const constrainPositionToGrid = (normal: Vector3, pos: Vector3) => {
 		const from = (coord: number, size: number) => {
-			const offset = size < 0.5 ? 0 : (size % 2) / 2;
+			const offset = size < 0.5 || !isStraight ? 0 : (size % 2) / 2;
 
 			coord -= offset;
 			const pos = MathUtils.round(coord, step);
@@ -152,7 +152,8 @@ const getMouseTargetBlockPositionV2 = (
 		return pos.sub(offset);
 	};
 	const addBlockSize = (normal: Vector3, pos: Vector3) => {
-		return pos.add(aabb.getRotatedSize().mul(rotation.mul(scale).apply(math.abs)).mul(normal).div(2));
+		const size = new BB(aabb.center, aabb.originalSize.mul(scale)).getRotatedSize();
+		return pos.add(size.mul(normal).div(2));
 	};
 
 	const hit = info ?? castCursor("world");
@@ -163,6 +164,8 @@ const getMouseTargetBlockPositionV2 = (
 	const normal = hitFaceNormal(hit);
 
 	const aabb = fromModelBB(block.model, rotation);
+	/** Whether the block stands along the world's axes, where its edges can line up with the grid */
+	const isStraight = [rotation.RightVector, rotation.UpVector].every((axis) => axis.Abs().findMax() > 0.9999);
 	let targetPosition = globalMouseHitPos;
 	targetPosition = addTargetSize(target, normal, targetPosition);
 	targetPosition = offsetBlockPivotToCenter(block, targetPosition);
@@ -582,12 +585,13 @@ namespace SinglePlaceController {
 		}
 
 		rotate(axis: "x" | "y" | "z", inverted = true): void {
+			const angle = this.tool.rotationStep() * (inverted ? 1 : -1);
 			if (axis === "x") {
-				this.rotateFineTune(new Vector3(inverted ? math.pi / 2 : math.pi / -2, 0, 0));
+				this.rotateFineTune(new Vector3(angle, 0, 0));
 			} else if (axis === "y") {
-				this.rotateFineTune(new Vector3(0, inverted ? math.pi / 2 : math.pi / -2, 0));
+				this.rotateFineTune(new Vector3(0, angle, 0));
 			} else if (axis === "z") {
-				this.rotateFineTune(new Vector3(0, 0, inverted ? math.pi / 2 : math.pi / -2));
+				this.rotateFineTune(new Vector3(0, 0, angle));
 			}
 		}
 
@@ -1210,6 +1214,13 @@ export class BuildTool extends ToolBase {
 
 		const isTouch = InputController.inputType.get() === "Touch";
 		MultiPlaceController.init(this, this.currentMode, this.di, isTouch ? this.touchTarget : undefined);
+	}
+	/** How far one press turns the block, in radians */
+	rotationStep(): number {
+		const step = this.mode.rotateGrid.get();
+		const byGrid = this.di.resolve<PlayerDataStorage>().config.get().interface.buildRotateByGrid;
+		// 0 is no grid, which leaves nothing to turn by
+		return math.rad(byGrid && step > 0 ? step : 90);
 	}
 	rotateBlock(axis: "x" | "y" | "z", inverted = true) {
 		return this.currentMode.get()?.rotate(axis, inverted);

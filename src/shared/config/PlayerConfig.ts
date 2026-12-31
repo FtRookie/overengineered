@@ -342,6 +342,8 @@ declare global {
 		readonly unequipClearSelection: boolean;
 		/** The Building tool paints the blocks it places; off, they keep their model's colors and materials */
 		readonly buildPaint: boolean;
+		/** The build tool turns blocks by the grid's rotation step instead of 90 degrees */
+		readonly buildRotateByGrid: boolean;
 		readonly searchBehaviour: SearchBehaviourConfiguration;
 		readonly beacons: BeaconsConfiguration;
 		readonly telemetry: TelemetryConfiguration;
@@ -515,6 +517,7 @@ export const PlayerConfigDefinition = {
 			typingAssists: true as boolean,
 			unequipClearSelection: false as boolean,
 			buildPaint: true as boolean,
+			buildRotateByGrid: false,
 			searchBehaviour: {
 				onSubmit: false as boolean,
 				delay: 0 as number,
