@@ -1642,6 +1642,13 @@ local nearPlaneZ, projX, projY do
 	end)
 end
 
+-- OUR CHANGES -- skips parts that do not collide by itself, instead of with one more ray for each
+local solids = RaycastParams.new()
+solids.FilterType = Enum.RaycastFilterType.Exclude
+solids.RespectCanCollide = true
+solids.IgnoreWater = true
+--
+
 local blacklist = {} do
 	local charMap = {}
 
@@ -1652,6 +1659,7 @@ local blacklist = {} do
 			blacklist[n] = character
 			n = n + 1
 		end
+		solids.FilterDescendantsInstances = blacklist -- OUR CHANGES
 	end
 
 	local function playerAdded(player)
@@ -1758,22 +1766,13 @@ local QUERY_POINT_CAST_LIMIT = 64
 -- Piercing raycasts
 
 local function getCollisionPoint(origin, dir)
-	local originalSize = #blacklist
-	repeat
-		local hitPart, hitPoint = workspace:FindPartOnRayWithIgnoreList(
-			ray(origin, dir), blacklist, false, true
-		)
+	-- OUR CHANGES
+	local hit = workspace:Raycast(origin, dir, solids)
+	if hit then
+		return hit.Position, true
+	end
+	--
 
-		if hitPart then
-			if hitPart.CanCollide then
-				eraseFromEnd(blacklist, originalSize)
-				return hitPoint, true
-			end
-			blacklist[#blacklist + 1] = hitPart
-		end
-	until not hitPart
-
-	eraseFromEnd(blacklist, originalSize)
 	return origin + dir, false
 end
 
@@ -1793,6 +1792,10 @@ local function queryPoint(origin, unitDir, dist, lastPos)
 		debug.profileend()
 		return inf, inf
 	end
+	--
+
+	-- OUR CHANGES -- blocks never occlude, and each one on the way would take a ray
+	blacklist[#blacklist + 1] = workspace.Plots
 	--
 
 	local softLimit = inf
