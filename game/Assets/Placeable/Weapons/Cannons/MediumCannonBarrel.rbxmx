@@ -892,8 +892,8 @@
           </BinaryString>
           <Vector3 name="size">
             <X>0.6</X>
-            <Y>0.3</Y>
-            <Z>0.3</Z>
+            <Y>0.7</Y>
+            <Z>0.7</Z>
           </Vector3>
           <float name="SmoothingAngle">0</float>
           <NetAssetRef name="SolidMeshHolder">rxNJufX5oaagQE3qNtzJSQ==</NetAssetRef>
