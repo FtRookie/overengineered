@@ -16,7 +16,6 @@ import { PlayerRank } from "engine/shared/PlayerRank";
 import type { ChatFieldDefinition } from "client/gui/chat/ChatField";
 import type { ChatFlowDefinition } from "client/gui/chat/ChatImages";
 import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
-import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { WindowPositionController } from "client/gui/WindowPositions";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
@@ -71,6 +70,9 @@ type ChatWindowDefinition = FloatingWindowDefinition & {
 		};
 	};
 };
+
+/** Beside Roblox's own buttons, which nothing can be added to */
+type ChatTopBarDefinition = ScreenGui & { readonly Button: GuiButton & { readonly ImageLabel: ImageLabel } };
 
 type Tab = {
 	readonly channel: TextChannel;
@@ -128,7 +130,6 @@ class ChatWindow extends Component {
 	private idleThread?: thread;
 
 	constructor(
-		@inject mainScreen: MainScreenLayout,
 		@inject keybinds: Keybinds,
 		@inject private readonly windowPositions: WindowPositionController,
 	) {
@@ -160,15 +161,22 @@ class ChatWindow extends Component {
 			edges: { left: true, right: true, bottom: true },
 		});
 
-		const toggle = this.parentGui(mainScreen.addTopRightButton<GuiButton & { ImageLabel: ImageLabel }>("Chat", 0));
-		toggle.instance.ImageLabel.Image = "rbxasset://textures/ui/TopBar/chatOn.png";
-		toggle.addButtonAction(() => this.shown.toggle());
+		const topBar = Interface.getInterface<{
+			Floating: { ChatTopBar: ChatTopBarDefinition };
+		}>().Floating.ChatTopBar.Clone();
+		topBar.Parent = Interface.getPlayerGui();
+		this.onDestroy(() => topBar.Destroy());
+		this.event.subscribeObservable(FloatingWindow.interfaceVisible, (visible) => (topBar.Enabled = visible), true);
+		const { ImageLabel: icon } = topBar.Button;
+		this.event.subscribe(topBar.Button.Activated, () => this.shown.toggle());
+		this.event.subscribeObservable(
+			this.shown,
+			(shown) => (icon.Image = `rbxasset://textures/ui/TopBar/chat${shown ? "On" : "Off"}.png`),
+			true,
+		);
 		this.event.subscribeObservable(
 			this.unread,
-			(unread) =>
-				(toggle.instance.ImageLabel.ImageColor3 = unread
-					? Color3.fromRGB(255, 215, 0)
-					: Color3.fromRGB(255, 255, 255)),
+			(unread) => (icon.ImageColor3 = unread ? Color3.fromRGB(255, 215, 0) : Color3.fromRGB(255, 255, 255)),
 			true,
 		);
 
