@@ -5,7 +5,7 @@ import type { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import type { BlockCreation, BlockMirrorBehaviour } from "shared/blocks/BlockCreation";
 import type { BlockCost, BlockLimitFamily, BlockLimits } from "shared/blocks/BlockLimits";
 import type { BlockHeat } from "shared/HeatSources";
-import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
+import type { ProjectileKind, ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
 export type BlockCategoryPath = readonly string[];
 export type LogicImmediateUpdate = (block: BlockModel) => void;
@@ -60,6 +60,8 @@ export type BlockBuilder = {
 	readonly page?: BlockHelpPage;
 	readonly weaponConfig?: {
 		type: WeaponBlockType;
+		/** What a CORE fires */
+		projectile?: ProjectileKind;
 		modifier: ProjectileModifier;
 		/** Shots per second (fire-rate / reload gate). Omit for no limit. */
 		fireRate?: number;

@@ -80,7 +80,6 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 			LaserProjectileSpawner.instance?.send(marker, {
 				originPart: marker,
 				firing: false,
-				baseDamage: 0,
 				modifiers: [],
 				color: Colors.pink,
 			});
@@ -138,7 +137,6 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 					LaserProjectileSpawner.instance?.send(o.markerInstance, {
 						originPart: o.markerInstance,
 						firing: true,
-						baseDamage: 1,
 						modifiers: e.modifiers,
 						color,
 					});
@@ -157,6 +155,7 @@ export const LaserEmitterBlock = {
 	limit: WeaponConfig.limits.laserEmitter,
 	weaponConfig: {
 		type: "CORE",
+		projectile: "laser",
 		modifier: {
 			speedModifier: {
 				value: 10, // Why does it need this???

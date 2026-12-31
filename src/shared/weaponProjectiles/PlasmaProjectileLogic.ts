@@ -2,22 +2,22 @@ import { RunService, Workspace } from "@rbxts/services";
 import { Easing } from "engine/shared/component/Easing";
 import { EventHandler } from "engine/shared/event/EventHandler";
 import { EffectBase } from "shared/effects/EffectBase";
-import { WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { projectileLifetimes, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
 import type { EffectCreator } from "shared/effects/EffectBase";
-import type { ModifierValue, ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
+import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
+
+/** Studs/s it leaves a bare gun at */
+export const PLASMA_BASE_SPEED = 6;
 
 type PlasmaModel = BasePart & { VectorForce: VectorForce };
 
 export class PlasmaProjectile extends WeaponProjectile {
 	private startSize = this.projectilePart.Size;
 	private readonly vectorForce: VectorForce;
-	// Shared, pre-allocated decay value — every damage key points at it, so onTick mutates one
-	// number instead of allocating a fresh modifier table each frame.
-	private readonly decayValue: ModifierValue = { value: 1, isRelative: true };
 	constructor(
+		originPart: BasePart,
 		startPosition: Vector3,
 		baseVelocity: Vector3,
-		baseDamage: number,
 		modifiers: readonly ProjectileModifier[],
 		owner: Player,
 		firingBlock: BlockModel,
@@ -25,14 +25,14 @@ export class PlasmaProjectile extends WeaponProjectile {
 		platformVelocity: Vector3 = Vector3.zero,
 	) {
 		super(
+			originPart,
 			startPosition,
 			"ENERGY",
 			WeaponProjectile.PLASMA_PROJECTILE,
 			baseVelocity,
-			baseDamage,
 			modifiers,
 			owner,
-			5,
+			projectileLifetimes.plasma,
 			color,
 			platformVelocity,
 		);
@@ -56,13 +56,6 @@ export class PlasmaProjectile extends WeaponProjectile {
 
 		applyGravityCancel();
 		this.event.subscribe(Workspace.GetPropertyChangedSignal("Gravity"), applyGravityCancel);
-
-		// The projectile weakens over its lifetime
-		this.rawModifiers[0] = {
-			heatDamage: this.decayValue,
-			impactDamage: this.decayValue,
-			explosiveDamage: this.decayValue,
-		};
 	}
 
 	onHit(part: BasePart, point: Vector3): void {
@@ -107,9 +100,8 @@ export class PlasmaProjectile extends WeaponProjectile {
 
 	onTick(dt: number, percentage: number, reversePercentage: number): void {
 		super.onTick(dt, percentage, reversePercentage);
-		// Fade out over the lifetime and keep the shared decay value
+		// Fade out over the lifetime, as the damage does on the server
 		this.projectilePart.Transparency = percentage;
-		this.decayValue.value = reversePercentage;
 	}
 }
 
@@ -117,7 +109,6 @@ type SpawnArgs = {
 	readonly originPart: BasePart;
 	readonly startPosition: Vector3;
 	readonly baseVelocity: Vector3;
-	readonly baseDamage: number;
 	readonly modifiers: readonly ProjectileModifier[];
 	readonly color?: Color3;
 	readonly platformVelocity?: Vector3;
@@ -138,7 +129,6 @@ export class PlasmaProjectileSpawner extends EffectBase<SpawnArgs> {
 		originPart,
 		startPosition,
 		baseVelocity,
-		baseDamage,
 		modifiers,
 		color,
 		platformVelocity,
@@ -148,9 +138,9 @@ export class PlasmaProjectileSpawner extends EffectBase<SpawnArgs> {
 		if (!owner || !WeaponProjectile.shouldSpawnFor(owner.UserId)) return;
 
 		new PlasmaProjectile(
+			originPart,
 			startPosition,
 			baseVelocity,
-			baseDamage,
 			modifiers,
 			owner,
 			firingBlock,

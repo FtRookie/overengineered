@@ -105,6 +105,7 @@ export const HeavyMachineGunBlocks = [
 
 		weaponConfig: {
 			type: "CORE",
+			projectile: "bullet",
 			fireRate: HEAVY_FIRE_RATE,
 			modifier: {
 				impactDamage: {

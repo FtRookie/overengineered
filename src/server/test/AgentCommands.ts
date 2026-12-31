@@ -10,11 +10,13 @@ import { BlockManager } from "shared/building/BlockManager";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { AgentCalls } from "shared/debug/AgentCalls";
 import { AgentRecording } from "shared/debug/AgentMode";
+import { applyModifiers } from "shared/weaponProjectiles/BaseProjectileLogic";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
+import type { ServerWeapons } from "server/ServerWeapons";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { SharedPlots } from "shared/building/SharedPlots";
 
@@ -31,6 +33,7 @@ export class AgentCommands extends HostedService {
 		@inject players: PlayerDatabase,
 		@inject controllers: ServerPlayersController,
 		@inject damage: ServerBlockDamageController,
+		@inject weapons: ServerWeapons,
 		@inject slots: SlotDatabase,
 		@inject blockList: BlockList,
 	) {
@@ -133,6 +136,20 @@ export class AgentCommands extends HostedService {
 			slots: (name?: string) => players.get(playerNamed(name).UserId).slots ?? [],
 			// read only: the slot list of any player, online or not, for `loadOtherSlot`
 			otherSlots: (userId: number) => players.get(userId).slots ?? [],
+			// what the server has each firing block of a ride firing from, in the shape of the client's `weapons`
+			weapons: (name?: string) =>
+				weapons.coresOf(playerNamed(name)).map((core) => ({
+					uuid: core.uuid,
+					id: core.block.id,
+					fires: core.outputs.map(({ module, outputs, modifiers }) => ({
+						from: module.block.id,
+						uuid: module.uuid,
+						markers: outputs.size(),
+						speed: applyModifiers(1, modifiers, "speedModifier"),
+						impact: applyModifiers(0, modifiers, "impactDamage"),
+						heat: applyModifiers(0, modifiers, "heatDamage"),
+					})),
+				})),
 			// every block in ride mode: its material, health and chance to catch fire. Health is computed on a block's first
 			// hit, so an untouched block gets it here, through the same private method
 			blockStats: () => {
@@ -148,6 +165,7 @@ export class AgentCommands extends HostedService {
 
 					const material = BlockManager.manager.material.get(block as BlockModel);
 					stats.push({
+						uuid: BlockManager.manager.uuid.get(block as BlockModel),
 						id: BlockManager.manager.id.get(block as BlockModel),
 						material,
 						name: GameMaterials.get(material).displayName,

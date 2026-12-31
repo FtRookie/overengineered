@@ -1,10 +1,12 @@
-import { Players, Workspace } from "@rbxts/services";
-import { GameDefinitions } from "shared/data/GameDefinitions";
+import { Workspace } from "@rbxts/services";
 import { EffectBase } from "shared/effects/EffectBase";
 import { applyModifiers, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
 import { ProjectileHitboxes } from "shared/weaponProjectiles/ProjectileHitboxes";
 import type { EffectCreator } from "shared/effects/EffectBase";
 import type { BaseWeaponProjectile, ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
+
+/** How far a beam hits, in studs: its five segments */
+export const LASER_REACH = 5 * 1024;
 
 type LaserVisualsAmountConstant = 1 | 2 | 3 | 4 | 5;
 type laser = BaseWeaponProjectile & Record<`LaserProjectileVisual${LaserVisualsAmountConstant}`, BasePart>;
@@ -24,31 +26,23 @@ export class LaserProjectile extends WeaponProjectile {
 	private readonly beamSize: Vector3;
 	/** Segments visible after the last tick; undefined until the first tick writes every segment */
 	private shownSegments?: number;
-	private damage;
 	// Per-beam params (like BaseProjectile, exclude the Projectiles folder; plus this beam's own emitter).
 	// Per-instance — freed with the projectile, so the exclude list never grows for the session.
 	private readonly raycastParams = new RaycastParams();
 
-	constructor(
-		private originPart: BasePart,
-		baseDamage: number,
-		modifiers: readonly ProjectileModifier[],
-		color: Color3,
-		owner: Player,
-	) {
+	constructor(originPart: BasePart, modifiers: readonly ProjectileModifier[], color: Color3, owner: Player) {
 		super(
+			originPart,
 			originPart.CFrame.Position,
 			"ENERGY",
 			WeaponProjectile.LASER_PROJECTILE,
 			originPart.CFrame.RightVector.mul(-1),
-			baseDamage,
 			modifiers,
 			owner,
 		);
 		this.projectilePart.Transparency = 1;
 		// it lies at the muzzle to cast from, where touching the lens around it would count as a hit
 		this.projectilePart.CanTouch = false;
-		this.damage = this.baseDamage;
 		// fatter beam for a stronger laser
 		const width = math.clamp(
 			applyModifiers(0, modifiers, "heatDamage") * LaserProjectile.BEAM_WIDTH_PER_HEAT,
@@ -124,12 +118,7 @@ export class LaserProjectile extends WeaponProjectile {
 
 		// Same guards every other projectile applies, minus tryHit's once-only latch — a beam is meant to
 		// keep hitting the same part.
-		if (res && Players.LocalPlayer === this.owner && this.canHit(res.Instance)) {
-			this.baseDamage = this.damage * dt;
-			this.tickDamageScale = dt * GameDefinitions.REFERENCE_FPS;
-			this.impulseHeat = false;
-			super.onHit(res.Instance, res.Position);
-		}
+		if (res && this.canHit(res.Instance)) this.reportHit(res.Instance, dt);
 		super.onTick(dt, percentage, reversePercentage);
 	}
 }
@@ -139,7 +128,6 @@ type BeamArgs = {
 	/** false tears the beam down; the rest is unread then. */
 	readonly firing: boolean;
 	readonly color: Color3;
-	readonly baseDamage: number;
 	readonly modifiers: readonly ProjectileModifier[];
 };
 
@@ -156,7 +144,7 @@ export class LaserProjectileSpawner extends EffectBase<BeamArgs> {
 		LaserProjectileSpawner.instance = this;
 	}
 
-	override justRun({ originPart, firing, color, baseDamage, modifiers }: BeamArgs): void {
+	override justRun({ originPart, firing, color, modifiers }: BeamArgs): void {
 		const existing = LaserProjectile.projectileMap.get(originPart);
 		if (existing) {
 			existing.destroy();
@@ -167,9 +155,6 @@ export class LaserProjectileSpawner extends EffectBase<BeamArgs> {
 		const owner = WeaponProjectile.resolveOwner(originPart);
 		if (!owner || !WeaponProjectile.shouldSpawnFor(owner.UserId)) return;
 
-		LaserProjectile.projectileMap.set(
-			originPart,
-			new LaserProjectile(originPart, baseDamage, modifiers, color, owner),
-		);
+		LaserProjectile.projectileMap.set(originPart, new LaserProjectile(originPart, modifiers, color, owner));
 	}
 }

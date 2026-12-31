@@ -21,6 +21,7 @@ import type { MortalityController } from "server/MortalityController";
 import type { ServerPlotController } from "server/plots/ServerPlotController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
+import type { ServerWeapons } from "server/ServerWeapons";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
 import type { SpawnPosition, SpawnSpot } from "shared/SpawnPositions";
 
@@ -51,6 +52,7 @@ export class RideMode implements PlayModeBase {
 		@inject private readonly playerData: PlayerDatabase,
 		@inject private readonly mortality: MortalityController,
 		@inject private readonly damage: ServerBlockDamageController,
+		@inject private readonly weapons: ServerWeapons,
 		@inject private readonly achievements: AchievementController,
 	) {
 		CustomRemotes.modes.ride.teleportOnSeat.invoked.Connect(this.sit.bind(this));
@@ -325,6 +327,7 @@ export class RideMode implements PlayModeBase {
 		}
 
 		controller.plot.instance.FindFirstChild(ServerPartUtils.mechanismRopesName)?.Destroy();
+		this.weapons.read(player, blocksChildren);
 		const ropes = Element.create("Folder", { Name: ServerPartUtils.mechanismRopesName });
 		ropes.Parent = controller.plot.instance;
 		ServerPartUtils.tieMechanisms(blocksChildren, ropes);
@@ -386,6 +389,7 @@ export class RideMode implements PlayModeBase {
 			}),
 		};
 
+		this.weapons.forget(player);
 		slotRequests.startReplacing();
 		controller.plot.instance.FindFirstChild(ServerPartUtils.mechanismRopesName)?.Destroy();
 		// a block taken out of a moving assembly makes the physics engine rebuild what is left of it

@@ -1,5 +1,5 @@
 import { EffectBase } from "shared/effects/EffectBase";
-import { WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { projectileLifetimes, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
 import type { EffectCreator } from "shared/effects/EffectBase";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
@@ -7,24 +7,24 @@ export class BulletProjectile extends WeaponProjectile {
 	// muzzle / baseVelocity / firingBlock / platformVelocity are derived from the marker
 	// in the spawn handler — see below.
 	constructor(
-		muzzle: Vector3,
+		originPart: BasePart,
 		baseVelocity: Vector3,
-		baseDamage: number,
 		modifiers: readonly ProjectileModifier[],
 		owner: Player,
 		color: Color3,
 		platformVelocity: Vector3,
 		firingBlock: Instance | undefined,
 	) {
+		const muzzle = originPart.Position;
 		super(
+			originPart,
 			muzzle.add(baseVelocity.Unit),
 			"KINETIC",
 			WeaponProjectile.BULLET_PROJECTILE,
 			baseVelocity,
-			baseDamage,
 			modifiers,
 			owner,
-			15, // lifetime (s): self-destruct on a miss so stray rounds don't leak forever
+			projectileLifetimes.bullet,
 			color,
 			platformVelocity,
 		);
@@ -61,7 +61,6 @@ export class BulletProjectile extends WeaponProjectile {
 }
 type SpawnArgs = {
 	readonly originPart: BasePart;
-	readonly baseDamage: number;
 	readonly modifiers: readonly ProjectileModifier[];
 	readonly color: Color3;
 };
@@ -79,7 +78,7 @@ export class BulletProjectileSpawner extends EffectBase<SpawnArgs> {
 		BulletProjectileSpawner.instance = this;
 	}
 
-	override justRun({ originPart, baseDamage, modifiers, color }: SpawnArgs): void {
+	override justRun({ originPart, modifiers, color }: SpawnArgs): void {
 		const owner = WeaponProjectile.resolveOwner(originPart);
 		if (!owner || !WeaponProjectile.shouldSpawnFor(owner.UserId)) return;
 
@@ -87,15 +86,6 @@ export class BulletProjectileSpawner extends EffectBase<SpawnArgs> {
 		const direction = originPart.GetPivot().RightVector.mul(-1);
 		const firingBlock = originPart.FindFirstAncestorWhichIsA("Model");
 		const platformVelocity = firingBlock?.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
-		new BulletProjectile(
-			originPart.Position,
-			direction,
-			baseDamage,
-			modifiers,
-			owner,
-			color,
-			platformVelocity,
-			firingBlock,
-		);
+		new BulletProjectile(originPart, direction, modifiers, owner, color, platformVelocity, firingBlock);
 	}
 }

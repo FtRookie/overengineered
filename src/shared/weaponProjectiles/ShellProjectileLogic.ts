@@ -3,7 +3,7 @@ import { BlastImpulse } from "shared/BlastImpulse";
 import { WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
 import { EffectBase } from "shared/effects/EffectBase";
 import { RemoteEvents } from "shared/RemoteEvents";
-import { WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { projectileLifetimes, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
 import type { EffectCreator } from "shared/effects/EffectBase";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
@@ -14,25 +14,24 @@ export class ShellProjectile extends WeaponProjectile {
 	// muzzle / baseVelocity / firingBlock / platformVelocity are all derived from the marker
 	// in the spawn handler — see below.
 	constructor(
-		muzzle: Vector3,
+		originPart: BasePart,
 		baseVelocity: Vector3,
-		baseDamage: number,
 		modifiers: readonly ProjectileModifier[],
 		owner: Player,
 		platformVelocity: Vector3,
 		firingBlock: Instance | undefined,
 		private readonly blast: { readonly radius: number; readonly pressure: number } = FALLBACK_BLAST,
 	) {
-		// lifetime (s): self-destruct on a miss so stray shells don't leak forever
+		const muzzle = originPart.Position;
 		super(
+			originPart,
 			muzzle.add(baseVelocity.Unit),
 			"KINETIC",
 			WeaponProjectile.SHELL_PROJECTILE,
 			baseVelocity,
-			baseDamage,
 			modifiers,
 			owner,
-			15,
+			projectileLifetimes.shell,
 			undefined,
 			platformVelocity,
 		);
@@ -74,7 +73,6 @@ export class ShellProjectile extends WeaponProjectile {
 }
 type SpawnArgs = {
 	readonly originPart: BasePart;
-	readonly baseDamage: number;
 	readonly modifiers: readonly ProjectileModifier[];
 	/** Comes from the emitting block, so calibre decides the blast rather than one shared constant. */
 	readonly blast?: { readonly radius: number; readonly pressure: number };
@@ -90,7 +88,7 @@ export class ShellProjectileSpawner extends EffectBase<SpawnArgs> {
 		ShellProjectileSpawner.instance = this;
 	}
 
-	override justRun({ originPart, baseDamage, modifiers, blast }: SpawnArgs): void {
+	override justRun({ originPart, modifiers, blast }: SpawnArgs): void {
 		const owner = WeaponProjectile.resolveOwner(originPart);
 		if (!owner || !WeaponProjectile.shouldSpawnFor(owner.UserId)) return;
 
@@ -99,9 +97,8 @@ export class ShellProjectileSpawner extends EffectBase<SpawnArgs> {
 		const firingBlock = originPart.FindFirstAncestorWhichIsA("Model");
 		const platformVelocity = firingBlock?.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
 		new ShellProjectile(
-			originPart.Position,
+			originPart,
 			direction,
-			baseDamage,
 			modifiers,
 			owner,
 			platformVelocity,

@@ -35,12 +35,15 @@ export type BlockDamage = Partial<{
 	impulseHeat: boolean;
 }>;
 
-type AccumulatedDamage = {
-	heatDamage: number;
-	impactDamage: number;
-	projectileDamage: number;
-	explosiveDamage: number;
-	impulseHeat: boolean;
+/** What a client may ask for, for its own blocks and character. A projectile's hit goes by {@link WeaponHit} */
+export type ClientBlockDamage = Omit<BlockDamage, "projectileDamage">;
+
+export type WeaponHit = {
+	/** The muzzle of the player's own build it was fired from */
+	readonly originPart: BasePart;
+	readonly target: Instance;
+	/** How long the projectile flew, or how long a beam burned the target */
+	readonly seconds: number;
 };
 
 /** Handles Client side damage requests
@@ -54,7 +57,8 @@ export class BlockDamageController extends HostedService {
 
 	readonly blockBroken = new ArgsSignal<[BlockModel]>();
 
-	private pendingDamage = new Map<Instance, AccumulatedDamage>();
+	private pendingDamage = new Map<Instance, Required<ClientBlockDamage>>();
+	private pendingHits: WeaponHit[] = [];
 
 	constructor() {
 		super();
@@ -72,23 +76,30 @@ export class BlockDamageController extends HostedService {
 		);
 	}
 
-	/** Accumulated and sent to the server next frame. */
-	applyDamage(block: Instance, damage: BlockDamage) {
+	/** Accumulated and sent to the server next frame. Does nothing to what is not the player's own */
+	applyDamage(block: Instance, damage: ClientBlockDamage) {
 		const acc = this.pendingDamage.getOrSet(block, () => ({
 			heatDamage: 0,
 			impactDamage: 0,
-			projectileDamage: 0,
 			explosiveDamage: 0,
 			impulseHeat: false,
 		}));
 		acc.heatDamage += damage.heatDamage ?? 0;
 		acc.impulseHeat ||= damage.impulseHeat ?? false;
 		acc.impactDamage += damage.impactDamage ?? 0;
-		acc.projectileDamage += damage.projectileDamage ?? 0;
 		acc.explosiveDamage += damage.explosiveDamage ?? 0;
 	}
 
+	/** Sent to the server next frame, which works out the damage */
+	reportHit(originPart: BasePart, target: Instance, seconds: number) {
+		this.pendingHits.push({ originPart, target, seconds });
+	}
+
 	private flush() {
+		if (!this.pendingHits.isEmpty()) {
+			CustomRemotes.damageSystem.hit.send(this.pendingHits);
+			this.pendingHits = [];
+		}
 		if (this.pendingDamage.size() === 0) return;
 
 		const batch = this.pendingDamage.map((block, damage) => ({ block, damage }));

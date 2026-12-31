@@ -101,6 +101,7 @@ export const MediumMachineGunBlocks = [
 
 		weaponConfig: {
 			type: "CORE",
+			projectile: "bullet",
 			fireRate: 575 / 60, // 575 rpm
 			modifier: {
 				impactDamage: {

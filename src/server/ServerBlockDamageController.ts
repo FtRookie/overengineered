@@ -64,7 +64,6 @@ const damageBatchType = t.array(
 		damage: t.strictInterface({
 			heatDamage: t.number,
 			impactDamage: t.number,
-			projectileDamage: t.number,
 			explosiveDamage: t.number,
 			impulseHeat: t.boolean,
 		}),
@@ -213,12 +212,10 @@ export class ServerBlockDamageController extends HostedService {
 		positions: new Map<Instance, Vector3 | false>(),
 		owners: new Map<Instance, number | false>(),
 	};
-	private readonly clientDamageThisFrame = new Map<Instance, number>();
 	private readonly pvpThisRide = new Map<number, boolean>();
 	private playMode?: PlayModeController;
-	/** Whether a hit the player's client reports could come from a shot of theirs; unset allows every such hit */
-	private reachCheck?: (player: Player, target: Instance) => boolean;
 
+	readonly blockBroken = new ArgsSignal<[Instance]>();
 	readonly blockBurnedOut = new ArgsSignal<[Instance]>(); // remove Burn tag if didn't get destroyed
 	private readonly brokenAt = new Map<Instance, number>();
 
@@ -245,10 +242,12 @@ export class ServerBlockDamageController extends HostedService {
 				if (!block) continue;
 				if (!isDamageAmount(damage.heatDamage)) continue;
 				if (!isDamageAmount(damage.impactDamage)) continue;
-				if (!isDamageAmount(damage.projectileDamage)) continue;
 				if (!isDamageAmount(damage.explosiveDamage)) continue;
 
-				this.applyClientDamage(block, damage, player);
+				// a client only ever reports what happened to its own
+				if (!this.isDamageable(block) || this.getOwnerIdOf(block) !== player.UserId) continue;
+
+				this.applyDamage(block, damage, player.UserId);
 			}
 		});
 
@@ -353,7 +352,6 @@ export class ServerBlockDamageController extends HostedService {
 	};
 
 	private tick() {
-		this.clientDamageThisFrame.clear(); // per frame, so repeating the remote within one buys nothing
 		if (profiling) debug.profilebegin("Heat tick");
 		this.tickHeat();
 		if (profiling) debug.profileend();
@@ -735,9 +733,6 @@ export class ServerBlockDamageController extends HostedService {
 		const settings = this.playerDatabase.get(userId).settings; // before isDataLoaded: get() marks an unloaded row
 		this.pvpThisRide.set(userId, this.playerDatabase.isDataLoaded(userId) && (settings?.replication?.pvp ?? true));
 	}
-	setReachCheck(check: (player: Player, target: Instance) => boolean) {
-		this.reachCheck = check;
-	}
 
 	releasePvp(userId: number) {
 		this.pvpThisRide.delete(userId);
@@ -883,7 +878,10 @@ export class ServerBlockDamageController extends HostedService {
 	}
 
 	private forceBreakBlock(block: Instance) {
-		if ((this.health.get(block) ?? 0) <= 0) this.brokenAt.set(block, os.clock());
+		if ((this.health.get(block) ?? 0) <= 0) {
+			this.brokenAt.set(block, os.clock());
+			this.blockBroken.Fire(block);
+		}
 
 		if (!this.suppressBreakHeat) {
 			const pp = this.getDamageableOf(block).primaryPart();
@@ -904,47 +902,14 @@ export class ServerBlockDamageController extends HostedService {
 		this.getDamageableOf(block).break(this.breakQueue);
 	}
 
-	private applyClientDamage(block: Instance, damage: Required<BlockDamage>, player: Player) {
-		// applyDamage's checks, early: getOwnerIdOf registers whatever it is handed
-		if (!block.IsDescendantOf(Workspace)) return;
-		if (!this.damageables.has(block) && !BlockManager.isBlockModel(block)) return;
+	/** For what the player's own shot did, as worked out by {@link ServerWeapons} */
+	applyWeaponDamage(player: Player, target: Instance, damage: BlockDamage) {
+		if (this.isDamageable(target)) this.applyDamage(target, damage, player.UserId);
+	}
 
-		// uncapped: a forged hit on your own build only harms the sender
-		if (this.getOwnerIdOf(block) === player.UserId) {
-			this.applyDamage(block, damage, player.UserId);
-			return;
-		}
-
-		this.playMode ??= this.di.resolve<PlayModeController>();
-		if (this.playMode.getPlayerMode(player) !== "ride") return;
-		if (this.reachCheck && !this.reachCheck(player, block)) return;
-
-		const maxHealth = this.stats.get(block)?.maxHealth ?? this.initHealth(block);
-		if (maxHealth === undefined) return;
-
-		const spent = this.clientDamageThisFrame.get(block) ?? 0;
-		const total = damage.heatDamage + damage.impactDamage + damage.projectileDamage + damage.explosiveDamage;
-		const allowed = math.min(total, maxHealth - spent);
-		if (allowed <= 0) return;
-		this.clientDamageThisFrame.set(block, spent + allowed);
-
-		if (allowed === total) {
-			this.applyDamage(block, damage, player.UserId);
-			return;
-		}
-
-		const scale = allowed / total;
-		this.applyDamage(
-			block,
-			{
-				heatDamage: damage.heatDamage * scale,
-				impactDamage: damage.impactDamage * scale,
-				projectileDamage: damage.projectileDamage * scale,
-				explosiveDamage: damage.explosiveDamage * scale,
-				impulseHeat: damage.impulseHeat,
-			},
-			player.UserId,
-		);
+	/** applyDamage's checks, early: getOwnerIdOf registers whatever it is handed */
+	private isDamageable(block: Instance): boolean {
+		return block.IsDescendantOf(Workspace) && (this.damageables.has(block) || BlockManager.isBlockModel(block));
 	}
 
 	applyDamage(block: Instance, damage: BlockDamage, attackerId?: number) {

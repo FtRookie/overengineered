@@ -1,4 +1,4 @@
-import { Debris, Players, RunService, Workspace } from "@rbxts/services";
+import { Debris, RunService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { t } from "engine/shared/t";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
@@ -15,7 +15,6 @@ import { explodeType, RemoteEvents } from "shared/RemoteEvents";
 import { CustomRemotes } from "shared/Remotes";
 import { MalformedRemote } from "shared/remotes/MalformedRemote";
 import { PartUtils } from "shared/utils/PartUtils";
-import { applyModifiers, MAX_PROJECTILE_SPEED } from "shared/weaponProjectiles/BaseProjectileLogic";
 import { BulletProjectileSpawner } from "shared/weaponProjectiles/BulletProjectileLogic";
 import { LaserProjectileSpawner } from "shared/weaponProjectiles/LaserProjectileLogic";
 import { PlasmaProjectileSpawner } from "shared/weaponProjectiles/PlasmaProjectileLogic";
@@ -25,6 +24,7 @@ import type { KafkaController } from "server/kafka/KafkaController";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import type { ServerPlayersController } from "server/ServerPlayersController";
+import type { ServerWeapons } from "server/ServerWeapons";
 import type { SpreadingFireController } from "server/SpreadingFireController";
 import type { BlastCone } from "shared/BlastImpulse";
 import type { ExplosionEffect } from "shared/effects/ExplosionEffect";
@@ -37,6 +37,7 @@ import type { SparksEffect } from "shared/effects/SparksEffect";
 import type { SweatEffect } from "shared/effects/SweatEffect";
 import type { VaporConeEffect } from "shared/effects/VaporConeEffect";
 import type { ExplodeArgs, ExplodeAtArgs, ExtinguishArgs } from "shared/RemoteEvents";
+import type { ProjectileKind, ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
 const profiling = RunService.IsStudio();
 
@@ -44,27 +45,18 @@ const FLAMMABLE_EXPLOSION_HEAT = 6.0;
 /** set on a detonated TNT so it can't fire twice; cleared free by ride->build regen */
 const DETONATED = "detonated";
 
-/** matches ShellProjectile's self-destruct time */
-export const SHELL_LIFETIME = 15;
-/** generous: the sender simulates flight, a rejected legit shot is worse than a spoofed one */
-export const SHOT_DISTANCE_TOLERANCE = 2;
-/** bounds the ledger for a player firing far faster than they detonate */
-const MAX_TRACKED_SHOTS = 64;
-/** fraction of a block's reload a shell from the same muzzle must wait, the rest absorbing sends bunched by lag */
-const RELOAD_SLACK = 0.5;
-
 /** block-scale jitter, before anything is scaled by the sender's speed */
-export const POSITION_BASE_TOLERANCE = 4;
+const POSITION_BASE_TOLERANCE = 4;
 /**
  * Replication cadence + smoothing, no measurable delay. Measured against a real machine: the sender-epicenter
  * vs server-copy offset is a flat ~92ms of travel at 693/1665/3841 studs/s alike — fixed time, not geometric —
  * while the message arrives in 14-19ms and ReceiveAge reads 0. Fitted on a 12-14ms link; `age` carries a worse one.
  */
-export const REPLICATION_PIPELINE = 0.08;
+const REPLICATION_PIPELINE = 0.08;
 /** Materials.Properties sets no density for the standard TNT's material, so a placed one has the engine's */
 const STANDARD_TNT_DENSITY = new PhysicalProperties(TNT.standardMaterial).Density;
 /** headroom over the worst sample: acceleration across the window, and links not yet measured */
-export const LAG_SLACK = 1.5;
+const LAG_SLACK = 1.5;
 /** claimed blocks are measured against lagging positions, so the radius test needs room of its own */
 const CLAIMED_RADIUS_SLACK = 1.5;
 /** unbounded, this list is a cheap way to make the server damage-check forever */
@@ -102,8 +94,6 @@ const MAX_EXTINGUISH_RADIUS = ExtinguisherBombBlock.logic.definition.input.radiu
 // fixme: unmeasured; parts per impact sound message, chosen to stay under the unreliable payload limit
 const IMPACT_SOUND_CHUNK = 16;
 
-type ShellSpawnArgs = Parameters<ShellProjectileSpawner["justRun"]>[0];
-
 @injectable
 export class UnreliableRemoteController extends HostedService {
 	constructor(
@@ -118,6 +108,7 @@ export class UnreliableRemoteController extends HostedService {
 		@inject particleEffect: ParticleEffect,
 		@inject vaporConeEffect: VaporConeEffect,
 		@inject playModeController: PlayModeController,
+		@inject weapons: ServerWeapons,
 		@inject blockDamageController: ServerBlockDamageController,
 		@inject private readonly playersController: ServerPlayersController,
 		@inject private readonly blockList: BlockList,
@@ -285,38 +276,6 @@ export class UnreliableRemoteController extends HostedService {
 			$log(`Player ${player.Name} sent a malformed ${name}: ${result.getText()}`);
 
 			return false;
-		};
-
-		// a shell flies on the sender, so the server keeps what it saw at spawn and matches a claimed impact to
-		// it. consuming the entry stops one shot detonating twice
-		type Shot = {
-			readonly origin: Vector3;
-			readonly speed: number;
-			readonly radius: number;
-			readonly pressure: number;
-			readonly firedAt: number;
-		};
-		const shots = new Map<Player, Shot[]>();
-		const lastShellAt = new Map<BasePart, number>();
-
-		const takeShotFor = (player: Player, position: Vector3): Shot | undefined => {
-			const owned = shots.get(player);
-			if (!owned) return undefined;
-
-			const now = os.clock();
-			for (let i = 0; i < owned.size(); i++) {
-				const shot = owned[i];
-				const elapsed = now - shot.firedAt;
-				if (elapsed > SHELL_LIFETIME) continue;
-				// loose on purpose: the client simulates flight, so latency and frame rate drift the server's
-				// estimate. a shell that sometimes fails to explode beats the exploit
-				if (position.sub(shot.origin).Magnitude > shot.speed * elapsed * SHOT_DISTANCE_TOLERANCE) continue;
-
-				owned.remove(i);
-				return shot;
-			}
-
-			return undefined;
 		};
 
 		// TODO: detonation is not rate limited. Any fixed cap is a guess at what a legitimate chain looks
@@ -495,77 +454,46 @@ export class UnreliableRemoteController extends HostedService {
 		// server relayed the spawn is the only thing that can say whether a claimed impact is real
 		const explodeAt = (player: Player | undefined, { position }: ExplodeAtArgs) => {
 			if (!player) return;
-			if (playModeController.getPlayerMode(player) !== "ride") return;
 			if (!PlacementValidation.finiteVector(position)) return;
 
-			const shot = takeShotFor(player, position);
-			if (!shot) return;
+			const blast = weapons.takeShell(player, position);
+			if (!blast) return;
 
 			blastAt(
 				position,
-				math.clamp(shot.radius, 0, 20),
-				math.clamp(shot.pressure, 0, 2500),
+				math.clamp(blast.radius, 0, 20),
+				math.clamp(blast.pressure, 0, 2500),
 				false,
 				undefined,
 				player,
 			);
 		};
 
-		// every client simulates a relayed shot as fired by the origin's owner, and that owner's client applies its
-		// blast and damage, so only a shot from the sender's own build in ride mode is relayed
-		const isOwnRideModeShot = (player: Player, arg: unknown): arg is { readonly originPart: BasePart } =>
-			t.typeCheck(arg, weaponOriginType) &&
-			playModeController.getPlayerMode(player) === "ride" &&
-			isOwnPart(arg.originPart, player);
+		// every client simulates a relayed shot as fired by the origin's owner, so only one the sender's own gun can fire
+		// now is relayed, and with what that gun does to it rather than with what the sender says
+		const recordShot =
+			(kind: ProjectileKind) =>
+			(player: Player, arg: unknown): boolean => {
+				if (!t.typeCheck(arg, weaponOriginType)) return false;
 
-		BulletProjectileSpawner.instance?.addRelayCheck(isOwnRideModeShot);
-		PlasmaProjectileSpawner.instance?.addRelayCheck(isOwnRideModeShot);
+				const modifiers = weapons.fire(player, arg.originPart, kind);
+				if (!modifiers) return false;
+				(arg as { modifiers?: readonly ProjectileModifier[] }).modifiers = modifiers;
+				return true;
+			};
+		BulletProjectileSpawner.instance?.addRelayCheck(recordShot("bullet"));
+		PlasmaProjectileSpawner.instance?.addRelayCheck(recordShot("plasma"));
+		ShellProjectileSpawner.instance?.addRelayCheck(recordShot("shell"));
+
+		const startBeam = recordShot("laser");
 		LaserProjectileSpawner.instance?.addRelayCheck((player, arg) => {
 			if (!t.typeCheck(arg, laserBeamType)) return false;
+			if (arg.firing) return startBeam(player, arg);
+
 			// ignore the mode for a teardown: it can only remove the sender's own beam
-			if (!arg.firing) return isOwnPart(arg.originPart, player);
-
-			return isOwnRideModeShot(player, arg);
+			weapons.stopBeam(player, arg.originPart);
+			return isOwnPart(arg.originPart, player);
 		});
-
-		// records what it relays. speed mirrors BaseProjectileLogic: baseVelocity is the unit direction, so the
-		// fired speed is applyModifiers(1, …, "speedModifier") — derived here rather than trusted
-		ShellProjectileSpawner.instance?.addRelayCheck((player, arg) => {
-			if (!isOwnRideModeShot(player, arg)) return false;
-			const { originPart, modifiers } = arg as ShellSpawnArgs;
-			if (!ServerBlockLogic.staticIsValidBlock(originPart, player, playModeController)) return false;
-
-			// the client names the muzzle, never its calibre
-			const model = BlockManager.tryGetBlockModelByPart(originPart);
-			if (!model || originPart.Parent?.Name !== "moduleMarkers" || originPart.Parent.Parent !== model) {
-				return false;
-			}
-			const weaponConfig = this.blockList.blocks[BlockManager.manager.id.get(model)]?.weaponConfig;
-			if (!weaponConfig?.blast) return false;
-			if (weaponConfig.markers[originPart.Name]?.emitsProjectiles !== true) return false;
-
-			// NaN or inf would pass the distance check in takeShotFor, which compares against it
-			const rawSpeed = applyModifiers(1, modifiers, "speedModifier");
-			if (!(rawSpeed > 0 && rawSpeed < math.huge)) return false;
-			const speed = math.min(rawSpeed, MAX_PROJECTILE_SPEED);
-
-			const now = os.clock();
-			const { fireRate } = weaponConfig;
-			const minGap = fireRate !== undefined && fireRate > 0 ? RELOAD_SLACK / fireRate : 0;
-			const last = lastShellAt.get(originPart);
-			if (last !== undefined && now - last < minGap) return false;
-			if (last === undefined) originPart.Destroying.Once(() => lastShellAt.delete(originPart));
-			lastShellAt.set(originPart, now);
-
-			const { radius, pressure } = weaponConfig.blast;
-
-			const owned = shots.getOrSet(player, () => []);
-			if (owned.size() >= MAX_TRACKED_SHOTS) owned.remove(0);
-
-			owned.push({ origin: originPart.Position, speed, radius, pressure, firedAt: now });
-			return true;
-		});
-		this.event.subscribe(Players.PlayerRemoving, (player) => shots.delete(player));
 
 		// sent only by the server, so a client's send is forged
 		for (const effect of [

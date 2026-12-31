@@ -33,6 +33,7 @@ import { RideTimerController } from "server/RideTimerController";
 import { ServerBlockDamageController } from "server/ServerBlockDamageController";
 import { ServerEffectCreator } from "server/ServerEffectCreator";
 import { ServerPlayersController } from "server/ServerPlayersController";
+import { ServerWeapons } from "server/ServerWeapons";
 import { SmiteCloudController } from "server/SmiteCloudController";
 import { SpreadingFireController } from "server/SpreadingFireController";
 import { getFallbackStaff } from "server/StaffFallback";
@@ -161,6 +162,7 @@ export namespace SandboxGame {
 		PlayModeController.initialize(builder);
 		builder.services.registerService(ServerBlockLogicController);
 		builder.services.registerService(ServerBlockDamageController);
+		builder.services.registerService(ServerWeapons);
 		builder.services.registerService(AirHeatingController);
 		builder.services.registerService(MortalityController);
 		builder.services.registerService(UnreliableRemoteController);

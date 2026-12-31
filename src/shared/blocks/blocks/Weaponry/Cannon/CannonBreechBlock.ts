@@ -100,7 +100,6 @@ class Logic extends InstanceBlockLogic<typeof definition, CannonBreechModel> {
 					body?.ApplyImpulse(direction.mul(-punch));
 					ShellProjectileSpawner.instance?.send(o.markerInstance, {
 						originPart: o.markerInstance,
-						baseDamage: 0,
 						modifiers: e.modifiers,
 						blast: e.module.block.weaponConfig?.blast,
 					});
@@ -119,6 +118,7 @@ export const CannonBreech = {
 	heat: { kind: "work", generation: 0.6, max: 0.6 },
 	weaponConfig: {
 		type: "CORE",
+		projectile: "shell",
 		fireRate: 0.3,
 		modifier: {
 			speedModifier: {

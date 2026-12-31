@@ -2,7 +2,7 @@ import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
 import { Colors } from "shared/Colors";
-import { PlasmaProjectileSpawner } from "shared/weaponProjectiles/PlasmaProjectileLogic";
+import { PLASMA_BASE_SPEED, PlasmaProjectileSpawner } from "shared/weaponProjectiles/PlasmaProjectileLogic";
 import { WeaponFireSound } from "shared/weaponProjectiles/WeaponFireSound";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 import { WeaponReloadController } from "shared/weaponProjectiles/WeaponReloadController";
@@ -92,27 +92,12 @@ class Logic extends InstanceBlockLogic<typeof definition, PlasmaGunModel> {
 					if (!pp) continue;
 
 					const direction = o.markerInstance.GetPivot().RightVector.mul(-1);
-					const extraVelocity = direction.mul(5);
 					const platformVelocity = pp.AssemblyLinearVelocity;
-					// Total (with platform) only scales the kinetic-energy damage; the base adds platform itself.
-					const totalVelocity = direction.add(platformVelocity).add(extraVelocity);
-
-					const kineticE = totalVelocity.Magnitude * 0.1;
-
-					// Damage breakdown:
-					//	- heatDamage = flat value
-					//	- impactDamage = velocity scaled
-					//	- explosiveDamage = velocity scaled
 					PlasmaProjectileSpawner.instance?.send(o.markerInstance, {
 						originPart: o.markerInstance,
 						startPosition: o.markerInstance.Position.add(direction),
-						baseVelocity: direction.add(extraVelocity),
-						baseDamage: kineticE,
-						modifiers: [
-							{ heatDamage: { value: 0.9 } }, // Flat value until upgrader exists
-							{ explosiveDamage: { value: kineticE } },
-							...e.modifiers,
-						],
+						baseVelocity: direction.mul(PLASMA_BASE_SPEED),
+						modifiers: e.modifiers,
 						color,
 						platformVelocity,
 						firingBlock: e.module.instance,
@@ -132,6 +117,7 @@ export const PlasmaGunBlock = {
 	heat: { kind: "work", generation: 0.7, max: 0.7 },
 	weaponConfig: {
 		type: "CORE",
+		projectile: "plasma",
 		fireRate: 2.5,
 		modifier: {
 			speedModifier: {

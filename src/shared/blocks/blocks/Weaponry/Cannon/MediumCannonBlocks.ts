@@ -90,6 +90,7 @@ export const MediumCannonBlocks = [
 
 		weaponConfig: {
 			type: "CORE",
+			projectile: "shell",
 			fireRate: 1 / 8, // one shot every 8s
 			blast: WeaponConfig.cannonBlast.medium,
 			modifier: {

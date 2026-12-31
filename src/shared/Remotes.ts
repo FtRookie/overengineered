@@ -10,7 +10,7 @@ import { ArgsSignal } from "engine/shared/event/Signal";
 import { Instances } from "engine/shared/fixes/Instances";
 import { t } from "engine/shared/t";
 import { MalformedRemote } from "shared/remotes/MalformedRemote";
-import type { BlockDamage } from "engine/shared/BlockDamageController";
+import type { ClientBlockDamage, WeaponHit } from "engine/shared/BlockDamageController";
 import type { GameMaterialId } from "engine/shared/data/Materials";
 import type { BaseAchievementStats } from "server/Achievement";
 import type { MigrationResponse } from "server/database/ExternalDatabase";
@@ -503,10 +503,12 @@ export const CustomRemotes = {
 
 	damageSystem: {
 		healthInit: new S2CRemoteEvent<{ block: BlockModel; health: number }[]>("block_damage_init", "RemoteEvent"),
-		/** Client → server: apply damage. */
-		damage: new C2SRemoteEvent<readonly { readonly block: Instance; readonly damage: BlockDamage }[]>(
+		/** Client → server: damage the sender's own blocks or character. */
+		damage: new C2SRemoteEvent<readonly { readonly block: Instance; readonly damage: ClientBlockDamage }[]>(
 			"block_damage",
 		),
+		/** Client → server: what the sender's shots hit. */
+		hit: new C2SRemoteEvent<readonly WeaponHit[]>("weapon_hit"),
 		/** Server → all clients: a block was destroyed (drives client reactions like TNT chains). */
 		broken: new S2CRemoteEvent<BlockModel>("block_broken"),
 	},

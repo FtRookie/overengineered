@@ -112,7 +112,6 @@ class Logic extends InstanceBlockLogic<typeof definition, MachineGunLoaderModel>
 					body?.ApplyImpulse(direction.mul(-punch));
 					BulletProjectileSpawner.instance?.send(o.markerInstance, {
 						originPart: o.markerInstance,
-						baseDamage: 0,
 						modifiers: e.modifiers,
 						color,
 					});
@@ -132,6 +131,7 @@ export const MachineGunLoader = {
 
 	weaponConfig: {
 		type: "CORE",
+		projectile: "bullet",
 		fireRate: 5.3,
 		modifier: {
 			impactDamage: {

@@ -10,6 +10,10 @@ import type { BlockDamage } from "engine/shared/BlockDamageController";
 /** Muzzle speed cap for every projectile, studs/s. The server bounds a shell's claimed impact by the same number. */
 export const MAX_PROJECTILE_SPEED = 3000;
 
+export type ProjectileKind = "bullet" | "shell" | "plasma" | "laser";
+/** Seconds until one that hits nothing is gone, so stray ones don't leak forever. A beam lasts while its gun fires */
+export const projectileLifetimes = { bullet: 15, shell: 15, plasma: 5 } as const;
+
 export type ModifierValue = {
 	isRelative?: boolean;
 	value: number;
@@ -146,7 +150,6 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 		return WeaponProjectile.playerData?.config.get().replication.enableProjectiles ?? true;
 	}
 
-	rawModifiers: ProjectileModifier[] = [];
 	originalLifetime: number | undefined;
 	modifiedLifetime: number | undefined;
 	currentLifetime: number = 0;
@@ -171,12 +174,13 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 	static readonly BULLET_PROJECTILE: BaseWeaponProjectile = BULLET;
 
 	constructor(
+		/** The muzzle it left through */
+		readonly originPart: BasePart,
 		public startPosition: Vector3,
 		readonly projectileType: DamageType,
 		originalProjectileModel: BaseWeaponProjectile,
 		public baseVelocity: Vector3,
-		public baseDamage: number,
-		readonly baseModifiers: readonly ProjectileModifier[],
+		readonly modifiers: readonly ProjectileModifier[],
 		readonly owner: Player,
 		lifetime?: number, // seconds
 		public color?: Color3,
@@ -226,7 +230,7 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 
 		// Modifier-scaled firing speed along the aim direction, plus the platform's own velocity (full inheritance).
 		const speedMag = math.min(
-			applyModifiers(baseVelocity.Magnitude, this.allModifiers(), "speedModifier"),
+			applyModifiers(baseVelocity.Magnitude, this.modifiers, "speedModifier"),
 			MAX_PROJECTILE_SPEED,
 		);
 		const fired = baseVelocity.Magnitude > 0 ? baseVelocity.Unit.mul(speedMag) : Vector3.zero;
@@ -358,23 +362,20 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 		if (result) this.tryHit(result.Instance, result.Position, result.Normal);
 	}
 
-	allModifiers(): ProjectileModifier[] {
-		return [...this.baseModifiers, ...this.rawModifiers];
-	}
-
-	addModifier(...modifiers: ProjectileModifier[]) {
-		for (const mod of modifiers) this.rawModifiers.push(mod);
-	}
-
-	protected tickDamageScale = 1;
-	protected impulseHeat = true;
-
 	onHit(part: BasePart, point: Vector3, destroyOnHit = false): void {
-		// Only the firing client deals damage (see `owner`) — the projectile exists on every client.
-		if (!part.Anchored && !RunService.IsServer() && Players.LocalPlayer === this.owner) {
-			applyDamageToPart(part, this.baseDamage, this.allModifiers(), this.tickDamageScale, this.impulseHeat);
-		}
+		this.reportHit(part, this.currentLifetime);
 		if (destroyOnHit) this.destroy();
+	}
+
+	/** Tells the server, which works out the damage. `seconds` is as {@link BlockDamageController.reportHit} takes it */
+	protected reportHit(part: BasePart, seconds: number) {
+		// the projectile exists on every client
+		if (part.Anchored || Players.LocalPlayer !== this.owner) return;
+
+		// mirrors the server's targetForPart: anything not in a block stands for itself, so a character limb reaches its
+		// own Damageable rather than the whole character
+		const target = BlockManager.tryGetBlockModelByPart(part) ?? part;
+		BlockDamageController.instance?.reportHit(this.originPart, target, seconds);
 	}
 
 	onTick(dt: number, percentage: number, reversePercentage: number): void {
@@ -391,36 +392,10 @@ function recalculateEffects(projectile: WeaponProjectile) {
 	if (projectile.originalLifetime !== undefined) {
 		projectile.modifiedLifetime = applyModifiers(
 			projectile.originalLifetime,
-			projectile.allModifiers(),
+			projectile.modifiers,
 			"lifetimeModifier",
 		);
 	}
-}
-
-// fixme: damage is composed on the client and the server applies it as sent — no cap, no server-side
-// validation. Weapons are the only block family with no ServerBlockLogic (fourteen others validate
-// client-originated events in serverBlockLogicRegistry). Pending a design decision; the whole family moves
-// together.
-function applyDamageToPart(
-	part: BasePart,
-	baseDamage: number,
-	modifiers: readonly ProjectileModifier[],
-	tickScale: number,
-	impulseHeat: boolean,
-) {
-	const controller = BlockDamageController.instance;
-	if (!controller) return;
-
-	// mirrors the server's targetForPart: anything not in a block stands for itself, so a character limb reaches its
-	// own Damageable rather than the whole character
-	const target = BlockManager.tryGetBlockModelByPart(part) ?? part;
-
-	controller.applyDamage(target, {
-		projectileDamage: applyModifiers(baseDamage, modifiers, "impactDamage"),
-		heatDamage: applyModifiers(0, modifiers, "heatDamage") * tickScale,
-		impulseHeat,
-		explosiveDamage: applyModifiers(0, modifiers, "explosiveDamage") * tickScale,
-	});
 }
 
 /*
