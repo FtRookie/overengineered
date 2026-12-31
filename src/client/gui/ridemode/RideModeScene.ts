@@ -116,6 +116,9 @@ export class RideModeControls extends Control<RideModeControlsDefinition> {
 			new ComponentKeyedChildren<string, InstanceComponent<GuiObject>>().withParentInstance(gui),
 		);
 		this.overlayTemplate = this.asTemplate(this.gui.Overlay);
+		this.event.subscribe(gui.GetPropertyChangedSignal("AbsoluteSize"), () => {
+			for (const [, button] of this.keyedChildren.getAll()) this.keepOnScreen(button.instance);
+		});
 
 		this.onDisable(() => {
 			if (this.quitSettingsMode) {
@@ -124,18 +127,29 @@ export class RideModeControls extends Control<RideModeControlsDefinition> {
 		});
 	}
 
+	/** Stacks the buttons up from the bottom right, in columns that end below the top bar */
 	resetControl(btn: InstanceComponent<GuiObject>, pos: number) {
-		const size = btn.instance.Size;
+		const screen = this.gui.AbsoluteSize;
+		const gap = 0.01 * screen.Y;
+		const cell = btn.instance.AbsoluteSize.add(Vector2.one.mul(gap));
+		// 0 is right under the top bar, which the controls reach above
+		const height = screen.Y + math.min(this.gui.AbsolutePosition.Y, 0);
+		const rows = math.max(math.floor((height + gap) / cell.Y), 1);
 
-		let x = 0.95;
-		let y = 1 - size.Y.Scale * pos - 0.01 * pos;
-
-		while (y < 0.05) {
-			y += 0.95;
-			x -= 0.05;
-		}
-
-		btn.instance.Position = new UDim2(x, 0, y, 0);
+		btn.instance.Position = UDim2.fromScale(
+			0.95 - (math.floor(pos / rows) * cell.X) / screen.X,
+			1 - ((pos % rows) * cell.Y) / screen.Y,
+		);
+		this.keepOnScreen(btn.instance);
+	}
+	/** Positions are of the bottom right corner */
+	private keepOnScreen(button: GuiObject) {
+		const size = button.AbsoluteSize.div(this.gui.AbsoluteSize);
+		const { X, Y } = button.Position;
+		button.Position = UDim2.fromScale(
+			math.clamp(X.Scale, math.min(size.X, 1), 1),
+			math.clamp(Y.Scale, math.min(size.Y, 1), 1),
+		);
 	}
 	resetControls() {
 		let pos = 0;
@@ -217,6 +231,7 @@ export class RideModeControls extends Control<RideModeControlsDefinition> {
 							abs.Y / this.gui.AbsoluteSize.Y,
 							0,
 						);
+						this.keepOnScreen(child.instance);
 					}
 
 					eh.unsubscribeAll();
@@ -284,25 +299,11 @@ export class RideModeControls extends Control<RideModeControlsDefinition> {
 
 			const keycode = control.text.get() as KeyCode;
 
-			const doload =
-				controlsInfo !== undefined &&
-				controlsInfo[keycode] !== undefined &&
-				controlsInfo[keycode].pos[0] >= control.instance.AbsoluteSize.X / this.gui.AbsoluteSize.X &&
-				controlsInfo[keycode].pos[0] <= 1 &&
-				controlsInfo[keycode].pos[1] >= control.instance.AbsoluteSize.Y / this.gui.AbsoluteSize.Y &&
-				controlsInfo[keycode].pos[1] <= 1;
-
-			if (doload) {
-				const kc = controlsInfo?.[keycode];
-				if (kc) {
-					if (kc.pos[0] <= 1) {
-						// relative position
-						control.instance.Position = new UDim2(kc.pos[0], 0, kc.pos[1], 0);
-					} else {
-						// pixel position
-						control.instance.Position = new UDim2(0, kc.pos[0], 0, kc.pos[1]);
-					}
-				}
+			const saved = controlsInfo?.[keycode]?.pos;
+			// more than 1 was saved in pixels, of another screen
+			if (saved && saved[0] <= 1 && saved[1] <= 1) {
+				control.instance.Position = UDim2.fromScale(saved[0], saved[1]);
+				this.keepOnScreen(control.instance);
 			} else {
 				this.resetControl(control, pos);
 				pos++;
