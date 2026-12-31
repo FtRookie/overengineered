@@ -75,6 +75,7 @@ const logs: PreProcess[] = [
 			- Driver seat: zooming in now centers the view on your head
 			- Driver seat: big builds no longer pull the camera in close
 			- Catalogue: search Roblox images from any image setting, like Texture ID
+			- ^^^^ Filter them by shape, background, color or creator
 			- Camera block: the one you switched on last has the view
 			- Races: a new top 10 time is announced in chat
 			- Space spawn: get the SPAAAAACE achievement to unlock it
