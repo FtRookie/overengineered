@@ -318,8 +318,7 @@ export class ShapeEditor extends Component {
 				this.dragged = this.shapesFor(this.movesBy(Vector3.zero));
 			},
 			changed: () => {
-				// also called while the handle is being made, which can be right after a drag
-				if (this.grabbed && this.handle) this.preview(this.movesBy(amount()));
+				if (this.grabbed) this.preview(this.movesBy(amount()));
 			},
 			released: () => {
 				const moves = this.movesBy(amount());

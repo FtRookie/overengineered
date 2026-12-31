@@ -1,4 +1,4 @@
-import { Players, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
+import { Players, ReplicatedStorage, RunService, UserInputService, Workspace } from "@rbxts/services";
 import { SoundController } from "client/controller/SoundController";
 import { castCursor, getCursorRay, hitFaceNormal } from "client/CursorService";
 import { BlockSelectionControl } from "client/gui/buildmode/BlockSelection";
@@ -767,10 +767,18 @@ class HandleMovementController extends Component {
 				handle.Adornee.CFrame.VectorToWorldSpace(Vector3.FromNormalId(face)),
 			);
 		});
-		handle.MouseButton1Up.Connect(() => {
+		const finish = () => {
+			if (!cu) return;
+
 			cu = undefined;
 			f = undefined;
 			release();
+		};
+		handle.MouseButton1Up.Connect(finish);
+		// a handle is not told of a release over a gui
+		this.event.subscribe(UserInputService.InputEnded, ({ UserInputType }) => {
+			if (UserInputType === Enum.UserInputType.MouseButton1 || UserInputType === Enum.UserInputType.Touch)
+				finish();
 		});
 	}
 }
@@ -818,13 +826,17 @@ export class ShapePoint extends Component {
 		const update = (delta: Vector3) => {
 			delta = grid.get().constrain(new CFrame(dragStartPos), delta);
 
-			this.position = dragStartPos.add(delta);
+			const position = dragStartPos.add(delta);
+			// called every frame of a drag, and what follows redraws every shape on the point
+			if (position === this.position) return;
+
+			this.position = position;
 			this.dotHandle.PivotTo(new CFrame(this.position));
 			pointChange();
 
 			this.updateFloatingText();
 		};
-		update(Vector3.zero);
+		this.updateFloatingText();
 
 		let currentMovement: Vector3 | undefined;
 		const updateFromCurrentMovement = () => {
