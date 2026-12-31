@@ -62,6 +62,7 @@ const logs: PreProcess[] = [
 			- Gearboxes: new Infinite torque option, for strong motors and high speeds
 			- Logic gates show their circuit symbol on top
 			- Groups: drag a group by the dots on its left to put it in another
+			- IR Spotlight: switching it too often burns it out for 5 seconds
 			- Touch: ride mode buttons no longer start under the top bar or off screen
 			- Edit Tool: letting go of a handle over a menu ends the drag
 			- Edit Tool: moving or turning a big selection is about 10 times faster
