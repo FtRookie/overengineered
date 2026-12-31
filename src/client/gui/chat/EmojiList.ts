@@ -12,14 +12,20 @@ export type Emoji = {
  * own on another screen
  */
 export const EmojiList: { readonly [id in string]?: Emoji } = {
+	bob: { icon: "115392966285887" },
 	cee: { icon: "111950662534833" },
 	clueless: { icon: "114607091730350" },
 	drool: { icon: "111505314293469" },
 	durr: { icon: "84028111831214" },
 	flowerptp: { icon: "131442568291599" },
+	gloopy: { icon: "100543309715070" },
+	ibm: { icon: "71437852782005" },
 	luau: { icon: "81957196071605" },
+	mad: { icon: "78596648543730" },
+	mass_gaming: { icon: "91748439154411" },
 	mux: { icon: "111399173664653" },
 	nails: { icon: "127848500608112" },
+	peak: { icon: "103831079513743" },
 	ptp: {
 		icon: "72104882766716",
 		variants: ["redptp", "orangeptp", "yellowptp", "greenptp", "cyanptp", "blueptp", "purpleptp"],
@@ -32,6 +38,8 @@ export const EmojiList: { readonly [id in string]?: Emoji } = {
 	blueptp: { icon: "139818885545820" },
 	purpleptp: { icon: "120416459786489" },
 	ue: { icon: "86716823764445" },
+	wajaja: { icon: "81290646994154" },
+	xoom: { icon: "84843465220387" },
 
 	angry: { icon: "86540679394619", devOnly: true },
 	bungs_up: { icon: "103883330694054", devOnly: true },
