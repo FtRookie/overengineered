@@ -11,6 +11,7 @@ import { AnnouncementController } from "server/AnnouncementController";
 import { AvatarReskinController } from "server/AvatarReskinController";
 import { BadgeController } from "server/BadgeController";
 import { ServerBlockLogicController } from "server/blocks/ServerBlockLogicController";
+import { CatalogueController } from "server/building/CatalogueController";
 import { ImageIdController } from "server/building/ImageIdController";
 import { BuildStreamingController } from "server/BuildStreamingController";
 import { CommandController } from "server/CommandController";
@@ -180,6 +181,7 @@ export namespace SandboxGame {
 		builder.services.registerService(MapCrusherController);
 		builder.services.registerService(BuildStreamingController);
 		builder.services.registerService(ImageIdController);
+		builder.services.registerService(CatalogueController);
 
 		// the client half is `AgentClientCommands`
 		if (AgentMode) builder.services.registerService(AgentCommands);

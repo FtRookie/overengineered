@@ -2,6 +2,8 @@ import { Players } from "@rbxts/services";
 import { LoadingController } from "client/controller/LoadingController";
 import { ExportCodeParts } from "client/controller/SaveImportController";
 import { AlertPopup } from "client/gui/popup/AlertPopup";
+import { creationsReady } from "client/gui/popup/CatalogueCreations";
+import { CataloguePopup } from "client/gui/popup/CataloguePopup";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { ExportSlotPopup } from "client/gui/popup/ExportSlotPopup";
 import { SaveHistoryPopup } from "client/gui/popup/SaveHistory";
@@ -722,6 +724,7 @@ template.Visible = false;
 
 type SlotsPopupParts = {
 	readonly CloseButton: TextButton;
+	readonly CatalogueButton: GuiButton;
 	readonly SizeLabel: TextLabel;
 	readonly SearchTextBox: TextBox;
 
@@ -763,6 +766,10 @@ export class SavePopup extends PartialControl<SlotsPopupParts> {
 
 				this.parent(new Control(this.parts.CloseButton)) //
 					.addButtonAction(() => this.hideThenDestroy());
+
+				this.parts.CatalogueButton.Visible = creationsReady;
+				this.parent(new Control(this.parts.CatalogueButton)) //
+					.addButtonAction(() => popupController.showPopup(new CataloguePopup("Creations")));
 
 				const slots = this.parent(new SaveSlots(this.parts.SlotList, playerData));
 				this.parent(new SaveBottom(this.parts.Bottom, slots.current));

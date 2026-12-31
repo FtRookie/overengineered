@@ -1,0 +1,252 @@
+import { Players, RunService } from "@rbxts/services";
+import { AlertPopup } from "client/gui/popup/AlertPopup";
+import { OptionFilter } from "client/gui/popup/CatalogueOptions";
+import { Control } from "engine/client/gui/Control";
+import { TextBoxControl } from "engine/client/gui/TextBoxControl";
+import { ObservableValue } from "engine/shared/event/ObservableValue";
+import { Strings } from "engine/shared/fixes/String.propmacro";
+import { CustomRemotes } from "shared/Remotes";
+import { Serializer } from "shared/Serializer";
+import type { SaveImportController } from "client/controller/SaveImportController";
+import type { PopupController } from "client/gui/PopupController";
+import type { Theme, ThemeColorKey } from "client/Theme";
+import type { CatalogueBuild, CatalogueSearch } from "shared/Remotes";
+
+type FilterDefinition = GuiObject & { readonly Options: GuiObject };
+type DetailDefinition = GuiObject & { readonly ValueLabel: TextLabel };
+type BuildCardDefinition = GuiButton & {
+	readonly Icon: ImageLabel;
+	readonly Title: TextLabel;
+	readonly Creator: TextLabel;
+	readonly Blocks: TextLabel;
+};
+export type CatalogueCreationsDefinition = GuiObject & {
+	readonly Filters: GuiObject & {
+		readonly Heading: GuiObject & { readonly Reset: GuiButton };
+		readonly Content: GuiObject & {
+			readonly Sort: FilterDefinition;
+			readonly Owner: FilterDefinition;
+			readonly Blocks: FilterDefinition;
+			readonly Creator: GuiObject & { readonly TextBox: TextBox };
+		};
+	};
+	readonly Creations: GuiObject & {
+		readonly Content: GuiObject & {
+			readonly Search: TextBox;
+			readonly Results: GuiObject & {
+				readonly Status: TextLabel;
+				readonly List: ScrollingFrame & { readonly Template: BuildCardDefinition };
+			};
+		};
+	};
+	readonly Properties: PropertiesDefinition;
+};
+type PropertiesDefinition = GuiObject & {
+	readonly Content: ScrollingFrame & {
+		readonly Preview: GuiObject & { readonly Icon: ImageLabel };
+		readonly Title: TextLabel;
+		readonly Creator: TextLabel;
+		readonly Description: TextLabel;
+		readonly Details: GuiObject & {
+			readonly Blocks: DetailDefinition;
+			readonly FileSize: DetailDefinition;
+			readonly Loads: DetailDefinition;
+			readonly Published: DetailDefinition;
+			readonly Number: DetailDefinition;
+		};
+	};
+	readonly Load: GuiButton;
+	readonly Report: GuiButton;
+	readonly Delete: GuiButton;
+};
+
+// fixme: only made-up builds so far, until the backend stores published ones
+export const creationsReady = RunService.IsStudio();
+
+const blockRanges: { readonly [k in string]: { readonly minBlocks?: number; readonly maxBlocks?: number } } = {
+	Small: { maxBlocks: 499 },
+	Medium: { minBlocks: 500, maxBlocks: 2000 },
+	Large: { minBlocks: 2001 },
+};
+/** How near the end of the list, in pixels, the next page is asked for */
+const loadAhead = 300;
+
+const colorOf = (build: CatalogueBuild) => Serializer.Color3Serializer.deserialize(build.color);
+
+@injectable
+class Properties extends Control<PropertiesDefinition> {
+	readonly build = new ObservableValue<CatalogueBuild | undefined>(undefined);
+
+	constructor(gui: PropertiesDefinition, loaded: () => void) {
+		super(gui);
+
+		this.event.subscribeObservable(this.build, (build) => this.showBuild(build), true);
+		this.$onInjectAuto((imports: SaveImportController, popups: PopupController) => {
+			this.parent(new Control(gui.Load)).addButtonAction(() => {
+				const build = this.build.get();
+				if (!build) return;
+
+				imports.importSlot(build.number).then((response) => {
+					if (response?.success) loaded();
+				});
+			});
+			for (const button of [gui.Report, gui.Delete]) {
+				this.parent(new Control(button)).addButtonAction(() =>
+					popups.showPopup(new AlertPopup("This does not work yet")),
+				);
+			}
+		});
+	}
+
+	private showBuild(build: CatalogueBuild | undefined) {
+		this.gui.Visible = build !== undefined;
+		if (!build) return;
+
+		const { Preview, Title, Creator, Description, Details } = this.gui.Content;
+		this.gui.Content.CanvasPosition = Vector2.zero;
+		Preview.Icon.ImageColor3 = colorOf(build);
+		Title.Text = build.name;
+		Creator.Text = `by ${build.author.name}`;
+		Description.Text = build.description;
+		Description.Visible = build.description !== "";
+		Details.Blocks.ValueLabel.Text = Strings.commaSeparated(build.blocks);
+		Details.FileSize.ValueLabel.Text = `${Strings.commaSeparated(math.ceil(build.size / 1024))} KB`;
+		Details.Loads.ValueLabel.Text = Strings.commaSeparated(build.loads);
+		Details.Published.ValueLabel.Text = DateTime.fromUnixTimestamp(build.publishedAt).FormatUniversalTime(
+			"YYYY-MM-DD",
+			"en-us",
+		);
+		Details.Number.ValueLabel.Text = `${build.number.sub(1, 4)} ${build.number.sub(5)}`;
+
+		const mine = build.author.id === Players.LocalPlayer.UserId;
+		this.gui.Report.Visible = !mine;
+		this.gui.Delete.Visible = mine;
+	}
+}
+
+/** Browses the builds players have published. `loaded` runs once one is on the plot */
+@injectable
+export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
+	private readonly list;
+	private readonly template;
+	private readonly properties;
+	private theme?: Theme;
+
+	private readonly cards: Control[] = [];
+	private readonly search = new ObservableValue<Omit<CatalogueSearch, "page">>({ query: "", sort: "Newest" });
+	private page = 0;
+	private ended = false;
+	private loading = false;
+
+	constructor(gui: CatalogueCreationsDefinition, loaded: () => void) {
+		super(gui);
+
+		const content = gui.Creations.Content;
+		this.list = content.Results.List;
+		this.template = this.asTemplate(this.list.Template);
+		this.properties = this.parent(new Properties(gui.Properties, loaded));
+
+		const { Sort, Owner, Blocks, Creator } = gui.Filters.Content;
+		const sort = this.parent(new OptionFilter(Sort.Options, "Newest"));
+		const owner = this.parent(new OptionFilter(Owner.Options, "Any"));
+		const blocks = this.parent(new OptionFilter(Blocks.Options, "Any"));
+		const query = this.parent(new TextBoxControl(content.Search));
+		const creator = this.parent(new TextBoxControl(Creator.TextBox));
+
+		const update = () => {
+			this.search.set({
+				query: query.text.get().trim(),
+				sort: sort.value.get() as CatalogueSearch["sort"],
+				mine: owner.value.get() === "Mine" || undefined,
+				creator: Strings.nonEmpty(creator.text.get().trim()),
+				...(blockRanges[blocks.value.get()] ?? {}),
+			});
+			this.restart();
+		};
+		for (const { value } of [sort, owner, blocks]) this.event.subscribeObservable(value, update);
+		for (const box of [query, creator]) this.event.subscribe(box.submitted, update);
+		this.parent(new Control(gui.Filters.Heading.Reset)).addButtonAction(() => {
+			creator.text.set("");
+			for (const option of [sort, owner, blocks]) option.reset();
+			update();
+		});
+		this.event.subscribe(this.list.GetPropertyChangedSignal("CanvasPosition"), () => this.loadMore());
+
+		this.$onInjectAuto((theme: Theme) => {
+			this.theme = theme;
+			this.restart();
+		});
+	}
+
+	private restart() {
+		for (const card of this.cards) card.destroy();
+		this.cards.clear();
+		this.properties.build.set(undefined);
+		this.list.CanvasPosition = Vector2.zero;
+		this.page = 0;
+		this.ended = false;
+		this.setStatus("LOADING..");
+		this.loadPage();
+	}
+	private setStatus(text: string | undefined) {
+		const status = this.gui.Creations.Content.Results.Status;
+		status.Visible = text !== undefined;
+		status.Text = text ?? "";
+	}
+
+	private loadPage() {
+		if (this.loading || this.ended) return;
+
+		this.loading = true;
+		const search = this.search.get();
+		const page = this.page;
+		task.spawn(() => {
+			const response = CustomRemotes.catalogue.search.send({ ...search, page });
+			this.loading = false;
+			if (this.isDestroyed()) return;
+			if (search !== this.search.get()) return this.loadPage();
+
+			if (!response.success) {
+				this.ended = true;
+				if (this.cards.isEmpty()) this.setStatus(response.message.upper());
+				return;
+			}
+
+			for (const build of response.builds) this.addBuild(build);
+			this.page++;
+			this.ended = !response.more;
+			this.setStatus(this.cards.isEmpty() ? "NO RESULTS" : undefined);
+			// the list has its new length only then
+			task.defer(() => this.loadMore());
+		});
+	}
+	private loadMore() {
+		if (this.isDestroyed()) return;
+
+		const bottom = this.list.AbsoluteCanvasSize.Y - this.list.AbsoluteWindowSize.Y;
+		if (this.list.CanvasPosition.Y >= bottom - loadAhead) this.loadPage();
+	}
+	private addBuild(build: CatalogueBuild) {
+		const gui = this.template();
+		gui.LayoutOrder = this.cards.size();
+		gui.Icon.ImageColor3 = colorOf(build);
+		gui.Title.Text = build.name;
+		gui.Creator.Text = `by ${build.author.name}`;
+		gui.Blocks.Text = `${Strings.commaSeparated(build.blocks)} blocks`;
+		gui.Parent = this.list;
+
+		const { build: shown } = this.properties;
+		const card = this.parent(new Control(gui)).addButtonAction(() => shown.set(build));
+		if (this.theme) {
+			card.themeButton(
+				this.theme,
+				card.event.addObservable(
+					shown.fReadonlyCreateBased((s): ThemeColorKey =>
+						s === build ? "buttonActive" : "backgroundSecondary",
+					),
+				),
+			);
+		}
+		this.cards.push(card);
+	}
+}

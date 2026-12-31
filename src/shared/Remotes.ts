@@ -333,6 +333,31 @@ export const enum SampleState {
 	Moved = 8,
 }
 
+export type CatalogueBuild = {
+	/** What it is imported by, see BuildNumbers */
+	readonly number: string;
+	readonly name: string;
+	readonly description: string;
+	readonly color: SerializedColor;
+	readonly author: { readonly id: number; readonly name: string };
+	readonly blocks: number;
+	/** In bytes */
+	readonly size: number;
+	readonly loads: number;
+	/** Unix time in seconds */
+	readonly publishedAt: number;
+};
+export type CatalogueSearch = {
+	/** Part of a build's or its author's name */
+	readonly query: string;
+	readonly sort: "Newest" | "Popular";
+	readonly mine?: boolean;
+	readonly creator?: string;
+	readonly minBlocks?: number;
+	readonly maxBlocks?: number;
+	readonly page: number;
+};
+
 export const CustomRemotes = {
 	initPlayer: new C2S2CRemoteFunction<undefined, Response<PlayerInitResponse>>("player_init"),
 	playerLoaded: new C2SRemoteEvent("player_loaded"),
@@ -393,6 +418,13 @@ export const CustomRemotes = {
 	},
 	/** The image an id entered as a texture stands for: a decal's image, or the id itself when it already is one */
 	imageId: new C2S2CRemoteFunction<number, Response<{ readonly id: number }>>("image_id"),
+	/** The builds players have published for everyone */
+	catalogue: {
+		search: new C2S2CRemoteFunction<
+			CatalogueSearch,
+			Response<{ readonly builds: readonly CatalogueBuild[]; readonly more: boolean }>
+		>("catalogue_search"),
+	},
 	/** What a client reports about itself (`ClientTelemetry`); the server checks and budgets every one */
 	telemetry: {
 		/** Script errors, merged on the client and sent at most once per batch */

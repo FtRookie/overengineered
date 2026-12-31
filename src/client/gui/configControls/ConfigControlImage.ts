@@ -28,7 +28,7 @@ export class ConfigControlImage extends ConfigControlString {
 		this.onDestroy(() => popup?.destroy());
 
 		this.parent(new Control(gui.Buttons.Open)).addButtonAction(() => {
-			popup = new CataloguePopup((id) => this.submit(this.multiMap(() => id)));
+			popup = new CataloguePopup("Images", (id) => this.submit(this.multiMap(() => id)));
 			this.popupController.showPopup(popup);
 		});
 	}
