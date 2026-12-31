@@ -24,7 +24,7 @@ const lineThickness = 2; // pixels
 /** Radius, of the size of a point the tool places */
 const dotShare = 0.8;
 /** Seconds of each frame that reading a build may take */
-const readBudget = 0.002;
+const readBudget = 0.006;
 /** Seconds after a change during which the build is looked over again, as its parts replicate one by one */
 const settleTime = 1;
 const settleInterval = 0.2;
@@ -140,6 +140,14 @@ export class ShapeWireframe extends Component {
 		}
 		for (const [part] of this.hidden) {
 			if (changed && !part.IsDescendantOf(Workspace)) this.hidden.delete(part);
+		}
+		// all of them first, as finding the points of a big build takes seconds
+		if (this.look.get().wireframeHidesShapes) {
+			for (const block of blocks) {
+				breathe();
+				if (block.Parent === undefined || entries.has(block)) continue;
+				if (PlacedShapes.isShape(this.tool, block)) this.hideBlock(block);
+			}
 		}
 		for (const block of blocks) {
 			breathe();

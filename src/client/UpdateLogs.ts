@@ -118,6 +118,7 @@ const logs: PreProcess[] = [
 			- ^^^^ Fill covers the corners you pick, Flatten and Project level them
 			- ^^^^ Type exact positions in the Points window
 			- Shape Tool: Lock X, Y or Z to keep points level, also in mid-air
+			- Shape Tool: right-click places a point and starts the next shape from it
 			- Shape Tool: Wireframe shows every point and edge of placed shapes
 			- Shape Tool: points snap along edges, and square to your last point
 			- Shape Tool: Seal Folds closes the gaps between angled plates

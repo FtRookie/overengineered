@@ -59,6 +59,14 @@ export namespace PlacedShapes {
 	};
 	const markOf = (block: BlockModel) => ShapeGeometry.readMark(BlockManager.manager.customData.get(block));
 
+	/** Whether {@link of} reads the block as a shape, without working out its points */
+	export function isShape(tool: ShapeTool, block: BlockModel): boolean {
+		const id = BlockManager.manager.id.get(block);
+		const kind = markOf(block)?.kind;
+		if (kind === "line") return tool.linePieceOf(id, block) !== undefined;
+		return (kind === "quad" || tool.isTriangleBlock(id)) && block.GetChildren().any(PartGeometry.isShapePart);
+	}
+
 	/** The block as a shape, with the other wedge of its triangle; undefined for a block that is not one */
 	export function of(tool: ShapeTool, plot: SharedPlot, block: BlockModel): PlacedShape | undefined {
 		const id = BlockManager.manager.id.get(block);
@@ -82,9 +90,17 @@ export namespace PlacedShapes {
 		if (mark?.whole) return { ...alone, blocks: [block] };
 
 		// the two wedges meet along the edge from the top down to the right angle
-		const middle = piece.cframe.PointToWorldSpace(new Vector3(0, 0, piece.size.Z / 2));
-		for (const other of blocksAt(plot, middle, 0.1)) {
-			if (other === block || BlockManager.manager.id.get(other) !== id) continue;
+		const middleOf = ({ cframe, size }: PlatePiece) => cframe.PointToWorldSpace(new Vector3(0, 0, size.Z / 2));
+		const middle = middleOf(piece);
+		// each side of a plate can be the one its points are on
+		const reach = piece.size.X + 0.1;
+		params.IncludeInstances = [plot.instance];
+		for (const near of Workspace.GetPartBoundsInRadius(middle, 0.1, params)) {
+			// before anything else is read of it: dozens of triangles can meet at one corner
+			if (near === part || middleOf(pieceOf(near)).sub(middle).Magnitude > reach) continue;
+
+			const other = BlockManager.tryGetBlockModelByPart(near);
+			if (!other || other === block || BlockManager.manager.id.get(other) !== id || isOutOfReach(other)) continue;
 
 			const otherMark = markOf(other);
 			const otherPart = other.GetChildren().find(PartGeometry.isShapePart);
@@ -398,10 +414,12 @@ export class ShapeEditor extends Component {
 		const plan = this.plan(moves, shapes);
 		this.tool.showGhosts([...plan.edits.map((e) => e.request), ...plan.added], plan.valid);
 
+		// ignore if this drag hid them already
+		if (!this.hidden.isEmpty()) return;
 		for (const shape of shapes) {
 			for (const block of shape.blocks) {
 				for (const part of block.GetDescendants()) {
-					if (!part.IsA("BasePart") || this.hidden.has(part)) continue;
+					if (!part.IsA("BasePart")) continue;
 
 					this.hidden.set(part, part.LocalTransparencyModifier);
 					part.LocalTransparencyModifier = 1;

@@ -104,6 +104,9 @@ const fromModelBB = (block: Model, additionalRotation?: CFrame): BB => {
 	).withCenter((c) => c.mul(additionalRotation ?? CFrame.identity));
 };
 
+/** Seconds within which a right button let go again was a click */
+const rightClickTime = 0.25;
+
 // GapFill's vertex snap distance: depth from the camera / 80
 const cornerSnapDepthRatio = 1 / 80;
 /** Studs within which the corners of touching blocks are one corner */
@@ -544,6 +547,17 @@ namespace PlaceController {
 				}, false);
 
 				ih.onMouse3Down(() => this.pick(), false);
+
+				let rightDownAt: number | undefined;
+				ih.onMouse2Down(() => (rightDownAt = os.clock()), false);
+				ih.onMouse2Up(() => {
+					// held, it turned the camera
+					const clicked = rightDownAt !== undefined && os.clock() - rightDownAt < rightClickTime;
+					rightDownAt = undefined;
+					if (!clicked || this.tool.editing.get() || Interface.isCursorOnVisibleGui()) return;
+
+					this.tool.addPoint(this.tool.targetPointPosition, true);
+				}, false);
 			});
 			const keybinds = di.resolve<Keybinds>();
 			const on = (definition: KeybindDefinition, func: () => void) =>
@@ -1122,6 +1136,10 @@ export class ShapeTool extends ToolBase {
 	readonly editor: ShapeEditor;
 	/** Placing triangle after triangle, each on an edge of the last, until cancelled */
 	private extending = false;
+	/** Whether the last point was placed to go on from the shape it completes */
+	private goingOn = false;
+	/** Whether the shape being drawn goes on from one that was, rather than from an extended edge: it ends with a plain click */
+	private wentOn = false;
 	private lastTriangle?: readonly [Vector3, Vector3, Vector3];
 
 	private readonly moveGrid = new ObservableValue(MoveGrid.def);
@@ -1323,7 +1341,7 @@ export class ShapeTool extends ToolBase {
 			const cancel = this.parent(
 				new Action(() => {
 					// extending started from Edit, so ending it goes back there
-					const extending = this.extending;
+					const extending = this.extending && !this.wentOn;
 					this.hideEverything();
 					if (extending) this.editing.set(true);
 				}),
@@ -2074,9 +2092,12 @@ export class ShapeTool extends ToolBase {
 
 	/** Two points of a new triangle on an edge, the third left to place */
 	private startOnEdge(from: Vector3, to: Vector3) {
+		this.startFrom([from, to]);
+	}
+	private startFrom(positions: readonly Vector3[]) {
 		for (const point of this.placedPoints.get()) point.destroy();
 		this.placedPoints.set([]);
-		for (const position of [from, to]) this.placedPoints.get().push(this.createPoint(position));
+		for (const position of positions) this.placedPoints.get().push(this.createPoint(position));
 
 		this.extending = true;
 		this.pointsChange.Fire();
@@ -2242,9 +2263,11 @@ export class ShapeTool extends ToolBase {
 		}
 		return result;
 	}
-	addPoint(pos: Vector3 | undefined) {
+	/** `goOn` starts the next shape from this one's end, if this point completes it */
+	addPoint(pos: Vector3 | undefined, goOn = false) {
 		if (this.editing.get()) return this.editor.click();
 		if (!pos) return;
+		this.goingOn = goOn;
 
 		const existing = this.placedPoints.get();
 		if (this.isComplete(existing.size())) return;
@@ -2461,7 +2484,8 @@ export class ShapeTool extends ToolBase {
 		for (const seal of this.withMirrors(shape === lineShape ? [] : seals)) blocks.push(seal);
 
 		// placing yields, so the points are cleared before it rather than redrawn mid-request
-		const extending = this.extending;
+		const wentOn = this.goingOn;
+		const goesOn = wentOn || (this.extending && !this.wentOn);
 		this.hideEverything();
 		if (result?.warning) LogControl.instance.addLine(result.warning, Colors.yellow);
 
@@ -2473,9 +2497,21 @@ export class ShapeTool extends ToolBase {
 		this.actionController.combine(`Place ${shape.displayName}`, () => {
 			const response = this.building.placeOperation.execute({ plot, blocks });
 			processPlaceResponse(response);
-			if (extending && response.success && !this.editing.get() && this.placedPoints.get().isEmpty()) {
+			if (
+				!goesOn ||
+				shape !== this.shape.get() ||
+				!response.success ||
+				this.editing.get() ||
+				!this.placedPoints.get().isEmpty()
+			)
+				return;
+
+			this.wentOn = wentOn;
+			if (shape === triangleShape) {
 				this.lastTriangle = [points[0], points[1], points[2]];
 				this.startOnEdge(points[1], points[2]);
+			} else if (shape === lineShape) {
+				this.startFrom([points[points.size() - 1]]);
 			}
 		});
 	}
@@ -2524,6 +2560,8 @@ export class ShapeTool extends ToolBase {
 	}
 	hideEverything() {
 		this.extending = false;
+		this.goingOn = false;
+		this.wentOn = false;
 		this.lastTriangle = undefined;
 		this.editor.clear();
 		for (const point of this.placedPoints.get()) point.destroy();
