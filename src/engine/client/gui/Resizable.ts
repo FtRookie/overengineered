@@ -37,6 +37,8 @@ export type ResizeConfig = {
 	};
 	/** A drag handle that never resizes, not at its ends either, where the side edges pass it */
 	readonly handle?: GuiObject;
+	/** Whether it can be resized right now. `Active` cannot say so: an inactive frame still gets InputBegan */
+	readonly canGrab?: () => boolean;
 	/**
 	 * Hover cursors per grab direction, as uploaded image asset ids. Omitted directions leave the cursor alone,
 	 * and omitting the whole table skips hover tracking entirely. Roblox's built-in `SystemCursors` are Studio
@@ -87,8 +89,10 @@ function grabAt(
 	target: GuiObject,
 	absoluteX: number,
 	absoluteY: number,
-	{ edges, handle }: ResizeConfig,
+	{ edges, handle, canGrab }: ResizeConfig,
 ): Grab | undefined {
+	if (canGrab && !canGrab()) return undefined;
+
 	const pos = target.AbsolutePosition;
 	const size = target.AbsoluteSize;
 	if (handle?.Visible) {

@@ -163,6 +163,7 @@ class ChatWindow extends Component {
 			min: new Vector2(220, 130),
 			edges: { top: false },
 			handle: gui.Header,
+			canGrab: () => gui.Grip.Visible,
 		});
 
 		const topBar = Interface.getInterface<{
@@ -310,7 +311,6 @@ class ChatWindow extends Component {
 			if (enter) send();
 			this.wake();
 		});
-		this.event.subscribe(box.ReturnPressedFromOnScreenKeyboard, send);
 		this.event.subscribe(input.Send.Activated, send);
 
 		// here rather than on load, or the key would be in every player's settings while the window is not
@@ -453,7 +453,27 @@ class ChatWindow extends Component {
 			if (!at || !this.shown.get()) return;
 			if (at.X >= 0 && at.Y >= 0 && at.X <= gui.AbsoluteSize.X && at.Y <= gui.AbsoluteSize.Y) this.wake();
 		});
-		if (!this.touch) {
+		if (this.touch) {
+			// dragging and resizing are no taps, and without this the window fades during them
+			let finger: InputObject | undefined;
+			const hold = (input: InputObject) => {
+				if (!this.awake || input.UserInputType !== Enum.UserInputType.Touch) return;
+
+				finger = input;
+				this.hovered = true;
+				this.wake();
+			};
+			// the header takes its presses from the window
+			this.event.subscribe(gui.InputBegan, hold);
+			this.event.subscribe(gui.Header.InputBegan, hold);
+			this.event.subscribe(UserInputService.InputEnded, (input) => {
+				if (input !== finger) return;
+
+				finger = undefined;
+				this.hovered = false;
+				this.wake();
+			});
+		} else {
 			this.event.subscribe(gui.MouseEnter, () => {
 				this.hovered = true;
 				this.wake();
@@ -514,7 +534,7 @@ class ChatWindow extends Component {
 		gui.Header.Visible = this.awake || collapsed;
 		gui.Body.Visible = !collapsed;
 		gui.Grip.Visible = this.awake && !collapsed;
-		// inactive it takes no presses, which are the resizing and, on a touch screen, in the thumbstick's way
+		// inactive it lets presses through, on a touch screen to the thumbstick
 		gui.Active = !collapsed && (this.awake || !this.touch);
 	}
 

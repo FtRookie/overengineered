@@ -29,6 +29,7 @@ export const EmojiList: { readonly [id in string]?: Emoji } = {
 
 	bob: { group: "faces", icon: "115392966285887" },
 	clueless: { group: "faces", icon: "114607091730350" },
+	dang: { group: "faces", icon: "101805898070715" },
 	durr: { group: "faces", icon: "84028111831214" },
 	mad: { group: "faces", icon: "78596648543730" },
 	mass_gaming: { group: "faces", icon: "91748439154411" },
