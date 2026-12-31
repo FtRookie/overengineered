@@ -250,6 +250,16 @@ test("a developer's emoji stays text in another player's message", function()
 	assertEq(describeParts("hi :bungs_up:"), "none", "another player")
 	assertEq(#splitChatText("hi :bungs_up:", true), 2, "a developer")
 end)
+test("the emoji menu goes by group and then by id", function()
+	local list = rbxRequire("out/client/gui/chat/EmojiList")
+	local ids = list.emojiMenu(true)
+	for i = 2, #ids do
+		local before, after = list.EmojiList[ids[i - 1]].group, list.EmojiList[ids[i]].group
+		assertTrue(before < after or (before == after and ids[i - 1] < ids[i]), `{ids[i - 1]} before {ids[i]}`)
+	end
+	assertEq(table.find(ids, "redptp"), nil, "a variant in the menu")
+	assertEq(table.find(list.emojiMenu(false), "flat"), nil, "a developer emoji in the menu of others")
+end)
 test("every emoji can be typed, and every variant of one is an emoji", function()
 	local EmojiList = rbxRequire("out/client/gui/chat/EmojiList").EmojiList
 	for id, emoji in EmojiList do

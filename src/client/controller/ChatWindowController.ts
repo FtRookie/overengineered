@@ -1,7 +1,7 @@
 import { GuiService, Players, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
 import { ChatBubbles } from "client/gui/chat/ChatBubbles";
 import { fillChatFlow, splitChatText } from "client/gui/chat/ChatImages";
-import { EmojiList } from "client/gui/chat/EmojiList";
+import { EmojiList, emojiMenu } from "client/gui/chat/EmojiList";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
@@ -11,7 +11,6 @@ import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { Transforms } from "engine/shared/component/Transforms";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
-import { Objects } from "engine/shared/fixes/Objects";
 import { PlayerRank } from "engine/shared/PlayerRank";
 import type { ChatFlowDefinition } from "client/gui/chat/ChatImages";
 import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
@@ -361,16 +360,7 @@ class ChatWindow extends Component {
 			Variants.Visible = true;
 		};
 
-		const variantIds = new Set<string>();
-		for (const [, { variants }] of pairs(EmojiList)) {
-			for (const id of variants ?? []) variantIds.add(id);
-		}
-		const isDev = PlayerRank.isDev(Players.LocalPlayer);
-		// an object has no order of its own
-		const ids = Objects.keys(EmojiList) //
-			.filter((id) => !variantIds.has(id as string) && (isDev || !EmojiList[id]!.devOnly))
-			.sort((a, b) => a < b) as string[];
-		ids.forEach((id, i) => {
+		emojiMenu(PlayerRank.isDev(Players.LocalPlayer)).forEach((id, i) => {
 			const { icon, variants } = EmojiList[id]!;
 
 			const button = newImage();
