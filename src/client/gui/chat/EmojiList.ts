@@ -14,18 +14,18 @@ export type Emoji = {
  * own on another screen
  */
 export const EmojiList: { readonly [id in string]?: Emoji } = {
+	angry: { group: "bunger", icon: "86540679394619", devOnly: true },
+	bungs_up: { group: "bunger", icon: "103883330694054", devOnly: true },
+	earless: { group: "bunger", icon: "125726891647476", devOnly: true },
+	flat: { group: "bunger", icon: "71143960547062", devOnly: true },
+	judgment: { group: "bunger", icon: "132283309070107", devOnly: true },
+	thinker: { group: "bunger", icon: "77838915880404", devOnly: true },
+
 	cee: { group: "cats", icon: "111950662534833" },
 	drool: { group: "cats", icon: "111505314293469" },
 	gloopy: { group: "cats", icon: "100543309715070" },
 	peak: { group: "cats", icon: "103831079513743" },
 	wajaja: { group: "cats", icon: "81290646994154" },
-
-	angry: { group: "dev", icon: "86540679394619", devOnly: true },
-	bungs_up: { group: "dev", icon: "103883330694054", devOnly: true },
-	earless: { group: "dev", icon: "125726891647476", devOnly: true },
-	flat: { group: "dev", icon: "71143960547062", devOnly: true },
-	judgment: { group: "dev", icon: "132283309070107", devOnly: true },
-	thinker: { group: "dev", icon: "77838915880404", devOnly: true },
 
 	bob: { group: "faces", icon: "115392966285887" },
 	clueless: { group: "faces", icon: "114607091730350" },
