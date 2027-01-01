@@ -3,6 +3,7 @@ import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { OptionFilter, ToggleFilter } from "client/gui/popup/CatalogueOptions";
 import { Control } from "engine/client/gui/Control";
 import { TextBoxControl } from "engine/client/gui/TextBoxControl";
+import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
 import { Strings } from "engine/shared/fixes/String.propmacro";
 import { CustomRemotes } from "shared/Remotes";
@@ -133,9 +134,9 @@ export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
 	private readonly list;
 	private readonly template;
 	private readonly properties;
+	private readonly cards;
 	private theme?: Theme;
 
-	private readonly cards: Control[] = [];
 	private readonly search = new ObservableValue<Omit<CatalogueSearch, "page">>({ query: "", sort: "Newest" });
 	private page = 0;
 	private ended = false;
@@ -148,6 +149,7 @@ export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
 		this.list = content.Results.List;
 		this.template = this.asTemplate(this.list.Template);
 		this.properties = this.parent(new Properties(gui.Properties, loaded));
+		this.cards = this.parent(new ComponentChildren<Control>().withParentInstance(this.list));
 
 		const { Sort, Blocks, Creator, Genres } = gui.Filters.Content;
 		const sort = this.parent(new OptionFilter(Sort.Options, "Newest"));
@@ -195,7 +197,6 @@ export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
 	}
 
 	private restart() {
-		for (const card of this.cards) card.destroy();
 		this.cards.clear();
 		this.properties.build.set(undefined);
 		this.list.CanvasPosition = Vector2.zero;
@@ -217,21 +218,25 @@ export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
 		const search = this.search.get();
 		const page = this.page;
 		task.spawn(() => {
-			const response = CustomRemotes.catalogue.search.send({ ...search, page });
-			this.loading = false;
+			let response: Response<{ readonly builds: readonly CatalogueBuild[]; readonly more: boolean }>;
+			try {
+				response = CustomRemotes.catalogue.search.send({ ...search, page });
+			} finally {
+				this.loading = false;
+			}
 			if (this.isDestroyed()) return;
 			if (search !== this.search.get()) return this.loadPage();
 
 			if (!response.success) {
 				this.ended = true;
-				if (this.cards.isEmpty()) this.setStatus(response.message.upper());
+				if (this.cards.getAll().isEmpty()) this.setStatus(response.message.upper());
 				return;
 			}
 
 			for (const build of response.builds) this.addBuild(build);
 			this.page++;
 			this.ended = !response.more;
-			this.setStatus(this.cards.isEmpty() ? "NO RESULTS" : undefined);
+			this.setStatus(this.cards.getAll().isEmpty() ? "NO RESULTS" : undefined);
 			// the list has its new length only then
 			task.defer(() => this.loadMore());
 		});
@@ -244,7 +249,7 @@ export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
 	}
 	private addBuild(build: CatalogueBuild) {
 		const gui = this.template();
-		gui.LayoutOrder = this.cards.size();
+		gui.LayoutOrder = this.cards.getAll().size() + 1; // 0 would be replaced on add
 		gui.Icon.ImageColor3 = colorOf(build);
 		gui.Title.Text = build.name;
 		gui.Creator.Text = `by ${build.author.name}`;
@@ -252,7 +257,7 @@ export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
 		gui.Parent = this.list;
 
 		const { build: shown } = this.properties;
-		const card = this.parent(new Control(gui)).addButtonAction(() => shown.set(build));
+		const card = this.cards.add(new Control(gui)).addButtonAction(() => shown.set(build));
 		if (this.theme) {
 			card.themeButton(
 				this.theme,
@@ -263,6 +268,5 @@ export class CatalogueCreations extends Control<CatalogueCreationsDefinition> {
 				),
 			);
 		}
-		this.cards.push(card);
 	}
 }

@@ -314,12 +314,13 @@ export class GraphManagerWindow extends Component {
 			dragged: GraphGroup,
 			at: Vector2,
 		): { readonly into: GraphGroup | undefined } | undefined => {
-			let into: GraphGroup | undefined;
-			for (const row of shownRows) {
-				const min = row.instance.AbsolutePosition;
-				const max = min.add(row.instance.AbsoluteSize);
-				if (at.X >= min.X && at.X <= max.X && at.Y >= min.Y && at.Y <= max.Y) into = row.group;
-			}
+			const isOver = (item: GuiObject) => {
+				const min = item.AbsolutePosition;
+				const max = min.add(item.AbsoluteSize);
+				return at.X >= min.X && at.X <= max.X && at.Y >= min.Y && at.Y <= max.Y;
+			};
+			// a row scrolled out of the list still has a position on the screen
+			const into = isOver(list) ? shownRows.find((row) => isOver(row.instance))?.group : undefined;
 
 			const host = into?.mergedInto.get() ?? into;
 			if (host === dragged || host === dragged.mergedInto.get()) return;

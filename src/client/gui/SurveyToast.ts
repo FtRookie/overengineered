@@ -1,4 +1,5 @@
 import { SoundController } from "client/controller/SoundController";
+import { setSquareIcon } from "client/gui/graph/GraphManagerWindow";
 import { LogControl } from "client/gui/static/LogControl";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
@@ -22,7 +23,8 @@ const regular = new Font(fontFamily, Enum.FontWeight.Regular);
 const semiBold = new Font(fontFamily, Enum.FontWeight.SemiBold);
 const bold = new Font(fontFamily, Enum.FontWeight.Bold);
 
-const shown = new UDim2(1, -20, 0, TOP);
+/** Left of the tools' buttons on the right, which reach 140 in from the edge */
+const shown = new UDim2(1, -160, 0, TOP);
 const away = new UDim2(1, WIDTH + 20, 0, TOP);
 
 /**
@@ -33,6 +35,7 @@ export class SurveyToast extends Control<Frame> {
 	private leaving = false;
 
 	constructor(theme: Theme) {
+		// fixme: should be a Studio asset
 		const gui = Element.create("Frame", {
 			Name: "SurveyToast",
 			Size: UDim2.fromOffset(WIDTH, 0),
@@ -79,12 +82,13 @@ export class SurveyToast extends Control<Frame> {
 		const close = Element.create("ImageButton", {
 			Name: "CloseButton",
 			AnchorPoint: new Vector2(1, 0.5),
-			Position: new UDim2(1, 0, 0.5, 0),
-			Size: UDim2.fromOffset(28, 28),
+			// reaches into the frame's padding, so the icon ends where the text does
+			Position: new UDim2(1, 9, 0.5, 0),
+			Size: UDim2.fromOffset(46, 46),
 			BackgroundTransparency: 1,
-			Image: "rbxassetid://17319896424",
 			Parent: heading,
 		});
+		setSquareIcon(close, "rbxassetid://17319896424");
 
 		const starRow = Element.create("Frame", {
 			Name: "Stars",

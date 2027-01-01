@@ -2,6 +2,7 @@ import { UserInputService, Workspace } from "@rbxts/services";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
+import { ancestry } from "engine/client/gui/WindowGeometry";
 import { InputController } from "engine/client/InputController";
 import { Transforms } from "engine/shared/component/Transforms";
 import { Colors } from "shared/Colors";
@@ -15,10 +16,8 @@ import type { SpawnPosition, SpawnPositionDefinition } from "shared/SpawnPositio
 
 /** The island seen from above: -Z is to the right and +X is down */
 const MAP = {
-	/** World X and Z at the image's centre */
-	center: new Vector2(7300, -2300),
-	/** Studs across the image's width, along Z, and its height, along X */
-	studs: new Vector2(44000, 38000),
+	center: new Vector2(7300, -2300), // world X and Z at the image's centre
+	studs: new Vector2(44000, 38000), // across the image's width, along Z, and its height, along X
 } as const;
 
 /** Above the island rather than on it, so chosen from a list */
@@ -48,10 +47,9 @@ const DOUBLE_TAP = 0.35;
 const MAX_NAME_LENGTH = 24;
 
 export type CustomSpawn = {
-	/** An empty name is one the player has not given */
+	// an empty name is one the player has not given
 	readonly get: () => { readonly position: Vector3; readonly name: string } | undefined;
-	/** Returns false where the build would reach into a plot */
-	readonly trySet: (at: Vector3) => boolean;
+	readonly trySet: (at: Vector3) => boolean; // false where the build would reach into a plot
 	readonly rename: (name: string) => void;
 	readonly remove: () => void;
 };
@@ -71,8 +69,7 @@ type SpawnMapPopupDefinition = GuiObject & {
 	readonly Info: GuiObject & {
 		readonly TitleLabel: TextLabel;
 		readonly DescriptionLabel: TextLabel;
-		/** Takes the title's place while the custom spawn is renamed */
-		readonly NameBox: TextBox;
+		readonly NameBox: TextBox; // takes the title's place while the custom spawn is renamed
 		readonly Actions: GuiObject & {
 			readonly RenameButton: TextButton;
 			readonly RemoveButton: TextButton;
@@ -86,8 +83,7 @@ type Marker = {
 	readonly key: SpawnPosition;
 	readonly dot: DotDefinition;
 	readonly label: TextLabel;
-	/** On the image, 0 to 1 */
-	at: Vector2;
+	at: Vector2; // on the image, 0 to 1
 };
 type Rect2 = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
@@ -110,13 +106,11 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 	private readonly map;
 	private readonly dotTemplate;
 	private readonly nameTemplate;
-	/** The sizes the asset was drawn with, before {@link textGrowth} */
-	private readonly drawn;
+	private readonly drawn; // sizes in the asset, before textGrowth
 	private readonly markers: Marker[] = [];
 
 	private zoom = 1;
-	/** The image's centre on the screen, in pixels from the view's corner */
-	private center = Vector2.zero;
+	private center = Vector2.zero; // the image's, in pixels from the view's corner
 	private laidOutZoom = 0;
 
 	constructor(
@@ -124,7 +118,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		private readonly plotPosition: Vector3,
 		play: Action<[runLogic?: boolean]>,
 		private readonly custom: CustomSpawn,
-		/** Why the player may not start there, or undefined */
+		// why the player may not start there, or undefined
 		private readonly refusalOf: (position: SpawnPositionDefinition) => string | undefined,
 	) {
 		const gui = Interface.getInterface<{
@@ -233,10 +227,14 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 			this.parent(new Control(button)) //
 				.themeButton(
 					theme,
-					this.selected.createBased((s): ThemeColorKey => (s === key ? "buttonActive" : "buttonInactive")),
+					this.event.addObservable(
+						this.selected.fReadonlyCreateBased((s): ThemeColorKey =>
+							s === key ? "buttonActive" : "buttonInactive",
+						),
+					),
 				)
 				.addButtonAction(() => {
-					if (refusal === undefined) return this.selected.set(key);
+					if (refusal === undefined) return this.selectSpawn(key);
 
 					info.TitleLabel.Text = position.name.upper();
 					info.DescriptionLabel.Text = refusal;
@@ -245,18 +243,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 				});
 		}
 
-		this.event.subscribeObservable(
-			this.selected,
-			(key) => {
-				const position =
-					key === CUSTOM_SPAWN ? this.customDefinition() : getSpawnPositions().find((p) => p[0] === key)?.[1];
-				info.TitleLabel.Text = (position?.name ?? key).upper();
-				info.DescriptionLabel.Text = position?.description ?? "";
-				info.DescriptionLabel.Visible = info.DescriptionLabel.Text !== "";
-				info.Actions.Visible = key === CUSTOM_SPAWN;
-			},
-			true,
-		);
+		this.event.subscribeObservable(this.selected, () => this.showSelected(), true);
 
 		this.event.subscribeObservable(
 			InputController.isTouch,
@@ -265,6 +252,22 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 			true,
 		);
 		this.initCustomActions(theme);
+	}
+
+	private showSelected() {
+		const info = this.instance.Info;
+		const key = this.selected.get();
+		const position =
+			key === CUSTOM_SPAWN ? this.customDefinition() : getSpawnPositions().find((p) => p[0] === key)?.[1];
+		info.TitleLabel.Text = (position?.name ?? key).upper();
+		info.DescriptionLabel.Text = position?.description ?? "";
+		info.DescriptionLabel.Visible = info.DescriptionLabel.Text !== "";
+		info.Actions.Visible = key === CUSTOM_SPAWN;
+	}
+	private selectSpawn(key: SpawnPosition) {
+		this.selected.set(key);
+		// picking the selected spawn again changes nothing, but the panel can be showing a refusal
+		this.showSelected();
 	}
 
 	private customDefinition(): SpawnPositionDefinition | undefined {
@@ -345,7 +348,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		label.Parent = this.map;
 
 		// a gamepad moves its selection from dot to dot
-		this.event.subscribe(dot.SelectionGained, () => this.selected.set(key));
+		this.event.subscribe(dot.SelectionGained, () => this.selectSpawn(key));
 		this.markers.push({ key, dot, label, at });
 	}
 	private initMarkers(theme: Theme) {
@@ -385,7 +388,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 
 	/** Screen pixels to one unit of offset */
 	private scale() {
-		return this.instance.FindFirstAncestorOfClass("ScreenGui")?.FindFirstChildOfClass("UIScale")?.Scale ?? 1;
+		return ancestry(this.instance)[0];
 	}
 
 	/** How much larger than designed the map's text has to be to stay readable */
@@ -549,7 +552,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		} else {
 			this.addMarker(CUSTOM_SPAWN, this.customDefinition()!);
 		}
-		this.selected.set(CUSTOM_SPAWN);
+		this.selectSpawn(CUSTOM_SPAWN);
 	}
 
 	private initInput() {
@@ -619,7 +622,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 			lastTap = { at, time: isDouble ? -math.huge : os.clock() };
 			// a double tap on a spawn still means that spawn
 			const marker = this.markerAt(at);
-			if (marker) this.selected.set(marker.key);
+			if (marker) this.selectSpawn(marker.key);
 			else if (isDouble && input.UserInputType === Enum.UserInputType.Touch) this.pick(at);
 		});
 	}

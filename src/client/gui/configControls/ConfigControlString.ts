@@ -48,6 +48,8 @@ export class ConfigControlString extends ConfigControlBase<ConfigControlStringDe
 			this.event.subscribe(control.submitted, (v) => {
 				if (hidden && v === "") return;
 
+				hidden = false;
+				box.PlaceholderText = placeholder;
 				value.set(v);
 				this.submit(this.multiMap(() => v));
 			});

@@ -379,6 +379,11 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 						if (at === pages.section.get() && last > first) at = at === last ? first : at + 1;
 						pages.open(at, 0);
 					});
+					const openLink = (at: number) => {
+						pages.open(at, 0);
+						// the pressed link went with the article it was in
+						this.event.refocusGamepad();
+					};
 					for (const { name, page: blockPage, members } of sections) {
 						addSection(
 							name,
@@ -390,8 +395,7 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 									const links = (blockPage.related ?? []).mapFiltered((id) => sectionOf.get(id));
 									if (!links.isEmpty()) {
 										this.addHeader("See also");
-										for (const link of links)
-											this.addButton(link.name, () => pages.open(link.at, 0));
+										for (const link of links) this.addButton(link.name, () => openLink(link.at));
 									}
 
 									// a block that also has a ponder links to it from the end of its page
@@ -464,6 +468,7 @@ export class HelpPopup extends Control<HelpPopupDefinition> {
 				});
 
 				this.parent(new ButtonControl(gui.Heading.CloseButton, () => this.destroy()));
+				this.event.focusOnGamepad(gui.Heading.CloseButton);
 				pages.open(0, 0);
 			},
 		);

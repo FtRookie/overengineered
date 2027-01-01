@@ -119,6 +119,7 @@ export class IDEPopup extends Control<IDEPopupDefinition> {
 
 		this.parent(new Control(gui.Heading.CloseButton).addButtonAction(() => this.hideThenDestroy()));
 		this.parent(new Control(gui.Content.Buttons.CancelButton).addButtonAction(() => this.hideThenDestroy()));
+		this.event.focusOnGamepad(gui.Content.Buttons.CancelButton);
 		this.parent(
 			this.saveButton.addButtonAction(() => {
 				const code = compressIndentation(this.editor.getFullText());

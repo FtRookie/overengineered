@@ -1,12 +1,9 @@
 export type Emoji = {
-	/** Emojis of one group are next to each other in the menu, which has the groups in alphabetical order */
-	readonly group: string;
-	/** Image id, not the id of a decal */
-	readonly icon: string;
-	/** Emojis picked by holding this one down, in that order, in place of being in the menu themselves */
+	readonly group: string; // emojis of one are together in the menu, which has the groups in alphabetical order
+	readonly icon: string; // image id, not the id of a decal
+	// emojis picked by holding this one down, in that order, in place of being in the menu themselves
 	readonly variants?: readonly string[];
-	/** Not in other players' menu, and left as text in their messages */
-	readonly devOnly?: true;
+	readonly devOnly?: true; // not in other players' menu, and left as text in their messages
 };
 
 /**

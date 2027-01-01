@@ -156,7 +156,7 @@ export class SettingsPopup extends Control<SettingsPopup2Definition> {
 			sidebar
 				.addButton("physics", 18626685039, () => content.set(PlayerSettingsPhysics))
 				.setButtonInteractable(mode === "build") //
-				.setTooltipText("You cannot change these settings in Ride mode.");
+				.setTooltipText(mode === "build" ? undefined : "You cannot change these settings in Ride mode.");
 			sidebar.addButton("blacklist", 18626826844, () => content.set(PlayerSettingsBlacklist));
 			sidebar
 				.addButton("tutorial", 98943721557973, () => content.set(PlayerSettingsTutorial))
@@ -177,6 +177,7 @@ export class SettingsPopup extends Control<SettingsPopup2Definition> {
 
 			this.parent(new Control(gui.Heading.CloseButton)) //
 				.addButtonAction(() => this.hideThenDestroy());
+			this.event.focusOnGamepad(gui.Heading.CloseButton);
 		});
 	}
 }

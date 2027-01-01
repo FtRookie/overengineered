@@ -252,7 +252,9 @@ export class SoundEditorPopup extends Control<SoundEditorPopupDefinition> {
 			const soundLength = length.get();
 			region.length.set(soundLength ?? 0);
 			const start = same(values.map((v) => v.start ?? 0)) ?? 0;
-			const finish = same(values.map((v) => (v.length === undefined ? undefined : (v.start ?? 0) + v.length)));
+			const finish = values.all((v) => v.length !== undefined)
+				? same(values.map((v) => (v.start ?? 0) + (v.length ?? 0)))
+				: undefined;
 			region.start.set(start);
 			region.finish.set(math.min(finish ?? soundLength ?? 0, soundLength ?? math.huge));
 
@@ -286,7 +288,7 @@ export class SoundEditorPopup extends Control<SoundEditorPopupDefinition> {
 
 		const submitId = (text: string) => {
 			const id = text.trim();
-			if (id === current().id) return;
+			if (id === (same(fields.sound.values().map((v) => v.id)) ?? "")) return;
 			edit((v) => ({ ...v, id }));
 		};
 		this.event.subscribe(idBox.submitted, submitId);

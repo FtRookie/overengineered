@@ -352,14 +352,12 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 
 	updateItems(items: Set<number>, container: Frame) {
 		const frames: Map<number, Frame> = new Map();
-		const foundIds: Set<number> = new Set();
 
 		for (const frame of container.GetChildren() as Frame[]) {
 			if (frame.Name !== "Item") continue;
 
 			const userid = frame.GetAttribute("userid") as number | undefined;
 			if (userid) {
-				foundIds.add(userid);
 				frames.set(userid, frame);
 				if (!items.contains(userid)) frame.Destroy();
 			}
@@ -368,17 +366,23 @@ export class ExportSlotPopup extends PartialControl<ExportSlotParts> {
 		const sortedItems = [...items].sort((a, b) => a < b);
 		let i = 1;
 		for (const id of sortedItems) {
-			if (foundIds.contains(id)) continue;
+			const order = i++;
+			const existing = frames.get(id);
+			if (existing) {
+				existing.LayoutOrder = order;
+				continue;
+			}
 
 			const copy = this.allowlistTemplate.Clone();
 			copy.SetAttribute("userid", id);
 			copy.Name = "Item";
-			copy.LayoutOrder = i++;
+			copy.LayoutOrder = order;
 
 			copy.TextButton.MouseButton1Click.Once(() => {
 				// Remove item and refresh
 				if (items.contains(id)) items.delete(id);
 				this.updateItems(items, container);
+				this.event.refocusGamepad();
 			});
 
 			// As to not be blocking

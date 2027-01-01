@@ -1304,6 +1304,7 @@ export class Ponder extends Control<PonderDefinition> {
 
 		this.parent(new Control(buttons.ExitButton)) //
 			.addButtonAction(() => this.hideThenDestroy());
+		this.event.focusOnGamepad(buttons.ExitButton);
 		this.parent(new Control(buttons.RestartButton)) //
 			.addButtonAction(() => {
 				this.restart();

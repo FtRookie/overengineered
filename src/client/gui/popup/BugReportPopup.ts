@@ -120,14 +120,18 @@ export namespace ReportForm {
 		popup.event.subscribe(title.GetPropertyChangedSignal("Text"), refresh);
 		popup.event.subscribe(body.GetPropertyChangedSignal("Text"), refresh);
 		refresh();
-		popup.event.focusOnGamepad(okTemplate);
+		popup.event.focusOnGamepad(title);
 
 		let sending = false;
 		send.addButtonAction(() => {
 			if (sending || title.Text.size() === 0 || body.Text.size() === 0) return;
 			sending = true;
-			const response = options.send(title.Text, body.Text);
-			sending = false;
+			let response: Response;
+			try {
+				response = options.send(title.Text, body.Text);
+			} finally {
+				sending = false;
+			}
 
 			if (!response.success) {
 				popupController.showPopup(new AlertPopup(response.message, undefined, 0));

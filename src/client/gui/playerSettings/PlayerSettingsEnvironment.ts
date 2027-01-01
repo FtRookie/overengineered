@@ -143,7 +143,10 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 				.setDescription("Sets the terrain, snow, clouds, fog and water at once")
 				.submittedMulti((id) => {
 					const look = environmentPresets.find(([key]) => key === id)?.[1].look;
-					if (!look) return;
+					if (!look) {
+						task.defer(showMatch); // the dropdown shows the chosen item once this returns
+						return;
+					}
 
 					const config = value.get();
 					value.set({
@@ -159,14 +162,16 @@ export class PlayerSettingsEnvironment extends ConfigControlList {
 					});
 				});
 
+			const showMatch = () => {
+				const { terrain } = value.get().environment;
+				const match = environmentPresets.find(([, { look }]) =>
+					Objects.objectDeepEqualsExisting(terrain, look),
+				);
+				presets.setValues({ _: match?.[0] ?? "custom" });
+			};
 			this.event.subscribeObservable(
 				this.event.addObservable(value.fReadonlyCreateBased((c) => c.environment.terrain)),
-				(terrain) => {
-					const match = environmentPresets.find(([, { look }]) =>
-						Objects.objectDeepEqualsExisting(terrain, look),
-					);
-					presets.setValues({ _: match?.[0] ?? "custom" });
-				},
+				showMatch,
 				true,
 			);
 		}

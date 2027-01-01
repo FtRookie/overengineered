@@ -69,7 +69,7 @@ export const tipGroups = [
 	{
 		name: "Performance",
 		tips: [
-			"Laggy? Turn off Others shadows and Others effects in Settings, Graphics.",
+			"Laggy? Pick the Low preset in Settings, Graphics.",
 			"Lower Load distance in Settings, Environment to load less terrain on slow devices.",
 		],
 	},

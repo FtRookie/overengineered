@@ -780,6 +780,7 @@ export class SavePopup extends PartialControl<SlotsPopupParts> {
 
 				const slots = this.parent(new SaveSlots(this.parts.SlotList, playerData));
 				this.parent(new SaveBottom(this.parts.Bottom, slots.current));
+				this.event.focusOnGamepad(this.parts.SlotList.NewSlotButton);
 
 				const search = this.parent(new TextBoxControl(this.parts.SearchTextBox));
 				this.event.subscribeObservable(search.text, (text) => slots.search.set(text), true);

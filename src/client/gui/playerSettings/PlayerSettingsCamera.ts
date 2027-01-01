@@ -1,4 +1,5 @@
 import { ConfigControlList } from "client/gui/configControls/ConfigControlsList";
+import { InputController } from "engine/client/InputController";
 import type {
 	ConfigControlListDefinition,
 	ConfigControlTemplateList,
@@ -14,9 +15,10 @@ export class PlayerSettingsCamera extends ConfigControlList {
 			this.addSlider("Field of View", { min: 1, max: 120, inputStep: 1 }) //
 				.initToObjectPart(value, ["graphics", "camera", "fov"], "value");
 
-			this.addSlider("Zoom Field of View", { min: 1, max: 120, inputStep: 1 }) //
+			const zoom = this.addSlider("Zoom Field of View", { min: 1, max: 120, inputStep: 1 }) //
 				.initToObjectPart(value, ["graphics", "camera", "zoomFov"], "value")
 				.setDescription("Field of View while the Zoom key is held, set in Keybinds");
+			this.event.subscribeObservable(InputController.isTouch, (touch) => zoom.setVisibleAndEnabled(!touch), true);
 
 			this.addToggle("Sensitivity follows Field of View") //
 				.initToObjectPart(value, ["graphics", "camera", "fovSensitivity"])

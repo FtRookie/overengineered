@@ -24,9 +24,8 @@ export interface SliderControlConfig {
 	readonly max: number;
 	readonly step?: number;
 	readonly inputStep?: number;
-	/** The knob sits within the track: its edge, not its centre, reaches each end */
-	readonly withinTrack?: boolean;
-	/** Where the pointer is in the pixels of the slider's own gui, for one that is not on the screen */
+	readonly withinTrack?: boolean; // the knob's edge, not its centre, reaches each end of the track
+	// where the pointer is in the pixels of the slider's own gui, for one that is not on the screen
 	readonly pointer?: () => Vector2;
 }
 

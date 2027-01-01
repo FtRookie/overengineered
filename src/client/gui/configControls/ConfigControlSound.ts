@@ -38,8 +38,12 @@ export class ConfigControlSound extends ConfigControlBase<ConfigControlSoundDefi
 		super(gui, name);
 
 		const control = this.parent(new TextBoxControl(gui.Buttons.TextBox));
-		this.valueChanged(() => control.text.set(this.multiOf(this.multiMap((_, v) => v.id)) ?? ""));
-		this.event.subscribe(control.submitted, (value) => this.submit(this.multiMap((_, v) => ({ ...v, id: value }))));
+		const shownId = () => this.multiOf(this.multiMap((_, v) => v.id)) ?? "";
+		this.valueChanged(() => control.text.set(shownId()));
+		this.event.subscribe(control.submitted, (value) => {
+			if (value === shownId()) return;
+			this.submit(this.multiMap((_, v) => ({ ...v, id: value })));
+		});
 
 		let popup: SoundEditorPopup | undefined;
 		this.onDestroy(() => popup?.destroy());

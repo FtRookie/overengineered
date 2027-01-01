@@ -151,7 +151,10 @@ export class RideModeControls extends Control<RideModeControlsDefinition> {
 	}
 	/** Positions are of the bottom right corner */
 	private keepOnScreen(button: GuiObject) {
-		const size = button.AbsoluteSize.div(this.gui.AbsoluteSize);
+		const screen = this.gui.AbsoluteSize;
+		if (screen.X === 0 || screen.Y === 0) return;
+
+		const size = button.AbsoluteSize.div(screen);
 		const { X, Y } = button.Position;
 		button.Position = UDim2.fromScale(
 			math.clamp(X.Scale, math.min(size.X, 1), 1),
@@ -300,6 +303,12 @@ export class RideModeControls extends Control<RideModeControlsDefinition> {
 
 		const controlsInfo = this.playerData.slots.get()[this.playerData.loadedSlot.get() ?? -1]?.touchControls;
 
+		// a button that has not been shown yet can still measure zero
+		const onceMeasured = (button: GuiObject, func: () => void) => {
+			if (button.AbsoluteSize.Y > 0) func();
+			else button.GetPropertyChangedSignal("AbsoluteSize").Once(func);
+		};
+
 		let pos = 0;
 		for (const control of controls) {
 			this.keyedChildren.add(control.text.get(), control);
@@ -310,10 +319,10 @@ export class RideModeControls extends Control<RideModeControlsDefinition> {
 			// more than 1 was saved in pixels, of another screen
 			if (saved && saved[0] <= 1 && saved[1] <= 1) {
 				control.instance.Position = UDim2.fromScale(saved[0], saved[1]);
-				this.keepOnScreen(control.instance);
+				onceMeasured(control.instance, () => this.keepOnScreen(control.instance));
 			} else {
-				this.resetControl(control, pos);
-				pos++;
+				const at = pos++;
+				onceMeasured(control.instance, () => this.resetControl(control, at));
 			}
 		}
 	}

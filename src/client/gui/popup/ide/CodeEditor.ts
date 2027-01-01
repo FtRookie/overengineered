@@ -24,8 +24,12 @@ import { Colors } from "shared/Colors";
 import type { LineDiagnostic } from "client/gui/popup/ide/highlighter/Highlighter";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
-/** A TextBox refuses Text over 200000 characters; the line-number gutter for this many characters stays under that */
-const MAX_CHARS = 20000;
+/** The most a Lua Circuit's 12288 bytes can take up here, where every tab is 4 spaces */
+const MAX_CHARS = 12288 * 4;
+/** A TextLabel refuses Text over 200000 characters; the line-number gutter for this many lines stays under that */
+const MAX_LINES = 20000;
+
+const hasTooManyLines = (text: string) => text.gsub("\n", "")[1] >= MAX_LINES;
 
 const closerOf: { readonly [k: string]: string | undefined } = { ["("]: ")", ["{"]: "}", ["["]: "]" };
 const openerOf: { readonly [k: string]: string | undefined } = { [")"]: "(", ["}"]: "{", ["]"]: "[" };
@@ -60,7 +64,8 @@ export class CodeEditor extends Control<TextBox> {
 	constructor(textbox: TextBox, code: string) {
 		super(textbox);
 
-		const initial = code.gsub("\t", INDENT)[0].sub(1, MAX_CHARS);
+		const expanded = code.gsub("\t", INDENT)[0];
+		const initial = expanded.sub(1, hasTooManyLines(expanded) ? MAX_LINES - 1 : MAX_CHARS);
 		this.lastText = initial;
 
 		this.$onInjectAuto((dataStorage: PlayerDataStorage) => {
@@ -92,12 +97,12 @@ export class CodeEditor extends Control<TextBox> {
 			const text = this.gui.Text;
 			// echo of our own write that the suppress flag missed (deferred signals); lastText is synced on every write
 			if (text === this.lastText) return;
-			if (text.size() > MAX_CHARS) {
+			if (text.size() > MAX_CHARS || hasTooManyLines(text)) {
 				this.suppress = true;
 				this.gui.Text = this.lastText;
 				this.suppress = false;
 				LogControl.instance.addLine(
-					`Code can be at most ${MAX_CHARS} characters long while editing`,
+					`Code can be at most ${MAX_CHARS} characters or ${MAX_LINES} lines long while editing`,
 					Colors.red,
 				);
 				return;

@@ -110,7 +110,10 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 				.setDescription("Sets shadows, light, effects and tree quality at once")
 				.submittedMulti((id) => {
 					const look = graphicsPresets.find(([key]) => key === id)?.[1].look;
-					if (!look) return;
+					if (!look) {
+						task.defer(showMatch); // the dropdown shows the chosen item once this returns
+						return;
+					}
 
 					const { treeQuality, ...graphics } = look;
 					const config = value.get();
@@ -124,17 +127,13 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 					});
 				});
 
-			this.event.subscribeObservable(
-				value,
-				({ graphics, environment }) => {
-					const current = { ...graphics, treeQuality: environment.terrain.treeQuality };
-					const match = graphicsPresets.find(([, { look }]) =>
-						Objects.objectDeepEqualsExisting(current, look),
-					);
-					presets.setValues({ _: match?.[0] ?? "custom" });
-				},
-				true,
-			);
+			const showMatch = () => {
+				const { graphics, environment } = value.get();
+				const current = { ...graphics, treeQuality: environment.terrain.treeQuality };
+				const match = graphicsPresets.find(([, { look }]) => Objects.objectDeepEqualsExisting(current, look));
+				presets.setValues({ _: match?.[0] ?? "custom" });
+			};
+			this.event.subscribeObservable(value, showMatch, true);
 		}
 
 		this.addCategory("Shadows");

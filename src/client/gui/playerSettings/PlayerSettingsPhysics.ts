@@ -33,9 +33,8 @@ export class PlayerSettingsPhysics extends ConfigControlList {
 			}).initToObjectPart(value, ["environment", "physics", "impactDestruction", "blockMinimalDamageThreshold"]);
 
 			const merge = this.addToggle("Merge alike parts")
-				.setDescription("Big builds of plain blocks run smoother in ride mode")
+				.setDescription("Big plain builds run smoother in ride mode. Not with Impact destruction")
 				.initToObjectPart(value, ["environment", "physics", "mergeParts"]);
-			merge.setTooltipText("Does not work with Impact Destruction");
 			this.event.subscribeObservable(
 				value,
 				(config) => merge.setInteractable(!config.environment.physics.impactDestruction.enabled),

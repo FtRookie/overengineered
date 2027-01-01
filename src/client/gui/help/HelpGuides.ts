@@ -599,7 +599,7 @@ export class HelpGroupTool extends HelpArticle {
 				Gamepad: "Point at a block and press {key:selection_select} to select it.",
 			});
 			this.addBody(
-				"Type a name in the Groups window and press NEW. With no name, the group is numbered. A block is in one group at most.",
+				"Type a name in the Groups window and press +. With no name, the group is numbered. A block is in one group at most.",
 			);
 			this.addBody(
 				"While a group is open, a new group goes inside it. Selected blocks that are already in a smaller group take that group along inside the new one.",
@@ -609,12 +609,14 @@ export class HelpGroupTool extends HelpArticle {
 		{
 			this.addHeader("Work on just those blocks");
 			this.addBody(
-				"Press the button next to a group's delete button to open it: every other block fades, and the groups inside it stay part of it. Press it again, or CLOSE, to go back to the whole build.",
+				"Press the button next to a group's delete button to open it: every other block fades, and the groups inside it stay part of it. Press it again to go back to the whole build.",
 			);
 			this.addBody(
 				"While a group is open, every tool works only on its blocks, and blocks you place join it. It stays open when you switch tools.",
 			);
-			this.addBody("ISOLATE hides the other blocks instead of fading them.");
+			this.addBody(
+				"A key for Isolate open group, set in Settings, Keybinds, hides the other blocks instead of fading them.",
+			);
 			this.addBody("Group fade in Settings, Interface sets how see-through the other blocks are.");
 		}
 		this.addPage("Hiding and locking");
@@ -624,7 +626,7 @@ export class HelpGroupTool extends HelpArticle {
 			);
 			this.addBody("The arrow folds the groups inside a group away in the list.");
 			this.addBody(
-				"Controls has keys to open or hide the group under the cursor, to close the open group and to isolate it. None is set until you pick one.",
+				"Settings, Keybinds has keys to open or hide the group under the cursor, to close the open group and to isolate it. None is set until you pick one.",
 			);
 		}
 		this.addPage("Renaming and removing");

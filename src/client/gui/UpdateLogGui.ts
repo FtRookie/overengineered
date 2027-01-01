@@ -56,6 +56,7 @@ export class UpdateLogsPopup extends PartialControl<UpdateLogsPopupParts> {
 
 		this.onEnable(() => {
 			this.parent(new ButtonControl(this.parts.CloseButton, () => this.destroy()));
+			this.event.focusOnGamepad(this.parts.CloseButton);
 
 			const logTemplate = this.asTemplate(this.parts.LogList.LogTemplate);
 			const haloTemplate = this.asTemplate(this.parts.LogList.Halo);
