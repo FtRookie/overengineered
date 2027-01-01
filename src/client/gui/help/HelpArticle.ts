@@ -100,10 +100,13 @@ const newRow = (layoutOrder: number, gap: number) => {
 const isGamepadCombo = (combo: KeyCombination) => combo.any(Keys.isKeyGamepad);
 // fixme: gamepad buttons are spelled out (X, L1) until there are button icons to show instead
 const keyName = (key: KeyCode) => (Keys.isKeyGamepad(key) ? key.gsub("^Button", "")[0] : Keys.toReadable(key));
+export const unbound = "unbound";
 /** The keys of the binding for the player's device, one entry per key of a chord */
 const comboKeys = (combos: readonly KeyCombination[], inputType: InputType): readonly string[] => {
-	const combo = combos.find((c) => isGamepadCombo(c) === (inputType === "Gamepad")) ?? combos[0];
-	if (!combo || combo.isEmpty()) return ["unbound"];
+	const own = combos.find((c) => isGamepadCombo(c) === (inputType === "Gamepad"));
+	// a keyboard's keys say nothing to a gamepad player
+	const combo = own ?? (inputType === "Gamepad" ? undefined : combos[0]);
+	if (!combo || combo.isEmpty()) return [unbound];
 
 	return combo.map(keyName);
 };

@@ -31,7 +31,7 @@ const weldKeybinds = {
 	hideWires: Keybinds.registerDefinition("weld_hideWires", ["Weld tool", "Hide wires"], [["F"]]),
 	weldAll: Keybinds.registerDefinition("weld_weldAll", ["Weld tool", "Weld all"], []),
 	unweldAll: Keybinds.registerDefinition("weld_unweldAll", ["Weld tool", "Unweld all"], []),
-	cancel: Keybinds.registerDefinition("weld_cancel", ["Weld tool", "Cancel"], []),
+	cancel: Keybinds.registerDefinition("weld_cancel", ["Weld tool", "Cancel"], [["ButtonX"]]),
 	select: Keybinds.registerDefinition("weld_select", ["Weld tool", "Equip"], []),
 	markerSelection: Keybinds.registerDefinition(
 		"weld_markerSelection",
@@ -581,7 +581,6 @@ export class WeldTool extends ToolBase {
 			{ keys: weldKeybinds.hideWires.keys, text: "Hide wires" },
 			{ keys: weldKeybinds.markerSelection.keys, text: "Marker selection mode" },
 			{ keys: [["ButtonA"]], text: "Click on marker" },
-			{ keys: [["ButtonX"]], text: "Cancel selection" },
 			{ keys: [["ButtonB"]], text: "Unequip" },
 		];
 	}

@@ -28,7 +28,7 @@ import type { SharedPlot } from "shared/building/SharedPlot";
 
 const wireKeybinds = {
 	hideConnected: Keybinds.registerDefinition("wire_hideConnected", ["Wire tool", "Hide connected markers"], [["F"]]),
-	cancel: Keybinds.registerDefinition("wire_cancel", ["Wire tool", "Cancel"], []),
+	cancel: Keybinds.registerDefinition("wire_cancel", ["Wire tool", "Cancel"], [["ButtonX"]]),
 	select: Keybinds.registerDefinition("wire_select", ["Wire tool", "Equip"], []),
 	markerSelection: Keybinds.registerDefinition(
 		"wire_markerSelection",
@@ -749,7 +749,6 @@ export class WireTool extends ToolBase {
 			{ keys: wireKeybinds.hideConnected.keys, text: "Hide connected markers" },
 			{ keys: wireKeybinds.markerSelection.keys, text: "Marker selection mode" },
 			{ keys: [["ButtonA"]], text: "Click on marker" },
-			{ keys: [["ButtonX"]], text: "Cancel selection" },
 			{ keys: [["ButtonB"]], text: "Unequip" },
 		];
 	}

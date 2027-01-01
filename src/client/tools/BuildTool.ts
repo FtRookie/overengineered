@@ -60,7 +60,7 @@ const buildKeybinds = {
 	place: Keybinds.registerDefinition("build_place", ["Build tool", "Place"], [["ButtonX"]]),
 	pick: Keybinds.registerDefinition("build_pick", ["Build tool", "Pick block"], [["P"]]),
 	multiPlace: Keybinds.registerDefinition("build_multiplace", ["Build tool", "Place several"], [["ButtonR2"]]),
-	fillAxis: Keybinds.registerDefinition("build_fillAxis", ["Build tool", "Turn fill direction"], [["R"]]),
+	fillAxis: Keybinds.registerDefinition("build_fillAxis", ["Build tool", "Turn fill direction"], [["R"], ["DPadUp"]]),
 	select: Keybinds.registerDefinition("build_select", ["Build tool", "Equip"], []),
 };
 
@@ -1094,10 +1094,7 @@ namespace MultiPlaceController {
 			const keybinds = di.resolve<Keybinds>();
 			this.event.subscribeRegistration(() =>
 				keybinds.fromDefinition(buildKeybinds.multiPlace).onDown(() => {
-					if (InputController.isShiftPressed()) {
-						// TODO: shift with controller??
-						init(state, parent, di);
-					}
+					init(state, parent, di);
 					return "Pass";
 				}),
 			);

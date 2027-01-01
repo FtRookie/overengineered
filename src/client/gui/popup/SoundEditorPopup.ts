@@ -104,6 +104,7 @@ class RegionSlider extends Control<RegionSliderDefinition> {
 
 		// both knobs share a name in the template, so they are told apart by order
 		const knobs = gui.GetChildren().filter((c): c is GuiObject => c.Name === "Knob" && c.IsA("GuiObject"));
+		for (const knob of knobs) knob.Selectable = false; // a gamepad types in the boxes under it instead
 
 		const render = () => {
 			const length = this.length.get();

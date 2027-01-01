@@ -183,7 +183,8 @@ export class HelpBuildingTool extends HelpArticle {
 				Desktop:
 					"Hold Shift, press the mouse button and drag. Ghost blocks fill the space, and a number shows how many go each way. Let go to place them all.",
 				Touch: "Tap where the fill starts and press ++. Tap where it should end, then press ++ again to place them all.",
-				Gamepad: "Filling needs a keyboard: hold Shift and press {key:build_multiplace}.",
+				Gamepad:
+					"Hold {key:build_multiplace} and aim. Ghost blocks fill the space, and {key:build_fillAxis} turns the way they go. Let go to place them all.",
 			});
 			this.addBody({
 				Desktop:

@@ -1,5 +1,5 @@
 import { TextChatService } from "@rbxts/services";
-import { bindingKeys } from "client/gui/help/HelpArticle";
+import { bindingKeys, unbound } from "client/gui/help/HelpArticle";
 import { tipGroups } from "client/IngameTips";
 import { InputController } from "engine/client/InputController";
 import { HostedService } from "engine/shared/di/HostedService";
@@ -39,10 +39,14 @@ export class TipsController extends HostedService {
 				// a touch screen has no keys to press
 				if (inputType === "Touch" && hasKeys(tip)) continue;
 
+				let usable = true;
 				const text = tip.gsub("{key:([%w_]+)}", (action: string) => {
 					const keys = bindingKeys(action, overrides, inputType);
+					if (inputType === "Gamepad" && keys?.includes(unbound)) usable = false;
 					return keys ? `<b>${keys.join(" + ")}</b>` : action;
 				})[0];
+				if (!usable) continue;
+
 				const channel = Instances.findChild<TextChannel>(TextChatService, "TextChannels", "RBXGeneral");
 				channel?.DisplaySystemMessage(`<font color='#8FD3FF'>Tip: ${text}</font>`);
 				return;

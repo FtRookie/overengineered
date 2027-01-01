@@ -66,7 +66,9 @@ export class BlockPipetteButton extends ButtonControl {
 			eh.subscribe(UserInputService.InputEnded, (input, gameProcessed) => {
 				if (gameProcessed) return;
 				if (Interface.isCursorOnVisibleGui()) return;
-				if (input.UserInputType !== Enum.UserInputType.MouseButton1) return;
+				const picks =
+					input.UserInputType === Enum.UserInputType.MouseButton1 || input.KeyCode === Enum.KeyCode.ButtonR2;
+				if (!picks) return;
 
 				const selected = visualizer.highlightedPart.get();
 				if (!selected) return stop?.();
