@@ -362,6 +362,7 @@ export namespace TutorialSteps {
 							"Select one of the highlighted blocks",
 							`Press "Scale" on the bottom`,
 							"Drag the arrows on its far sides until it fills the outline",
+							`Press "Finish" on the bottom`,
 							"Do the same for every highlighted block",
 						],
 						["Scale"],

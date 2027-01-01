@@ -164,7 +164,8 @@ export namespace BuildingDiffer {
 	// scaled (deprecated 1xN blocks) are placed as their unscaled base in one corner of their footprint, then stretched
 	// in a second change: the Edit tool keeps the opposite face still while a face is dragged. The corner is the one
 	// nearest the surface of the `existing` blocks, so there is something to place it against; of corners equally near,
-	// the one nearest the plot-relative `anchor` (the negative one without it)
+	// the one nearest the plot-relative `anchor` (the negative one without it). The middle of an edge or of the whole
+	// footprint takes dragging two faces, so it is used only when it is nearer than every corner
 	export function splitScaled(
 		change: BuildingDiffChange,
 		blockList: BlockList,
@@ -213,16 +214,17 @@ export namespace BuildingDiffer {
 
 			const scale = Vector3.one.add(grow.mul(kept));
 			const half = scale.sub(Vector3.one).mul(size).div(2);
-			const signs = (k: number) => (k === 0 ? [0] : [-1, 1]);
-			const corners = signs(kept.X).flatmap((x) =>
-				signs(kept.Y).flatmap((y) =>
-					signs(kept.Z).map((z) => block.location.mul(new CFrame(half.mul(new Vector3(x, y, z))))),
-				),
+			const signs = (k: number) => (k === 0 ? [0] : [-1, 0, 1]);
+			const middles = (v: Vector3) => kept.sub(v.Abs()).Dot(Vector3.one);
+			const offsets = signs(kept.X).flatmap((x) =>
+				signs(kept.Y).flatmap((y) => signs(kept.Z).map((z) => new Vector3(x, y, z))),
 			);
+			const corners = offsets.map((offset) => block.location.mul(new CFrame(half.mul(offset))));
 			const gaps = corners.map((c) => gap(c.Position));
 			const order = corners.map((_, i) => i);
 			order.sort((l, r) => {
 				if (gaps[l] !== gaps[r]) return gaps[l] < gaps[r];
+				if (middles(offsets[l]) !== middles(offsets[r])) return middles(offsets[l]) < middles(offsets[r]);
 				if (!anchor) return l < r;
 
 				return corners[l].Position.sub(anchor).Magnitude < corners[r].Position.sub(anchor).Magnitude;

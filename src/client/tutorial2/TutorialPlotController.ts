@@ -132,6 +132,8 @@ const sameLocation = (a: CFrame, b: CFrame) => {
 	const [, angle] = a.Rotation.ToObjectSpace(b.Rotation).ToAxisAngle();
 	return angle < math.rad(1);
 };
+// the build tool's default grid puts some blocks half a stud off where they were recorded
+const placeTolerance = 0.5;
 const sameScale = (a: Vector3, b: Vector3) =>
 	VectorUtils.roundVector3To(a, 0.01) === VectorUtils.roundVector3To(b, 0.01);
 
@@ -375,8 +377,8 @@ export class TutorialPlotController extends Component {
 		});
 	}
 
-	// a placed block counts when its id and position match a missing target; it is then put exactly in place, with
-	// the target's uuid and scale and the player's colour and material
+	// a placed block counts when its id matches a missing target's and it is within half a stud of it, the nearest
+	// one first; it is then put exactly in place, with the target's uuid and scale and the player's colour and material
 	private guardPlace(
 		arg: ClientBuildingTypes.PlaceBlocksArgs,
 	): MiddlewareResponse<ClientBuildingTypes.PlaceBlocksArgs> {
@@ -388,18 +390,19 @@ export class TutorialPlotController extends Component {
 		for (const request of arg.blocks) {
 			const position = VectorUtils.roundVector3To(area.ToObjectSpace(request.location).Position, 0.5);
 			let target: TutorialBlockState | undefined;
+			let nearest = math.huge;
 			for (const g of this.guarded) {
 				if (g.kind !== "place") continue;
 
 				for (const [uuid, state] of g.targets) {
 					if (!state || claimed.has(uuid) || this.splot.tryGetBlock(uuid)) continue;
 					if (state.id !== request.id) continue;
-					if (VectorUtils.roundVector3To(state.location.Position, 0.5) !== position) continue;
+					const off = VectorUtils.roundVector3To(state.location.Position, 0.5).sub(position);
+					if (off.Abs().findMax() > placeTolerance || off.Magnitude >= nearest) continue;
 
 					target = state;
-					break;
+					nearest = off.Magnitude;
 				}
-				if (target) break;
 			}
 			if (!target) return { success: false, message: "Invalid placement" };
 

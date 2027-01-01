@@ -1,184 +1,132 @@
 import { PlaneTutorialDiffs } from "client/tutorial2/tutorials/PlaneTutorial.diff";
 import { TutorialSteps } from "client/tutorial2/TutorialSteps";
 import { InputController } from "engine/client/InputController";
-import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { TutorialStep } from "client/tutorial2/TutorialSteps";
-import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
-import type { LatestSerializedBlock } from "shared/building/BlocksSerializer";
 
 type DiffName = keyof (typeof PlaneTutorialDiffs)["diffs"];
 const { message, goal, build } = TutorialSteps;
 
-// the first tutorial system's plane, step for step
+const placeHints = (block: string, several: boolean) => [
+	"Select the build tool",
+	`Select "${block}"`,
+	several ? "Place all the highlighted blocks" : "Place the highlighted block",
+];
+
+/** For a block that stands on its side: the build tool starts it lying flat */
+const turnHint = () =>
+	InputController.inputType.get() === "Touch"
+		? 'Press the red "X" on the right to turn it on its side'
+		: 'Press the key of "Rotate by X" (bottom left) to turn it on its side';
+
 const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] => {
 	const key = TutorialSteps.keyNamer(keys);
 	const desktop = InputController.inputType.get() === "Desktop";
 
 	return [
-		message("Welcome to OverEngineered!\nThis tutorial will teach you how to build a basic plane.", [
-			`Hint: Press "next" to advance`,
-			"Hint: You can play this tutorial again.\nLook for it in the settings.",
-		]),
-		build("base", "First, let's build the frame for your plane.", [
-			"Select the build tool",
-			`Select "Beam 4x1"`,
-			"Place all the highlighted blocks",
+		message(
+			"Welcome to OverEngineered!\nThis tutorial will teach you how to build a small plane that steers itself.",
+			[`Hint: Press "next" to advance`, "Hint: You can play this tutorial again.\nLook for it in the settings."],
+		),
+		build("beam", "First, the body of the plane: one long beam.", placeHints("Block", false)),
+		build("frame", "A block in front of it, and one under its back for the wheels.", [
+			...placeHints("Block", true),
 			desktop ? "Hint: Hold shift to build multiple blocks" : 'Hint: Press "++" to build multiple blocks',
 		]),
-		goal(
-			"engineAndSeat",
-			(t) => [t.buildTool],
-			"Now let's place the engine and the seat.\nThe engine will power your plane and the seat will provide a comfortable flight!",
-			["Select the build tool", `Select and place "Small Rocket Engine"`, `Select and place "Driver Seat"`],
+		build("seat", "A seat at the front, for the pilot.", placeHints("Driver seat", false)),
+		build("engine", "An engine at the back pushes the plane forward.", placeHints("Small Rocket Engine", false)),
+		build(
+			"wings",
+			"Now the wings. They lift the plane as it moves through the air.",
+			placeHints("Wing Panel", true),
 		),
-		build("basicWings", "Well done! Now place some wings.", [
-			"Select the build tool",
-			`Select and place "Wedge Wing"`,
-			`Select and place "Wing Panel"`,
+		build("wingTips", "Wedge Wings make a slanted front edge.", placeHints("Wedge Wing", true)),
+		build(
+			"ailerons",
+			"Control Surfaces behind the wings tilt up and down. One goes up as the other goes down, which rolls the plane.",
+			placeHints("Control Surface", true),
+		),
+		build("fin", "A fin on the tail keeps the plane pointing forward.", [
+			...placeHints("Wing Panel", false),
+			turnHint(),
 		]),
-		goal(
-			"moveAll",
-			(t) => [t.editTool],
-			"Before the next step, let's move your creation a bit higher.",
-			[
-				"Select the edit tool",
-				`Press "Structure Selection" on the right`,
-				"Press anywhere on your creation",
-				`Press "Move" on the bottom`,
-				"Drag the green arrow (the one on the top)",
-			],
-			["Move"],
+		build(
+			"elevator",
+			"A Control Surface behind the fin lifts and lowers the nose.",
+			placeHints("Control Surface", false),
 		),
-		goal(
+		build(
 			"servo",
-			(t) => [t.buildTool],
-			"It's time to place the servos.\nThese are used to precisely rotate something to an angle.\nWe're going to control many things using these.",
-			[
-				"Select the build tool",
-				`Select "Movement"`,
-				`Select "Motor"`,
-				`Select "Servo"`,
-				"Place all the highlighted blocks",
-			],
+			"Under the front, a Servo turns the front wheel to steer on the ground.",
+			placeHints("Servo", false),
+		),
+		build("hinges", "Hinges let the wheels spin.", [...placeHints("Small hinge", true), turnHint()]),
+		build("wheels", "And the wheels.", [...placeHints("Small old fashioned wheel", true), turnHint()]),
+		build(
+			"flightController",
+			"The Flight Controller flies the plane: it steers to where you look. Its arrow has to point at the nose.",
+			placeHints("Flight Controller", false),
 		),
 		goal(
-			"removeExtraServo",
-			(t) => [t.deleteTool],
-			"Oh, what's that? Seems that we placed an extra servo!\nLet's remove it.",
-			["Select the delete tool", "Remove the highlighted block"],
-		),
-		build("controlWings", "Alright, let's place the rest of the wings.", [
-			"Select the build tool",
-			`Select "Wings"`,
-			`Select "Wing Panel"`,
-			"Place all the highlighted blocks",
-		]),
-		goal(
-			"prepareForWheels",
-			(t) => [t.buildTool],
-			"All your plane lacks now is wheels.\nBut how do we connect them?\nUsing bearings and hinges of course!",
+			"wireController",
+			(t) => [t.wireTool],
+			"Wire it to the engine and the Control Surfaces, so it can move them.",
 			[
-				"Select the build tool",
-				`Select and place "Wedge 1x1" on the tail`,
-				`Select and place "Bearing Shaft" under the wedges`,
-				`Select and place "Small Hinge" on the front servo`,
+				"Select the wire tool",
+				"Follow the cyan lines: drag from each of its output markers to the input marker at the other end",
+				"On touch, tap the output, then the input",
 			],
 		),
-		goal("placeWheels", (t) => [t.buildTool], "Almost done! Now just place wheels and we're done with building.", [
-			"Select the build tool",
-			`Select "Old Wheel"`,
-			"Place all the highlighted old fashioned wheels",
-		]),
-		message("Great, now all that remains is to set everything up. Let's begin with base configuration first..."),
-		goal("configureAllServos", (t) => [t.configTool], "Let's configure these servos!", [
-			"Select the configuration tool",
-			"Select every servo",
-			"",
-			"Take a close look at the menu",
-			"Don't change anything yet",
-			"if you did then don't worry, we'll get to that",
-			"In this menu you can configure things to your liking",
-			"",
-			"Select number field (left of red trashbin button)",
-			`Select the first field and enter "15"`,
-			`Select the second field and enter "-15"`,
-			"",
-			"If you deleted a field use '+' button to add it back",
-			keys
-				? `Set the first key to ${key("R")} and the second to ${key("F")}`
-				: "Don't forget to set the R and F keys back",
-		]),
-		message("Very good! You just configured your first blocks.\nRemember: a lot of the blocks are configurable."),
-		goal(
-			"configureRoll",
-			(t) => [t.configTool],
-			"Set up the servos that are used to control horizontal tilt (roll) of your plane.\nThese are located just behind your front main pair of wings.",
-			[
-				"Select the config tool",
-				"Select two servo motors behind your front wings",
-				`Press '${key("R")}' and replace it with '${key("D")}'`,
-				`Press '${key("F")}' and replace it with '${key("A")}'`,
-			],
-		),
-		goal(
-			"configurePitch",
-			(t) => [t.configTool],
-			"Great. Now we need to adjust the back wings.\nThey are responsible for the forward tilt (pitch)",
-			[
-				"Select the config tool",
-				"",
-				"Select the tail servo on the left side of your plane",
-				`Replace first key '${key("R")}' with key '${key("W")}'`,
-				`Replace second key '${key("F")}' with key '${key("S")}'`,
-				"",
-				"Select the tail servo on the right side of your plane",
-				`Replace first key '${key("R")}' with key '${key("S")}'`,
-				`Replace second key '${key("F")}' with key '${key("W")}'`,
-			],
-		),
-		message("We're almost done! Very soon you'll have your plane flying."),
-		goal(
-			"configureYaw",
-			(t) => [t.configTool],
-			"Time to configure the last two servos. One is on the back (on top of your tail) and another right under the nose of your plane",
-			[
-				"Select the config tool",
-				"Select servomotors",
-				`Replace first key with '${key("A")}'`,
-				`Replace second key with '${key("D")}'`,
-			],
-		),
-		goal("configureEngine", (t) => [t.configTool], "And, finally, adjust the engine controls", [
+		// the Flight Controller's own keys are a keyboard's
+		...(keys
+			? [
+					goal<DiffName>(
+						"configControls",
+						(t) => [t.configTool],
+						"Now the controls. Give the Flight Controller your buttons.",
+						[
+							"Select the config tool",
+							"Select the Flight Controller",
+							`Throttle: set the first key to ${key("LeftShift")} and the second to ${key("LeftControl")}`,
+							`Pitch: set the first key to ${key("S")} and the second to ${key("W")}`,
+							`Roll: set the first key to ${key("D")} and the second to ${key("A")}`,
+						],
+					),
+				]
+			: []),
+		// on a keyboard they only lie idle, on a touch screen they are two buttons that do nothing
+		...(desktop
+			? []
+			: [
+					goal<DiffName>(
+						"configYaw",
+						(t) => [t.configTool],
+						"This plane has no rudder to turn its nose with, so it needs no Yaw keys.",
+						[
+							"Select the config tool",
+							"Select the Flight Controller",
+							"Turn the control switch of Yaw off",
+						],
+					),
+				]),
+		goal("configServo", (t) => [t.configTool], "Last, the Servo of the front wheel.", [
 			"Select the config tool",
-			"Select the small rocket engine",
-			`Replace first key with '${key("R")}'`,
-			`Replace second key with '${key("F")}'`,
+			"Select the Servo",
+			`Angle keys: ${key("A")} 15, ${key("D")} -15`,
 		]),
-		message("Your plane is ready! When you're ready, just press the triangle button on the top of your screen."),
 		message(
-			"This is the last message. You can replay this tutorial any moment, just go to the settings (next to the play button)\nGood luck!",
+			[
+				"Your plane is ready! Press the triangle button at the top of your screen.",
+				`Hold ${key("LeftShift")} to speed up and ${key("LeftControl")} to slow down. ${key("A")} and ${key("D")} steer on the ground.`,
+				`Once you are fast, look up or hold ${key("S")} to take off. The plane flies to where you look.`,
+				`In the air, ${key("A")} and ${key("D")} roll it.`,
+			].join("\n"),
 		),
 	];
 };
 
-// the recording binds desktop keys; W dives, A/D roll and turn together, R/F set the throttle
+// Left Shift and Left Control set the throttle, W and S lower and raise the nose, A and D roll
 const keysFor = {
-	Touch: { W: "Dive", S: "Pull Up", A: "Roll L", D: "Roll R", R: "Throttle Up", F: "Throttle Down" },
-	Gamepad: {
-		W: "DPadUp",
-		S: "DPadDown",
-		A: "DPadLeft",
-		D: "DPadRight",
-		R: "ButtonR2",
-		F: "ButtonL2",
-	},
-	Desktop: undefined,
-} as const satisfies { readonly [k in InputType]: Readonly<Record<string, string>> | undefined };
-
-// the finished plane flies by a Flight Controller: it steers to where the camera looks, keys set the throttle and take over
-const flightController = "baffe446-d908-412d-bddd-236b1e277ad2" as BlockUuid;
-const flightKeysFor = {
 	Touch: {
 		LeftShift: "Throttle Up",
 		LeftControl: "Throttle Down",
@@ -186,8 +134,6 @@ const flightKeysFor = {
 		S: "Pull Up",
 		A: "Roll L",
 		D: "Roll R",
-		Q: "Yaw L",
-		E: "Yaw R",
 	},
 	Gamepad: {
 		LeftShift: "ButtonR2",
@@ -196,62 +142,9 @@ const flightKeysFor = {
 		S: "DPadDown",
 		A: "DPadLeft",
 		D: "DPadRight",
-		Q: "ButtonL1",
-		E: "ButtonR1",
 	},
 	Desktop: undefined,
 } as const satisfies { readonly [k in InputType]: Readonly<Record<string, string>> | undefined };
-// the tutorial's servos, the right-hand ones mirrored copies of the left
-const flightWiring: Readonly<Record<string, readonly [input: string, output: string]>> = {
-	"b36b920d-6d56-43c5-b63e-12af744b400d": ["thrust", "throttle"],
-	"5271ad05-e960-4c45-bf62-52b2a0d5873d": ["angle", "leftAileron"],
-	"9a9c54c8-601c-41ec-b755-c5d14db1db37": ["angle", "rightAileron"],
-	"826fc8a9-4fb6-4401-8c76-21610e67c637": ["angle", "leftElevator"],
-	"f957d4b6-6a1c-407d-a6d1-9dfff2abda1e": ["angle", "rightElevator"],
-	"b11c87ba-291b-44f0-8ce7-8cf0678c0ffc": ["angle", "rudder"],
-	"18db45c8-7f7a-4610-97f3-c1af6c8625d6": ["angle", "rudder"],
-};
-
-const withFlightController = (
-	plane: readonly LatestSerializedBlock[],
-	blockList: BlockList,
-	inputType: InputType,
-): readonly LatestSerializedBlock[] => {
-	const wired = plane.map((block): LatestSerializedBlock => {
-		const wiring = flightWiring[block.uuid];
-		if (!wiring || !block.config) return block;
-
-		const [input, output] = wiring;
-		const wire: PlacedBlockConfig[string] = {
-			type: "wire",
-			config: {
-				blockUuid: flightController,
-				connectionName: output as BlockConnectionName,
-				prevConfig: block.config[input],
-			},
-		};
-		const config: PlacedBlockConfig = { ...block.config, [input]: wire };
-		return { ...block, config };
-	});
-
-	const definition = blockList.blocks.flightcontroller?.logic?.definition.input;
-	if (!definition) return wired;
-
-	const defaults = BlockConfig.addDefaults({}, definition);
-	const config: PlacedBlockConfig = { ...defaults, maxAngle: { type: "number", config: 15 } };
-	const keys = flightKeysFor[inputType];
-
-	return [
-		...wired,
-		{
-			id: "flightcontroller" as BlockId,
-			uuid: flightController,
-			// its outputs towards the nose, the facing it stabilizes by
-			location: new CFrame(-0.5, 11, 0).mul(CFrame.Angles(0, math.pi / 2, 0)),
-			config: keys ? TutorialSteps.rebind(config, keys) : config,
-		},
-	];
-};
 
 export const PlaneTutorial = {
 	name: "Basics/plane",
@@ -261,31 +154,23 @@ export const PlaneTutorial = {
 		TutorialSteps.start(tutorial, "Basic plane", PlaneTutorialDiffs, steps(keys), keys);
 	},
 	finished: (blockList, inputType) =>
-		withFlightController(
-			TutorialSteps.finished(PlaneTutorialDiffs, steps(), blockList, keysFor[inputType]),
-			blockList,
-			inputType,
-		),
-	// each button's bottom-right corner as a share of the screen, the buttons a tenth of it each way: pitch and roll
-	// in a diamond at the left and the throttle at the right, in the bottom half where the thumbs rest
+		TutorialSteps.finished(PlaneTutorialDiffs, steps(keysFor[inputType]), blockList, keysFor[inputType]),
+	// each button's bottom-right corner as a share of the screen: pitch and roll in a diamond at the left, the throttle at
+	// the right, in the bottom half where the thumbs rest; dragging the screen turns the camera
 	touchControls: {
 		W: { pos: [0.22, 0.7] },
 		A: { pos: [0.12, 0.8] },
 		D: { pos: [0.32, 0.8] },
 		S: { pos: [0.22, 0.9] },
-		R: { pos: [0.98, 0.75] },
-		F: { pos: [0.98, 0.87] },
+		LeftShift: { pos: [0.98, 0.75] },
+		LeftControl: { pos: [0.98, 0.87] },
 	},
-	// pitch and roll in the diamond at the left as above, throttle at the right edge, yaw beside it; dragging the
-	// screen turns the camera, which the plane follows
 	finishedTouchControls: {
-		[flightKeysFor.Touch.W]: { pos: [0.22, 0.7] },
-		[flightKeysFor.Touch.A]: { pos: [0.12, 0.8] },
-		[flightKeysFor.Touch.D]: { pos: [0.32, 0.8] },
-		[flightKeysFor.Touch.S]: { pos: [0.22, 0.9] },
-		[flightKeysFor.Touch.LeftShift]: { pos: [0.98, 0.75] },
-		[flightKeysFor.Touch.LeftControl]: { pos: [0.98, 0.87] },
-		[flightKeysFor.Touch.Q]: { pos: [0.75, 0.87] },
-		[flightKeysFor.Touch.E]: { pos: [0.86, 0.87] },
+		[keysFor.Touch.W]: { pos: [0.22, 0.7] },
+		[keysFor.Touch.A]: { pos: [0.12, 0.8] },
+		[keysFor.Touch.D]: { pos: [0.32, 0.8] },
+		[keysFor.Touch.S]: { pos: [0.22, 0.9] },
+		[keysFor.Touch.LeftShift]: { pos: [0.98, 0.75] },
+		[keysFor.Touch.LeftControl]: { pos: [0.98, 0.87] },
 	},
 } satisfies TutorialDescription;
