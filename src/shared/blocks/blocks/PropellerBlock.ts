@@ -34,7 +34,7 @@ const definition = {
 			unit: "degrees",
 			types: {
 				number: {
-					config: 45,
+					config: 30,
 					clamp: { showAsSlider: true, min: -maxPitch, max: maxPitch },
 				},
 			},
@@ -48,8 +48,8 @@ type PropellerModel = BlockModel & {
 	Blade: MeshPart; // along the hub's X, and not seen once placed: the blades seen are drawn around the hub
 };
 
-/** Measured on the mesh: how far the blade is turned at 0.75 of its length (12 by the hub, 30 at the tip), and its mean width over its widest */
-const bladePitch = 23.5; // degrees
+/** Measured on the mesh: how far the blade is turned at its tip (12 by the hub, 24 at 0.75 of its length), and its mean width over its widest */
+const bladePitch = 30; // degrees
 const meanWidth = 0.75;
 /** Where along the blade its speed stands for all of it, as a share of the way from the axis to the tip */
 const workingRadius = 0.75;
@@ -313,7 +313,7 @@ const page = BlockCreation.page(
 			);
 			article.addHeader("Pitch");
 			article.addBody(
-				`<b>Pitch</b> is how far the blades are turned, in degrees, measured three quarters of the way out. They are flatter by the hub and steeper at the tip. A build standing still is pushed most at 45, and a faster one needs more. At 0 and at 90 they do not push, and a higher pitch is always harder to turn. Below 0 they push the other way. It can be wired and changed in ride mode, from ${-maxPitch} to ${maxPitch}.`,
+				`<b>Pitch</b> is how far the blades are turned, in degrees, measured at the tip. They are flatter by the hub. A build standing still is pushed most at 45, and a faster one needs more. At 0 and at 90 they do not push, and a higher pitch is always harder to turn. Below 0 they push the other way. It can be wired and changed in ride mode, from ${-maxPitch} to ${maxPitch}.`,
 			);
 			article.addBody(
 				"Each blade pushes as much as a wing of its size and speed, so a larger Propeller pushes much more.",
