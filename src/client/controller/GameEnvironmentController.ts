@@ -96,11 +96,8 @@ export class GameEnvironmentController extends Component {
 				};
 
 				const config = playerData.config.get().environment.physics;
-				const vel = new Vector3(
-					wind.X * (gravity / config.customGravity) * dt,
-					0,
-					wind.Z * (gravity / config.customGravity) * dt,
-				);
+				const factor = config.customGravity === 0 ? dt : (gravity / config.customGravity) * dt;
+				const vel = new Vector3(wind.X * factor, 0, wind.Z * factor);
 
 				for (const block of plot.getBlocks()) {
 					for (const part of block.GetDescendants()) {
@@ -112,14 +109,7 @@ export class GameEnvironmentController extends Component {
 
 				const playerPart = LocalPlayer.humanoid.get()?.RootPart;
 				if (playerPart) {
-					apply(
-						playerPart,
-						new Vector3(
-							wind.X * (gravity / config.customGravity) * dt,
-							0,
-							wind.Z * (gravity / config.customGravity) * dt,
-						),
-					);
+					apply(playerPart, vel);
 				}
 			}
 		});
