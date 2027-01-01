@@ -1,6 +1,7 @@
 import { GuiService, Players, RunService, UserInputService, Workspace } from "@rbxts/services";
 import { Signals } from "client/Signals";
 import { setFallbackCursor } from "engine/client/gui/Cursor";
+import { holdSlop } from "engine/client/gui/HoldPress";
 import { Interface } from "engine/client/gui/Interface";
 import { Keybinds } from "engine/client/Keybinds";
 import { LocalPlayer } from "engine/client/LocalPlayer";
@@ -240,6 +241,9 @@ const pressKeybind = Keybinds.registerDefinition(
 	[["ButtonR2"]],
 );
 
+/** Seconds a finger stays down before it presses a Button block, to tell a press from turning the camera */
+const TOUCH_PRESS_DELAY = 0.1;
+
 /** decal 428074925, a pointing hand made as a mouse icon: its fingertip is at the centre, where the cursor points */
 const CLICK_CURSOR = "rbxassetid://428074924";
 
@@ -275,43 +279,58 @@ export class CursorService extends HostedService {
 		super();
 
 		let holding = false;
-		let pressTouch: InputObject | undefined;
 
-		let pendingPress: RBXScriptConnection | undefined;
-		let releasedMeanwhile = false;
+		type Press = { waiting?: RBXScriptConnection; released: boolean; release?: () => void };
+		/** By what holds it down: a finger, the mouse or a key */
+		const presses = new Map<InputObject | "mouse" | "key", Press>();
 		/**
 		 * Input comes at the start of a frame, when physics has moved the build and the camera has not followed yet: at 100
 		 * studs per second the ray misses a button the cursor is on. After rendering both are where the player sees them
 		 */
-		const pressButton = (getRay: () => Ray | undefined) => {
-			pendingPress?.Disconnect();
-			releasedMeanwhile = false;
-			pendingPress = RunService.PreAnimation.Once(() => {
-				pendingPress = undefined;
+		const pressButton = (by: InputObject | "mouse" | "key", getRay: () => Ray | undefined) => {
+			releaseButton(by);
+			const press: Press = { released: false };
+			presses.set(by, press);
+			press.waiting = RunService.PreAnimation.Once(() => {
+				press.waiting = undefined;
 				const ray = getRay();
-				if (ray) ButtonPresses.press(ray);
-				if (releasedMeanwhile) ButtonPresses.release();
+				press.release = ray && ButtonPresses.press(ray);
+				if (press.released) press.release?.();
 			});
 		};
-		const releaseButton = () => {
-			if (pendingPress) releasedMeanwhile = true;
-			else ButtonPresses.release();
+		const releaseButton = (by: InputObject | "mouse" | "key") => {
+			const press = presses.get(by);
+			if (!press) return;
+
+			presses.delete(by);
+			if (press.waiting) press.released = true;
+			else press.release?.();
 		};
 		this.onDisable(() => {
-			pendingPress?.Disconnect();
-			pendingPress = undefined;
+			for (const [by] of presses) releaseButton(by);
 		});
+
+		/** Where each finger went down; it presses once it has stayed there, as one that moves turns the camera */
+		const touches = new Map<InputObject, Vector2>();
+		const positionOf = (input: InputObject) => new Vector2(input.Position.X, input.Position.Y);
+		const pressByTouch = (touch: InputObject) => {
+			const from = touches.get(touch);
+			touches.delete(touch);
+			if (!from || positionOf(touch).sub(from).Magnitude > holdSlop) return;
+
+			pressButton(touch, () => PerspectiveService.camera()?.ScreenPointToRay(from.X, from.Y));
+		};
 
 		this.event.subscribeRegistration(() => {
 			const press = keybinds.fromDefinition(pressKeybind);
 			return [
 				// "Pass", as R2 is also the throttle of a VehicleSeat
 				press.onDown(() => {
-					pressButton(getScreenCenterRay);
+					pressButton("key", getScreenCenterRay);
 					return "Pass";
 				}),
 				press.onUp(() => {
-					releaseButton();
+					releaseButton("key");
 					return "Pass";
 				}),
 			];
@@ -326,10 +345,17 @@ export class CursorService extends HostedService {
 				return;
 			}
 
+			if (input.UserInputType === Enum.UserInputType.Touch) {
+				if (!GuiService.MenuIsOpen && PlayerUtils.isAlive(Players.LocalPlayer)) {
+					touches.set(input, positionOf(input));
+					task.delay(TOUCH_PRESS_DELAY, () => pressByTouch(input));
+				}
+			} else if (isLMB(input) && isCursorUsable()) {
+				pressButton("mouse", () => LocalPlayer.mouse.UnitRay);
+			}
+
 			if (!holding && isLMB(input)) {
 				holding = true;
-				pressTouch = input.UserInputType === Enum.UserInputType.Touch ? input : undefined;
-				if (isCursorUsable()) pressButton(() => LocalPlayer.mouse.UnitRay);
 				const hit = this.getHit();
 				if (hit) this.pressed.Fire(hit);
 				return;
@@ -338,10 +364,12 @@ export class CursorService extends HostedService {
 
 		this.event.subscribe(UserInputService.InputEnded, (input) => {
 			if (!isLMB(input)) return;
-			// a touch is one InputObject from start to end; another finger lifting is not this press ending
-			if (input.UserInputType === Enum.UserInputType.MouseButton1 || input === pressTouch) {
-				pressTouch = undefined;
-				releaseButton();
+			if (input.UserInputType === Enum.UserInputType.MouseButton1) {
+				releaseButton("mouse");
+			} else {
+				// a quick tap lifts before the delay is over
+				pressByTouch(input);
+				releaseButton(input);
 			}
 			// ignore if nothing was pressed in the world
 			if (!holding) return;

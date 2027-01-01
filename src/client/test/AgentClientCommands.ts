@@ -65,6 +65,8 @@ import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { ReadonlyLogicValueStorage } from "shared/blockLogic/BlockLogicValueStorage";
 import type { PlayerDataStorageRemotes, PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRemotes";
 
+let releaseButton: (() => void) | undefined;
+
 /**
  * The agent's client half, in Studio only (`AgentMode`): what the client alone holds (input type, the Run button, its block
  * config cache, the tutorials) behind `LocalPlayer.AgentClient.Call`. The server half is `AgentCommands`. See
@@ -1273,9 +1275,14 @@ export class AgentClientCommands extends HostedService {
 					})),
 			// presses or releases a button block in ride mode, with a ray straight down onto it in place of the cursor's
 			pressBlock: (arg: { readonly uuid: string; readonly up?: boolean }) => {
-				if (arg.up) return ButtonPresses.release();
+				releaseButton?.();
+				releaseButton = undefined;
+				if (arg.up) return;
+
 				const position = blockNamed(arg.uuid).GetPivot().Position;
-				ButtonPresses.press(new Ray(position.add(new Vector3(0, 10, 0)), Vector3.yAxis.mul(-1)));
+				releaseButton = ButtonPresses.press(
+					new Ray(position.add(new Vector3(0, 10, 0)), Vector3.yAxis.mul(-1)),
+				);
 			},
 			// opens a group as its eye button does; no name closes it
 			openGroup: (name?: string) => {

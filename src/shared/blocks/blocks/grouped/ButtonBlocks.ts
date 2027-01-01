@@ -145,11 +145,9 @@ const refreshPressableFilter = () => {
 // the longest direction a raycast accepts
 const pressReach = 15000;
 
-let releaseHeld: (() => void) | undefined;
-
 export namespace ButtonPresses {
-	/** Presses the first button the ray reaches, through anything that is not a button */
-	export function press(ray: Ray): void {
+	/** Presses the first button the ray reaches, through anything that is not a button; returns what releases it */
+	export function press(ray: Ray): (() => void) | undefined {
 		if (pressables.isEmpty()) return;
 
 		const hit = Workspace.Raycast(ray.Origin, ray.Direction.Unit.mul(pressReach), pressableParams);
@@ -158,17 +156,8 @@ export namespace ButtonPresses {
 		const button = pressables.get(hit.Instance);
 		if (!button) return;
 
-		// a second finger can press while the first still holds a button
-		releaseHeld?.();
 		button.press();
-		releaseHeld = button.release;
-	}
-
-	/** Releases the button the last press went down on, wherever the cursor is now */
-	export function release(): void {
-		const held = releaseHeld;
-		releaseHeld = undefined;
-		held?.();
+		return button.release;
 	}
 }
 
@@ -216,6 +205,9 @@ const clickEvent = new A2OCRemoteEvent<ClickData>("b_button_click", "RemoteEvent
 		PublicEffects.ownerOf(block as BlockModel) === target.UserId
 	);
 });
+
+/** Minimum seconds between sends: each waits for the server's text filter, one after another */
+const textSendInterval = 0.1;
 
 export { Logic as ButtonBlockLogic };
 @injectable
@@ -298,18 +290,25 @@ class Logic extends InstanceBlockLogic<typeof definition, ButtonBlockModel> {
 			else events.init.sendOrBurn({ block: inst, owner: Players.LocalPlayer }, this);
 		});
 
+		let pendingText: UpdateTextData | undefined;
+		let lastTextSend = -math.huge;
+		const sendText = () => {
+			if (!pendingText || !this.isEnabled()) return;
+
+			lastTextSend = time();
+			events.updateText.sendOrBurn(pendingText, this);
+			pendingText = undefined;
+		};
 		this.onkFirstInputs(["buttonColor", "text"], ({ buttonColor, text }) => {
 			button.Color = buttonColor;
 			button.SurfaceGui.TextLabel.Text = text;
 
-			events.updateText.sendOrBurn(
-				{
-					block: inst,
-					text,
-					buttonColor: buttonColor,
-				},
-				this,
-			);
+			// the latest text waits out the interval rather than being dropped
+			const waiting = pendingText !== undefined;
+			pendingText = { block: inst, text, buttonColor };
+			const wait = lastTextSend + textSendInterval - time();
+			if (wait <= 0) sendText();
+			else if (!waiting) task.delay(wait, sendText);
 		});
 
 		this.onAlwaysInputs(({ switchMode }) => {
