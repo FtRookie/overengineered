@@ -114,7 +114,7 @@ const updateLed = ({ block, enabled, color, start }: UpdateData) => {
 	}
 
 	blinking.set(block, { led, color, start });
-	blinkConnection ??= RunService.Heartbeat.Connect(blink);
+	blinkConnection ??= RunService.PreRender.Connect(blink);
 };
 
 const events = {
@@ -184,9 +184,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 		this.onDisable(() => {
 			this.beaconInstance?.destroy();
-			if (lastEnabled && beacon.Parent) {
-				events.update.send({ block: beacon, enabled: false, color: startColor, start });
-			}
+			if (this.isDestroying() || !lastEnabled || !beacon.Parent) return;
+			events.update.send({ block: beacon, enabled: false, color: startColor, start });
 		});
 	}
 

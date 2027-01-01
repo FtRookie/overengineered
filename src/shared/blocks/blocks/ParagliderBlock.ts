@@ -125,8 +125,7 @@ const definition = {
 
 type GliderModel = BlockModel & {
 	Pack: BasePart;
-	/** The canopy unfolds out of it */
-	Bag: BasePart;
+	Bag: BasePart; // the canopy unfolds out of it
 };
 
 const template = () => ReplicatedStorage.Assets.Effects.GliderCanopy;
@@ -235,16 +234,13 @@ interface Wing {
 interface Glider {
 	readonly canopy: MeshPart;
 	readonly openSize: Vector3;
-	/** Studs per unit of the canopy mesh */
-	readonly scale: number;
-	/** Over a default-size canopy's */
-	readonly area: number;
-	/** The balls in the open canopy, mesh units, and their mean */
+	readonly scale: number; // studs per unit of the canopy mesh
+	readonly area: number; // over a default-size canopy's
+	// the balls in the open canopy, mesh units, and their mean
 	readonly rests: readonly Vector3[];
 	readonly restCenter: Vector3;
-	/** World space, this frame */
-	readonly balls: Vector3[];
-	/** Unfolding from the bag and bent by the balls: the canopy's vertices, open as modelled and as folded in the bag */
+	readonly balls: Vector3[]; // world space, this frame
+	// unfolding from the bag and bent by the balls: the canopy's vertices, open as modelled and as folded in the bag
 	unfold?: Unfold;
 	unfolded: boolean;
 	readonly remote: boolean;
@@ -259,7 +255,7 @@ interface Glider {
 	wing?: Wing;
 	upright?: AlignOrientation;
 	hook?: Attachment;
-	/** Another player's: the balls in the pack's space, as drawn and as last received */
+	// another player's: the balls in the pack's space, as drawn and as last received
 	readonly shown: Vector3[];
 	target?: readonly Vector3[];
 	sinceSent: number;
@@ -272,8 +268,7 @@ interface Unfold {
 	readonly ids: readonly number[];
 	readonly open: readonly Vector3[];
 	readonly packed: readonly Vector3[];
-	/** Where the lines meet, mesh units */
-	readonly meet: Vector3;
+	readonly meet: Vector3; // where the lines meet, mesh units
 	// per vertex: the balls either side of it along the span (the lower's index along an edge, and how far it is to the
 	// next), how far it is from the leading edge to the trailing, and for a line how far up from where they meet
 	readonly spans: readonly number[];
@@ -305,6 +300,7 @@ const restBalls = (half: Vector3) => {
 };
 
 const gliders = new Map<GliderModel, Glider>();
+const deploying = new Set<GliderModel>(); // canopy still loading; one taken out before it has loaded never opens
 
 const smoothstep = (x: number) => x * x * (3 - 2 * x);
 
@@ -338,6 +334,9 @@ const stow = (block: GliderModel) => {
 };
 
 PublicEffects.register("publicParachutes", (shouldStop) => {
+	for (const block of deploying) {
+		if (shouldStop(block)) deploying.delete(block);
+	}
 	for (const [block] of gliders) {
 		if (shouldStop(block)) stow(block);
 	}
@@ -816,7 +815,6 @@ const createWing = (block: GliderModel, glider: Glider, hook: Attachment, span: 
 	return { model, balls, forces, lines, ropes, ballMass, opening: true } satisfies Wing;
 };
 
-const deploying = new Set<GliderModel>();
 // yields
 const deploy = (block: GliderModel, heading: Vector3, color: Color3, image: number, span: number) => {
 	// the template is the mesh at one stud per unit, its span along Z
@@ -825,8 +823,8 @@ const deploy = (block: GliderModel, heading: Vector3, color: Color3, image: numb
 	const bagScale = block.Bag.Size.Y / bagMeshHeight;
 	deploying.add(block);
 	const opened = openCanopy(color, image, bagScale / sized);
-	deploying.delete(block);
-	if (!block.FindFirstChild("Pack") || !block.FindFirstChild("Bag") || gliders.has(block)) {
+	const wanted = deploying.delete(block);
+	if (!wanted || !block.FindFirstChild("Pack") || !block.FindFirstChild("Bag") || gliders.has(block)) {
 		opened.canopy.Destroy();
 		opened.unfold?.mesh.Destroy();
 		return;
@@ -896,10 +894,11 @@ const deploy = (block: GliderModel, heading: Vector3, color: Color3, image: numb
 	gliders.set(block, glider);
 	pose(block, glider);
 	block.Pack.Destroying.Once(() => stow(block));
-	stepping ??= RunService.Heartbeat.Connect(step);
+	stepping ??= RunService.PostSimulation.Connect(step);
 };
 
 const detach = (block: GliderModel) => {
+	deploying.delete(block);
 	const glider = gliders.get(block);
 	if (!glider || glider.drift) return;
 
@@ -920,7 +919,7 @@ const updateEventType = t.interface({
 	block: t.instance("Model").nominal("blockModel").as<GliderModel>(),
 	action: t.union(t.const("deploy"), t.const("detach")),
 	heading: t.vector3,
-	size: t.number,
+	size: t.numberWithBounds(sizeClamp.min, sizeClamp.max),
 	color: t.color,
 	image: t.numberWithBounds(0, 2 ** 53),
 });
@@ -972,6 +971,9 @@ const initialHeading = (block: GliderModel) => {
 	);
 };
 
+// NaN passes math.clamp, and once in the eased values it never leaves them
+const orZero = (value: number | undefined) => (value === undefined || value !== value ? 0 : value);
+
 export type { Logic as ParagliderBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, GliderModel> {
 	constructor(block: InstanceBlockLogicArgs) {
@@ -1016,9 +1018,9 @@ class Logic extends InstanceBlockLogic<typeof definition, GliderModel> {
 			const glider = gliders.get(this.instance);
 			if (!glider) return;
 
-			glider.steer = math.clamp(steer.tryGet() ?? 0, -1, 1);
-			glider.brake = math.clamp(brake.tryGet() ?? 0, 0, 1);
-			glider.dive = math.clamp(dive.tryGet() ?? 0, 0, 1);
+			glider.steer = math.clamp(orZero(steer.tryGet()), -1, 1);
+			glider.brake = math.clamp(orZero(brake.tryGet()), 0, 1);
+			glider.dive = math.clamp(orZero(dive.tryGet()), 0, 1);
 		});
 	}
 }

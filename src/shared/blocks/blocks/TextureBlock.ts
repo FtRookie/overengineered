@@ -47,7 +47,7 @@ const updateType = t.intersection(
 		stretch: t.boolean,
 	}),
 	t.partial({
-		/** 0 when the entered id names no asset; absent leaves the texture as it is */
+		// 0 when the entered id names no asset; absent leaves the texture as it is
 		assetId: t.union(AssetUtils.tId, t.const(0)),
 		transparency: t.numberWithBounds(0, 1),
 		color: t.color,

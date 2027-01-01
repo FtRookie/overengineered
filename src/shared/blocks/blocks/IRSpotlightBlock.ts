@@ -102,6 +102,11 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		});
 		this.onDisable(() => {
 			if (recovery) task.cancel(recovery);
+			if (this.isDestroying()) return;
+
+			this.output.overheated.set("bool", false);
+			// not `light`: what burned the block may have been an invalid one
+			events.update.send({ block: this.instance, lit: false, burnt: false, brightness: 0, range: 0 });
 		});
 	}
 }

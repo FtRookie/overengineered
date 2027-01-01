@@ -123,6 +123,8 @@ const refresh = (plot: BuildingPlot, block: ShapeBlockModel) => {
 	// a plot destroyed whole fires no blockDestroyed for its blocks
 	if (!previous) block.Destroying.Once(() => forget(block));
 	if (previous && DevShape.key(previous) !== key) refit(plot, block, previous, params);
+	// refit can wait a frame, in which newer settings or a deletion may have replaced these
+	if (fitted.get(block) !== params) return;
 
 	if (wanted.get(block) === key) return;
 	wanted.set(block, key);

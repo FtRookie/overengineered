@@ -36,8 +36,17 @@ const stop = (block: BlockModel) => {
 
 const setHeated = (block: BlockModel, heated: readonly BlockModel[]) => {
 	const previous = heating.get(block);
-	if (previous) for (const b of previous) b.SetAttribute(heatWorkAttribute, 0);
 	heating.delete(block);
+	if (previous) {
+		// guns joined into one module collection heat the same blocks
+		const stillHeated = new Set<BlockModel>();
+		for (const [, blocks] of heating) {
+			for (const b of blocks) stillHeated.add(b);
+		}
+		for (const b of previous) {
+			if (!stillHeated.has(b)) b.SetAttribute(heatWorkAttribute, 0);
+		}
+	}
 
 	// the sender names the blocks, so only the weapon's own build heats
 	const own = heated.filter((b) => b.Parent === block.Parent);
@@ -76,8 +85,8 @@ const apply = ({ block, firing, interval, emitters, heated }: FireState) => {
 	if (!WeaponProjectile.shouldSpawnFor(ownerId)) return;
 
 	const sounds: Sound[] = [];
-	for (const emitter of emitters) {
-		// the sender names the emitters, so only the weapon's own build plays
+	for (const emitter of new Set(emitters)) {
+		// the sender names the emitters, so only the weapon's own build plays, each block once
 		if (emitter.Parent !== block.Parent) continue;
 
 		const sound = emitter.FindFirstChild("Sound", true) as Sound | undefined;
@@ -85,7 +94,8 @@ const apply = ({ block, firing, interval, emitters, heated }: FireState) => {
 	}
 	if (sounds.isEmpty()) return;
 
-	// 0 rather than time() + interval, so the first round is heard on the frame the trigger goes down.
+	const period = math.max(interval, 0.02); // the sender names it; the fastest real gun fires every 0.075 s
+	// 0 rather than time() + period, so the first round is heard on the frame the trigger goes down.
 	let nextShot = 0;
 	active.set(
 		block,
@@ -97,7 +107,7 @@ const apply = ({ block, firing, interval, emitters, heated }: FireState) => {
 
 			const now = time();
 			if (now < nextShot) return;
-			nextShot = now + interval;
+			nextShot = now + period;
 
 			for (const sound of sounds) play(sound);
 		}),
@@ -121,8 +131,7 @@ export namespace WeaponFireSound {
 
 	/** Holds a weapon's last replicated state so the remote only goes out when it actually changes */
 	export class Broadcaster {
-		/** Undefined while not firing */
-		private outputs?: readonly WeaponOutput[];
+		private outputs?: readonly WeaponOutput[]; // undefined while not firing
 		private interval = 0;
 
 		constructor(private readonly block: BlockModel) {}

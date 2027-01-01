@@ -92,14 +92,14 @@ const definition = {
 } satisfies BlockLogicFullBothDefinitions;
 
 type MotorModel = BlockModel & {
-	readonly ColBox: Part;
-	readonly Body: UnionOperation;
-	readonly EffectEmitter: Part & {
-		readonly Fire: ParticleEmitter;
+	ColBox: Part;
+	Body: UnionOperation;
+	EffectEmitter: Part & {
+		Fire: ParticleEmitter;
 	};
-	readonly Engine: Part & {
-		readonly VectorForce: VectorForce;
-		readonly Sound: Sound;
+	Engine: Part & {
+		VectorForce: VectorForce;
+		Sound: Sound;
 	};
 };
 
@@ -129,8 +129,7 @@ const shape = (model: MotorModel, fuel: number) => {
 
 type FuelData = {
 	readonly block: BlockModel;
-	/** Fraction of the fuel left */
-	readonly fuel: number;
+	readonly fuel: number; // fraction left
 };
 const fuelDataType = t.interface({
 	block: t.instance("Model").nominal("blockModel"),
@@ -337,6 +336,7 @@ class Logic extends InstanceBlockLogic<typeof definition, MotorModel> {
 
 		this.onDisable(() => {
 			if (this.isDestroying() || state !== "burning") return;
+			this.output.burning.set("bool", false);
 			extinguish();
 		});
 	}

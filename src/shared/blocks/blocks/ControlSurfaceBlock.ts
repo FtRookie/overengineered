@@ -41,7 +41,8 @@ const maxWeldSpeed = 20;
 
 const updateEventType = t.interface({
 	block: t.instance("Model").nominal("blockModel").as<ControlSurfaceModel>(),
-	angle: t.numberWithBounds(-180, 180),
+	// not numberWithBounds, which lets NaN through
+	angle: t.custom((value): value is number => typeIs(value, "number") && value >= -180 && value <= 180),
 	speed: t.numberWithBounds(0, maxWeldSpeed),
 });
 type TurnData = t.Infer<typeof updateEventType>;
@@ -191,6 +192,7 @@ class Logic extends InstanceBlockLogic<typeof definition, ControlSurfaceModel> {
 
 		this.onk(["angle"], ({ angle }) => {
 			angle = math.fmod(angle, 360);
+			if (angle !== angle) return; // NaN, also for an infinite angle
 			if (math.abs(angle) > 180) angle -= math.sign(angle) * 360;
 			if (enableLimits) {
 				if (lowerLimit > upperLimit) {

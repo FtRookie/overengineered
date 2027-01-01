@@ -153,7 +153,7 @@ const updateType = t.interface({
 	baseColor: t.color,
 	// 8 and 16 are the only two definitions; the step keeps everything between them out
 	size: t.numberWithBounds(8, maxSize, 8),
-	/** The pixels that show the cat, picked by the sender, as the packed colors no longer tell its color from others */
+	// the pixels that show the cat, picked by the sender, as the packed colors no longer tell its color from others
 	cats: t.array(t.numberWithBounds(0, maxSize * maxSize - 1, 1)).orUndefined(),
 	pixels: t.custom((value): value is buffer => typeIs(value, "buffer") && buffer.len(value) <= maxSize * maxSize * 2),
 });
@@ -515,7 +515,7 @@ const ledDisplayPonder = (id: BlockId, title: string, size: number) =>
 				s.text(
 					"While Update is true, the pixel at Position X and Y takes Color. X 0 is the left column, Y 0 the top row",
 				);
-				let time = 0;
+				let elapsed = 0;
 				let drawn = 0;
 				let last: Vector2 | undefined;
 				let lastColor = baseColor;
@@ -531,8 +531,8 @@ const ledDisplayPonder = (id: BlockId, title: string, size: number) =>
 					)
 					.readout("Update", () => "true", true);
 				s.loop((dt) => {
-					time += dt;
-					const count = math.min(math.floor((time / drawSeconds) * path.size()), path.size());
+					elapsed += dt;
+					const count = math.min(math.floor((elapsed / drawSeconds) * path.size()), path.size());
 					if (count === drawn) return;
 
 					for (let i = drawn; i < count; i++) {

@@ -106,7 +106,6 @@ const updateStateDataType = t.interface({
 });
 type ClickData = {
 	readonly block: ButtonBlockModel;
-	/** True when the click or touch starts, false when it ends */
 	readonly down: boolean;
 };
 const initButtonBlockModel = t.interface({
@@ -159,6 +158,8 @@ export namespace ButtonPresses {
 		const button = pressables.get(hit.Instance);
 		if (!button) return;
 
+		// a second finger can press while the first still holds a button
+		releaseHeld?.();
 		button.press();
 		releaseHeld = button.release;
 	}
@@ -188,9 +189,10 @@ const init = ({ block, owner }: InitButton) => {
 		pressables.delete(base);
 		refreshPressableFilter();
 	};
-	// the mechanism ropes' attachments (ServerPartUtils.tieMechanisms) are replaced whenever a joint breaks
+	// the mechanism ropes' attachments (ServerPartUtils.tieMechanisms) are replaced whenever a joint breaks, and a gear
+	// train's attachment with the Torque in it (GearboxBlocks) whenever the train is rebuilt
 	handler.subscribe(block.DescendantRemoving, (descendant) => {
-		if (descendant.IsA("Attachment")) return;
+		if (descendant.IsA("Attachment") || descendant.IsA("Torque")) return;
 		remove();
 	});
 	handler.subscribe(block.Destroying, remove);

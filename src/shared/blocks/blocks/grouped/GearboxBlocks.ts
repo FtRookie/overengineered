@@ -54,14 +54,17 @@ const STALL_SPEED = 1;
 const MIN_STEP_SECONDS = 1 / 66;
 /** Steps between looks for blocks that joined or left without changing an assembly's root */
 const MASS_CHECK_STEPS = 10;
+/**
+ * Max torque a hinge is left with while the train applies its motor's torque. Any other value read back was written by
+ * the motor block, 0 included; a power of two, as the property is a 32-bit float
+ */
+const HELD_TORQUE = 2 ** -10;
 
 /** One end of a gearbox: a shaft turning on `hinge` in the housing */
 type GearEnd = {
 	readonly part: BasePart;
-	/** Its Attachment0 is in the housing */
-	readonly hinge: HingeConstraint;
-	/** This end's turns for each of the gearbox's own, about the hinge's axis: 1 or -1 */
-	readonly ratio: number;
+	readonly hinge: HingeConstraint; // its Attachment0 is in the housing
+	readonly ratio: number; // this end's turns for each of the gearbox's own, about the hinge's axis: 1 or -1
 };
 type Gearbox = {
 	readonly housing: BasePart;
@@ -74,7 +77,7 @@ type Body = {
 	readonly fixed: boolean;
 	readonly parts: readonly BasePart[];
 	readonly torque?: Torque;
-	/** Columns of the inverse inertia about the centre of mass, in world space when the train was built */
+	// columns of the inverse inertia about the centre of mass, in world space when the train was built
 	readonly inverse: readonly [Vector3, Vector3, Vector3];
 	total: Vector3;
 	angularVelocity: Vector3;
@@ -85,10 +88,9 @@ type Side = {
 	readonly ratio: number;
 	readonly shaft: Body;
 	readonly housing: Body;
-	/** Turned by an animated weld, as an Infinite Torque motor does: part of the housing's own assembly */
+	// turned by an animated weld, as an Infinite Torque motor does: part of the housing's own assembly
 	readonly kinematic: boolean;
-	/** One over the inertia about the hinge's line; 0 for a shaft nothing can turn */
-	readonly inverse: number;
+	readonly inverse: number; // one over the inertia about the hinge's line; 0 for a shaft nothing can turn
 	axis: Vector3;
 	angle: number;
 	rate: number;
@@ -99,8 +101,7 @@ type Row = {
 	readonly a: Side;
 	readonly b: Side;
 	readonly memory: Memory;
-	/** The ends' difference in how far they turned over the last step, per second */
-	speed: number;
+	speed: number; // the ends' difference in how far they turned over the last step, per second
 	force: number;
 };
 type Memory = { torque: number; twist: number };
@@ -109,12 +110,11 @@ type Motor = {
 	readonly base: Body;
 	readonly shaft: Body;
 	readonly drive: MotorDrive;
-	/** Torque each row carries for one unit of this motor's, and the acceleration that unit gives the motor: 0 if stuck */
-	readonly carried: readonly number[];
-	readonly response: number;
+	readonly carried: readonly number[]; // torque each row carries for one unit of this motor's
+	readonly response: number; // acceleration that unit gives the motor: 0 if stuck
 	axis: Vector3;
 };
-/** The motor's own torque, held at 0 while the train applies it */
+/** The motor's own torque, which the train applies in its place */
 type MotorDrive = { maxTorque: number; torque: number; angle: number };
 type Train = {
 	readonly rows: readonly Row[];
@@ -287,7 +287,7 @@ const invert = (matrix: number[][]): number[][] => {
 };
 
 const release = (hinge: HingeConstraint, drive: MotorDrive) => {
-	if (hinge.Parent && hinge.MotorMaxTorque === 0) hinge.MotorMaxTorque = drive.maxTorque;
+	if (hinge.Parent && hinge.MotorMaxTorque === HELD_TORQUE) hinge.MotorMaxTorque = drive.maxTorque;
 	drives.delete(hinge);
 };
 
@@ -309,7 +309,8 @@ const motorsOf = (rows: readonly Row[], inverse: readonly (readonly number[])[])
 				if (joint.ActuatorType === Enum.ActuatorType.Servo) continue;
 
 				const known = drives.get(joint);
-				if (!known && joint.MotorMaxTorque === 0) continue;
+				const powered = joint.ActuatorType === Enum.ActuatorType.Motor || joint.MotorMaxTorque !== 0;
+				if (!known && !powered) continue;
 				const [base, head] = [joint.Attachment0?.Parent, joint.Attachment1?.Parent];
 				if (!base?.IsA("BasePart") || !head?.IsA("BasePart")) continue;
 				own.add(joint);
@@ -463,6 +464,12 @@ const measure = (dt: number) => {
 	}
 };
 
+const applyTo = (side: Side, amount: number) => {
+	const torque = side.axis.mul(amount);
+	side.shaft.total = side.shaft.total.add(torque);
+	side.housing.total = side.housing.total.sub(torque);
+};
+
 const drive = ({ rows, motors, inverse }: Train, dt: number) => {
 	for (const row of rows) {
 		const { a, b, memory } = row;
@@ -477,21 +484,23 @@ const drive = ({ rows, motors, inverse }: Train, dt: number) => {
 	}
 
 	let valid = rows.all(({ a, b }) => math.max(math.abs(a.rate), math.abs(b.rate)) < RUNAWAY_SPEED);
-	rows.forEach((row, i) => {
+	for (let i = 0; i < rows.size(); i++) {
+		const row = rows[i];
+		const line = inverse[i];
 		let speed = 0;
 		let angle = 0;
-		const line = inverse[i];
-		rows.forEach((other, j) => {
+		for (let j = 0; j < rows.size(); j++) {
+			const other = rows[j];
 			speed -= line[j] * other.speed;
 			angle -= line[j] * math.clamp(other.memory.twist, -MAX_ANGLE_ERROR, MAX_ANGLE_ERROR);
-		});
+		}
 		speed /= dt;
 		angle /= dt * dt;
 
 		row.memory.torque += SPEED_MEMORY * speed + ANGLE_MEMORY * angle;
 		row.force = row.memory.torque + SPEED_GAIN * speed + ANGLE_GAIN * angle;
 		if (!finite(row.force)) valid = false;
-	});
+	}
 	if (!valid) {
 		for (const { memory } of rows) memory.torque = memory.twist = 0;
 		return;
@@ -508,9 +517,9 @@ const drive = ({ rows, motors, inverse }: Train, dt: number) => {
 		const { hinge, base, shaft } = motor;
 		// the motor block writes its torque again when its Max Torque changes
 		const max = hinge.MotorMaxTorque;
-		if (max !== 0) {
+		if (max !== HELD_TORQUE) {
 			motor.drive.maxTorque = max;
-			hinge.MotorMaxTorque = 0;
+			hinge.MotorMaxTorque = HELD_TORQUE;
 		}
 		if (hinge.ActuatorType !== Enum.ActuatorType.Motor || motor.response === 0) continue;
 
@@ -520,10 +529,12 @@ const drive = ({ rows, motors, inverse }: Train, dt: number) => {
 		const expected = shaft.angularVelocity.sub(base.angularVelocity).Dot(motor.axis) * dt;
 		let rate = (expected + wrap(angle - motor.drive.angle - expected)) / dt;
 		motor.drive.angle = angle;
-		rows.forEach((row, i) => (rate += motor.carried[i] * row.speed));
+		for (let i = 0; i < rows.size(); i++) rate += motor.carried[i] * rows[i].speed;
 
 		const wanted = (hinge.AngularVelocity - rate) / (dt * motor.response * motors.size());
-		const limit = motor.drive.maxTorque * (1 - stuck);
+		const { maxTorque } = motor.drive;
+		// a turntable with Infinite Torque is never held back, and infinity * 0 would be NaN
+		const limit = maxTorque === math.huge ? maxTorque : maxTorque * (1 - stuck);
 		motor.drive.torque = math.clamp(motor.drive.torque + wanted * SPEED_MEMORY, -limit, limit);
 		const torque = math.clamp(motor.drive.torque + wanted * SPEED_GAIN, -limit, limit);
 		if (!finite(torque)) {
@@ -533,18 +544,12 @@ const drive = ({ rows, motors, inverse }: Train, dt: number) => {
 
 		shaft.total = shaft.total.add(motor.axis.mul(torque));
 		base.total = base.total.sub(motor.axis.mul(torque));
-		rows.forEach((row, i) => (row.force += motor.carried[i] * torque));
+		for (let i = 0; i < rows.size(); i++) rows[i].force += motor.carried[i] * torque;
 	}
 
 	for (const { a, b, force } of rows) {
-		for (const [side, sign] of [
-			[a, 1],
-			[b, -1],
-		] as const) {
-			const torque = side.axis.mul(sign * side.ratio * force);
-			side.shaft.total = side.shaft.total.add(torque);
-			side.housing.total = side.housing.total.sub(torque);
-		}
+		applyTo(a, a.ratio * force);
+		applyTo(b, -b.ratio * force);
 	}
 };
 
@@ -590,9 +595,9 @@ function connect(box: Gearbox): () => void {
 }
 
 type GearboxModel = BlockModel & {
-	readonly Box: BasePart;
-	readonly Rotator1: BasePart & {
-		readonly Hinge: Attachment;
+	Box: BasePart;
+	Rotator1: BasePart & {
+		Hinge: Attachment;
 	};
 };
 

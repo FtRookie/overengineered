@@ -109,14 +109,14 @@ class Logic extends InstanceBlockLogic<typeof definition, ScreenBlock> {
 	static readonly dataToString = dataToString;
 	static readonly defaultPixelDensity = 80;
 	static readonly defaultMaxDistance = 100;
-	/** A TextLabel's Text must stay under 200000 characters, and the whole text is sent to every player */
+	// a TextLabel's Text must stay under 200000 characters, and the whole text is sent to every player
 	static readonly maxTextLength = 20_000;
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
 		this.on(({ data, textColor }) => {
 			if (typeIs(data, "string") && data.size() > Logic.maxTextLength) {
-				data = data.sub(1, Logic.maxTextLength);
+				data = dataToString(data);
 			}
 			events.update.sendOrBurn({ block: this.instance, color: textColor, data }, this);
 		});

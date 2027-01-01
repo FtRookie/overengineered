@@ -243,6 +243,14 @@ const naturalMinRange = 10;
 /** Speakers with a drawn falloff curve, whose volume this client sets by its distance to them */
 const curved = new Set<Sound>();
 let following: RBXScriptConnection | undefined;
+const curveVolume = (sound: Sound, { volume, falloff, maxRange }: Shape, listener: Vector3 | undefined): number => {
+	// a screenspace sound has no position to fade from
+	const parent = sound.Parent;
+	if (!listener || !parent?.IsA("BasePart")) return volume;
+
+	const distance = parent.Position.sub(listener).Magnitude;
+	return distance > maxRange ? 0 : volume * ConfigSequences.numberAt(falloff, distance / maxRange);
+};
 const followCurves = () => {
 	if (curved.isEmpty()) {
 		following?.Disconnect();
@@ -255,13 +263,9 @@ const followCurves = () => {
 		if (!listener) return;
 
 		for (const sound of curved) {
-			// a screenspace sound has no position to fade from
-			const parent = sound.Parent;
-			if (!sound.IsPlaying || !parent?.IsA("BasePart")) continue;
+			if (!sound.IsPlaying) continue;
 
-			const { volume, falloff, maxRange } = shapes.get(sound)!;
-			const distance = parent.Position.sub(listener).Magnitude;
-			const target = distance > maxRange ? 0 : volume * ConfigSequences.numberAt(falloff, distance / maxRange);
+			const target = curveVolume(sound, shapes.get(sound)!, listener);
 			if (sound.Volume !== target) sound.Volume = target;
 		}
 	});
@@ -284,7 +288,7 @@ const applyShape = (sound: Sound, shape: Shape) => {
 		sound.RollOffMode = Enum.RollOffMode.Inverse;
 		sound.RollOffMinDistance = maxRange;
 		sound.RollOffMaxDistance = maxRange;
-		sound.Volume = volume;
+		sound.Volume = curveVolume(sound, shape, PerspectiveService.cameraPosition());
 	}
 	followCurves();
 };

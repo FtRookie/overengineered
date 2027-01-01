@@ -136,7 +136,7 @@ class Logic extends InstanceBlockLogic<typeof rocketEngineLogicDefinition, Rocke
 	// Const
 	private readonly maxSoundVolume = 0.5;
 	private readonly maxParticlesAcceleration = 120;
-	/** Seconds between relayed updates that only turn the plume; each one goes to every other player */
+	// seconds between relayed updates that only turn the plume; each one goes to every other player
 	private readonly plumeTurnInterval = 0.1;
 
 	/** Authored on the emitter, before any scaling. Everything derives from this, so a re-enable cannot compound. */
@@ -340,8 +340,7 @@ const pushedBy = (cycles: number) => {
 
 @injectable
 class PulseLogic extends Logic {
-	/** How far into the current pulse, 0 to 1 */
-	private phase = 0;
+	private phase = 0; // how far into the current pulse, 0 to 1
 
 	constructor(
 		block: InstanceBlockLogicArgs,

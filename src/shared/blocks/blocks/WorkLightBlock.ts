@@ -1,13 +1,19 @@
 import { RunService } from "@rbxts/services";
-import { Colors } from "engine/shared/Colors";
 import { Element } from "engine/shared/Element";
 import { Instances } from "engine/shared/fixes/Instances";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
-import { lampDefinition, litLamps } from "shared/blocks/blocks/grouped/LampBlocks";
+import {
+	beamBrightness,
+	beamFade,
+	colorFunctions,
+	lampDefinition,
+	litLamps,
+} from "shared/blocks/blocks/grouped/LampBlocks";
 import { BlockManager } from "shared/building/BlockManager";
+import { Colors } from "shared/Colors";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -35,17 +41,6 @@ const definition = {
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
 
-const colorFunctions: Record<
-	keyof (typeof definition)["input"]["colorMixing"]["types"]["enum"]["elements"],
-	(configColor: Color3, blockColor: Color3) => Color3
-> = {
-	config: (configColor, _) => configColor,
-	paint: (_, blockColor) => blockColor,
-	mixed: (configColor, blockColor) => configColor.Lerp(blockColor, 0.5),
-	mul: (configColor, blockColor) =>
-		new Color3(configColor.R * blockColor.R, configColor.G * blockColor.G, configColor.B * blockColor.B),
-};
-
 type WorkLightBlock = BlockModel & {
 	GlowingPart: BasePart & {
 		LightAttachment: Attachment & {
@@ -54,10 +49,7 @@ type WorkLightBlock = BlockModel & {
 	};
 };
 
-// tuned at midnight in a playtest: full Brightness reads as haze over the lit ground, not as a solid wedge
-const beamFade = new NumberSequence(0.75, 1);
-const beamBrightness = 1 / 20;
-
+// fixme: should be a Studio asset
 const beamOf = (part: BasePart, light: SpotLight): Beam => {
 	const existing = part.FindFirstChild("Beam") as Beam | undefined;
 	if (existing) return existing;

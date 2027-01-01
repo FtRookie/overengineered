@@ -114,6 +114,17 @@ const spotlightDefinition = {
 } satisfies BlockLogicFullBothDefinitions;
 export { definition as lampDefinition };
 
+export const colorFunctions: Record<
+	keyof (typeof definition)["input"]["colorMixing"]["types"]["enum"]["elements"],
+	(configColor: Color3, blockColor: Color3) => Color3
+> = {
+	config: (configColor, _) => configColor,
+	paint: (_, blockColor) => blockColor,
+	mixed: (configColor, blockColor) => configColor.Lerp(blockColor, 0.5),
+	mul: (configColor, blockColor) =>
+		new Color3(configColor.R * blockColor.R, configColor.G * blockColor.G, configColor.B * blockColor.B),
+};
+
 type LampBlock = BlockModel & {
 	GlowingPart: BasePart & {
 		Light: Light;
@@ -122,11 +133,14 @@ type LampBlock = BlockModel & {
 
 /** The lights of lamps this client shows as on; the Photocell adds their light to what it sees */
 export const litLamps = new Set<PointLight | SpotLight>();
+/** The lights already set to leave {@link litLamps} when destroyed */
+const watchedLights = new Set<PointLight | SpotLight>();
 
 // tuned at midnight in a playtest: full Brightness reads as haze over the lit ground, not as a solid wedge
-const beamFade = new NumberSequence(0.75, 1);
-const beamBrightness = 1 / 20;
+export const beamFade = new NumberSequence(0.75, 1);
+export const beamBrightness = 1 / 20;
 
+// fixme: should be a Studio asset
 const beamOf = (part: BasePart): Beam => {
 	const existing = part.FindFirstChild("Beam") as Beam | undefined;
 	if (existing) return existing;
@@ -205,6 +219,13 @@ const update = ({ block, state, color, material, brightness, range, brightnessAf
 	if (!light) return;
 
 	if (state) {
+		if (!watchedLights.has(light)) {
+			watchedLights.add(light);
+			light.Destroying.Once(() => {
+				watchedLights.delete(light);
+				litLamps.delete(light);
+			});
+		}
 		litLamps.add(light);
 		let commonColor = color;
 		if (brightnessAffectsColor)
@@ -253,17 +274,6 @@ class Logic extends InstanceBlockLogic<typeof definition, LampBlock> {
 		const blockColor = BlockManager.manager.color.get(args.instance).color;
 		const initialColor = this.instance.GlowingPart.Color;
 		const initialMaterial = this.instance.GlowingPart.Material;
-
-		const colorFunctions: Record<
-			keyof (typeof definition)["input"]["colorMixing"]["types"]["enum"]["elements"],
-			(configColor: Color3, blockColor: Color3) => Color3
-		> = {
-			config: (configColor, _) => configColor,
-			paint: (_, blockColor) => blockColor,
-			mixed: (configColor, blockColor) => configColor.Lerp(blockColor, 0.5),
-			mul: (configColor, blockColor) =>
-				new Color3(configColor.R * blockColor.R, configColor.G * blockColor.G, configColor.B * blockColor.B),
-		};
 
 		let mix: (typeof colorFunctions)[keyof typeof colorFunctions] | undefined;
 		this.onkFirstInputs(["colorMixing"], ({ colorMixing }) => (mix = colorFunctions[colorMixing]));

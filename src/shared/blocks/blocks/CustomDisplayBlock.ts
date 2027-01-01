@@ -110,7 +110,7 @@ const maxSize = 256;
 const drawType = t.interface({
 	block: t.instance("Model").nominal("blockModel").as<CustomDisplayModel>(),
 	size: t.custom((value): value is number => value === 64 || value === 128 || value === 256),
-	/** Every pixel row by row from the top left when true, otherwise only the changed ones */
+	// Every pixel row by row from the top left when true, otherwise only the changed ones
 	full: t.boolean,
 	pixels: t.custom(
 		(value): value is buffer => typeIs(value, "buffer") && buffer.len(value) <= maxSize * maxSize * RGB,
@@ -163,8 +163,7 @@ export const writeCustomDisplayPixels = (rgba: buffer, size: number, full: boole
 /** Another player's display as this client shows it */
 type Shown = {
 	readonly size: number;
-	/** The Screen's own color, put back when the display is hidden */
-	readonly color: Color3;
+	readonly color: Color3; // the Screen's own, put back when the display is hidden
 	readonly rgba?: buffer;
 	readonly screen?: { readonly image: EditableImage; readonly decal: Decal };
 };
@@ -177,7 +176,8 @@ const hide = (block: CustomDisplayModel) => {
 	shown.delete(block);
 	state.screen?.decal.Destroy();
 	state.screen?.image.Destroy();
-	block.Screen.Color = state.color;
+	const screen = block.FindFirstChild("Screen") as BasePart | undefined;
+	if (screen) screen.Color = state.color;
 };
 
 const averageColor = (rgba: buffer, size: number): Color3 => {
@@ -198,6 +198,8 @@ const show = ({ block, size, full, pixels }: CustomDisplayShown) => {
 		hide(block);
 		return;
 	}
+	// a broken display loses its parts long before its model
+	if (!block.FindFirstChild("Screen")?.IsA("BasePart")) return;
 
 	let state = shown.get(block);
 	if (state && state.size !== size) {

@@ -279,7 +279,8 @@ const chainsOf = (part: MeshPart): Chain[] => {
 interface RigShape extends Lines {
 	readonly chains: number;
 	readonly skirtRadius: number; // studs
-	/** Per chain, per cloth bone after the skirt: its distance from the axis over its skirt's, and its height above its skirt as a fraction of the crown's */
+	// per chain, per cloth bone after the skirt: its distance from the axis over its skirt's, and its height above its
+	// skirt as a fraction of the crown's
 	readonly cloth: readonly (readonly { readonly radius: number; readonly height: number }[])[];
 }
 
@@ -463,8 +464,7 @@ interface Rig {
 	// last frame's, read by the other canopies
 	center: Vector3;
 	rimRadius: number; // studs
-	/** Another player's, placed from the owner's sends until it is cut away */
-	remote: boolean;
+	remote: boolean; // another player's, placed from the owner's sends until it is cut away
 	// remote: rim cubes then the crown, in the pack's space, as drawn and as last received
 	readonly shown: Vector3[];
 	target?: { readonly rim: readonly Vector3[]; readonly crown: Vector3 };
@@ -936,7 +936,7 @@ const detachCanopy = (block: ParachuteModel) => {
 const updateEventType = t.interface({
 	block: t.instance("Model").nominal("blockModel").as<ParachuteModel>(),
 	action: t.union(t.const("deploy"), t.const("detach")),
-	size: t.number,
+	size: t.numberWithBounds(sizeClamp.min, sizeClamp.max),
 	color: t.color,
 	image: t.numberWithBounds(0, 2 ** 53),
 });
@@ -962,7 +962,7 @@ const update = ({ block, action, size, color, image }: t.Infer<typeof updateEven
 	deployments.set(block, deployment);
 	// a cut-away canopy goes with its block too, so none outlasts the ride
 	block.Pack.Destroying.Once(() => stowCanopy(block));
-	stepping ??= RunService.Heartbeat.Connect(step);
+	stepping ??= RunService.PostSimulation.Connect(step);
 	task.spawn(() => deployCanopy(block, deployment)); // CreateMeshPartAsync yields; the synchronizer runs handlers inline
 };
 
@@ -1070,7 +1070,13 @@ const ponder = BlockCreation.ponder((p) => {
 			);
 
 			const count = rigShape().chains;
+			const scene = s.ponder.scene;
 			const canopy = createEditableCanopy(diameter, count) ?? createRigCanopy(diameter);
+			// closed or restarted while the mesh loaded
+			if (scene.isDestroyed()) {
+				canopy.destroy();
+				return;
+			}
 			const cloth = canopy.part;
 			cloth.Color = definition.input.canopyColor.types.color.config;
 			cloth.Anchored = true;
@@ -1078,7 +1084,7 @@ const ponder = BlockCreation.ponder((p) => {
 			cloth.CanQuery = false;
 			cloth.CanTouch = false;
 			cloth.Parent = s.ponder.world;
-			s.ponder.scene.onDestroy(() => canopy.destroy());
+			scene.onDestroy(() => canopy.destroy());
 
 			const shape = canopy.lines;
 			const rim: Vector3[] = [];

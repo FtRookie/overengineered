@@ -10,24 +10,20 @@ import type { BlockBuilder } from "shared/blocks/Block";
 const NAUTICAL_MILE = 1852 * GameDefinitions.METERS_TO_STUDS;
 
 const ILS = {
-	/** Degrees; the PAPI lamps are set for the same path */
-	glidePath: 3,
+	glidePath: 3, // degrees; the PAPI lamps are set for the same path
 	localizerRange: 18 * NAUTICAL_MILE,
-	/** Degrees either side of the centreline */
-	localizerWidth: 35,
+	localizerWidth: 35, // degrees either side of the centreline
 	glideslopeRange: 10 * NAUTICAL_MILE,
 	glideslopeWidth: 8,
-	/** The glideslope is received between these multiples of the glide path angle */
+	// the glideslope is received between these multiples of the glide path angle
 	glideslopeLow: 0.45,
 	glideslopeHigh: 1.75,
 } as const;
 
 type Beams = {
 	readonly threshold: Vector3;
-	/** Unit, the direction of landing */
-	readonly landing: Vector3;
-	/** Unit, to the left of a plane landing */
-	readonly left: Vector3;
+	readonly landing: Vector3; // unit, the direction of landing
+	readonly left: Vector3; // unit, to the left of a plane landing
 	readonly localizer: Vector3;
 	readonly touchdown: Vector3;
 };

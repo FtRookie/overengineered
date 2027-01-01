@@ -16,7 +16,10 @@ import type { BuildingPlot } from "shared/building/BuildingPlot";
 
 /** Folders under Placeable/Blocks holding plain geometric shapes; Block and Half Block sit in Blocks itself */
 const basicShapes: ReadonlySet<string> = new Set(["Balls", "Beams", "Cones", "Cylinders", "Trusses", "Wedges"]);
-/** Deprecated block id to how much the v36 conversion to its 1x1 base multiplied its scale by */
+/**
+ * `deprecated id/current id` to how much the v36 conversion to its 1x1 base multiplied a block's scale by. Both ids,
+ * as the client sends the deprecated one and every plot shares this
+ */
 const conversionRatios = new Map<string, Vector3>();
 
 /**
@@ -51,8 +54,7 @@ type MovingTogether = {
 };
 
 type PartWelds = {
-	/** Each part it is welded to, to the weld between them */
-	readonly others: Map<BasePart, WeldConstraint>;
+	readonly others: Map<BasePart, WeldConstraint>; // each part it is welded to, to the weld between them
 	count: number;
 };
 
@@ -115,13 +117,12 @@ export class AutoPlotWelder extends Component {
 export class PlotWelder extends Component {
 	readonly collidersParent: WorldModel;
 	private readonly weldCache = new Map<BasePart, PartWelds>();
-	/** Each block by its regions: finding one by uuid searches the whole plot, 50 µs in one of 5,000 blocks */
+	// finding a block by uuid searches the whole plot, 50 µs in one of 5,000 blocks
 	private readonly blockByRegions = new Map<Instance, BlockModel>();
 	private readonly regionsByBlock = new Map<BlockModel, Model>();
-	/** Blocks whose welds are all there: the others are solved in full, as an edit that failed halfway left some out */
+	// blocks whose welds are all there: the others are solved in full, as an edit that failed halfway left some out
 	private readonly settled = new Set<BlockModel>();
-	/** Blocks with a neighbour they touch but have no weld to, see {@link denseWelds} */
-	private readonly crowded = new Set<BlockModel>();
+	private readonly crowded = new Set<BlockModel>(); // touch a neighbour they have no weld to, see denseWelds
 
 	constructor(
 		private readonly plot: BuildingPlot,
@@ -194,10 +195,11 @@ export class PlotWelder extends Component {
 		if (!typeIs(oldId, "string")) return;
 
 		const old = blockList.blocks[oldId];
-		const base = blockList.blocks[BlockManager.manager.id.get(block)];
+		const id = BlockManager.manager.id.get(block);
+		const base = blockList.blocks[id];
 		if (!old || !base) return;
 
-		const ratio = conversionRatios.getOrSet(oldId, () =>
+		const ratio = conversionRatios.getOrSet(`${oldId}/${id}`, () =>
 			BlocksSerializer.visualSize(old.model).div(BlocksSerializer.visualSize(base.model)),
 		);
 		return { info: old, ratio };

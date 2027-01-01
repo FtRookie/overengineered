@@ -73,7 +73,7 @@ export class WeaponModule {
 	private offsets?: CFrame[]; // the same at the block's current scale
 	private pinnedAt?: CFrame;
 
-	/** What this block fires from, for a firing block of the local player. A new array only when something in it changed */
+	// what this block fires from, for a firing block of the local player. A new array only when something in it changed
 	outputs: readonly WeaponOutput[] = noOutputs;
 
 	pregeneratedCollection: ModuleCollection = new ModuleCollection(this);

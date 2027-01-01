@@ -7,6 +7,7 @@ import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockManager } from "shared/building/BlockManager";
+import { GameEnvironment } from "shared/data/GameEnvironment";
 import { Physics } from "shared/Physics";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuildersWithoutIdAndDefaults, BlockLogicInfo } from "shared/blocks/Block";
@@ -116,6 +117,7 @@ type InitData = t.Infer<typeof initEventType>;
 
 const blockInstances = new Map<EngineModel, number>();
 const childAmount = 7;
+const magicThreshold = 0.2;
 const events = {
 	updateRings: new BlockSynchronizer("b_graviengine_update", updateEventType, ({ block, strength }: UpdateData) => {
 		blockInstances.set(block, strength);
@@ -216,7 +218,6 @@ class Logic extends InstanceBlockLogic<typeof definition, EngineModel> {
 		// Max power
 		this.maxPower = this.basePower * multiplier;
 		this.output.maxpower.set("number", this.maxPower);
-		const magicThreshold = 0.2;
 		const updateForce = (modifier: number) => {
 			const gravModifier = Physics.GetAirDensityModifierOnHeight(
 				Physics.LocalHeight.fromGlobal(this.instance.GetPivot().Y),
@@ -288,7 +289,7 @@ const page = BlockCreation.page((article) => {
 	{
 		article.addHeader("Weak near the ground");
 		article.addBody(
-			"At ground level the pane gives only 20% of its force. It grows evenly with altitude and reaches full force at 16000 studs.",
+			`At ground level the pane gives only 20% of its force. It grows evenly with altitude and reaches full force at ${(1 - magicThreshold) * GameEnvironment.ZeroAirHeight} studs.`,
 		);
 	}
 });

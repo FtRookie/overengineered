@@ -52,10 +52,8 @@ const DEFAULT_MIN_DAMAGE_PERCENT = cfgImpact.blockMinimalDamageThreshold;
 
 /** Every spark goes to all players, and a rolling or grinding block touches something nearly every frame */
 const Sparks = {
-	/** Share of the damage threshold an impact must reach to be seen */
-	minShare: 0.1,
-	/** Seconds between two of one block */
-	interval: 0.2,
+	minShare: 0.1, // of the damage threshold, for an impact to be seen
+	interval: 0.2, // seconds between two of one block
 } as const;
 
 const damageBatchType = t.array(
@@ -131,8 +129,7 @@ export interface Damageable {
 	ownerId(): number | undefined;
 	id(): string | undefined;
 	readonly isVital: boolean; // head/torso
-	/** A player's limb, which sweats where a block would spark */
-	readonly isLimb: boolean;
+	readonly isLimb: boolean; // a player's, which sweats where a block would spark
 	ignitableParts(): BasePart[];
 	break(queue: BasePart[]): void;
 	broadcastBroken(): void;
@@ -192,8 +189,7 @@ export class ServerBlockDamageController extends HostedService {
 		order: [] as Instance[], // iteration order for amount
 		cursor: 0,
 	};
-	/** Heat per second the air gives each block at hypersonic speed */
-	private readonly airHeat = new Map<Instance, number>();
+	private readonly airHeat = new Map<Instance, number>(); // heat per second from the air at hypersonic speed
 	private readonly lastGlowIntensity = new Map<Instance, number>(); // prevent visual replication overload
 	private readonly burning = {
 		state: new Map<Instance, { startTime: number; lastTime: number }>(),
@@ -396,9 +392,13 @@ export class ServerBlockDamageController extends HostedService {
 		if (intensity === last || (intensity > 0 && math.abs(intensity - last) < Radiation.glowThreshold)) return;
 
 		const pp = block.PrimaryPart;
-		if (!pp) return;
-		if (intensity > 0) this.lastGlowIntensity.set(block, intensity);
-		else this.lastGlowIntensity.delete(block);
+		if (!pp || !block.Parent) return;
+		if (intensity > 0) {
+			this.getDamageableOf(block); // connects forget to the block's Destroying
+			this.lastGlowIntensity.set(block, intensity);
+		} else {
+			this.lastGlowIntensity.delete(block);
+		}
 		this.heatGlowEffect.send(pp, { block, intensity, fadeTime: 1, anyMaterial: true });
 	}
 

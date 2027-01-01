@@ -203,7 +203,7 @@ abstract class TNTLogicBase<TDef extends typeof definition, TBlock extends Block
 				const hitModel = BlockManager.tryGetBlockModelByPart(part);
 				const hitId = hitModel ? BlockManager.manager.id.get(hitModel) : undefined;
 				const owner = hitModel?.Parent?.Parent?.GetAttribute("ownerid");
-				print(
+				$log(
 					`[tnt impact] ${this.instance.Name} hit ${part.GetFullName()} (block ${hitId ?? "none"}, owner ${owner ?? "none"})` +
 						` contact=${string.format("%.1f", speed)} at=${mainPart.Position}` +
 						` tntBefore=${linearBefore} other=${part.AssemblyLinearVelocity}` +

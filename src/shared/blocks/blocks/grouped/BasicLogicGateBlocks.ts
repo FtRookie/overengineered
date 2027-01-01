@@ -1373,7 +1373,7 @@ namespace Latches {
 				this.output.latchSet.set("bool", o);
 				this.output.latchUnset.set("bool", !o);
 			};
-			this.onFirstInputs(({ startingState }) => setOutput(startingState));
+			this.onkFirstInputs(["startingState"], ({ startingState }) => setOutput(startingState));
 			this.onkRecalcInputs(["j", "k"], ({ j, k }) => {
 				const rose = (j && !prevJ) || (k && !prevK);
 				prevJ = j;

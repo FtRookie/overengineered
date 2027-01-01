@@ -101,6 +101,8 @@ type SuspensionModel = BlockModel & {
 	};
 };
 
+const coilRadius = (blockScale: Vector3) => math.min(blockScale.X, blockScale.Z) * 0.6; // the asset's Radius
+
 const lookType = t.interface({
 	block: t.instance("Model").nominal("blockModel"),
 	color: t.color,
@@ -133,7 +135,7 @@ class Logic extends InstanceBlockLogic<typeof definition, SuspensionModel> {
 		const blockScale = BlockManager.manager.scale.get(block.instance) ?? Vector3.one;
 		const scale = math.max(blockScale.X * blockScale.Y * blockScale.Z, 1);
 
-		const radius = spring.Radius * blockScale.findMin();
+		const radius = coilRadius(blockScale);
 		const thickness = spring.Thickness * blockScale.findMin();
 
 		this.onkFirstInputs(["constraint", "color"], ({ constraint, color }) => {
@@ -162,7 +164,7 @@ const immediate = BlockCreation.immediate(definition, (block: SuspensionModel, c
 	events.look.send({
 		block,
 		color: BlockCreation.defaultIfWiredUnset(config?.color, definition.input.color.types.color.config),
-		radius: math.min(blockScale.X, blockScale.Z) * 0.6,
+		radius: coilRadius(blockScale),
 		thickness: block.SpringSide.SpringConstraint.Thickness,
 	});
 });

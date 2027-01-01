@@ -91,6 +91,12 @@ const pullPlayer = (attr: Logic, attractorPosition: Vector3, dt: number) => {
 	const distance = magnitude / attr.distanceMultiplier;
 	if (!(distance >= 0 && distance <= 10)) return;
 
+	// a worn Back Mount welds the root part into the build with no SeatPart
+	const assembly = root.AssemblyRootPart;
+	for (const part of parts) {
+		if (rootOf(part) === assembly) return;
+	}
+
 	const acceleration = (GameEnvironment.EarthGravity * attr.getStrength()) / maxStrength;
 	const impulse = difference.Unit.mul((attr.repel ? -acceleration : acceleration) * root.AssemblyMass * dt);
 	forcesApplied.set(root, (forcesApplied.get(root) ?? Vector3.zero).add(impulse));
@@ -230,7 +236,7 @@ const page = BlockCreation.page((article) => {
 		);
 		article.addBody("<b>Repel</b> pushes the blocks away instead.");
 		article.addBody(
-			"With <b>Affect Player</b> on, it also pulls your character, like gravity: at Strength 100 as hard as Earth gravity, and just as hard anywhere in range. Your character does not pull the attractor back. Other players, and you while seated, are not affected.",
+			"With <b>Affect Player</b> on, it also pulls your character, like gravity: at Strength 100 as hard as Earth gravity, and just as hard anywhere in range. Your character does not pull the attractor back. Other players, and you while seated or wearing a Back Mount, are not affected.",
 		);
 		article.addHeader("Strength");
 		article.addBody(

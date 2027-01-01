@@ -43,6 +43,40 @@ const blockOf = (part: Instance, build: Instance): Instance | undefined => {
 	return current;
 };
 
+type HiddenBlock = {
+	panels: number; // how many panels hide it
+	readonly parts: ReadonlyMap<BasePart | Decal, number>; // to the LocalTransparencyModifier each had before
+};
+/** The blocks any panel hides, shared so that one panel does not show what another still covers */
+const hiddenBlocks = new Map<Instance, HiddenBlock>();
+
+const hideBlock = (target: Instance) => {
+	const block = hiddenBlocks.get(target);
+	if (block) {
+		block.panels++;
+		return;
+	}
+
+	const parts = new Map<BasePart | Decal, number>();
+	for (const instance of target.GetDescendants()) {
+		if (!instance.IsA("BasePart") && !instance.IsA("Decal")) continue;
+
+		parts.set(instance, instance.LocalTransparencyModifier);
+		instance.LocalTransparencyModifier = 1;
+	}
+	hiddenBlocks.set(target, { panels: 1, parts });
+};
+const showBlock = (target: Instance) => {
+	const block = hiddenBlocks.get(target);
+	if (!block) return;
+
+	block.panels--;
+	if (block.panels > 0) return;
+
+	hiddenBlocks.delete(target);
+	for (const [part, modifier] of block.parts) part.LocalTransparencyModifier = modifier;
+};
+
 /** What boxes cover on the camera's screen, in units at depth 1, and the depths they span */
 class ScreenBounds {
 	x0 = math.huge;
@@ -102,20 +136,10 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		const build = this.instance.Parent;
 		if (!box || !build) return;
 
-		const hidden = new Map<Instance, readonly (BasePart | Decal)[]>();
-		const hide = (target: Instance) => {
-			const parts: (BasePart | Decal)[] = [];
-			for (const instance of target.GetDescendants()) {
-				if (!instance.IsA("BasePart") && !instance.IsA("Decal")) continue;
-
-				instance.LocalTransparencyModifier = 1;
-				parts.push(instance);
-			}
-			hidden.set(target, parts);
-		};
-		const show = (target: Instance) => {
-			for (const part of hidden.get(target) ?? []) part.LocalTransparencyModifier = 0;
-			hidden.delete(target);
+		const hidden = new Set<Instance>();
+		const showAll = () => {
+			for (const target of hidden) showBlock(target);
+			hidden.clear();
 		};
 
 		const distanceCache = this.initializeInputCache("distance");
@@ -125,16 +149,14 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		params.MaxParts = MAX_PARTS;
 
 		const ticker = new Component();
-		ticker.onDisable(() => {
-			for (const [target] of hidden) show(target);
-		});
+		ticker.onDisable(showAll);
 		ticker.event.subscribe(RunService.PreRender, () => {
 			const view = PerspectiveService.cameraCFrame();
 			if (!view || !box.Parent) return;
 
 			const panel = new ScreenBounds();
 			panel.add(view.ToObjectSpace(box.CFrame), box.Size);
-			if (!panel.valid) return;
+			if (!panel.valid) return showAll();
 
 			// what is seen through the panel widens with depth: the parts looked at are those in the box around that
 			// view, from the panel's nearest corner to Distance past its farthest
@@ -171,11 +193,15 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				if (covered >= bounds.area() * COVERED || covered >= panel.area() * COVERED) found.add(target);
 			}
 
-			for (const [target] of hidden) {
-				if (!found.has(target)) show(target);
+			for (const target of hidden) {
+				if (found.has(target)) continue;
+				hidden.delete(target);
+				showBlock(target);
 			}
 			for (const target of found) {
-				if (!hidden.has(target)) hide(target);
+				if (hidden.has(target)) continue;
+				hidden.add(target);
+				hideBlock(target);
 			}
 		});
 

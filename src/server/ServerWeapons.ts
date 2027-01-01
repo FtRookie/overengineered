@@ -59,14 +59,12 @@ type Gun = {
 	readonly shots: Allowance;
 	readonly hits: Allowance;
 	readonly beam: Allowance;
-	/** Shares the gun's rate out: each of its muzzles fires at every shot */
-	muzzles: number;
+	muzzles: number; // shares the gun's rate out: each of them fires at every shot
 };
 type Muzzle = {
 	readonly gun: Gun;
 	readonly output: WeaponOutput;
-	/** From the block's pivot. Physics leaves the marker itself where the ride began */
-	readonly offset: CFrame;
+	readonly offset: CFrame; // from the block's pivot; physics leaves the marker itself where the ride began
 };
 type Shot = {
 	readonly gun: Gun;
@@ -74,10 +72,8 @@ type Shot = {
 	readonly speed: number;
 	readonly firedAt: number;
 	readonly lifetime: number;
-	/** Undefined for a shell, which only explodes */
-	readonly damage?: BlockDamage;
-	/** Whether the damage falls to nothing over the lifetime */
-	readonly fades: boolean;
+	readonly damage?: BlockDamage; // undefined for a shell, which only explodes
+	readonly fades: boolean; // the damage falls to nothing over the lifetime
 	readonly blast?: { readonly radius: number; readonly pressure: number };
 };
 type Rig = {
@@ -87,8 +83,7 @@ type Rig = {
 	readonly muzzles: Map<BasePart, Muzzle[]>;
 	readonly flying: Map<BasePart, Shot[]>;
 	readonly beams: Set<BasePart>;
-	/** Whether a block of it broke since the muzzles were last worked out */
-	changed: boolean;
+	changed: boolean; // a block of it broke since the muzzles were last worked out
 };
 
 /**
@@ -97,7 +92,7 @@ type Rig = {
  */
 @injectable
 export class ServerWeapons extends HostedService {
-	/** A hit no shot of the player's can have made: its target and the studs past where the nearest can be */
+	// a hit no shot of the player's can have made; `past` is the studs past where the nearest can be
 	readonly refused = new ArgsSignal<[player: Player, target: Instance, past: number]>();
 
 	private readonly rigs = new Map<Player, Rig>();

@@ -16,9 +16,7 @@ declare global {
 		readonly scale: Vector3 | undefined;
 		readonly welds?: BlockWelds;
 		readonly collidable?: boolean;
-		/** Placed without paint: the block keeps its model's own colors and materials until painted */
-		readonly unpainted?: boolean;
-		/** The name of the block group it belongs to */
+		readonly unpainted?: boolean; // keeps its model's own colors and materials until painted
 		readonly group?: string;
 	};
 

@@ -2741,7 +2741,10 @@ const byte = {
 		description: "Honestly, I have ZERO idea what it does, Maks made it.",
 		modelSource: autoModel("DoubleByteLogicBlockPrefab", "BASHR", categories.byte),
 		logic: logic(defs.byteshift, ({ value1: num, value2: shift }) => ({
-			result: { type: "byte", value: ((num >> shift) | ((num & 0x80) !== 0 ? 0xff << (8 - shift) : 0)) & 0xff },
+			result: {
+				type: "byte",
+				value: ((num >> shift) | ((num & 0x80) !== 0 ? 0xff << math.max(8 - shift, 0) : 0)) & 0xff,
+			},
 		})),
 	},
 } as const satisfies BlockBuildersWithoutIdAndDefaults;

@@ -6,6 +6,7 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import { laseAblator } from "shared/blocks/blocks/AblatorBlock";
 import { eraseDeposits } from "shared/blocks/blocks/SynthesizerBlock";
 import { PublicEffects } from "shared/blocks/PublicEffects";
+import { BlockManager } from "shared/building/BlockManager";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -123,8 +124,7 @@ export class LaserTrace {
 	readonly origins: Vector3[] = [];
 	readonly ends: Vector3[] = [];
 	result: RaycastResult | undefined;
-	/** Studs along the whole path, every bounce added up; -1 past the bounce limit */
-	totalDist = 0;
+	totalDist = 0; // studs along the whole path, every bounce added up; -1 past the bounce limit
 	endOrigin = Vector3.zero;
 	endDir = Vector3.zero;
 
@@ -348,13 +348,22 @@ const stateType = t.interface({
 	color: t.color,
 	maxDistance: t.numberWithBounds(0.1, absoluteMaxDistance),
 	reflections: t.boolean,
+	enabled: t.boolean,
 });
 export type LaserState = t.Infer<typeof stateType>;
 
 /** Every running laser this client knows of, its own and other players' */
 export const laserStates = new Map<BlockModel, LaserState>();
 const recordState = (state: LaserState) => {
+	if (BlockManager.manager.id.get(state.block) !== LaserBlock.id) return;
 	if (!state.block.IsDescendantOf(Workspace)) return;
+	if (!state.enabled) {
+		laserStates.delete(state.block);
+		spectated.get(state.block as LaserModel)?.destroy();
+		spectated.delete(state.block as LaserModel);
+		pending.delete(state.block as LaserModel);
+		return;
+	}
 
 	const known = laserStates.has(state.block);
 	laserStates.set(state.block, state);
@@ -411,12 +420,16 @@ export const forEachLaserOn = (
 /** Lasers this client owns. Their own logic draws every frame, so a replicated payload must not fight it. */
 const locallyDriven = new Set<LaserModel>();
 const spectated = new Map<LaserModel, LaserBeams>();
+const pending = new Map<LaserModel, UpdateData>();
 PublicEffects.register("publicLasers", (shouldStop) => {
 	for (const [block, beams] of spectated) {
 		if (!shouldStop(block)) continue;
 
 		beams.destroy();
 		spectated.delete(block);
+	}
+	for (const [block] of pending) {
+		if (shouldStop(block)) pending.delete(block);
 	}
 });
 // One payload is handled at a time, so the expansion buffers are shared rather than per block.
@@ -425,7 +438,6 @@ const scratchEnds: Vector3[] = [];
 
 let simple = false;
 const lastDrawn = new Map<LaserModel, number>();
-const pending = new Map<LaserModel, UpdateData>();
 
 export namespace LaserReplication {
 	export function setSimple(value: boolean) {
@@ -477,14 +489,14 @@ const draw = ({ block, points, showDot, dotAt, dotDir, transparency, rayColor, d
 const update = (data: UpdateData) => {
 	if (!simple) return draw(data);
 
-	const wait = (lastDrawn.get(data.block) ?? 0) + SIMPLE_INTERVAL - time();
-	if (wait <= 0) return draw(data);
+	const waitSeconds = (lastDrawn.get(data.block) ?? 0) + SIMPLE_INTERVAL - time();
+	if (waitSeconds <= 0) return draw(data);
 
 	const waiting = pending.has(data.block);
 	pending.set(data.block, data);
 	if (waiting) return;
 
-	task.delay(wait, () => {
+	task.delay(waitSeconds, () => {
 		const latest = pending.get(data.block);
 		pending.delete(data.block);
 		if (latest) draw(latest);
@@ -643,8 +655,19 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserModel> {
 			if (now - stateSentAt < SEND_INTERVAL) return;
 
 			stateSentAt = now;
-			lastState = { block: this.instance, color: lastRayColor, maxDistance, reflections: lastReflections };
+			lastState = {
+				block: this.instance,
+				color: lastRayColor,
+				maxDistance,
+				reflections: lastReflections,
+				enabled: true,
+			};
 			Logic.events.state.sendOrBurn(lastState, this);
+		});
+		this.onDisable(() => {
+			if (this.isDestroying() || !lastState) return;
+			// a maxDistance of its own: a NaN in the last state may be what burned the block
+			Logic.events.state.send({ ...lastState, maxDistance: 0.1, reflections: false, enabled: false });
 		});
 
 		// Rate-limited rather than per-tick: a laser on a moving machine changes every frame, and one send per

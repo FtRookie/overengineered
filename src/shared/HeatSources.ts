@@ -31,10 +31,9 @@ export const heatOf = {
  * - `work`: the model's PrimaryPart, by the number the block sets as {@link heatWorkAttribute} on its model
  */
 export type BlockHeat = {
-	/** heat per unit of work */
-	readonly generation: number;
+	readonly generation: number; // heat per unit of work
 	readonly max: number;
-	/** Children of the model that redden after a few seconds of work, on a `rocket` or a `jet` */
+	// Children of the model that redden after a few seconds of work, on a `rocket` or a `jet`
 	readonly glow?: readonly string[];
 } & (
 	| { readonly kind: "rocket" }
@@ -56,20 +55,14 @@ const coolDownSeconds = 2.7;
 const rescanInterval = 1;
 
 export type HeatSource = {
-	/** What a thermal view highlights */
-	readonly adornee: Instance;
-	/** Where the heat comes from */
-	readonly part: BasePart;
-	/** The plot owner's user id; undefined for a character's or a loose part's */
-	readonly ownerId?: number;
+	readonly adornee: Instance; // what a thermal view highlights
+	readonly part: BasePart; // where the heat comes from
+	readonly ownerId?: number; // the plot owner's user id; undefined for a character's or a loose part's
 	heat: number;
-	/** Set on an IR Spotlight, whose beam leaves `part` along its +Z axis */
-	readonly infrared?: true;
-	/** An IR Spotlight switched on and off fast enough to jam thermal seekers */
-	jamming?: boolean;
-	/** Whether an IR Spotlight is on now; its heat lags behind */
-	lit?: boolean;
-	/** An IR Spotlight's light, as the lamps send theirs */
+	readonly infrared?: true; // set on an IR Spotlight, whose beam leaves `part` along its +Z axis
+	jamming?: boolean; // an IR Spotlight switched on and off fast enough to jam thermal seekers
+	lit?: boolean; // whether an IR Spotlight is on now; its heat lags behind
+	// An IR Spotlight's light, as the lamps send theirs
 	brightness?: number;
 	range?: number;
 };
@@ -220,10 +213,15 @@ const work = (model: BlockModel, ownerId: number | undefined, heat: BlockHeat): 
 	};
 };
 
-const classify = (model: BlockModel, blockList: BlockList, ownerId: number | undefined): Tracked | undefined => {
+/** False for a block that gives off no heat, undefined while the parts its heat is read from are not there */
+const classify = (
+	model: BlockModel,
+	blockList: BlockList,
+	ownerId: number | undefined,
+): Tracked | false | undefined => {
 	const block = blockList.blocks[BlockManager.manager.id.get(model)];
 	const heat = block?.heat;
-	if (!block || !heat) return;
+	if (!block || !heat) return false;
 
 	switch (heat.kind) {
 		case "infrared":
@@ -245,8 +243,9 @@ let stepConnection: RBXScriptConnection | undefined;
 const fireConnections: RBXScriptConnection[] = [];
 let sinceRescan = math.huge;
 
-/** Every block seen, its source or false when it gives off no heat */
-const blocks = new Map<BlockModel, Tracked | false>();
+/** Every block classified, the ones that give off no heat included */
+const classified = new Set<BlockModel>();
+const blocks = new Map<BlockModel, Tracked>();
 const burning = new Map<BasePart, Tracked>();
 const characters = new Map<Model, Tracked>();
 const live: HeatSource[] = [];
@@ -262,11 +261,18 @@ const rescan = () => {
 		const ownerId = plot.ownerId.get();
 		for (const block of folder.GetChildren() as BlockModel[]) {
 			seen.add(block);
-			if (!blocks.has(block)) blocks.set(block, (blockList && classify(block, blockList, ownerId)) ?? false);
+			if (!blockList || classified.has(block)) continue;
+
+			const source = classify(block, blockList, ownerId);
+			if (source === undefined) continue; // a model can replicate before its children, so the next scan retries
+			classified.add(block);
+			if (source) blocks.set(block, source);
 		}
 	}
-	for (const [block] of blocks) {
-		if (!seen.has(block)) blocks.delete(block);
+	for (const block of classified) {
+		if (seen.has(block)) continue;
+		classified.delete(block);
+		blocks.delete(block);
 	}
 
 	const players = new Set<Model>();
@@ -297,12 +303,18 @@ const isBurning = (part: BasePart) => {
 };
 
 /** FireEffect tags what it parents to a burning part; the part cools off once all of it fades or is put out */
-const trackFire = (descendant: Instance) => {
+const trackFire = (descendant: Instance, ownerId: number | undefined) => {
 	if (descendant.GetAttribute("_FireEffect") !== true) return;
 
 	const part = descendant.Parent;
 	if (!part?.IsA("BasePart") || burning.has(part)) return;
-	burning.set(part, { adornee: part, part, heat: 0, sample: lagged(() => (isBurning(part) ? heatOf.fire : 0)) });
+	burning.set(part, {
+		adornee: part,
+		part,
+		ownerId,
+		heat: 0,
+		sample: lagged(() => (isBurning(part) ? heatOf.fire : 0)),
+	});
 };
 
 const step = (dt: number) => {
@@ -321,7 +333,7 @@ const step = (dt: number) => {
 	};
 
 	for (const [, source] of blocks) {
-		if (source && source.part.Parent) collect(source);
+		if (source.part.Parent) collect(source);
 	}
 	for (const [part, source] of burning) {
 		if (!part.Parent) {
@@ -347,8 +359,8 @@ export namespace HeatSources {
 			sinceRescan = math.huge;
 			stepConnection = RunService.PostSimulation.Connect(step);
 			for (const plot of SharedPlots.instance.plots) {
-				fireConnections.push(plot.instance.DescendantAdded.Connect(trackFire));
-				for (const descendant of plot.instance.GetDescendants()) trackFire(descendant);
+				fireConnections.push(plot.instance.DescendantAdded.Connect((d) => trackFire(d, plot.ownerId.get())));
+				for (const descendant of plot.instance.GetDescendants()) trackFire(descendant, plot.ownerId.get());
 			}
 		}
 
@@ -364,6 +376,7 @@ export namespace HeatSources {
 			stepConnection = undefined;
 			for (const connection of fireConnections) connection.Disconnect();
 			fireConnections.clear();
+			classified.clear();
 			blocks.clear();
 			burning.clear();
 			characters.clear();

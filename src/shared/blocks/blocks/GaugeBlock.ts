@@ -6,9 +6,9 @@ import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shar
 import type { BlockBuilder } from "shared/blocks/Block";
 
 type GaugeModel = BlockModel & {
-	readonly Dial: MeshPart & { readonly NeedleHinge: HingeConstraint };
-	readonly Needle: MeshPart;
-	readonly Face: BasePart & { readonly SurfaceGui: SurfaceGui };
+	Dial: MeshPart & { NeedleHinge: HingeConstraint };
+	Needle: MeshPart;
+	Face: BasePart & { SurfaceGui: SurfaceGui };
 };
 
 const definition = {
@@ -137,7 +137,7 @@ const drawDial = ({ block, min, max, step: wantedStep, start, sweep, needleColor
 	gui.ClearAllChildren();
 	if (!finite(min) || !finite(max) || !finite(start) || !finite(sweep)) return;
 
-	const tick = (value: number, length: number, width: number) => {
+	const drawTick = (value: number, length: number, width: number) => {
 		const angle = needleAngle(value, min, max, start, sweep);
 		const radians = math.rad(angle);
 		const radius = tickOuter - length / 2;
@@ -155,7 +155,7 @@ const drawDial = ({ block, min, max, step: wantedStep, start, sweep, needleColor
 	const low = math.min(min, max);
 	const span = math.abs(max - min);
 	if (span === 0) {
-		tick(min, majorLength, 4);
+		drawTick(min, majorLength, 4);
 		return;
 	}
 
@@ -184,7 +184,7 @@ const drawDial = ({ block, min, max, step: wantedStep, start, sweep, needleColor
 		const value = (first + k) * minor;
 		const steps = math.round(value / step);
 		const major = math.abs(value / step - steps) < 1e-6 && steps % labelEvery === 0;
-		tick(value, major ? majorLength : minorLength, major ? 4 : 2);
+		drawTick(value, major ? majorLength : minorLength, major ? 4 : 2);
 		if (!major) continue;
 
 		const radians = math.rad(needleAngle(value, min, max, start, sweep));
@@ -232,7 +232,7 @@ class Logic extends InstanceBlockLogic<typeof definition, GaugeModel> {
 		super(definition, block);
 
 		const hinge = this.instance.Dial.NeedleHinge;
-		this.onk(
+		this.onkFirstInputs(
 			["min", "max", "step", "start", "sweep", "needleColor", "textColor"],
 			({ min, max, step, start, sweep, needleColor, textColor }) =>
 				events.dial.sendOrBurn(

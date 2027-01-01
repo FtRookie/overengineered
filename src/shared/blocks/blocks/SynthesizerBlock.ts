@@ -1,11 +1,11 @@
 import { Players, RunService, Workspace } from "@rbxts/services";
-import { Colors } from "engine/shared/Colors";
 import { Element } from "engine/shared/Element";
 import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockLimits } from "shared/blocks/BlockLimits";
+import { Colors } from "shared/Colors";
 import { heatWorkAttribute } from "shared/HeatSources";
 import { VectorUtils } from "shared/utils/VectorUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
@@ -101,6 +101,7 @@ let filamentUsed = 0;
 // collides with nothing but itself, so only the block's own cast finds the line and other raycasts pass through it
 const collisionGroup = "Synthesized";
 
+// fixme: should be a Studio asset
 const newSegment = () => {
 	const segment = new Instance("Part");
 	segment.Name = "Segment";
@@ -408,12 +409,12 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			ownRoot: BasePart,
 		) => {
 			const hit = worldBelow(from, direction, radius, ceiling, ownRoot);
-			const layer = folder && sweep(from, layerDirection, radius, layerParams, ceiling);
+			const layer = !folders.isEmpty() && sweep(from, layerDirection, radius, layerParams, ceiling);
 			return layer && (!hit || layer.Distance < hit.Distance) ? layer : hit;
 		};
 		// a line laid on an earlier one is welded to what that one is welded to
 		const baseOf = (surface: BasePart): BasePart | undefined => {
-			if (surface.Parent === folder) return surface.FindFirstChildOfClass("Weld")?.Part0;
+			if (folders.has(surface.Parent as Folder)) return surface.FindFirstChildOfClass("Weld")?.Part0;
 			return surface.IsA("Terrain") ? undefined : surface;
 		};
 
@@ -499,7 +500,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				// error grows each layer. Only on a line whose top is under the tip: stacked on a piece of the layer
 				// being laid, each piece would sit on the last and climb
 				let below: number | undefined;
-				if (surface.Parent === folder && surface.IsA("Part")) {
+				if (folders.has(surface.Parent as Folder) && surface.IsA("Part")) {
 					const along = surface.CFrame.PointToObjectSpace(nozzle).X;
 					const half =
 						surface.Shape === Enum.PartType.Ball ? 0 : math.max(0, surface.Size.X / 2 - surface.Size.Y / 2);

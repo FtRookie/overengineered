@@ -1,4 +1,5 @@
 import { Lighting, Workspace } from "@rbxts/services";
+import { PerFrame } from "engine/shared/PerFrame";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
 import { litLamps } from "shared/blocks/blocks/grouped/LampBlocks";
@@ -126,6 +127,15 @@ const fogged = (color: Color3, distance: number, sky: Color3) => {
 	return color.Lerp(sky, math.clamp((distance - start) / (finish - start), 0, 1));
 };
 
+type LampSpot = {
+	readonly part: BasePart;
+	readonly frame: CFrame;
+	readonly position: Vector3;
+	readonly range: number;
+};
+/** Every Photocell checks the same lamps, so each lamp's place and range are read once per frame and shared */
+const lampSpots = new PerFrame(() => new Map<Light, LampSpot>());
+
 export type { Logic as PhotocellBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs) {
@@ -139,25 +149,33 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			let r = 0;
 			let g = 0;
 			let b = 0;
+			const spots = lampSpots.get();
+			const { Position: position, Normal: normal } = hit;
 			for (const light of litLamps) {
-				const holder = light.Parent;
-				const part = holder?.IsA("Attachment") ? holder.Parent : holder;
-				if (!holder || !part?.IsA("BasePart") || !part.IsDescendantOf(Workspace)) {
-					litLamps.delete(light);
-					continue;
+				let spot = spots.get(light);
+				if (!spot) {
+					const holder = light.Parent;
+					const part = holder?.IsA("Attachment") ? holder.Parent : holder;
+					if (!holder || !part?.IsA("BasePart") || !part.IsDescendantOf(Workspace)) {
+						litLamps.delete(light);
+						continue;
+					}
+
+					const frame = holder.IsA("Attachment") ? holder.WorldCFrame : part.CFrame;
+					spot = { part, frame, position: frame.Position, range: light.Range };
+					spots.set(light, spot);
 				}
 
-				const frame = holder.IsA("Attachment") ? holder.WorldCFrame : part.CFrame;
-				const toLight = frame.Position.sub(hit.Position);
+				const toLight = spot.position.sub(position);
 				const distance = toLight.Magnitude;
-				if (!(distance > 0) || distance >= light.Range) continue;
+				if (!(distance > 0) || distance >= spot.range) continue;
 
 				const towardLight = toLight.div(distance);
-				const facing = hit.Normal.Dot(towardLight);
+				const facing = normal.Dot(towardLight);
 				if (facing <= 0) continue;
 
 				if (light.IsA("SpotLight")) {
-					const axis = frame.VectorToWorldSpace(Vector3.FromNormalId(light.Face));
+					const axis = spot.frame.VectorToWorldSpace(Vector3.FromNormalId(light.Face));
 					// Angle is the whole cone's: its maximum, 180, lights a hemisphere (Creator Docs, SpotLight)
 					if (axis.Dot(towardLight.mul(-1)) < math.cos(math.rad(light.Angle / 2))) continue;
 				}
@@ -165,8 +183,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				const strength =
 					math.min(light.Brightness / lampFullBrightness, 1) * (1 - distance / light.Range) * facing;
 				if (strength <= 0) continue;
-				if (light.Shadows && lampBlocked(hit.Position.add(hit.Normal.mul(surfaceGap)), part, distance))
-					continue;
+				if (light.Shadows && lampBlocked(position.add(normal.mul(surfaceGap)), spot.part, distance)) continue;
 
 				r += light.Color.R * strength;
 				g += light.Color.G * strength;

@@ -61,6 +61,7 @@ const heatColor = (heat: number): Color3 => {
 const blurSize = 8;
 
 /** The grey, softened world of a thermal view, under Lighting and off until enabled */
+// fixme: should be Studio assets
 const createThermalLook = (name: string) => ({
 	world: Element.create("ColorCorrectionEffect", {
 		Enabled: false,
@@ -79,6 +80,7 @@ const createThermalLook = (name: string) => ({
 });
 const worldTint = (heatColored: boolean, tint: Color3): Color3 =>
 	heatColored ? heatColoredWorld : tint.Lerp(Colors.black, 1 - worldShade);
+// fixme: should be a Studio asset
 const createHeatHighlight = (parent: Instance | undefined) =>
 	Element.create("Highlight", {
 		OutlineTransparency: 1,
@@ -217,6 +219,7 @@ class Logic extends CameraLogicBase<typeof definition> {
 
 				let cone = cones.get(source.part);
 				if (!cone) {
+					// fixme: the beam and the light should be Studio assets
 					const from = Element.create("Attachment", { Name: "ThermalConeFrom", Parent: source.part });
 					const to = Element.create("Attachment", { Name: "ThermalConeTo", Parent: source.part });
 					const beam = Element.create("Beam", {
@@ -272,6 +275,7 @@ class Logic extends CameraLogicBase<typeof definition> {
 		view.onEnable(() => {
 			release = HeatSources.acquire(blockList);
 			folder = Element.create("Folder", { Name: "ThermalView", Parent: Workspace });
+			// fixme: should be a Studio asset
 			// below the game's own interface, which stays readable
 			floodGui = Element.create("ScreenGui", {
 				Name: "ThermalFlood",

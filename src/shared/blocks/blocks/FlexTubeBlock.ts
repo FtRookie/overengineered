@@ -21,7 +21,7 @@ type FlexTubeModel = BlockModel & {
 	Side: BasePart & {
 		Attachment1: Attachment;
 	};
-	/** What is painted and selected; each client hides it for the tube it draws, or bends it by its bones */
+	// what is painted and selected; each client hides it for the tube it draws, or bends it by its bones
 	Tube: MeshPart;
 };
 
@@ -47,6 +47,7 @@ const copyPaint = (from: BasePart, to: BasePart) => {
 const maxEditableTubes = 64; // per client; past it, the model's own Tube bent by its bones
 const curveSamples = 16;
 const shapeInterval = 1 / 15;
+const shapeResendInterval = 1;
 const shapeSmoothing = 15; // per second
 
 // on the FabricTube mesh, the links at each end from its face up to the first fold: the rim, which does not fold
@@ -244,16 +245,17 @@ interface Visual {
 	part?: MeshPart;
 	mesh?: EditableMesh;
 	vertices: number[];
-	/** In place of a drawn tube: the model's own Tube, bent by its bones */
+	// in place of a drawn tube: the model's own Tube, bent by its bones
 	skinned?: { readonly tube: MeshPart; readonly bones: readonly Bone[] };
 	look: Look;
 	lastA?: CFrame;
 	lastB?: CFrame;
 	dirty: boolean;
 	destroyed: boolean;
-	/** From the owner, B's hook in A's: received, and as shown while it eases towards that */
+	// from the owner, B's hook in A's: received, and as shown while it eases towards that
 	received?: CFrame;
 	shown?: CFrame;
+	sent?: CFrame; // by the owner, B's hook in A's
 	sinceSent: number;
 	readonly connections: RBXScriptConnection[];
 }
@@ -531,7 +533,10 @@ const resetBones = (bones: readonly Bone[]) => {
 };
 
 const moved = (last: CFrame | undefined, now: CFrame) =>
-	!last || last.Position.sub(now.Position).Magnitude > 1e-3 || last.LookVector.Dot(now.LookVector) < 0.99999;
+	!last ||
+	last.Position.sub(now.Position).Magnitude > 1e-3 ||
+	last.LookVector.Dot(now.LookVector) < 0.99999 ||
+	last.UpVector.Dot(now.UpVector) < 0.99999;
 
 // connected only while a tube is drawn
 let stepping: RBXScriptConnection | undefined;
@@ -552,9 +557,14 @@ const step = (dt: number) => {
 		let b = hookOf(finish, finishHook);
 		if (owned.has(model)) {
 			visual.sinceSent += dt;
-			if (visual.sinceSent >= shapeInterval && moved(visual.lastB, b)) {
-				visual.sinceSent = 0;
-				events.shape.send({ block: model, relative: a.ToObjectSpace(b) });
+			if (visual.sinceSent >= shapeInterval) {
+				const relative = a.ToObjectSpace(b);
+				// an unchanged shape too, now and then: the remote is unreliable
+				if (visual.sinceSent >= shapeResendInterval || moved(visual.sent, relative)) {
+					visual.sinceSent = 0;
+					visual.sent = relative;
+					events.shape.send({ block: model, relative });
+				}
 			}
 		} else if (visual.received) {
 			const shown = (visual.shown ?? visual.received).Lerp(visual.received, 1 - math.exp(-dt * shapeSmoothing));
@@ -618,7 +628,7 @@ const track = (instance: Instance) => {
 		}),
 	);
 
-	stepping ??= RunService.Heartbeat.Connect(step);
+	stepping ??= RunService.PostSimulation.Connect(step);
 	task.spawn(() => buildMesh(visual)); // the mesh APIs yield
 };
 
