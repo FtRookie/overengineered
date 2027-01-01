@@ -26,7 +26,7 @@ export class PlayModeController extends HostedService {
 
 	private readonly playerModes: Record<number, PlayModes | undefined> = {};
 	private readonly remoteRequests = new Map<number, { windowStart: number; count: number }>();
-	/** Mode changes running per player; counted, as a death during a ride start changes the mode inside it */
+	// Mode changes running per player; counted, as a death during a ride start changes the mode inside it
 	private readonly switching = new Map<number, number>();
 	private readonly modes;
 
@@ -56,7 +56,11 @@ export class PlayModeController extends HostedService {
 		const initCharacterDeath = async (plr: Player, character: Model) => {
 			(character.WaitForChild("Humanoid") as Humanoid).Died.Once(async () => {
 				const prev = this.getPlayerMode(plr);
-				if (prev === "ride") return mortality.breakBuild(plr);
+				if (prev === "ride") {
+					// while leaving ride mode, the plot's blocks are the restored build
+					if (!this.isSwitching(plr.UserId)) mortality.breakBuild(plr);
+					return;
+				}
 				if (prev !== "build" && prev !== undefined) return;
 
 				this.changeModeForPlayer(plr, undefined);
@@ -143,6 +147,11 @@ export class PlayModeController extends HostedService {
 			}
 		}
 
+		// a transition yields, and PlayerRemoving has already cleared what is recorded here
+		if (!Players.GetPlayers().includes(player)) {
+			return { success: true };
+		}
+
 		$log(`${player.Name}'s mode: '${this.playerModes[player.UserId]}' => '${m?.mode}'`);
 		this.playerModes[player.UserId] = m?.mode;
 		this.playerModeChanged.Fire(player, m?.mode);
@@ -160,10 +169,6 @@ export class PlayModeController extends HostedService {
 		// 		//
 		// 	}
 		// }
-
-		if (!Players.GetPlayers().includes(player)) {
-			return { success: true };
-		}
 
 		const req = Throttler.retryOnFail(3, 1, () => {
 			const result = CustomRemotes.modes.setOnClient.send(player, m?.mode);

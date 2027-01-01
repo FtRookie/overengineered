@@ -45,7 +45,7 @@ const MAX_PINNED_ROOTS = 200;
 @injectable
 export class RideMode implements PlayModeBase {
 	private readonly spawnFoci = new Map<Player, { readonly part: BasePart; readonly at: number }>();
-	/** What the ride snapshot leaves out: the settings of each player's `volatile` blocks */
+	// What the ride snapshot leaves out: the settings of each player's `volatile` blocks
 	private readonly volatileConfigs = new Map<Player, ReadonlyMap<BlockUuid, PlacedBlockConfig>>();
 
 	constructor(
@@ -251,12 +251,16 @@ export class RideMode implements PlayModeBase {
 		const controller = playerController?.plotController;
 		if (!playerController || !controller) throw "what";
 
+		const loading: ErrorResponse = { success: false, message: "Still loading a build, ride once it finishes" };
+		if (playerController.slotRequests.isRebuilding()) return loading;
+
 		// before the checks and the snapshot below, as it yields
 		const seated = player.Character?.FindFirstChildOfClass("Humanoid");
-		if (seated && (spot || getSpawnPosition(pos)?.pos)) this.unseat(seated);
-		if (playerController.slotRequests.isRebuilding()) {
-			return { success: false, message: "Still loading a build, ride once it finishes" };
+		if (seated?.RootPart && (spot || getSpawnPosition(pos)?.pos)) {
+			this.unseat(seated);
+			if (player.Parent !== Players) return { success: false, message: "left" };
 		}
+		if (playerController.slotRequests.isRebuilding()) return loading;
 
 		const plot = controller.plot;
 		const spotBounds = spot && plot.localBuildBounds();
@@ -274,6 +278,8 @@ export class RideMode implements PlayModeBase {
 			SlotsMeta.lastRunSlotIndex,
 			BlocksSerializer.serializeForSave(controller.blocks, this.blockList),
 		);
+		playerController.slotRequests.copyLayoutTo(SlotsMeta.lastRunSlotIndex);
+		playerController.slotRequests.startRide();
 		const volatileConfigs = new Map<BlockUuid, PlacedBlockConfig>();
 		for (const block of controller.blocks.getBlocks()) {
 			if (!this.blockList.blocks[BlockManager.manager.id.get(block)]?.volatile) continue;
@@ -282,7 +288,6 @@ export class RideMode implements PlayModeBase {
 			if (config) volatileConfigs.set(BlockManager.manager.uuid.get(block), config);
 		}
 		this.volatileConfigs.set(player, volatileConfigs);
-		playerController.slotRequests.copyLayoutTo(SlotsMeta.lastRunSlotIndex);
 
 		const blocksChildren = controller.blocks.getBlocks();
 

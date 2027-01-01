@@ -10,7 +10,7 @@ import { PlayerConfigUpdater } from "server/PlayerConfigVersioning";
 import { Config } from "shared/config/Config";
 import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
 import type { DatabaseBackend } from "engine/server/backend/DatabaseBackend";
-import type { PlayerBan } from "server/database/ExternalDatabase";
+import type { PlayerBan, PlayerBanned } from "server/database/ExternalDatabase";
 import type { AchievementData } from "shared/AchievementData";
 
 export type PlayerBlockLimits = { readonly [id in string]: number };
@@ -21,8 +21,7 @@ export type PlayerDatabaseData = {
 	readonly blocks?: PlayerBlockLimits;
 	readonly storage?: number;
 	readonly achievements?: { readonly [k in string]: AchievementData };
-	/** Written only by the bot, through the backend; `false` once lifted */
-	readonly ban?: PlayerBan | false;
+	readonly ban?: PlayerBan | false; // written only by the bot, through the backend; false once lifted
 };
 
 export const ServerError = t.interface({
@@ -64,9 +63,12 @@ export class PlayerDatabase {
 	private readonly _recovered = new ArgsSignal<[userId: number, row: PlayerDatabaseData]>();
 	/** A row that failed to load came back, already including what the rebuilders merged in. */
 	readonly recovered = this._recovered.asReadonly();
+	private readonly _foundBanned = new ArgsSignal<[userId: number, ban: PlayerBanned]>();
+	// The backend answered a retry of a failed row with a ban. Once per recovery, for a player still online
+	readonly foundBanned = this._foundBanned.asReadonly();
 	private readonly db;
 	private readonly mirrorLocks = new KeyedLock<number>();
-	/** The server is shutting down: an online player's write is pushed at once, as the periodic mirror stops */
+	// The server is shutting down: an online player's write is pushed at once, as the periodic mirror stops
 	private closing = false;
 
 	constructor(private readonly datastore: DatabaseBackend<PlayerDatabaseData, [id: number]>) {
@@ -139,7 +141,7 @@ export class PlayerDatabase {
 		if (!ok) $warn(`Could not mirror ${userId}'s row: ${err}`);
 	}
 
-	// one push per row at a time: two in flight can land out of order, and the older one would stay upstairs
+	// one push per row at a time: two in flight can land out of order, and the older one would stay in the backend
 	private mirror(userId: number) {
 		this.mirrorLocks.execute(userId, () => this.mirrorNow(userId));
 	}
@@ -229,6 +231,7 @@ export class PlayerDatabase {
 
 		task.spawn(() => {
 			let delay = RECOVERY_FIRST_DELAY_SEC;
+			let banned = false;
 			while (this.onlinePlayers.has(userId) && this.unresolved.has(userId)) {
 				task.wait(delay);
 				// ignore if they left during the wait
@@ -241,6 +244,11 @@ export class PlayerDatabase {
 				if (external.ok) {
 					this.recover(userId, external.value);
 					break;
+				}
+				// no break: `recovering` keeps get() from throwing the ban at a shadow-banned player's every caller
+				if (external.banned && !banned) {
+					banned = true;
+					this._foundBanned.Fire(userId, external.banned);
 				}
 
 				delay = math.min(delay * 2, RECOVERY_MAX_DELAY_SEC);

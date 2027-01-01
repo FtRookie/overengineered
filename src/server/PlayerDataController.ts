@@ -77,6 +77,8 @@ export class PlayerDataController extends Component {
 		const { customSpawn } = config.interface;
 		const naming = ++this.spawnNamings;
 		if (customSpawn.name === "") return config;
+		// the stored name has been through the filter, and is "" while a new one waits for it
+		if (customSpawn.name === this.players.get(this.playerId).settings?.interface?.customSpawn?.name) return config;
 
 		task.spawn(() => {
 			const [ok, filtered] = pcall(() =>
@@ -120,7 +122,7 @@ export class PlayerDataController extends Component {
 
 		const before = playerData.settings?.replication;
 		const after = newPlayerData.settings?.replication;
-		const disabled = PublicEffects.keys.filter((k) => !!before?.[k] && !after?.[k]);
+		const disabled = PublicEffects.keys.filter((k) => before?.[k] !== false && after?.[k] === false);
 		if (!disabled.isEmpty()) {
 			const others = Players.GetPlayers().filter((p) => p.UserId !== this.playerId);
 			CustomRemotes.publicEffectsDisabled.send(others, { userId: this.playerId, keys: disabled });

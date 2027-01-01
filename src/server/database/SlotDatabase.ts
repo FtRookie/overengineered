@@ -93,18 +93,13 @@ export class SlotDatabase {
 	private readonly compressQueue: number[] = [];
 	/** Per player, the slots tried this session, so one it could not rewrite is not read again every pass */
 	private readonly compressTried = new Map<number, Set<number>>();
-	/**
-	 * Every read-compare-write of a slot, upstairs or in the outbox, holds that slot's lock: each yields on HTTP,
-	 * and two interleaved could push an older copy over a newer one, or clear an outbox copy newer than the one
-	 * pushed. The backend's writes are unconditional, so writes from other servers are not covered.
-	 */
+	// Every read-compare-write of a slot, in the backend or in the outbox, holds that slot's lock: each yields on HTTP,
+	// and two interleaved could push an older copy over a newer one, or clear an outbox copy newer than the one pushed
 	private readonly slotLocks = new KeyedLock<string>();
-	/**
-	 * Per slot, the hashes of its rows upstairs as this server last read or wrote them, sent as every write's
-	 * ifUnchanged: a backend refuses the write if anything (another server, the bot) wrote its row since
-	 */
+	// Per slot, the hashes of its rows in the backends as this server last read or wrote them, sent as every write's
+	// ifUnchanged: a backend refuses the write if anything (another server, the bot) wrote its row since
 	private readonly upstreamHashes = new Map<string, RowHashes>();
-	/** Held per player from the storage check until the save lands, so saves of two slots cannot both pass the cap */
+	// Held per player from the storage check until the save lands, so saves of two slots cannot both pass the cap
 	private readonly storageLocks = new KeyedLock<number>();
 
 	constructor(
@@ -232,8 +227,8 @@ export class SlotDatabase {
 	}
 
 	/**
-	 * Every read of a slot upstairs. A backend that was down missed the saves made meanwhile, so when it is the only one
-	 * answering, its copy counts only if the slot list knows of no newer save
+	 * Every read of a slot in the backend. One that was down missed the saves made meanwhile, so when only it answers,
+	 * its copy counts only if the slot list knows of no newer save
 	 */
 	private readUpstream(userId: number, index: number): ExternalSaveRead {
 		const read = ExternalDatabase.GetSave([userId, index]);
@@ -250,7 +245,7 @@ export class SlotDatabase {
 
 		return { ok: false, error: "The newest copy of this slot is in a database that does not answer" };
 	}
-	/** Records the rows as just read upstairs, for the next write's ifUnchanged */
+	/** Records the rows as just read from the backend, for the next write's ifUnchanged */
 	private sawUpstream(userId: number, index: number, hashes: RowHashes) {
 		this.upstreamHashes.set(`${userId}_${index}`, hashes);
 	}
@@ -341,8 +336,8 @@ export class SlotDatabase {
 		return this.exclusive(userId, index, () => this.resolveExternal(userId, index));
 	}
 	/**
-	 * The copy {@link resolveBlocks} would pick, read without writing anything: nothing is pushed upstairs and no size
-	 * is recorded. For showing a slot, never for saving over it. `ok: false` is unreachable, as there
+	 * The copy {@link resolveBlocks} would pick, read without writing anything: nothing is pushed to the backend and no
+	 * size is recorded. For showing a slot, never for saving over it. `ok: false` is unreachable, as there
 	 */
 	peekBlocks(userId: number, index: number): ExternalRead<LatestSerializedBlocks> {
 		this.ensureValidSlotIndex(userId, index);
@@ -364,8 +359,8 @@ export class SlotDatabase {
 		const newer = newerCopy(external.value?.blocks, stored);
 		if (newer === undefined) return { ok: true, value: undefined };
 
-		// The local copy won, so it belongs upstairs: push it and reclaim the room. With no slot upstairs this is the
-		// legacy path, which is what the backfill exists for, or legacy slots sit in the datastore forever.
+		// The local copy won, so it belongs in the backend: push it and reclaim the room. With no slot there this is
+		// the legacy path, which is what the backfill exists for, or legacy slots sit in the datastore forever.
 		if (newer === stored) {
 			const encoded = encode(stored);
 			const synced = this.syncToExternal(userId, index, encoded);
@@ -373,10 +368,10 @@ export class SlotDatabase {
 			return { ok: true, value: stored };
 		}
 
-		// newerCopy returns the stored copy whenever nothing is upstairs
-		const upstairs = external.value!;
-		this.recordSize(userId, index, upstairs.measured ?? encode(upstairs.blocks), upstairs.measured !== undefined);
-		return { ok: true, value: upstairs.blocks };
+		// newerCopy returns the stored copy whenever nothing is in the backend
+		const upstream = external.value!;
+		this.recordSize(userId, index, upstream.measured ?? encode(upstream.blocks), upstream.measured !== undefined);
+		return { ok: true, value: upstream.blocks };
 	}
 
 	// fills in sizes of pre-cap slots, so re-saving a grandfathered build is not growth
@@ -438,37 +433,40 @@ export class SlotDatabase {
 		}
 
 		if (datastoreOnlySlots.has(index)) return { ok: false, error: "NotExportable" };
-		if (this.pendingSync.has(`${userId}_${index}`)) return { ok: false, error: "StillSyncing" };
 
-		const external = this.readUpstream(userId, index);
-		if (!external.ok) return { ok: false, error: "Unreachable" };
-		this.sawUpstream(userId, index, external.hashes);
+		return this.exclusive(userId, index, (): ExportRead => {
+			if (this.pendingSync.has(`${userId}_${index}`)) return { ok: false, error: "StillSyncing" };
 
-		const stored = this.blocksdb.get([userId, index]);
-		const hasStored = stored.blocks.size() > 0 || stored.savedAt !== undefined;
+			const external = this.readUpstream(userId, index);
+			if (!external.ok) return { ok: false, error: "Unreachable" };
+			this.sawUpstream(userId, index, external.hashes);
 
-		// nothing upstairs, only a local copy
-		if (external.value === undefined) {
-			if (hasStored && stored.blocks.size() > 0) return { ok: false, error: "LocalOnly", value: stored };
-			return { ok: false, error: "Empty" };
-		}
+			const stored = this.blocksdb.get([userId, index]);
+			const hasStored = stored.blocks.size() > 0 || stored.savedAt !== undefined;
 
-		// both exist, local copy is newer
-		if (hasStored && (stored.savedAt ?? 0) >= (external.value.blocks.savedAt ?? 0)) {
-			if (stored.blocks.size() === 0) return { ok: false, error: "Empty" }; // local tombstone
-			return { ok: false, error: "NotSynced" };
-		}
+			// nothing in the backend, only a local copy
+			if (external.value === undefined) {
+				if (hasStored && stored.blocks.size() > 0) return { ok: false, error: "LocalOnly", value: stored };
+				return { ok: false, error: "Empty" };
+			}
 
-		if (external.value.blocks.blocks.size() === 0) return { ok: false, error: "Empty" };
-		if (external.value.blocks.version === undefined) return { ok: false, error: "NoVersion" };
+			// both exist, local copy is newer
+			if (hasStored && (stored.savedAt ?? 0) >= (external.value.blocks.savedAt ?? 0)) {
+				if (stored.blocks.size() === 0) return { ok: false, error: "Empty" }; // local tombstone
+				return { ok: false, error: "NotSynced" };
+			}
 
-		this.recordSize(
-			userId,
-			index,
-			external.value.measured ?? encode(external.value.blocks),
-			external.value.measured !== undefined,
-		);
-		return { ok: true, value: external.value.blocks };
+			if (external.value.blocks.blocks.size() === 0) return { ok: false, error: "Empty" };
+			if (external.value.blocks.version === undefined) return { ok: false, error: "NoVersion" };
+
+			this.recordSize(
+				userId,
+				index,
+				external.value.measured ?? encode(external.value.blocks),
+				external.value.measured !== undefined,
+			);
+			return { ok: true, value: external.value.blocks };
+		});
 	}
 
 	/**
@@ -533,6 +531,9 @@ export class SlotDatabase {
 	}
 
 	private compressSlot(userId: number, index: number) {
+		// the queued save recorded its own sizes, and the row here is the one before it
+		if (this.pendingSync.has(`${userId}_${index}`)) return;
+
 		const read = this.readUpstream(userId, index);
 		if (!read.ok) return;
 		this.sawUpstream(userId, index, read.hashes);
@@ -587,7 +588,7 @@ export class SlotDatabase {
 
 		this.exclusive(userId, index, () => this.drainSlot(pending, userId, index));
 	}
-	/** @returns what became of the queued copy: pushed upstairs, dropped as stale (or already gone), or still queued */
+	/** @returns what became of the queued copy: pushed to the backend, dropped as stale (or gone already), or queued */
 	private drainSlot(pending: string, userId: number, index: number): "pushed" | "dropped" | "queued" {
 		// The queued copy is not automatically the winner: a newer save may have landed upstairs since, from
 		// this server or another. Blindly pushing would overwrite it — and a queued tombstone would erase a

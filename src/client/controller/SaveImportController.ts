@@ -4,16 +4,11 @@ import { InvalidBlocksPopup } from "client/gui/popup/InvalidBlocksPopup";
 import { LogControl } from "client/gui/static/LogControl";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Signal } from "engine/shared/event/Signal";
+import { Objects } from "engine/shared/fixes/Objects";
 import { Colors } from "shared/Colors";
 import type { PopupController } from "client/gui/PopupController";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { PlayerDataStorageRemotesSlots } from "shared/remotes/PlayerDataRemotes";
-
-function getKeyCount(obj: object) {
-	let i = 0;
-	for (const _ of obj as Map<string, unknown>) i++;
-	return i;
-}
 
 /**
  * A GuiObject's Text must be under 200,000 characters (Studio: "greater than or equal to max length (200000)"), the box
@@ -22,6 +17,7 @@ function getKeyCount(obj: object) {
  */
 export namespace ExportCodeParts {
 	const partLength = 190_000;
+	const maxTotal = 1000; // 190 MB of code, far over any build
 
 	export function split(code: string): readonly string[] {
 		if (code.size() <= partLength) return [code];
@@ -60,7 +56,7 @@ export namespace ExportCodeParts {
 		const [index, total, data] = text.match("^#(%d+)/(%d+)#(.*)$");
 		const i = tonumber(index);
 		const n = tonumber(total);
-		if (i === undefined || n === undefined || !typeIs(data, "string") || i < 1 || i > n) return;
+		if (i === undefined || n === undefined || !typeIs(data, "string") || i < 1 || i > n || n > maxTotal) return;
 
 		return { index: i, total: n, data };
 	}
@@ -123,10 +119,10 @@ export class SaveImportController extends HostedService {
 		}
 
 		const issues = validate.issues;
-		let skipInvalidBlocks = getKeyCount(issues.invalidBlocks) === 0;
+		let skipInvalidBlocks = Objects.size(issues.invalidBlocks) === 0;
 
 		// Phase 2: Show prompts if needed
-		if (getKeyCount(issues.invalidBlocks) > 0) {
+		if (!skipInvalidBlocks) {
 			skipInvalidBlocks = await this.showInvalidBlocks(issues.invalidBlocks, issues.lockedBlocks);
 			if (!skipInvalidBlocks) {
 				return { success: false, message: "Must confirm skipping invalid blocks", errorLevel: "warn" };

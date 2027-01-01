@@ -11,7 +11,6 @@ import { PlayerDataRemotes } from "shared/remotes/PlayerDataRemotes";
 import { SlotsMeta } from "shared/SlotsMeta";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { SlotDatabase } from "server/database/SlotDatabase";
-import type { PlayModeController } from "server/modes/PlayModeController";
 import type { BuildingPlot } from "shared/building/BuildingPlot";
 import type { SharedPlot } from "shared/building/SharedPlot";
 import type { PlayerDataStorageRemotes } from "shared/remotes/PlayerDataRemotes";
@@ -28,7 +27,6 @@ export class ServerPlayerController extends Component {
 	constructor(
 		@inject readonly player: Player,
 		@inject readonly plot: SharedPlot,
-		@inject playModeController: PlayModeController,
 		@inject slots: SlotDatabase,
 		@inject playerData: PlayerDatabase,
 		@inject blockList: BlockList,
@@ -82,18 +80,12 @@ export class ServerPlayerController extends Component {
 		// touching anything. Manual Save still works, because that one is asked for.
 		const autosavesEnabled = !RunService.IsStudio();
 
-		// Otherwise the build is lastRun's copy. While a mode switch runs the recorded mode is stale: ride start has
-		// already moved the blocks to the spawn point, and it writes lastRun before moving them
-		const plotIsTheBuild = () =>
-			!playModeController.isSwitching(playerId) &&
-			playModeController.getPlayerModeById(playerId) === "build" &&
-			blocks.getBlocks().size() !== 0;
+		// Otherwise the build is lastRun's copy. Not by the player's mode: it is unset while they are dead and after
+		// they left, and it is recorded only once ride start has already moved the blocks
+		const plotIsTheBuild = () => !slotRequests.isRiding() && blocks.getBlocks().size() !== 0;
 
 		// an empty plot has nothing to keep, and lastRun's copy may be older than the build that did not load
-		const nothingToSave = () =>
-			!playModeController.isSwitching(playerId) &&
-			playModeController.getPlayerModeById(playerId) !== "ride" &&
-			blocks.getBlocks().size() === 0;
+		const nothingToSave = () => !slotRequests.isRiding() && blocks.getBlocks().size() === 0;
 
 		/** `index`, or `other` while `index` holds a build that did not load; undefined while both do */
 		const writableSlot = (index: number, other: number) =>

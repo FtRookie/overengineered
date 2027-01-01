@@ -89,14 +89,18 @@ Players.PlayerRemoving.Connect((plr) => {
 export class ServerSlotRequestController extends Component {
 	/** The slot the plot's build came from, set by a load or a save like the client's `loadedSlot` */
 	private loadedIndex?: number;
-	/**
-	 * Set while a load, an import or a ride stop replaces the plot's blocks. Placing and deleting yield between
-	 * blocks, so a serialize meanwhile captures part of a build. `from` is the slot it is being rebuilt from
-	 */
+	// Set while a load, an import or a ride stop replaces the plot's blocks. Placing and deleting yield between
+	// blocks, so a serialize meanwhile captures part of a build. `from` is the slot it is being rebuilt from
 	private rebuilding?: { readonly from: number | undefined; replacing: boolean };
 
-	/** Slots that would not load this session. Autosaves leave them alone, as they may hold the only copy of a build */
+	// From ride start's snapshot until the plot is rebuilt: lastRun holds the build, and the plot is the ride
+	private riding = false;
+
+	// Slots that would not load this session. Autosaves leave them alone, as they may hold the only copy of a build
 	private readonly unloadable = new Set<number>();
+
+	// Set when an admin opened this player's slots: the controller of the admin, whose plot they are loaded onto
+	plotOwner?: ServerSlotRequestController;
 
 	private readonly rateLimits = new Map<string, { count: number; windowStart: number }>();
 
@@ -195,18 +199,27 @@ export class ServerSlotRequestController extends Component {
 
 	/** Runs `func`, which reads `from` and then replaces the plot's blocks; refused while another one runs */
 	rebuild<T extends Response>(from: number | undefined, func: () => T): T | ErrorResponse {
+		// `from` is a slot of this player's, and the plot's owner would read it as one of their own
+		if (this.plotOwner) return this.plotOwner.rebuild(undefined, func);
 		if (this.rebuilding) return { success: false, message: "Still loading the previous build" };
 
 		const rebuilding = { from, replacing: false };
 		this.rebuilding = rebuilding;
 		try {
-			return func();
+			const result = func();
+			if (result.success && rebuilding.replacing) this.riding = false;
+			return result;
 		} finally {
 			if (this.rebuilding === rebuilding) this.rebuilding = undefined;
 		}
 	}
 	/** Called by {@link rebuild}'s function right before its first change to the plot */
 	startReplacing() {
+		if (this.plotOwner) {
+			this.plotOwner.loadedIndex = undefined;
+			this.plotOwner.startReplacing();
+			return;
+		}
 		if (this.rebuilding) this.rebuilding.replacing = true;
 	}
 	/**
@@ -216,8 +229,14 @@ export class ServerSlotRequestController extends Component {
 	halfBuilt(): { readonly from: number | undefined } | undefined {
 		return this.rebuilding?.replacing ? this.rebuilding : undefined;
 	}
+	startRide() {
+		this.riding = true;
+	}
+	isRiding(): boolean {
+		return this.riding;
+	}
 	isRebuilding(): boolean {
-		return this.rebuilding !== undefined;
+		return (this.plotOwner ?? this).rebuilding !== undefined;
 	}
 	isUnloadable(index: number): boolean {
 		return this.unloadable.has(index);
@@ -276,12 +295,21 @@ export class ServerSlotRequestController extends Component {
 			// 0 for a real create; a create skipped for a save that listed the slot meanwhile reports that save's
 			output = { blocks: SlotsMeta.get(this.players.get(this.playerId).slots ?? [], request.index).blocks };
 		} else if (request.save) {
-			if (this.rebuilding) return { success: false, message: "Still loading a build, save once it finishes" };
+			if (this.isRebuilding()) {
+				return { success: false, message: "Still loading a build, save once it finishes" };
+			}
 
 			const blocks = BlocksSerializer.serializeForSave(this.blocks, this.blockList);
 
+			// before the write yields, as a load meanwhile changes it
+			const previousIndex = this.loadedIndex;
+			this.loadedIndex = request.index;
+
 			const written = this.slots.setBlocks(this.playerId, request.index, blocks);
-			if (!written.ok) return { success: false, message: written.error };
+			if (!written.ok) {
+				if (this.loadedIndex === request.index) this.loadedIndex = previousIndex;
+				return { success: false, message: written.error };
+			}
 
 			// Durable and it will sync, but the player deserves to know it is not on the server yet.
 			if (written.durable === "datastore") {
@@ -289,7 +317,6 @@ export class ServerSlotRequestController extends Component {
 			}
 
 			output = { blocks: blocks.blocks.size() };
-			this.loadedIndex = request.index;
 			this.unloadable.delete(request.index);
 		}
 
@@ -342,7 +369,13 @@ export class ServerSlotRequestController extends Component {
 	}
 
 	private loadSlot({ index }: PlayerLoadSlotRequest): LoadSlotResponse {
-		const response = this.forceLoadSlot(this.playerId, index);
+		const [ok, response] = pcall(() => this.forceLoadSlot(this.playerId, index));
+		if (!ok) {
+			$warn(`Loading ${this.playerId}'s slot ${index} failed: ${response}`);
+			this.unloadable.add(index);
+			return { success: false, message: `Could not load the slot: ${response}` };
+		}
+
 		if (response.success) this.unloadable.delete(index);
 		else this.unloadable.add(index);
 

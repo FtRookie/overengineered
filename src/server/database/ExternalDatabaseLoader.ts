@@ -20,7 +20,8 @@ type NumericString = `${number}`;
 const UNIQUE_GAME_ID = "ftrookie/oe";
 
 /**
- * Games whose codes are accepted: the database url a reference code is read from, and the game's Ed25519 public key (hex).
+ * Games whose codes are accepted: the database url a reference code is read from (this game's own codes are read from
+ * all its databases instead), and the game's Ed25519 public key (hex).
  * Without a key, it is fetched from `${url}/saveexport_publickey`.
  * `behaviourVersion` is the last save version whose block behaviour that game still has: its saves are upgraded as if
  * saved there, so the later versions mark their blocks to keep the older behaviour.
@@ -120,12 +121,10 @@ const getGamePrivateKey = (): string | undefined => {
 	// IsStudio, not PlaceId === 0: Studio on a PUBLISHED place has a real PlaceId and no ConfigService TOKEN.
 	if (RunService.IsStudio()) {
 		const token = studioConfig.get().privatesavetoken;
-		if (token) {
-			exportPriToken = token;
-			exportPriTokenResolved = true;
-			return token;
-		}
-		warn("StudioConfig private key not found");
+		exportPriToken = token === "" ? undefined : token;
+		exportPriTokenResolved = true;
+		if (exportPriToken === undefined) warn("StudioConfig private key not found");
+		return exportPriToken;
 	}
 
 	let token: string | undefined;
@@ -643,7 +642,14 @@ export class DatabaseLoader {
 				warn("Invalid gameId");
 				return { success: false, error: `GameID "${payload.originGameId}" is not allowed` };
 			}
-			let blockData = getSave(databaseUrl, ownerId, payload.body.slotIndex);
+			let blockData: LatestSerializedBlocks | undefined;
+			if (payload.originGameId === UNIQUE_GAME_ID) {
+				// from every database: one that was down holds older copies
+				const read = ExternalDatabase.GetSave([ownerId, payload.body.slotIndex]);
+				blockData = read.ok ? read.value?.blocks : undefined;
+			} else {
+				blockData = getSave(databaseUrl, ownerId, payload.body.slotIndex);
+			}
 			if (!blockData) {
 				warn("Failed to get data");
 				return { success: false, error: "Failed to get data" };
@@ -673,6 +679,11 @@ export class DatabaseLoader {
 		} else {
 			// Static
 			let blockData = uncompressBlocks(payload.body.version, payload.body.blocks);
+			if (blockData.version === undefined) return { success: false, error: "Corrupted slot data" };
+			// cleanBlocks lowers the version of a game with a behaviourVersion
+			if (behaviourVersion === undefined && blockData.version > BlocksSerializer.latestVersion)
+				return { success: false, error: "Unknown save version" };
+
 			blockData = cleanBlocks(blockData);
 			return { success: true, blocks: blockData.blocks, groupOrder: blockData.groupOrder };
 		}

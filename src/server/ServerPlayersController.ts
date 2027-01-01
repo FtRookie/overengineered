@@ -79,6 +79,19 @@ const toDataResponse = (row: PlayerDatabaseData): PlayerDataResponse => ({
 	storage: row.storage,
 });
 
+const refuseBanned = (player: Player, ban: PlayerBanned): ErrorResponse => {
+	if (!ban.reason.contains("bye bye")) {
+		Kafka.reportSystemKick(player.UserId, `banned in their player row: ${ban.reason}`);
+		player.Kick(banKickMessage(ban));
+		return { success: false, message: "ban haha" };
+	}
+
+	ServerStorage.FindFirstChild("ShadowBan")!.Clone().Parent = (
+		player as unknown as { PlayerGui: PlayerGui }
+	).PlayerGui;
+	return { success: false, message: "no" };
+};
+
 @injectable
 export class ServerPlayersController extends HostedService {
 	readonly controllers;
@@ -102,6 +115,10 @@ export class ServerPlayersController extends HostedService {
 
 			CustomRemotes.playerDataRecovered.send(player, toDataResponse(row));
 		});
+		this.event.subscribe(players.foundBanned, (userId, ban) => {
+			const player = Players.GetPlayerByUserId(userId);
+			if (player) refuseBanned(player, ban);
+		});
 		this.event.subscribe(CustomRemotes.playerDataRecoveredAck.invoked, (player) =>
 			players.confirmRecovered(player.UserId),
 		);
@@ -111,24 +128,8 @@ export class ServerPlayersController extends HostedService {
 		const initPlayerLock = new Lock();
 		this.event.subscribeRegistration(() =>
 			CustomRemotes.initPlayer.subscribe((player): Response<PlayerInitResponse> => {
-				const shadowBan = () => {
-					ServerStorage.FindFirstChild("ShadowBan")!.Clone().Parent = (
-						player as unknown as { PlayerGui: PlayerGui }
-					).PlayerGui;
-				};
-
 				const refuse = (err: unknown): Response<PlayerInitResponse> => {
-					if (t.typeCheck(err, PlayerBanned)) {
-						const data = err;
-						if (!data.reason.contains("bye bye")) {
-							Kafka.reportSystemKick(player.UserId, `banned in their player row: ${data.reason}`);
-							player.Kick(banKickMessage(data));
-							return { success: false, message: "ban haha" };
-						}
-
-						shadowBan();
-						return { success: false, message: "no" };
-					}
+					if (t.typeCheck(err, PlayerBanned)) return refuseBanned(player, err);
 
 					let msg: string;
 					if (t.typeCheck(err, ServerError)) {
@@ -277,7 +278,7 @@ export class ServerPlayersController extends HostedService {
 				const spdrc = ServerPlayerDataRemotesController.create(scope, playerId, sender);
 				spdrc.enable();
 
-				spdrc.parent(
+				const slotRequests = spdrc.parent(
 					new ServerSlotRequestController(
 						asPlayerId(playerId),
 						spdrc.slotRemotes,
@@ -291,6 +292,7 @@ export class ServerPlayersController extends HostedService {
 						scope.resolve<AchievementController>(),
 					),
 				);
+				slotRequests.plotOwner = controller.slotRequests;
 
 				return {
 					success: true,
@@ -300,6 +302,16 @@ export class ServerPlayersController extends HostedService {
 			}),
 		);
 
+		// destroying a controller saves its plot and yields until the save is written
+		let quitting = 0;
+		const quit = (destroy: () => void) => {
+			quitting++;
+			try {
+				destroy();
+			} finally {
+				quitting--;
+			}
+		};
 		this.event.subscribeRegistration(() =>
 			PlayerWatcher.onQuit((player) => {
 				// ignore a player turned away at init, whose join was never reported
@@ -310,7 +322,7 @@ export class ServerPlayersController extends HostedService {
 						session: Kafka.takeSession(player.UserId),
 					});
 				}
-				controllers.remove(player.UserId);
+				quit(() => controllers.remove(player.UserId));
 			}),
 		);
 
@@ -428,10 +440,15 @@ export class ServerPlayersController extends HostedService {
 		game.BindToClose(() => {
 			$log("Game quit, destroying controllers...");
 
-			for (const [playerId, controller] of controllers.getAll()) {
+			// a copy, as a destroyed controller leaves the map
+			for (const [playerId, controller] of [...controllers.getAll()]) {
 				$log(`Destroying controller of ${playerId}`);
-				controller.destroy();
+				task.spawn(quit, () => controller.destroy());
 			}
+
+			// the server closes 30 s after this starts
+			const deadline = os.clock() + 25;
+			while (quitting > 0 && os.clock() < deadline) task.wait();
 		});
 	}
 

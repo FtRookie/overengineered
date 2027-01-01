@@ -692,9 +692,12 @@ export namespace PlayerConfigUpdater {
 		if (!("version" in config)) {
 			// new players' settings were saved without a version until v32, already grouped
 			const isUngrouped = ungroupedKeys.any((key) => key in config);
+			// the water switch became a group in v27
+			const { environment } = config as Partial<PlayerConfigV26>;
+			const hasWaterSwitch = typeIs(environment?.terrain?.water, "boolean");
 			config = {
 				...config,
-				version: isUngrouped ? v10.version : v31.version,
+				version: isUngrouped ? v10.version : hasWaterSwitch ? v26.version : v31.version,
 			};
 		}
 
