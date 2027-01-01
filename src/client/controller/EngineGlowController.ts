@@ -151,7 +151,12 @@ export class EngineGlowController extends HostedService {
 				painted = { color: part.Color, texture, material: part.Material, left: part.Color };
 				engine.painted.set(part, painted);
 			}
-			if (part.Color !== painted.left) continue;
+			if (part.Color !== painted.left) {
+				// something else painted it, as fire does, and its look goes with that color
+				if (painted.texture !== undefined) (part as MeshPart).TextureID = painted.texture;
+				if (engine.rocket) part.Material = painted.material;
+				continue;
+			}
 
 			if (painted.texture !== undefined) (part as MeshPart).TextureID = glow === 0 ? painted.texture : "";
 			const cold = painted.texture !== undefined && glow > 0 ? UNTEXTURED : painted.color;

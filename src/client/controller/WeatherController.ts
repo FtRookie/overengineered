@@ -124,7 +124,7 @@ const coverPeriod = 6;
 const snowfallRate = 250;
 /** Where the fog is full while snow falls, at a Snowfall setting of 1; more snow brings it closer */
 const snowFogDistance = 3000;
-/** Flake size and fall speed at the setting of 1; the flakes live long enough to fall the same distance at any speed */
+/** Flake size and fall speed at the setting of 1; the flakes live long enough to fall the same distance, but never over 20 s, the engine's limit */
 const flakeSize = 0.15;
 const fallSpeed = new NumberRange(4, 6);
 const flakeLifetime = new NumberRange(8, 12);

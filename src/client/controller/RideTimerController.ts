@@ -205,8 +205,8 @@ export class RideTimerController extends HostedService {
 			// 100% only once the server has the finish
 			showTime(now - countFrom - lost);
 			write(info.Percent, route && at ? `${math.min(math.floor(progress(at, route) * 100), 99)}%` : "");
-			const out = cancelsAt !== undefined ? `  OUT ${math.max(0, math.ceil(cancelsAt - now))}` : "";
-			write(info.Details, details + out);
+			const out = cancelsAt !== undefined ? `OUT ${math.max(0, math.ceil(cancelsAt - now))}` : "";
+			write(info.Details, out !== "" ? out : details);
 
 			const flashing =
 				cancelsAt !== undefined

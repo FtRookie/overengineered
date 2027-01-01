@@ -59,7 +59,8 @@ const CONDUCTIVITY_FACTOR =
 	(GameMaterials.get(GameMaterials.of(Enum.Material.Ice)).thermal?.conductivity ?? defaultThermal.conductivity!) /
 	defaultThermal.conductivity!;
 
-export const IceChunkRenderer = (generator: ChunkGenerator): ChunkRenderer<Folder> => {
+/** `topY` is where the sheets' top is: Classic's water surface when not given */
+export const IceChunkRenderer = (generator: ChunkGenerator, topY: number = ICE.TOP_Y): ChunkRenderer<Folder> => {
 	const parent = Element.create("Folder", { Name: "Iceterra", Parent: obstaclesFolder });
 
 	const cellHeight = (cellX: number, cellZ: number) =>
@@ -197,7 +198,7 @@ export const IceChunkRenderer = (generator: ChunkGenerator): ChunkRenderer<Folde
 				part.Color = ICE.COLOR;
 				part.Transparency = ICE.TRANSPARENCY;
 				part.Size = new Vector3(sx, th, sz);
-				part.Position = new Vector3(cx, ICE.TOP_Y - th / 2, cz);
+				part.Position = new Vector3(cx, topY - th / 2, cz);
 				part.Parent = folder;
 			};
 			const makeTriangle = (a: Vector3, b: Vector3, c: Vector3) => {
@@ -214,7 +215,7 @@ export const IceChunkRenderer = (generator: ChunkGenerator): ChunkRenderer<Folde
 				for (let i = 2; i < points.size(); i++) makeTriangle(points[0], points[i - 1], points[i]);
 			};
 
-			const vertex = (c: number, r: number) => new Vector3(originX + c * CELL, ICE.TOP_Y, originZ + r * CELL);
+			const vertex = (c: number, r: number) => new Vector3(originX + c * CELL, topY, originZ + r * CELL);
 			const shoreX: number[] = [];
 			const shoreZ: number[] = [];
 			/** Where the shore crosses the edge between two neighbouring vertices, found once for both cells beside it */

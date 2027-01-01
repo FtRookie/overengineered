@@ -12,6 +12,7 @@ import { Keybinds } from "engine/client/Keybinds";
 import { ComponentChildren } from "engine/shared/component/ComponentChildren";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Objects } from "engine/shared/fixes/Objects";
+import { GameDefinitions } from "shared/data/GameDefinitions";
 import { CustomRemotes } from "shared/Remotes";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
@@ -177,7 +178,9 @@ export class TerrainController extends HostedService {
 				terrain.generator === "Realistic" &&
 				(terrain.kind === "Classic" || (terrain.kind === "Triangle" && terrain.water.enabled))
 			) {
-				addLoader(new ChunkLoader(IceChunkRenderer(generator), terrain.loadDistance), 1);
+				// Triangle's simple water is a sheet at sea level, which the ice has to cover
+				const top = terrain.kind === "Triangle" && simple ? GameDefinitions.HEIGHT_OFFSET + 0.1 : undefined;
+				addLoader(new ChunkLoader(IceChunkRenderer(generator, top), terrain.loadDistance), 1);
 			}
 
 			for (const { loader } of activeLoaders) {

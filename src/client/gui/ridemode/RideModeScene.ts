@@ -6,7 +6,6 @@ import { ManualBeacon } from "client/gui/Beacon";
 import { CheckBoxControl } from "client/gui/controls/CheckBoxControl";
 import { FormattedLabelControl } from "client/gui/controls/FormattedLabelControl";
 import { ProgressBarControl } from "client/gui/controls/ProgressBarControl";
-import { AlertPopup } from "client/gui/popup/AlertPopup";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { RideAeroController } from "client/gui/ridemode/RideAeroController";
 import { TouchModeButtonControl } from "client/gui/ridemode/TouchModeButtonControl";
@@ -143,8 +142,11 @@ export class RideModeControls extends Control<RideModeControlsDefinition> {
 		const height = screen.Y + math.min(this.gui.AbsolutePosition.Y, 0);
 		const rows = math.max(math.floor((height + gap) / cell.Y), 1);
 
+		const jump = Interface.getPlayerGui().FindFirstChild("JumpButton", true);
+		const covers = jump?.IsA("GuiObject") && jump.Visible && InputController.isTouch.get();
+		const right = covers ? (jump.AbsolutePosition.X - gap - this.gui.AbsolutePosition.X) / screen.X : 0.95;
 		btn.instance.Position = UDim2.fromScale(
-			0.95 - (math.floor(pos / rows) * cell.X) / screen.X,
+			right - (math.floor(pos / rows) * cell.X) / screen.X,
 			1 - ((pos % rows) * cell.Y) / screen.Y,
 		);
 		this.keepOnScreen(btn.instance);
@@ -443,7 +445,11 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 				new Action(() => {
 					if (here && playerData.config.get().replication.pvp) {
 						popupController.showPopup(
-							new AlertPopup("You cannot respawn in place while PVP is enabled", undefined, 0),
+							new ConfirmPopup(
+								"You cannot respawn in place while PVP is enabled",
+								"Respawn at the spawn?",
+								() => building.respawn(false),
+							),
 						);
 						return;
 					}

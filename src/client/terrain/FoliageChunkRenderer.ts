@@ -8,9 +8,9 @@ import type { GroveTree } from "client/terrain/FoliageGrove";
  * Built trees kept in all, unless more are in range at once: past this none are built ahead, and chunks not shown are
  * dropped, those outside the preload ring first, then oldest first
  */
-const maxCachedTrees = 8000;
+const maxTreesCached = { desktop: 8000, phone: 3000 } as const;
 /** Unused tree models kept per species for reuse, from chunks dropped out of the cache */
-const maxPooledPerSpecies = 400;
+const maxTreesPooled = { desktop: 400, phone: 100 } as const;
 
 /** One way of drawing a chunk's trees more cheaply than their models */
 type FarLevel = {
@@ -32,6 +32,7 @@ type FarLevel = {
  */
 export const FoliageChunkRenderer = (
 	regions: Instance,
+	device: "desktop" | "phone",
 ): {
 	readonly trees: ChunkRenderer<Folder>;
 	readonly preload: ChunkRenderer<string>;
@@ -56,6 +57,8 @@ export const FoliageChunkRenderer = (
 	readonly chunks: readonly (readonly [x: number, z: number])[];
 } => {
 	const chunkSize = 512;
+	const maxCachedTrees = maxTreesCached[device];
+	const maxPooledPerSpecies = maxTreesPooled[device];
 	/** Seconds of tree placement per frame; one tree takes about 0.3 ms on a desktop */
 	const frameBudget = 0.002;
 	/** One loader's share of the frame, kept from chunk to chunk so that several small chunks cannot each take a whole one */

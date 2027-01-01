@@ -174,7 +174,7 @@ export class FoliageController extends HostedService {
 
 			loadedStandIns = withStandIns;
 			loadedQuality = chosen;
-			const renderers = FoliageChunkRenderer(regions);
+			const renderers = FoliageChunkRenderer(regions, isPhone ? "phone" : "desktop");
 			const reach = qualityReach[chosen] ?? qualityReach.Medium;
 			const radius = regions.GetAttribute("LoadRadius");
 			this.treeRadius = (typeIs(radius, "number") ? radius : defaultRadius) * (reach === "all" ? 1 : reach);

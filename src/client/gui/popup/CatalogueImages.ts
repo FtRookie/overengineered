@@ -172,6 +172,7 @@ type Entry = {
 	readonly decal: FoundDecal;
 	readonly card: Control<ImageCardDefinition>;
 	reading: boolean;
+	failures: number;
 	traits?: ImageTraits;
 };
 
@@ -180,6 +181,7 @@ const loadAhead = 300;
 /** Pages looked through for a filter that lets little pass, until the player scrolls or changes something */
 const maxPages = 8;
 const readAtOnce = 6;
+const maxReads = 3;
 
 /** Searches the Creator Store for images. `picked` gets a decal's id, not its image's; without it they are only shown */
 @injectable
@@ -296,7 +298,7 @@ export class CatalogueImages extends Control<CatalogueImagesDefinition> {
 				),
 			);
 		}
-		this.entries.push({ decal, card, reading: false });
+		this.entries.push({ decal, card, reading: false, failures: 0 });
 	}
 
 	private readTraits() {
@@ -310,6 +312,8 @@ export class CatalogueImages extends Control<CatalogueImagesDefinition> {
 			this.reading++;
 			task.spawn(() => {
 				entry.traits = ImageTraitsReader.read(tostring(entry.decal.AssetId));
+				// a device out of memory for it may have some once others are done
+				if (!entry.traits && ++entry.failures < maxReads) entry.reading = false;
 				this.reading--;
 				if (!this.isDestroyed()) this.refresh();
 			});
@@ -330,7 +334,9 @@ export class CatalogueImages extends Control<CatalogueImagesDefinition> {
 		if (this.query === "") status.Text = "SEARCH FOR AN IMAGE";
 		else if (this.failed) status.Text = "SEARCH FAILED, TRY AGAIN";
 		else if (this.loading || this.reading > 0 || (!this.ended && this.pagesLeft > 0)) status.Text = "SEARCHING..";
-		else status.Text = "NO RESULTS";
+		else if (this.filters.needTraits() && this.entries.some((e) => !e.traits)) {
+			status.Text = "SOME IMAGES COULD NOT BE READ";
+		} else status.Text = "NO RESULTS";
 
 		// the list has its new length only then
 		task.defer(() => this.loadMore());

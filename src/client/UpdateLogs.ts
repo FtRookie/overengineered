@@ -148,6 +148,12 @@ const logs: PreProcess[] = [
 			- Gamepad: Groups rows, tutorials and the Spawn map work without a keyboard
 			- Gamepad: Y shows a cursor that can pull the Edit and Shape tools' handles
 			- ^^^^ Move is on D-pad Up, so X can select several blocks
+			- Gamepad: hold R2 to place a line of blocks. D-pad Up turns the line
+			- Gamepad: on-screen Sliders and Dials turn with the D-pad
+			- Gamepad: R2 picks with the pipettes, X cancels a wire or weld
+			- Touch: several Button blocks can be held at once
+			- ^^^^ Turning the camera no longer presses them
+			- Touch: ride mode buttons start beside the jump button, not over it
 			- Touch: Drag puts blocks where you tap, and shape points are easier to pick
 			- Gamepad: more windows open with a button selected
 			- Touch: pressing a Button block with two fingers no longer leaves it stuck
@@ -159,6 +165,14 @@ const logs: PreProcess[] = [
 			- Edit Tool: moving blocks right after scaling no longer resizes them
 			- Edit Tool: mirrored blocks are previewed at the right size
 			- Mirrored and pasted blocks stay in their nested group
+			- Loading or riding while blocks are still being placed no longer loses them
+			- An undo that is refused twice is skipped, so older ones can be undone
+			- Exporting leaves out what you typed in a Volatile Constant
+			- PID Controller: Integral borders both at 0 mean no limit
+			- Screens: fast-changing text no longer falls behind for other players
+			- X-Ray Panel takes much less computing power
+			- Triangle terrain: lake ice is no longer hidden under Simple Water
+			- Less memory used for trees on phones
 			- Old saves: Fallbacks give their Fallback value again
 			- Mirrored edits and PAINT COLORS skip locked and hidden groups
 			- ^^^^ Also blocks outside the open group
