@@ -5,7 +5,7 @@ import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { TutorialStep } from "client/tutorial2/TutorialSteps";
 
 type DiffName = keyof (typeof PlaneTutorialV3Diffs)["diffs"];
-const { message, goal, build, run } = TutorialSteps;
+const { message, goal, build, run, spawn } = TutorialSteps;
 
 const placeHints = (block: string, several: boolean) => [
 	"Select the build tool",
@@ -118,6 +118,11 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 				`Change the -45 of ${key("D")} to -15`,
 			],
 		),
+		spawn("Runway", "A plane needs room to take off. Set your spawn to any runway.", [
+			'Press "Choose spawn" at the top of your screen',
+			"Pick any Runway on the map",
+			"Hint: Pick Plot there to start at your plot again",
+		]),
 		run(
 			[
 				"Your plane is ready! Press the triangle button at the top of your screen.",

@@ -276,7 +276,7 @@ export class BuildingModeScene extends Scene {
 				}),
 			);
 			toggle.initKeybind(keybinds.fromDefinition(buildModeKeybinds.spawn));
-			this.parent(mainScreen.top.main.addButton("Teleport", { iconId: 134399639839028 }))
+			this.parent(mainScreen.top.main.addButton("Teleport", { iconId: 134399639839028, tooltip: "Choose spawn" }))
 				.subscribeToAction(toggle)
 				.subscribeVisibilityFrom({ main_enabled: this.enabledState });
 		}

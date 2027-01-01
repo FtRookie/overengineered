@@ -11,6 +11,7 @@ import { Keys } from "engine/shared/fixes/Keys";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
+import { getSpawnPositions } from "shared/SpawnPositions";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { PopupController } from "client/gui/PopupController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
@@ -71,6 +72,13 @@ export type TutorialStep<K extends string> =
 			readonly text: string;
 			readonly hints: readonly string[];
 	  }
+	// done once the chosen spawn is one whose name starts with `name`; Skip picks the first of them
+	| {
+			readonly kind: "spawn";
+			readonly name: string;
+			readonly text: string;
+			readonly hints: readonly string[];
+	  }
 	// the last step: done once the player starts the build; Skip ends it without starting
 	| {
 			readonly kind: "run";
@@ -111,6 +119,9 @@ export namespace TutorialSteps {
 		return { kind: "mirror", mode, text, hints };
 	}
 
+	export function spawn<K extends string>(name: string, text: string, hints: readonly string[]): TutorialStep<K> {
+		return { kind: "spawn", name, text, hints };
+	}
 	export function run<K extends string>(text: string): TutorialStep<K> {
 		return { kind: "run", text };
 	}
@@ -247,6 +258,28 @@ export namespace TutorialSteps {
 						skip: () => (pressed = true),
 					});
 				};
+				const topButton = (name: string) =>
+					mainScreen.top.main.instance.FindFirstChild(name) as GuiObject | undefined;
+				const spawnStep = (name: string, text: string, hints: readonly string[]) => {
+					const matches = () =>
+						getSpawnPositions().filter(([, position]) => position.name.sub(1, name.size()) === name);
+					runner.add({
+						begin: (scope) => {
+							say(scope, text, hints);
+							scope.parent(gui.progress.addTask(`Pick a ${name}`, 0));
+							// the map opens over the button
+							pointAt(scope, () => (popupController.isShown.get() ? [] : [topButton("Teleport")]));
+						},
+						done: () => {
+							const spawns = matches();
+							return spawns.isEmpty() || spawns.any(([key]) => key === buildingMode.spawnPosition.get());
+						},
+						skip: () => {
+							const first = matches().first();
+							if (first) buildingMode.spawnPosition.set(first[0]);
+						},
+					});
+				};
 				const runStep = (text: string) => {
 					let skipped = false;
 					runner.add({
@@ -254,9 +287,7 @@ export namespace TutorialSteps {
 							skipped = false;
 							say(scope, text);
 							scope.parent(gui.progress.addTask("Press ►", 0));
-							pointAt(scope, () => [
-								mainScreen.top.main.instance.FindFirstChild("Run") as GuiObject | undefined,
-							]);
+							pointAt(scope, () => (popupController.isShown.get() ? [] : [topButton("Run")]));
 							// the tutorial's end allows it as well, so it is not taken back
 							buildingMode.runAction.canExecute.and("this_tutorialMode", true);
 						},
@@ -410,6 +441,8 @@ export namespace TutorialSteps {
 				for (const step of steps) {
 					if (step.kind === "message") {
 						message(step.text, step.hints, step.point);
+					} else if (step.kind === "spawn") {
+						spawnStep(step.name, step.text, step.hints);
 					} else if (step.kind === "run") {
 						runStep(step.text);
 					} else if (step.kind === "mirror") {
@@ -497,7 +530,7 @@ export namespace TutorialSteps {
 	): readonly LatestSerializedBlock[] {
 		const timeline = new TutorialTimeline();
 		for (const step of steps) {
-			if (step.kind === "message" || step.kind === "mirror" || step.kind === "run") continue;
+			if (step.kind !== "goal" && step.kind !== "build") continue;
 			timeline.apply(changeOf(recording, step.diff));
 		}
 
