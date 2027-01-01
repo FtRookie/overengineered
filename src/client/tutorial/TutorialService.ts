@@ -49,7 +49,7 @@ class TutorialsService extends HostedService {
 				const func = parts[step];
 				CustomRemotes.tutorial.progress.send({
 					tutorial: tutorial.name,
-					step,
+					step: step + 1,
 					total: parts.size(),
 					firstTime: false,
 				});

@@ -382,6 +382,7 @@ class TutorialControllerGui extends InstanceComponent<ScreenGui> {
 	 */
 	createPointer(targets: () => readonly (GuiObject | undefined)[], margin = 4) {
 		const thickness = 3;
+		// fixme: should be a Studio asset
 		const pointer = this.parent(new InstanceComponent(Element.create("Folder", { Name: "Pointer" })));
 		pointer.instance.Parent = this.instance;
 

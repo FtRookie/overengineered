@@ -159,6 +159,13 @@ export const SuspensionCarTutorial = {
 		TutorialSteps.finished(SuspensionCarTutorialDiffs, steps(), blockList, keysFor[inputType]),
 	// each button's bottom-right corner as a share of the screen: steering at the left, driving and flipping at the right
 	touchControls: {
+		A: { pos: [0.12, 0.85] },
+		D: { pos: [0.24, 0.85] },
+		W: { pos: [0.98, 0.75] },
+		S: { pos: [0.98, 0.87] },
+		F: { pos: [0.86, 0.87] },
+	},
+	finishedTouchControls: {
 		[keysFor.Touch.A]: { pos: [0.12, 0.85] },
 		[keysFor.Touch.D]: { pos: [0.24, 0.85] },
 		[keysFor.Touch.W]: { pos: [0.98, 0.75] },

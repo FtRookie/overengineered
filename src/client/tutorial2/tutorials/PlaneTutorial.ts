@@ -104,7 +104,7 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 			`Select the second field and enter "-15"`,
 			"",
 			"If you deleted a field use '+' button to add it back",
-			"Don't forget to set S and W keys back",
+			"Don't forget to set the R and F keys back",
 		]),
 		message("Very good! You just configured your first blocks.\nRemember: a lot of the blocks are configurable."),
 		goal(

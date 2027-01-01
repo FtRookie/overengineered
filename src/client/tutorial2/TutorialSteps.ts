@@ -293,7 +293,6 @@ export namespace TutorialSteps {
 					};
 					runner.add({
 						begin: (scope) => {
-							// the mirror button shows only while a tool that mirrors is selected
 							useTools(scope, [tools.buildTool]);
 							say(scope, text, hints);
 						},
@@ -346,6 +345,15 @@ export namespace TutorialSteps {
 						build(changeOf(recording, step.diff), step.text, step.hints, step.point);
 					}
 				}
+
+				const mirrorMode = buildingMode.mirrorMode.get();
+				const rotateGrid = buildingMode.rotateGrid.get();
+				tutorial.onDestroy(() => {
+					buildingMode.mirrorMode.set(mirrorMode);
+					buildingMode.rotateGrid.set(rotateGrid);
+				});
+				// the mirrored copy of a block has no target, and the whole placement is refused with it
+				buildingMode.mirrorMode.set({});
 
 				tutorial.start();
 			},
