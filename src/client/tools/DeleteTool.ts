@@ -1,4 +1,5 @@
 import { SoundController } from "client/controller/SoundController";
+import { isOutOfReach } from "client/CursorService";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { LogControl } from "client/gui/static/LogControl";
 import { MultiBlockSelector } from "client/tools/highlighters/MultiBlockSelector";
@@ -132,7 +133,13 @@ export class DeleteTool extends ToolBase {
 			blocks:
 				blocks === "all"
 					? "all"
-					: BuildingManager.withMirrorTwins(plot, blocks, this.mirrorMode.get(), this.blockList),
+					: BuildingManager.withMirrorTwins(
+							plot,
+							blocks,
+							this.mirrorMode.get(),
+							this.blockList,
+							(b) => !isOutOfReach(b),
+						),
 		});
 		if (response.success) {
 			task.wait();

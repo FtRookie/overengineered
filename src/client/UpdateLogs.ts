@@ -155,6 +155,10 @@ const logs: PreProcess[] = [
 			- Edit Tool: moving blocks right after scaling no longer resizes them
 			- Edit Tool: mirrored blocks are previewed at the right size
 			- Mirrored and pasted blocks stay in their nested group
+			- Old saves: Fallbacks give their Fallback value again
+			- Mirrored edits and PAINT COLORS skip locked and hidden groups
+			- ^^^^ Also blocks outside the open group
+			- Races: a stutter no longer shortens your time
 			- Undoing a paint gives unpainted blocks their own look back
 			- Wind works with Gravity at 0
 			- Clicking a sound id box no longer clears the sounds of several blocks

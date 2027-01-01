@@ -1,4 +1,4 @@
-import { castCursor } from "client/CursorService";
+import { castCursor, isOutOfReach } from "client/CursorService";
 import { MaterialColorEditControl } from "client/gui/buildmode/MaterialColorEditControl";
 import { createToolToggle } from "client/gui/controls/ToggleControl";
 import { MultiBlockSelector } from "client/tools/highlighters/MultiBlockSelector";
@@ -143,9 +143,13 @@ export class PaintTool extends ToolBase {
 	}
 
 	paintEverything(enableColor?: boolean, enableMaterial?: boolean) {
-		return this.clientBuilding.paintOperation.execute({
-			plot: this.targetPlot.get(),
-			blocks: "all",
+		const plot = this.targetPlot.get();
+		const blocks = plot.getBlocks().filter((b) => !isOutOfReach(b));
+		if (blocks.isEmpty()) return;
+
+		this.clientBuilding.paintOperation.execute({
+			plot,
+			blocks,
 			material: (enableMaterial ?? this.enableMaterial.get()) ? this.selectedMaterial.get() : undefined,
 			color: (enableColor ?? this.enableColor.get()) ? this.selectedColor.get() : undefined,
 		});

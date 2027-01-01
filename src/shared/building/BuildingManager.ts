@@ -330,19 +330,21 @@ export namespace BuildingManager {
 	};
 	/**
 	 * The placed blocks that mirror `sources` across the enabled planes: a block of the reflected id standing where a
-	 * reflection lands. A block among the sources, or one that is its own reflection, is not a twin.
+	 * reflection lands. A block among the sources, one that is its own reflection, or one `canUse` refuses is not a twin.
 	 */
 	export function getMirrorTwins(
 		plot: SharedPlot,
 		sources: readonly MirrorSource[],
 		mode: MirrorMode,
 		blockList: BlockList,
+		canUse: (block: BlockModel) => boolean,
 	): readonly MirrorTwin[] {
 		if (mode.x === undefined && mode.y === undefined && mode.z === undefined) return [];
 
 		const key = (position: Vector3) => VectorUtils.roundVector3To(position, 0.01);
 		const placed = new Map<Vector3, BlockModel[]>();
 		for (const block of plot.getBlocks()) {
+			if (!canUse(block)) continue;
 			placed.getOrSet(key(block.GetPivot().Position), () => []).push(block);
 		}
 
@@ -378,12 +380,13 @@ export namespace BuildingManager {
 		blocks: readonly BlockModel[],
 		mode: MirrorMode,
 		blockList: BlockList,
+		canUse: (block: BlockModel) => boolean,
 	): BlockModel[] {
 		const sources = blocks.map((b) => ({
 			instance: b,
 			pivot: b.GetPivot(),
 			scale: BlockManager.manager.scale.get(b),
 		}));
-		return [...blocks, ...getMirrorTwins(plot, sources, mode, blockList).map((t) => t.block)];
+		return [...blocks, ...getMirrorTwins(plot, sources, mode, blockList, canUse).map((t) => t.block)];
 	}
 }

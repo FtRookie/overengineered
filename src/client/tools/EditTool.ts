@@ -184,7 +184,13 @@ namespace Controllers {
 				pivot: b.GetPivot(),
 				scale: BlockManager.manager.scale.get(b),
 			}));
-			this.twins = BuildingManager.getMirrorTwins(plot, sources, this.mirrorMode, blockList).map((twin) => ({
+			this.twins = BuildingManager.getMirrorTwins(
+				plot,
+				sources,
+				this.mirrorMode,
+				blockList,
+				(b) => !isOutOfReach(b),
+			).map((twin) => ({
 				...twin,
 				origPosition: twin.block.GetPivot(),
 				origScale: BlockManager.manager.scale.get(twin.block) ?? Vector3.one,
@@ -896,7 +902,13 @@ export class EditTool extends ToolBase {
 		this.selected.setRange([]);
 
 		const plot = this.targetPlot.get();
-		const blocks = BuildingManager.withMirrorTwins(plot, selected, this.mirrorMode.get(), this.blockList);
+		const blocks = BuildingManager.withMirrorTwins(
+			plot,
+			selected,
+			this.mirrorMode.get(),
+			this.blockList,
+			(b) => !isOutOfReach(b),
+		);
 		this.clientBuilding.deleteOperation.execute({ plot, blocks });
 	}
 	mirrorSelectedBlocks(axis: "x" | "y" | "z") {
