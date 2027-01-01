@@ -44,6 +44,7 @@ export class PlayerSettingsCredits extends ConfigControlList {
 					"Tony Stark ( 2Jonh2 )",
 					"4t4t ( pooandmint )",
 					"Nick ( NickZhYT )",
+					"Reap ( ThatisSocrazi )",
 				]),
 			);
 		}
