@@ -1,4 +1,5 @@
 import { RunService, Workspace } from "@rbxts/services";
+import { castCursor } from "client/CursorService";
 import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
 import { Element } from "engine/shared/Element";
@@ -126,14 +127,17 @@ type Guarded = {
 };
 
 // plot-relative locations, matched on the half-stud grid and to about a degree
-const sameLocation = (a: CFrame, b: CFrame) => {
-	if (VectorUtils.roundVector3To(a.Position, 0.5) !== VectorUtils.roundVector3To(b.Position, 0.5)) return false;
-
+const sameRotation = (a: CFrame, b: CFrame) => {
 	const [, angle] = a.Rotation.ToObjectSpace(b.Rotation).ToAxisAngle();
 	return angle < math.rad(1);
 };
-// the build tool's default grid puts some blocks half a stud off where they were recorded
-const placeTolerance = 0.5;
+const sameLocation = (a: CFrame, b: CFrame) => {
+	if (VectorUtils.roundVector3To(a.Position, 0.5) !== VectorUtils.roundVector3To(b.Position, 0.5)) return false;
+	return sameRotation(a, b);
+};
+// the build tool's default grid puts some blocks half a stud off where they were recorded, and aiming at the middle of a
+// face puts a block whose outline sits at the face's corner a stud off
+const placeTolerance = 1;
 const sameScale = (a: Vector3, b: Vector3) =>
 	VectorUtils.roundVector3To(a, 0.01) === VectorUtils.roundVector3To(b, 0.01);
 
@@ -210,6 +214,9 @@ export class TutorialPlotController extends Component {
 				);
 				scope.onDestroy(() => this.buildTool.gui.blockSelector.highlightedBlocks.set([]));
 
+				scope.event.subscribe(RunService.PreRender, () => this.turnHeldBlock(missing()));
+				scope.onDestroy(() => this.buildTool.blockRotation.set(this.splot.plotDirection));
+
 				const progress = scope.parent(this.gui.progress.addTask("Place blocks", states.size()));
 				scope.event.subscribe(RunService.Heartbeat, () => {
 					for (const state of states) {
@@ -231,6 +238,31 @@ export class TutorialPlotController extends Component {
 				task.spawn(() => this.building.placeOperation.execute({ plot: this.splot, blocks }));
 			},
 		};
+	}
+
+	/** Turns the build tool's block the way the outline nearest to the cursor stands */
+	private turnHeldBlock(states: readonly TutorialBlockState[]) {
+		const held = this.buildTool.selectedBlock.get();
+		if (!held || !this.buildTool.isEnabled()) return;
+
+		const at = (this.buildTool.touchTarget ?? castCursor("world"))?.position;
+		if (!at) return;
+
+		let target: CFrame | undefined;
+		let nearest = math.huge;
+		for (const state of states) {
+			if (state.id !== held.id) continue;
+
+			const location = this.splot.origin.ToWorldSpace(state.location);
+			const distance = location.Position.sub(at).Magnitude;
+			if (distance >= nearest) continue;
+
+			target = location;
+			nearest = distance;
+		}
+		if (!target || sameRotation(this.buildTool.blockRotation.get(), target)) return;
+
+		this.buildTool.blockRotation.set(target.Rotation);
 	}
 
 	deleteBlocks(uuids: readonly BlockUuid[]): TutorialRequest {
@@ -377,7 +409,7 @@ export class TutorialPlotController extends Component {
 		});
 	}
 
-	// a placed block counts when its id matches a missing target's and it is within half a stud of it, the nearest
+	// a placed block counts when its id matches a missing target's and it is within a stud of it, the nearest
 	// one first; it is then put exactly in place, with the target's uuid and scale and the player's colour and material
 	private guardPlace(
 		arg: ClientBuildingTypes.PlaceBlocksArgs,

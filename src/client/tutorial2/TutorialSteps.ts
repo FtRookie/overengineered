@@ -1,4 +1,5 @@
 import { RunService } from "@rbxts/services";
+import { bindingKeys } from "client/gui/help/HelpArticle";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { BuildingDiffer } from "client/tutorial2/BuildingDiffer";
 import { TutorialTimeline } from "client/tutorial2/TutorialTimeline";
@@ -10,6 +11,7 @@ import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { PopupController } from "client/gui/PopupController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
+import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { EditToolMode } from "client/tools/EditTool";
 import type { ToolBase } from "client/tools/ToolBase";
 import type { ToolController } from "client/tools/ToolController";
@@ -153,6 +155,7 @@ export namespace TutorialSteps {
 				popupController: PopupController,
 				blockList: BlockList,
 				mainScreen: MainScreenLayout,
+				playerData: PlayerDataStorage,
 			) => {
 				const gui = tutorial.controller.gui;
 				const plot = tutorial.plot;
@@ -198,12 +201,18 @@ export namespace TutorialSteps {
 					tools.editTool.enabledModes.enableOnly(...modes);
 					scope.onDestroy(() => tools.editTool.enabledModes.enableAll());
 				};
+				// `{key:action}` becomes the player's current key for it
+				const withKeys = (text: string) =>
+					text.gsub("{key:([%w_]+)}", (action: string) => {
+						const { overrides } = playerData.config.get().keybinds;
+						return bindingKeys(action, overrides, InputController.inputType.get())?.join(" + ") ?? action;
+					})[0];
 				const say = (scope: Component, text: string, hints: readonly string[] = []) => {
 					// at the right margin, beside the selection buttons rather than over them
 					const box = gui.createText().withPositionAround(mainScreen.right.instance, "left").withText(text);
 					for (const hint of hints) {
 						if (hint === "") continue;
-						box.withText(`• ${hint}`);
+						box.withText(`• ${withKeys(hint)}`);
 					}
 
 					return scope.parent(box);
@@ -361,7 +370,7 @@ export namespace TutorialSteps {
 							`Press "Single Selection" on the right`,
 							"Select one of the highlighted blocks",
 							`Press "Scale" on the bottom`,
-							"Drag the arrows on its far sides until it fills the outline",
+							"Drag the handles on its far sides until it fills the outline",
 							`Press "Finish" on the bottom`,
 							"Do the same for every highlighted block",
 						],

@@ -13,15 +13,10 @@ const placeHints = (block: string, several: boolean) => [
 	several ? "Place all the highlighted blocks" : "Place the highlighted block",
 ];
 
-/** For a block that stands on its side: the build tool starts it lying flat */
-const turnHint = () =>
-	InputController.inputType.get() === "Touch"
-		? 'Press the red "X" on the right to turn it on its side'
-		: 'Press the key of "Rotate by X" (bottom left) to turn it on its side';
-
 const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] => {
 	const key = TutorialSteps.keyNamer(keys);
 	const desktop = InputController.inputType.get() === "Desktop";
+	const touch = InputController.inputType.get() === "Touch";
 
 	return [
 		message(
@@ -48,7 +43,9 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 		),
 		build("fin", "A fin on the tail keeps the plane pointing forward.", [
 			...placeHints("Wing Panel", false),
-			turnHint(),
+			touch
+				? "Hint: It is turned for you here. Later, turn blocks with X, Y and Z on the right"
+				: "Hint: It is turned for you here. Later, turn blocks with {key:build_rotateY}, {key:build_rotateX} and {key:build_rotateZ}",
 		]),
 		build(
 			"elevator",
@@ -60,8 +57,8 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 			"Under the front, a Servo turns the front wheel to steer on the ground.",
 			placeHints("Servo", false),
 		),
-		build("hinges", "Hinges let the wheels spin.", [...placeHints("Small hinge", true), turnHint()]),
-		build("wheels", "And the wheels.", [...placeHints("Small old fashioned wheel", true), turnHint()]),
+		build("hinges", "Hinges let the wheels spin.", placeHints("Small hinge", true)),
+		build("wheels", "And the wheels.", placeHints("Small old fashioned wheel", true)),
 		build(
 			"flightController",
 			"The Flight Controller flies the plane: it steers to where you look. Its arrow has to point at the nose.",

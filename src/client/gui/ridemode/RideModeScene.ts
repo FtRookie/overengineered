@@ -515,7 +515,7 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 			ride_isntloading: LoadingController.isNotLoading,
 		});
 		toggleLogic.initKeybind(keybinds.fromDefinition(rideModeKeybinds.logic));
-		this.parent(mainScreen.addTopRightButton("Logic", 18626718502)) //
+		this.parent(mainScreen.addTopRightButton("Logic", 18626718502, "Show logic")) //
 			.subscribeToAction(toggleLogic)
 			.subscribeVisibilityFrom({
 				ride_editcontrols: notControlsEditMode,
@@ -530,7 +530,7 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 			ride_aero: this.aeroAvailable,
 		});
 		toggleAero.initKeybind(keybinds.fromDefinition(rideModeKeybinds.aero));
-		this.parent(mainScreen.addTopRightButton("Aero", 18626659577)) //
+		this.parent(mainScreen.addTopRightButton("Aero", 18626659577, "Show aerodynamics")) //
 			.subscribeToAction(toggleAero)
 			.subscribeVisibilityFrom({
 				ride_editcontrols: notControlsEditMode,

@@ -46,6 +46,12 @@ export class HotbarButtonControl extends Control<HotbarToolButtonControlDefiniti
 		if (slot) this.event.subscribeObservable(keybinds.fromDefinition(slot).keys, showKey, true);
 		else this.instance.NumLabel.Text = "";
 
+		this.event.subscribeObservable(
+			InputController.inputType,
+			(inputType) => this.setTooltipText(inputType === "Touch" ? undefined : `${tool.getDisplayName()} tool`),
+			true,
+		);
+
 		this.event.subscribe(this.instance.Activated, () => {
 			if (this.hold?.held()) return;
 			if (LoadingController.isLoading.get()) return;

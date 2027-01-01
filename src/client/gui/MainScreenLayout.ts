@@ -4,6 +4,7 @@ import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecke
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { PartialControl } from "engine/client/gui/PartialControl";
+import { InputController } from "engine/client/InputController";
 import { Component } from "engine/shared/component/Component";
 import { ComponentInstance } from "engine/shared/component/ComponentInstance";
 import { Transforms } from "engine/shared/component/Transforms";
@@ -12,6 +13,18 @@ import { Element } from "engine/shared/Element";
 import type { HotbarControlDefinition } from "client/gui/buildmode/HotbarControl";
 import type { Theme, ThemeColorKey } from "client/Theme";
 import type { TextButtonDefinition } from "engine/client/gui/Button";
+
+/** Names an icon button while it is hovered; a finger does not hover. "RespawnHere" reads "Respawn here" */
+const addIconTooltip = <T extends Control<GuiButton>>(control: T, name: string): T => {
+	const spaced = name.gsub("(%l)(%u)", "%1 %2")[0];
+	const text = spaced.sub(1, 1).upper() + spaced.sub(2).lower();
+	control.event.subscribeObservable(
+		InputController.inputType,
+		(inputType) => control.setTooltipText(inputType === "Touch" ? undefined : text),
+		true,
+	);
+	return control;
+};
 
 namespace Top {
 	type TopButtonParts = {
@@ -22,6 +35,8 @@ namespace Top {
 		readonly kind?: "square" | "bottom";
 		readonly background?: ThemeColorKey;
 		readonly width?: number;
+		/** Shown on hover instead of the button's name */
+		readonly tooltip?: string;
 	};
 	type MainScreenTopLayerDefinition = GuiObject & {
 		readonly ButtonTemplate: TextButtonDefinition;
@@ -53,6 +68,7 @@ namespace Top {
 				control.instance.Size = new UDim2(new UDim(0, config.width), control.instance.Size.Y);
 			}
 
+			addIconTooltip(control, config.tooltip ?? name);
 			this.parent(control);
 			control.instance.Parent = this.gui;
 
@@ -260,18 +276,18 @@ export class MainScreenLayout extends Component {
 		forEachChild(this.instance.Left, (child) => (child.Visible = false));
 	}
 
-	addTopRightButton<T extends GuiButton>(name: string, icon: number): Control<T> {
+	addTopRightButton<T extends GuiButton>(name: string, icon: number, tooltip?: string): Control<T> {
 		const template = this.instance.TopRight.WaitForChild("Template") as T & { ImageLabel: ImageLabel };
 		const gui = template.Clone();
 		gui.Name = name;
 		gui.ImageLabel.Image = `rbxassetid://${icon}`;
 		gui.Parent = template.Parent;
 
-		return new Control(gui);
+		return addIconTooltip(new Control(gui), tooltip ?? name);
 	}
 	/** @deprecated Use {@link addTopRightButton} instead */
 	registerTopRightButton<T extends GuiButton>(name: string): Control<T> {
-		return new Control(this.instance.TopRight.WaitForChild(name) as T);
+		return addIconTooltip(new Control(this.instance.TopRight.WaitForChild(name) as T), name);
 	}
 
 	registerLeft<T extends GuiObject>(name: string): Control<T> {

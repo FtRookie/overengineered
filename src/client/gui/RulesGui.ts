@@ -4,6 +4,7 @@ import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
 import { PartialControl } from "engine/client/gui/PartialControl";
+import { ancestry } from "engine/client/gui/WindowGeometry";
 
 type RuleDefinition = GuiObject & {
 	readonly Header: TextLabel;
@@ -66,7 +67,21 @@ export class RulesPopup extends PartialControl<RulesPopupParts> {
 				const gui = ruleTemplate();
 				gui.Header.Text = `${i + 1}. ${header}`;
 				gui.Subtext.Text = `| ${text}`;
-				list.add(new Control(gui));
+				const rule = list.add(new Control(gui));
+
+				// AutomaticSize measures wrapped text wrong under the interface's UIScale, and TextBounds stops at the
+				// label's height, so the label keeps room for more lines than it has
+				const textTop = gui.Size.Y.Offset - gui.Subtext.Size.Y.Offset;
+				gui.Subtext.AnchorPoint = Vector2.zero;
+				gui.Subtext.Position = UDim2.fromOffset(0, textTop);
+				gui.Subtext.Size = new UDim2(1, 0, 0, 150);
+				gui.Subtext.TextYAlignment = Enum.TextYAlignment.Top;
+				const fit = () => {
+					const [scale] = ancestry(gui);
+					gui.Size = new UDim2(1, 0, 0, textTop + gui.Subtext.TextBounds.Y / math.max(scale, 0.001));
+				};
+				rule.event.subscribe(gui.Subtext.GetPropertyChangedSignal("TextBounds"), fit);
+				fit();
 			});
 		});
 	}

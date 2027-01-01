@@ -491,6 +491,7 @@ namespace SinglePlaceController {
 
 			this.event.onPrepare(() => this.updateBlockPosition());
 			this.event.subscribeObservable(this.mirrorMode, () => this.updateBlockPosition());
+			this.event.subscribeObservable(this.blockRotation, () => this.updateBlockPosition());
 			this.event.subscribe(Signals.CAMERA.MOVED, () => this.updateBlockPosition());
 			this.event.subscribeObservable(this.selectedBlock, () => this.destroyGhosts());
 			this.onDisable(() => this.destroyGhosts());
@@ -607,7 +608,6 @@ namespace SinglePlaceController {
 			SoundController.getUISounds().Build.BlockRotate.Play();
 
 			this.blockRotation.set(rotation.mul(this.blockRotation.get()));
-			this.updateBlockPosition();
 		}
 
 		async place() {

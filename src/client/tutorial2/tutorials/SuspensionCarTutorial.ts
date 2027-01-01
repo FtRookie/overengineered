@@ -166,7 +166,7 @@ export const SuspensionCarTutorial = {
 	name: "Vehicles/suspension car",
 	description: "Build a car",
 	photo: { image: 84443611320054, aspect: 1474 / 680 },
-	about: "Each wheel hangs on a MacPherson strut: a spring holds it up, and an arm below lets it move up and down over bumps. All four wheels steer: the rear wheels turn a little the opposite way to the front ones, so the car turns tighter.",
+	about: "Each wheel has its own suspension: a spring holds it up, and an arm below lets it move up and down over bumps. All four wheels steer: the rear wheels turn a little the opposite way to the front ones, so the car turns tighter.",
 	start: (tutorial) => {
 		const keys = TutorialSteps.recordedKeysFor(keysFor.Gamepad);
 		TutorialSteps.start(tutorial, "Suspension car", SuspensionCarTutorialDiffs, steps(keys), keys);

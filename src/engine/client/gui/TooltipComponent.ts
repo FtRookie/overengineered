@@ -71,6 +71,8 @@ class Tooltip extends InstanceComponent<TooltipDefinition> {
 				(text) => {
 					if (!text || text.size() === 0) return;
 
+					// wrapped, AutomaticSize makes the label too narrow for a name of a few words and cuts it
+					this.instance.TextLabel.TextWrapped = text.size() > 40;
 					this.instance.TextLabel.Text = text;
 
 					Transforms.create() //

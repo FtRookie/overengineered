@@ -45,7 +45,9 @@ const logs: PreProcess[] = [
 			- ^^^^ Checkpoints are thicker, and the next one has a gold outline
 			- ^^^^ A build with a Gyroscope counts as boosted
 			- New players build their first plane in a new, guided tutorial
+			- ^^^^ Tutorials turn the block the right way for you
 			- Starting your build shows which keys it uses. Turn it off in Settings
+			- Toolbar and top buttons show their names when you point at them
 			- Flight Controller: fits its steering to your plane, and learns as it flies
 			- ^^^^ W and S pitch, A and D roll, Q and E yaw by hand
 			- ^^^^ Throttle is on Shift and Ctrl. Saved planes keep their old keys
