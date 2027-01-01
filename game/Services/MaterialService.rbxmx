@@ -2,7 +2,7 @@
   <Item class="MaterialService" referent="0">
     <Properties>
       <string name="Name">MaterialService</string>
-      <string name="AsphaltName">Asphalt</string>
+      <string name="AsphaltName">Asphalt 1cool</string>
       <BinaryString name="AttributesSerialize"></BinaryString>
       <string name="BasaltName">Basalt</string>
       <string name="BrickName">Brick</string>
@@ -13,7 +13,7 @@
       <string name="ClayRoofTilesName">ClayRoofTiles</string>
       <string name="CobblestoneName">Cobblestone</string>
       <string name="ConcreteName">Concrete</string>
-      <string name="CorrodedMetalName">CorrodedMetal</string>
+      <string name="CorrodedMetalName">Galvanized Steel</string>
       <string name="CrackedLavaName">CrackedLava</string>
       <string name="DiamondPlateName">DiamondPlate</string>
       <string name="FabricName">Fabric</string>
@@ -186,6 +186,100 @@
         <BinaryString name="Tags"></BinaryString>
         <Content name="TexturePackContent">
           <uri>rbxassetid://88927594992585</uri>
+        </Content>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="4">
+      <Properties>
+        <string name="Name">Galvanized Steel</string>
+        <token name="AlphaMode">3</token>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <token name="BaseMaterial">1040</token>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://15659043718</uri>
+        </Content>
+        <PhysicalProperties name="CustomPhysicalProperties">
+          <CustomPhysics>true</CustomPhysics>
+          <Density>0.7</Density>
+          <Friction>0.3</Friction>
+          <Elasticity>0.5</Elasticity>
+          <FrictionWeight>1</FrictionWeight>
+          <ElasticityWeight>1</ElasticityWeight>
+          <AcousticAbsorption>1</AcousticAbsorption>
+        </PhysicalProperties>
+        <Content name="EmissiveMaskContent">
+          <null>
+          </null>
+        </Content>
+        <float name="EmissiveStrength">1</float>
+        <Color3 name="EmissiveTint">
+          <R>1</R>
+          <G>1</G>
+          <B>1</B>
+        </Color3>
+        <token name="MaterialPattern">1</token>
+        <Content name="MetalnessMapContent">
+          <uri>rbxassetid://15659053717</uri>
+        </Content>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://15659050366</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://15659047436</uri>
+        </Content>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">15659105551</int64>
+        <float name="StudsPerTile">20</float>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TexturePackContent">
+          <uri>rbxassetid://76569857516907</uri>
+        </Content>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="5">
+      <Properties>
+        <string name="Name">Asphalt 1cool</string>
+        <token name="AlphaMode">3</token>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <token name="BaseMaterial">1376</token>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://11883261769</uri>
+        </Content>
+        <PhysicalProperties name="CustomPhysicalProperties">
+          <CustomPhysics>false</CustomPhysics>
+        </PhysicalProperties>
+        <Content name="EmissiveMaskContent">
+          <null>
+          </null>
+        </Content>
+        <float name="EmissiveStrength">1</float>
+        <Color3 name="EmissiveTint">
+          <R>1</R>
+          <G>1</G>
+          <B>1</B>
+        </Color3>
+        <token name="MaterialPattern">1</token>
+        <Content name="MetalnessMapContent">
+          <uri>rbxassetid://11883261980</uri>
+        </Content>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://11883262262</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://11883262319</uri>
+        </Content>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <int64 name="SourceAssetId">-1</int64>
+        <float name="StudsPerTile">35</float>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TexturePackContent">
+          <uri>rbxassetid://84238596735003</uri>
         </Content>
       </Properties>
     </Item>
