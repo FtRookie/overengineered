@@ -1229,6 +1229,8 @@ class AchievementTutorial extends Achievement {
 
 // the names of the tutorials players can start, as the client's TutorialDescription.name gives them
 const allTutorials = ["Basics/plane", "Vehicles/quadcopter", "Vehicles/suspension car"];
+// saved achievements hold the names above
+const tutorialCountsAs: { readonly [name in string]?: string } = { "Basics/plane v3": "Basics/plane" };
 
 @injectable
 class AchievementAllTutorials extends Achievement<{ tutorials_finished: string[] }> {
@@ -1254,7 +1256,7 @@ class AchievementAllTutorials extends Achievement<{ tutorials_finished: string[]
 
 			this.event.subscribe(CustomRemotes.tutorial.progress.invoked, (sender, { tutorial }) => {
 				if (sender !== player) return;
-				running = tutorial;
+				running = tutorialCountsAs[tutorial] ?? tutorial;
 			});
 			this.event.subscribe(CustomRemotes.tutorial.finished.invoked, (sender) => {
 				if (sender !== player || running === undefined || !allTutorials.includes(running)) return;

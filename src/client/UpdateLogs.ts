@@ -44,7 +44,7 @@ const logs: PreProcess[] = [
 			- Races: new achievements, and a new top 10 time is announced in chat
 			- ^^^^ Checkpoints are thicker, and the next one has a gold outline
 			- ^^^^ A build with a Gyroscope counts as boosted
-			- New players start with a new plane that flies where you look
+			- New players build their first plane in a new, guided tutorial
 			- Flight Controller: fits its steering to your plane, and learns as it flies
 			- ^^^^ W and S pitch, A and D roll, Q and E yaw by hand
 			- ^^^^ Throttle is on Shift and Ctrl. Saved planes keep their old keys

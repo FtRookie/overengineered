@@ -2,6 +2,7 @@ import { ConfigControlList } from "client/gui/configControls/ConfigControlsList"
 import { BasicCarTutorial } from "client/tutorial/tutorials/BasicCarTutorial";
 import { BasicPlaneTutorial } from "client/tutorial/tutorials/BasicPlaneTutorial";
 import { PlaneTutorial } from "client/tutorial2/tutorials/PlaneTutorial";
+import { PlaneTutorialV3 } from "client/tutorial2/tutorials/PlaneTutorialV3";
 import type {
 	ConfigControlListDefinition,
 	ConfigControlTemplateList,
@@ -25,6 +26,10 @@ export class PlayerSettingsTutorial extends ConfigControlList {
 				};
 				const tutorials = di.tryResolve<TutorialService>();
 				if (tutorials) {
+					this.addButton("Basic plane (v3)", () => {
+						task.spawn(() => tutorials.run(PlaneTutorialV3));
+						settingsPopup.destroy();
+					}).setDescription("The plane new players build");
 					this.addButton("Basic plane", () => {
 						task.spawn(() => tutorials.run(PlaneTutorial));
 						settingsPopup.destroy();

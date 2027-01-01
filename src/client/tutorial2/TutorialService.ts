@@ -5,6 +5,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { CustomRemotes } from "shared/Remotes";
 import { SlotsMeta } from "shared/SlotsMeta";
+import type { PopupController } from "client/gui/PopupController";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
@@ -125,14 +126,29 @@ export namespace TutorialServiceInitializer {
 		host.enabled.Connect((di) => {
 			const playerData = di.resolve<PlayerDataStorage>();
 			const service = di.resolve<TutorialService>();
+			const popupController = di.resolve<PopupController>();
 			service.onEnable(() => {
 				task.delay(0, () => {
 					// saves that failed to load read as no slots, which would look like a new player
 					if (!playerData.getDatabaseStatus().dataLoaded) return;
 					if (asMap(playerData.slots.get()).any((k, s) => s.blocks !== 0)) return;
 
-					if (placeTutorial) service.placeFinished(placeTutorial);
-					else if (runTutorial) service.run(runTutorial, true);
+					if (placeTutorial) {
+						service.placeFinished(placeTutorial);
+						return;
+					}
+
+					// the tutorial draws over popups, and a new player gets the rules
+					LoadingController.isNotLoading.waitOnceFor(
+						(loaded) => loaded,
+						() =>
+							task.delay(0, () =>
+								popupController.isShown.waitOnceFor(
+									(shown) => !shown,
+									() => task.spawn(() => service.run(runTutorial!, true)),
+								),
+							),
+					);
 				});
 			});
 		});
