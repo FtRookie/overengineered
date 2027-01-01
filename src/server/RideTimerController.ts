@@ -460,23 +460,31 @@ export class RideTimerController extends HostedService {
 			const elapsed = real - run.lost + run.penalty;
 			const ms = math.floor(elapsed * 1000 + 0.5);
 			CustomRemotes.rideTimer.finished.send(player, { course: course.name, ms, cuts: run.cuts });
-			this._finished.Fire(player, course.name, ms, run.cuts);
-			if (run.cuts > 0) return;
+			if (run.cuts > 0) {
+				this._finished.Fire(player, course.name, ms, run.cuts);
+				return;
+			}
 
-			if (elapsed < course.suspectSeconds) {
+			const tooFast = elapsed < course.suspectSeconds;
+			const tooSlowPhysics = run.lost > real * SUSPECT_LOST_SHARE;
+			if (tooFast) {
 				Kafka.reportSuspicion(
 					player.UserId,
 					"course_time",
 					`${course.name}: ${ms} ms, floor ${course.suspectSeconds * 1000}`,
 				);
 			}
-			if (run.lost > real * SUSPECT_LOST_SHARE) {
+			if (tooSlowPhysics) {
 				Kafka.reportSuspicion(
 					player.UserId,
 					"course_lost_time",
 					`${course.name}: ${ms} ms, and ${math.floor(run.lost * 1000)} ms lost`,
 				);
 			}
+			// what the client says it lost made the time impossible
+			if (tooFast && tooSlowPhysics) return;
+
+			this._finished.Fire(player, course.name, ms, run.cuts);
 			record(player, run.ladder, ms);
 		};
 
