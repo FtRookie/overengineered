@@ -144,6 +144,25 @@ const logs: PreProcess[] = [
 			- Bumps and scrapes too weak to hurt a block only throw sparks now
 			- Wheels take no damage from rolling, spinning or skidding
 			- Wheels withstand 7.5 times the impact of an ordinary block
+			- Gamepad: R2 presses Button blocks in the middle of the screen
+			- Gamepad: more windows open with a button selected
+			- Touch: pressing a Button block with two fingers no longer leaves it stuck
+			- Dying in build mode no longer makes Autosave keep an older build
+			- Fixed old settings that could stop you from joining
+			- Show welds no longer freezes big builds after every edit
+			- Changing water opacity no longer reloads all the terrain
+			- Freecam: closing it no longer leaves the camera zoomed in
+			- Edit Tool: moving blocks right after scaling no longer resizes them
+			- Edit Tool: mirrored blocks are previewed at the right size
+			- Mirrored and pasted blocks stay in their nested group
+			- Clicking a sound id box no longer clears the sounds of several blocks
+			- Custom Display: others no longer see a wrong picture after a lag spike
+			- Laser Warning Sensors and Phosphors no longer react to broken lasers
+			- X-Ray Panel no longer leaves blocks hidden when you turn away from it
+			- Solid Rocket Motor: breaking mid-burn turns its Burning output off
+			- Suspension: scaled-up coils keep their width in ride mode
+			- JK Latch gives its Start state before J and K have a value
+			- Byte Arithmetic Shift Right is right for shifts above 8
 		`,
 	},
 	{
