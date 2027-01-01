@@ -320,30 +320,25 @@ const climbingAway = 10;
 const standing = 0.9;
 /** Landing: what a plane does when asked for hardly more than its slowest speed, once it has flown */
 const landing = {
-	/**
-	 * Times the slowest speed held below which asking for a speed means the player wants down, and flying at one brings the
-	 * plane down by itself; and the share of the throttle for the first until that speed is known
-	 */
+	// times the slowest speed held below which asking for a speed means the player wants down, and flying at one brings
+	// the plane down by itself; and the share of the throttle for the first until that speed is known
 	asked: 1.2,
 	flown: 1.25,
 	throttle: 0.5,
-	/** Seconds in the air that count as a flight */
-	flownSeconds: 3,
-	/** Studs above the ground from which it comes down by itself, looking also so many seconds ahead for rising ground */
+	flownSeconds: 3, // in the air that count as a flight
+	// studs above the ground from which it comes down by itself, looking also so many seconds ahead for rising ground
 	probe: 150,
 	secondsAhead: 1,
-	/** Studs per second it comes down at per stud of height, and the least and most */
+	// studs per second it comes down at per stud of height, and the least and most
 	sinkPerStud: 0.3,
 	minSink: 6,
 	maxSink: 30,
-	/** The most of its speed it comes down at, so a slow plane does not dive */
-	maxSlope: 0.1,
-	/** The most it banks there */
-	maxBank: 15,
-	/** Degrees the camera may look up at for it to begin, and from which it goes around instead */
+	maxSlope: 0.1, // the most of its speed it comes down at, so a slow plane does not dive
+	maxBank: 15, // the most it banks there
+	// degrees the camera may look up at for it to begin, and from which it goes around instead
 	maxLook: 5,
 	goAround: 10,
-	/** Studs per second on the ground from which the landing is over: more throttle than it had then taxis again */
+	// studs per second on the ground from which the landing is over: more throttle than it had then taxis again
 	stopped: 10,
 } as const;
 /** Studs per second no plane is held below in the air: under 30 simplified wings lose their lift */
@@ -385,27 +380,21 @@ const pathTrimMax = 15;
 
 /** What differs between the aerodynamics modes, which put different forces on the same plane */
 type Tuning = {
-	/**
-	 * Powers of speed the gains shrink by above the full-strength speed: roll and yaw, then pitch. Measured on the
-	 * tutorial plane with simplified wings: in proportion to speed its roll shook apart above 700 studs per second, and
-	 * with the square of speed it no longer held its heading
-	 */
+	// powers of speed the gains shrink by above the full-strength speed: roll and yaw, then pitch. Measured on the
+	// tutorial plane with simplified wings: in proportion to speed its roll shook apart above 700 studs per second, and
+	// with the square of speed it no longer held its heading
 	readonly authorityPower: number;
 	readonly pitchAuthorityPower: number;
-	/** Elevator degrees per degree per second the nose rises or falls */
-	readonly pitchDamping: number;
-	/**
-	 * Degrees per second the nose is aimed higher per degree the flight path is below the aim, up to pathTrimMax: the
-	 * angle the wings need to fly where the nose points
-	 */
+	readonly pitchDamping: number; // elevator degrees per degree per second the nose rises or falls
+	// degrees per second the nose is aimed higher per degree the flight path is below the aim, up to pathTrimMax: the
+	// angle the wings need to fly where the nose points
 	readonly pathTrimRate: number;
 	readonly maxBank: number;
-	/** The same in a steep dive, which is not meant to keep its height anyway */
-	readonly maxDiveBank: number;
-	/** Share of Max Deflection the elevators lift the nose by on the ground, and the degrees it rises before that fades */
+	readonly maxDiveBank: number; // the same in a steep dive, which is not meant to keep its height anyway
+	// share of Max Deflection the elevators lift the nose by on the ground, and the degrees it rises before that fades
 	readonly takeoffPull: number;
 	readonly takeoffRotate: number;
-	/** Full throttle on the ground whatever the Throttle, so a plane that lifts off only near its top speed still does */
+	// full throttle on the ground whatever the Throttle, so a plane that lifts off only near its top speed still does
 	readonly takeoffFullThrottle: boolean;
 };
 const tunings: { readonly [k in "simplified" | "realistic"]: Tuning } = {
@@ -455,38 +444,28 @@ const surfaceOutputs: { readonly [k in SurfaceOutput]: { readonly axis: Axis; re
  * other, on top of the steering, while the plane's turning is recorded
  */
 const mapping = {
-	/** Seconds each output is moved each way */
-	pushSeconds: 0.15,
-	/** Seconds in the air before it starts, clear of the bumps of the take-off */
-	afterSeconds: 0.5,
-	/** Seconds in the air after which it starts even near the ground */
-	lowSeconds: 5,
-	/** Shortest check, in seconds; the outputs take as many turns as it needs */
-	minSeconds: 2.5,
-	/** Degrees an output is moved at 100 studs per second, less at higher speeds, and the least and most */
+	pushSeconds: 0.15, // each output is moved for, each way
+	afterSeconds: 0.5, // in the air before it starts, clear of the bumps of the take-off
+	lowSeconds: 5, // in the air after which it starts even near the ground
+	minSeconds: 2.5, // shortest check; the outputs take as many turns as it needs
+	// degrees an output is moved at 100 studs per second, less at higher speeds, and the least and most
 	push: 6,
 	minPush: 1.5,
 	maxPush: 6,
-	/** Studs per second below which the air says too little about the surfaces */
-	minSpeed: 60,
-	/** Share of the plane's turning the result has to explain to be flown by */
-	minExplained: 0.6,
-	/** Less lift than this per degree of wind is no wing's, but a wrong result */
-	minLift: 0.5,
-	/** Degrees per second the plane has to be able to pitch and roll at with the result, at Max Deflection */
+	minSpeed: 60, // studs per second below which the air says too little about the surfaces
+	minExplained: 0.6, // share of the plane's turning the result has to explain to be flown by
+	minLift: 0.5, // less lift than this per degree of wind is no wing's, but a wrong result
+	// degrees per second the plane has to be able to pitch and roll at with the result, at Max Deflection
 	minPitchRate: 4,
 	minRollRate: 10,
 	attempts: 3,
-	/** Seconds from a finished check to steering by it alone */
-	blendSeconds: 0.5,
-	/** Degrees off in pitch or bank, for how many seconds, that show the result to be wrong */
+	blendSeconds: 0.5, // from a finished check to steering by it alone
+	// degrees off in pitch or bank, for how many seconds, that show the result to be wrong
 	lostPitch: 30,
 	lostBank: 60,
 	lostSeconds: 1.5,
-	/** Share of its mass the plane has to gain or lose to be mapped anew */
-	massChange: 0.1,
-	/** Seconds a servo takes to cover 63% of a new angle */
-	servoLag: 0.03,
+	massChange: 0.1, // share of its mass the plane has to gain or lose to be mapped anew
+	servoLag: 0.03, // seconds a servo takes to cover 63% of a new angle
 } as const;
 /** How a mapped plane is steered: degrees per second of turning wanted per degree off, and the most of it */
 const mapped = {
@@ -494,31 +473,28 @@ const mapped = {
 	maxPitchRate: 40,
 	roll: 2.5,
 	maxRollRate: 120,
-	/**
-	 * Degrees per second squared asked per degree per second the turning falls short, and more each second it stays so.
-	 * Much more of the first, and the servos lagging behind would swing the plane
-	 */
+	// degrees per second squared asked per degree per second the turning falls short, and more each second it stays so.
+	// Much more of the first, and the servos lagging behind would swing the plane
 	push: 4,
-	/** The most of `push` for each second the surfaces lag, a servo and two frames, at which nothing swings yet */
+	// the most of `push` for each second the surfaces lag, a servo and two frames, at which nothing swings yet
 	pushLag: 0.5,
 	servoLag: 0.08,
 	pushRate: 6,
-	/** Degrees the wind may come from below or above the nose before the pull eases off, short of the wings' stall */
+	// degrees the wind may come from below or above the nose before the pull eases off, short of the wings' stall
 	maxWind: 35,
-	/** Degrees the wind may come from below the nose for as long as it takes, and the share of the surfaces that may hold it */
+	// degrees the wind may come from below the nose for as long as it takes, and the share of the surfaces that may
+	// hold it
 	steadyWind: 10,
 	steadyShare: 0.5,
-	/** Degrees per second the pull is held to for each degree left to that */
-	windRate: 4,
-	/** Share of the angle off the aim the rudder swings the nose by, and the most degrees of it */
+	windRate: 4, // degrees per second the pull is held to for each degree left to that
+	// share of the angle off the aim the rudder swings the nose by, and the most degrees of it
 	yaw: 0.45,
 	maxYaw: 12,
-	/** Degrees per second squared of yaw against each degree per second it swings past what the turn takes */
+	// degrees per second squared of yaw against each degree per second it swings past what the turn takes
 	yawDamping: 2,
-	/** Share of what the surfaces can do about yaw that may go into that; next to nothing without a rudder */
+	// share of what the surfaces can do about yaw that may go into that; next to nothing without a rudder
 	yawShare: 0.5,
-	/** Share of all the yaw the surfaces can give that the Yaw keys ask for */
-	yawKeys: 0.7,
+	yawKeys: 0.7, // share of all the yaw the surfaces can give that the Yaw keys ask for
 } as const;
 
 /** The most seconds one tick counts for in a check: a hitch, usual as a ride starts, would skip outputs */
@@ -526,16 +502,14 @@ const longestTick = 0.07;
 
 /** The check on the ground: each output is moved in turn, to see which way the surfaces wired to it go */
 const groundCheck = {
-	/** Seconds before the first move, for the surfaces to settle, and for each move */
+	// before the first move, for the surfaces to settle, and for each move
 	settleSeconds: 0.3,
 	moveSeconds: 0.25,
 	degrees: 8,
-	/** Studs per second from which the plane is no longer standing */
-	maxSpeed: 5,
-	/** Seconds faster than that until the check is given up: the drop a ride starts with nudges a plane past it */
+	maxSpeed: 5, // studs per second from which the plane is no longer standing
+	// seconds faster than that until the check is given up: the drop a ride starts with nudges a plane past it
 	maxRolling: 1,
-	/** Less turn than this per degree says nothing, such as a surface that is stuck */
-	minTurn: 0.1,
+	minTurn: 0.1, // less turn than this per degree says nothing, such as a surface that is stuck
 } as const;
 class GroundCheck {
 	readonly turns = new Map<HingeConstraint, number>();
@@ -690,7 +664,7 @@ class MappedSteering {
 
 	/** Whether the plane steers by what a check found and has got used to it, or no more checks are coming */
 	isSettled(): boolean {
-		return this.map ? this.mappedFor > 1 : this.attempts >= mapping.attempts;
+		return this.map ? this.mappedFor > 1 : this.outputs.isEmpty() || this.attempts >= mapping.attempts;
 	}
 
 	/** Drops an unfinished check, such as when the plane touches down */
@@ -819,15 +793,14 @@ class MappedSteering {
 
 /** What tells a plane shaking itself apart from one steering */
 const shaking = {
-	/** Degrees per second of pitching or rolling a swing has to reach to one side, then the other, to count */
-	swing: 12,
-	/** That many swings within so many seconds are a shake */
+	swing: 12, // degrees per second of pitching or rolling a swing has to reach to one side, then the other, to count
+	// that many swings within so many seconds are a shake
 	swings: 3,
 	seconds: 2,
-	/** Share of the speed kept when it shakes, and the seconds it has to calm down before it is slowed again */
+	// share of the speed kept when it shakes, and the seconds it has to calm down before it is slowed again
 	slower: 0.8,
 	recovery: 5,
-	/** Studs per second gained each second until then, and how far behind the plane may be for that */
+	// studs per second gained each second until then, and how far behind the plane may be for that
 	rise: 30,
 	behind: 30,
 } as const;
@@ -883,11 +856,10 @@ class SteadySpeed {
 
 /** The Pitch and Roll keys, which take over from the camera while held */
 const manual = {
-	/** Degrees off that a key held in full passes for */
+	// degrees off that a key held in full passes for
 	pitch: 20,
 	roll: 45,
-	/** Seconds after a release until the steering follows the camera in full again */
-	returnSeconds: 1.5,
+	returnSeconds: 1.5, // after a release until the steering follows the camera in full again
 } as const;
 /** Hands an axis to its keys at once, and back to the automatic steering bit by bit once they are released */
 class ManualAxis {
@@ -920,15 +892,14 @@ const tunedResponse: AxisValues = { pitch: 0.0313, roll: 0.0751, yaw: 0.0141 };
 const maxGainScale = 4;
 
 type CraftResponse = {
-	/** How readily the surfaces wired to the controller turn the craft, in the units of {@link tunedResponse} */
+	// how readily the surfaces wired to the controller turn the craft, in the units of tunedResponse
 	readonly response: AxisValues;
-	/** The outputs whose surfaces, wired to them directly, turn the craft the wrong way */
+	// the outputs whose surfaces, wired to them directly, turn the craft the wrong way
 	readonly reversed: ReadonlySet<SurfaceOutput>;
 };
 type DrivenHinge = {
 	readonly from: SurfaceOutput;
-	/** No other block stands between the output and the hinge */
-	readonly direct: boolean;
+	readonly direct: boolean; // no other block stands between the output and the hinge
 };
 /** The hinges the controller's outputs are wired to, also through other blocks */
 const drivenHinges = (controller: BlockModel): ReadonlyMap<HingeConstraint, DrivenHinge> => {
@@ -965,12 +936,12 @@ const drivenHinges = (controller: BlockModel): ReadonlyMap<HingeConstraint, Driv
 /** `turns` is how far each hinge was seen to turn per degree of its output; without it, one wired directly is taken as 1 */
 const measureResponse = (
 	controller: BlockModel,
+	blocks: ReadonlySet<BlockModel>,
 	hinges: ReadonlyMap<HingeConstraint, DrivenHinge>,
 	turns: ReadonlyMap<HingeConstraint, number>,
 ): CraftResponse | undefined => {
-	const blocks = controller.Parent?.GetChildren() as BlockModel[] | undefined;
 	const root = controller.PrimaryPart?.AssemblyRootPart;
-	if (!blocks || !root || hinges.isEmpty()) return;
+	if (!root || blocks.isEmpty() || hinges.isEmpty()) return;
 
 	let mass = 0;
 	let moment = Vector3.zero;
@@ -988,7 +959,9 @@ const measureResponse = (
 			add(part, part.Size);
 		}
 	}
-	for (const [union, { weight }] of BuildingManager.merged) add(weight, union.Size);
+	for (const [union, merged] of BuildingManager.merged) {
+		if (blocks.has(merged.blocks[0])) add(merged.weight, union.Size);
+	}
 	const center = moment.div(mass);
 
 	const { LookVector: forward, RightVector: right, UpVector: up } = controller.GetPivot();
@@ -1124,6 +1097,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 		if (!RunService.IsClient()) return;
 
+		const clamp = (angle: number) => math.clamp(angle, -maxAngle, maxAngle);
 		const pitchPid = new SurfacePid(pullGain, trimRate, pitchDamping);
 		const rollPid = new SurfacePid(rollGain, rollTrimRate, dampingGain);
 		const yawPid = new SurfacePid(yawGain, 0, dampingGain);
@@ -1192,14 +1166,18 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				weight: (math.deg(Workspace.Gravity) / math.max(velocity.Magnitude, 1)) * pivot.UpVector.Y,
 			};
 		};
+		// found once, as the ride starts: getMachineBlocks throws once something that is no block is welded on, such as
+		// whoever wears a Back Mount or a Synthesizer's line
+		let blocks: ReadonlySet<BlockModel> | undefined;
 		let hinges: ReadonlyMap<HingeConstraint, DrivenHinge> | undefined;
 		let check: GroundCheck | undefined;
 		let checking = true;
 		let rollingFor = 0;
 		let sent: readonly number[] = [];
 		const measureCraft = (): AxisValues => {
+			blocks ??= new Set(BuildingManager.getMachineBlocks(this.instance));
 			hinges ??= drivenHinges(this.instance);
-			const craft = measureResponse(this.instance, hinges, check?.turns ?? new Map());
+			const craft = measureResponse(this.instance, blocks, hinges, check?.turns ?? new Map());
 			const response = craft?.response;
 			if (craft) {
 				this.reversed = craft.reversed;
@@ -1227,21 +1205,9 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		};
 
 		this.onTicc(({ dt }) => {
-			const view = PerspectiveService.cameraCFrame();
-			const pivot = this.instance.GetPivot();
 			const velocity = this.instance.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
-			const spin = this.instance.PrimaryPart?.AssemblyAngularVelocity ?? Vector3.zero;
 			const speed = velocity.Magnitude;
-			const air = simplified
-				? WingLift.airAt(pivot.Position.Y, airDensity)
-				: Physics.GetAirDensityModifierOnHeight(Physics.LocalHeight.fromGlobal(pivot.Position.Y), airDensity);
-			// the speed near the ground at which surfaces do as much as they do here
-			const felt = math.max(speed * (simplified ? air : math.sqrt(air)), 1);
-			const authority = math.min(1, (fullAuthoritySpeed / felt) ** authorityPower);
-			// pitch keeps more of its strength at speed than roll and yaw do, so the nose follows the aim first
-			const pitchAuthority = math.min(1, (fullAuthoritySpeed / felt) ** pitchAuthorityPower);
 			gainScale ??= measureCraft();
-			const clamp = (angle: number) => math.clamp(angle, -maxAngle, maxAngle);
 			const follow = 1 - math.exp(-dt / smoothing);
 			const throttleShare = (throttle.tryGet() ?? 0) / 100;
 			let targetSpeed = math.min(throttleShare, 1) * topSpeed;
@@ -1255,8 +1221,22 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				yawAngle -= yawAngle * follow;
 				flap -= flap * follow;
 				this.setSurfaces(holdSpeed(targetSpeed, speed, dt), pitch, roll, yawAngle, flap);
+				steering?.cancel();
+				lastSpeed = undefined;
 				return;
 			}
+
+			const view = PerspectiveService.cameraCFrame();
+			const pivot = this.instance.GetPivot();
+			const spin = this.instance.PrimaryPart?.AssemblyAngularVelocity ?? Vector3.zero;
+			const air = simplified
+				? WingLift.airAt(pivot.Position.Y, airDensity)
+				: Physics.GetAirDensityModifierOnHeight(Physics.LocalHeight.fromGlobal(pivot.Position.Y), airDensity);
+			// the speed near the ground at which surfaces do as much as they do here
+			const felt = math.max(speed * (simplified ? air : math.sqrt(air)), 1);
+			const authority = math.min(1, (fullAuthoritySpeed / felt) ** authorityPower);
+			// pitch keeps more of its strength at speed than roll and yaw do, so the nose follows the aim first
+			const pitchAuthority = math.min(1, (fullAuthoritySpeed / felt) ** pitchAuthorityPower);
 
 			// 1 resting on the ground, fading to 0 as the plane climbs away from it
 			const ground = Workspace.Raycast(pivot.Position, groundDown, groundParams);
@@ -1564,6 +1544,9 @@ const page = BlockCreation.page(
 		);
 		article.addBody(
 			`Once you let go, it returns to following the camera little by little, over ${manual.returnSeconds} seconds. <b>Throttle</b> is on <b>Shift</b> and <b>Ctrl</b>: keep holding <b>Shift</b> past 100% to go as fast as the plane can.`,
+		);
+		article.addBody(
+			"With a gamepad, set <b>Throttle</b>, <b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> to its buttons with the Configuring tool.",
 		);
 
 		article.addPage("Finding the surfaces");

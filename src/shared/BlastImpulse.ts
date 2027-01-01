@@ -1,5 +1,6 @@
 import { Players, Workspace } from "@rbxts/services";
 import { BlockManager } from "shared/building/BlockManager";
+import { BuildingManager } from "shared/building/BuildingManager";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { SharedRagdoll } from "shared/SharedRagdoll";
 import { PartUtils } from "shared/utils/PartUtils";
@@ -25,7 +26,7 @@ const raycastParams = () => {
 // block a round trip after the push, plus the frames its damage and break queues take
 const BROKEN_PUSH_SLACK = 0.5;
 
-type Push = { readonly part: BasePart; readonly velocity: Vector3 };
+type Push = { readonly part: BasePart; readonly position: Vector3; readonly velocity: Vector3 };
 type RecentBlast = {
 	readonly epicenter: Vector3;
 	readonly radius: number;
@@ -204,6 +205,33 @@ export namespace BlastImpulse {
 		const seen = new Set<BlockModel>();
 		const byAssembly = new Map<BasePart, Push[]>();
 		for (const part of Workspace.GetPartBoundsInRadius(epicenter, radius)) {
+			const merged = BuildingManager.merged.get(part);
+			if (merged) {
+				merged.blocks.forEach((block, i) => {
+					const position = merged.hub.CFrame.mul(merged.offsets[i]).Position;
+					const offset = position.sub(epicenter);
+					const distance = offset.Magnitude;
+					if (distance >= radius || distance < 0.01) return;
+					if (!isInBlastCone(cone, offset)) return;
+
+					if (!seen.has(block)) {
+						seen.add(block);
+						affected.push({ block, distance });
+					}
+
+					// breaking puts the real parts back, and pushBroken then pushes those
+					if (!withPush || breakWelds) return;
+					if (Workspace.Raycast(epicenter, offset, params)?.Instance !== part) return;
+
+					const root = part.AssemblyRootPart;
+					if (!root) return;
+
+					byAssembly
+						.getOrSet(root, () => [])
+						.push({ part, position, velocity: blastVelocity(offset, distance, radius, pressure) });
+				});
+				continue;
+			}
 			if (!BlockManager.isActiveBlockPart(part)) continue;
 
 			const model = BlockManager.tryGetBlockModelByPart(part);
@@ -236,7 +264,7 @@ export namespace BlastImpulse {
 
 			byAssembly
 				.getOrSet(root, () => [])
-				.push({ part, velocity: blastVelocity(offset, distance, radius, pressure) });
+				.push({ part, position: part.Position, velocity: blastVelocity(offset, distance, radius, pressure) });
 		}
 
 		if (breakWelds) {
@@ -266,8 +294,8 @@ export namespace BlastImpulse {
 		// impulse vanishes past a few thousand mass). divide by exposed parts — each contributes a full share
 		for (const [root, pushes] of byAssembly) {
 			const scale = root.AssemblyMass / pushes.size();
-			for (const { part, velocity } of pushes) {
-				part.ApplyImpulseAtPosition(velocity.mul(scale), part.Position);
+			for (const { part, position, velocity } of pushes) {
+				part.ApplyImpulseAtPosition(velocity.mul(scale), position);
 			}
 		}
 

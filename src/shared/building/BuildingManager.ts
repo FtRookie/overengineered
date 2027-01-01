@@ -19,7 +19,16 @@ export namespace BuildingManager {
 	 * The parts that stand for several blocks of the player's own ride, see MergedShapes; empty on the server. The
 	 * blocks are without their parts meanwhile, and `weight` has their mass where they had it
 	 */
-	export const merged = new Map<BasePart, { readonly blocks: readonly BlockModel[]; readonly weight: BasePart }>();
+	export const merged = new Map<
+		BasePart,
+		{
+			readonly blocks: readonly BlockModel[];
+			readonly weight: BasePart;
+			readonly hub: BasePart;
+			/** Where each of `blocks` stands, from the hub */
+			readonly offsets: readonly CFrame[];
+		}
+	>();
 
 	export function getAssemblyBlocks(block: BlockModel): BlockModel[] {
 		// a block being destroyed has lost its parts

@@ -1,5 +1,6 @@
 import { Players, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
+import { BuildingManager } from "shared/building/BuildingManager";
 import { PerspectiveService } from "shared/PerspectiveService";
 import { Physics } from "shared/Physics";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
@@ -21,6 +22,10 @@ const Shock = {
 	/** Radians the cone's angle changes by before its beams are moved */
 	angleStep: math.rad(0.5),
 	fadeStep: 0.02,
+	/** Cosine of how far a craft turns from its path before it is measured again */
+	turn: math.cos(math.rad(3)),
+	/** Seconds before it is measured again without turning, as it may have lost blocks */
+	measureInterval: 5,
 } as const;
 
 type Craft = {
@@ -28,6 +33,8 @@ type Craft = {
 	/** The frontmost point along its path, from {@link root} */
 	readonly nose: Vector3;
 	readonly length: number;
+	readonly path: Vector3; // direction it was measured along, in root's space
+	readonly measuredAt: number;
 };
 type Cone = {
 	readonly model: BasePart;
@@ -51,20 +58,27 @@ const craftOf = (plot: SharedPlot, root: BasePart): Craft | undefined => {
 	const forward = root.AssemblyLinearVelocity.Unit;
 	let front = -math.huge;
 	let back = math.huge;
-	for (const block of plot.getBlocks()) {
-		const part = block.PrimaryPart;
-		if (!part || part.AssemblyRootPart !== root) continue;
+	const measure = (part: BasePart | undefined) => {
+		if (!part || part.AssemblyRootPart !== root) return;
 
 		const along = part.Position.Dot(forward);
 		const half = part.CFrame.VectorToObjectSpace(forward).Abs().Dot(part.Size) / 2;
 		front = math.max(front, along + half);
 		back = math.min(back, along - half);
-	}
+	};
+	for (const block of plot.getBlocks()) measure(block.PrimaryPart);
+	for (const [part] of BuildingManager.merged) measure(part);
 	if (front < back) return;
 
 	const middle = root.AssemblyCenterOfMass;
 	const nose = middle.add(forward.mul(front - middle.Dot(forward)));
-	return { root, nose: root.CFrame.PointToObjectSpace(nose), length: front - back };
+	return {
+		root,
+		nose: root.CFrame.PointToObjectSpace(nose),
+		length: front - back,
+		path: root.CFrame.VectorToObjectSpace(forward),
+		measuredAt: time(),
+	};
 };
 
 /** Draws the shock wave of every craft faster than sound, as beams from its nose back along the Mach cone */
@@ -147,7 +161,14 @@ export class ShockConeController extends HostedService {
 			if (!camera || camera.sub(root.Position).Magnitude > Shock.range) return;
 
 			const plot = plots.tryGetPlotByOwnerID(player.UserId);
-			return plot && craftOf(plot, root);
+			if (!plot) return;
+
+			const last = cones.get(player)?.craft;
+			if (last && last.root === root && time() - last.measuredAt < Shock.measureInterval) {
+				const path = root.CFrame.VectorToObjectSpace(root.AssemblyLinearVelocity.Unit);
+				if (path.Dot(last.path) > Shock.turn) return last;
+			}
+			return craftOf(plot, root);
 		};
 
 		this.event.subscribe(Players.PlayerRemoving, remove);

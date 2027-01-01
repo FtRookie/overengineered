@@ -89,9 +89,11 @@ export class MergedShapes extends Component {
 	) {
 		super();
 
-		const allowed = playerData.config.createBased(
-			({ environment: { physics } }) =>
-				physics.mergeParts && !physics.impactDestruction.enabled && !physics.advanced_aerodynamics,
+		const allowed = this.event.addObservable(
+			playerData.config.fReadonlyCreateBased(
+				({ environment: { physics } }) =>
+					physics.mergeParts && !physics.impactDestruction.enabled && !physics.advanced_aerodynamics,
+			),
 		);
 		this.onEnable(() => (MergedShapes.current = this));
 		this.event.subscribeObservable(allowed, (allowed) => (allowed ? this.start() : this.putBack()), true);
@@ -118,8 +120,8 @@ export class MergedShapes extends Component {
 		this.bench?.Destroy();
 		this.bench = undefined;
 	}
-	/** Runs `func` until {@link cancel}; `wait` never returns after that */
-	private work(func: (wait: (seconds?: number) => void) => void) {
+	/** Runs `func` until {@link cancel}; `waitFor` never returns after that */
+	private work(func: (waitFor: (seconds?: number) => void) => void) {
 		this.cancel();
 		const run = this.run;
 		const check = () => {
@@ -142,16 +144,16 @@ export class MergedShapes extends Component {
 	private start() {
 		if (this.finished) return;
 
-		this.work((wait) => {
+		this.work((waitFor) => {
 			// a setting turned off and on again may have left some merged
-			this.restore(wait);
+			this.restore(waitFor);
 
 			// the server lets the build go after this client is already in ride mode
 			for (let i = 0; !this.plot.getBlocks().any((block) => !!partOf(block)); i++) {
 				if (i === 60) return;
-				wait(checkInterval);
+				waitFor(checkInterval);
 			}
-			wait(settleTime);
+			waitFor(settleTime);
 			const lumps = this.findLumps();
 			if (lumps.isEmpty()) return;
 
@@ -179,12 +181,14 @@ export class MergedShapes extends Component {
 					working--;
 				});
 			}
-			while (working > 0) wait();
+			while (working > 0) waitFor();
 			this.bench.Destroy();
 
 			// a body can be gone by now, having fallen off the map
 			const waiting = [...roots, ...hubs];
-			for (let i = 0; i < 100 && waiting.any((part) => !!part.Parent && part.RootPriority <= 0); i++) wait(0.1);
+			for (let i = 0; i < 100 && waiting.any((part) => !!part.Parent && part.RootPriority <= 0); i++) {
+				waitFor(0.1);
+			}
 			this.swapIn(pieces);
 		});
 	}
@@ -192,7 +196,7 @@ export class MergedShapes extends Component {
 		this.cancel();
 		if (this.pieces.isEmpty()) return this.clear();
 
-		this.work((wait) => this.restore(wait));
+		this.work((waitFor) => this.restore(waitFor));
 	}
 
 	/** The plain blocks by what holds them together without any other block, so no union spans a joint that can part */
@@ -365,14 +369,16 @@ export class MergedShapes extends Component {
 		for (const { members } of pieces) {
 			for (const { part } of members) taken.add(part);
 		}
-		const neighbours = new Map<BasePart, BasePart>();
+		// a block between two lumps is joined to the hub of each, or the body comes apart there
+		const neighbours = new Map<BasePart, Set<BasePart>>();
 		const speeds = new Map<BasePart, readonly [linear: Vector3, angular: Vector3]>();
 		for (const { lump, members } of pieces) {
 			const { root, hub } = lump;
 			speeds.set(root, [root.AssemblyLinearVelocity, root.AssemblyAngularVelocity]);
 			for (const { part } of members) {
 				for (const other of weldedTo(part)) {
-					if (other !== hub && !taken.has(other)) neighbours.set(other, hub);
+					if (other === hub || taken.has(other)) continue;
+					neighbours.getOrSet(other, () => new Set<BasePart>()).add(hub);
 				}
 			}
 		}
@@ -395,14 +401,21 @@ export class MergedShapes extends Component {
 				join(lump.hub, part);
 			}
 		}
-		for (const [other, hub] of neighbours) join(hub, other);
+		for (const [other, hubs] of neighbours) {
+			for (const hub of hubs) join(hub, other);
+		}
 		folder.Parent = this.plot.instance;
 
 		for (const piece of pieces) {
-			const { union, members } = piece;
+			const { lump, union, members, weight } = piece;
 			for (const { part } of members) part.Parent = undefined;
 			this.pieces.push(piece);
-			BuildingManager.merged.set(union, { blocks: members.map((m) => m.block), weight: piece.weight });
+			BuildingManager.merged.set(union, {
+				blocks: members.map((m) => m.block),
+				weight,
+				hub: lump.hub,
+				offsets: members.map((m) => m.offset),
+			});
 		}
 		for (const [root, [linear, angular]] of speeds) {
 			root.AssemblyLinearVelocity = linear;
@@ -410,7 +423,7 @@ export class MergedShapes extends Component {
 		}
 	}
 
-	private restore(wait: (seconds?: number) => void) {
+	private restore(waitFor: (seconds?: number) => void) {
 		const merged = new Set<BasePart>();
 		const lumps = new Set<Lump>();
 		for (const { lump, members } of this.pieces) {
@@ -434,7 +447,7 @@ export class MergedShapes extends Component {
 				part.AssemblyLinearVelocity = root.AssemblyLinearVelocity;
 				part.Parent = block;
 				block.PrimaryPart = part;
-				if (back.size() % restoredPerFrame === 0) wait();
+				if (back.size() % restoredPerFrame === 0) waitFor();
 			}
 		}
 		for (const part of back) part.Massless = false;
