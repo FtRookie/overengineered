@@ -96,7 +96,7 @@ export class LuaCircuitWorkers extends HostedService {
 		this.finish(batch, "cancelled");
 	}
 
-	/** Stops every batch of `owner` and drops its definitions from the workers */
+	/** Stops every batch of `owner` and drops its definitions from the workers; the last owner's release removes them */
 	release(owner: object): void {
 		const batches = this.batches.get(owner);
 		if (batches) {
@@ -107,6 +107,16 @@ export class LuaCircuitWorkers extends HostedService {
 		const keys = this.keys.get(owner);
 		if (!keys) return;
 		this.keys.delete(owner);
+
+		// each worker's interpreter would stay in memory until the player leaves
+		if (this.keys.isEmpty()) {
+			for (const worker of this.workers) worker.actor.Destroy();
+			this.workers.clear();
+			this.running.clear();
+			this.queue.clear();
+			this.head = 0;
+			return;
+		}
 
 		for (const worker of this.workers) {
 			if (!keys.any((key) => worker.loaded.has(key))) continue;

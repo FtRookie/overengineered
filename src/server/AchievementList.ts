@@ -361,7 +361,7 @@ class AchievementColliderTool extends Achievement {
 	constructor(@inject player: Player, @inject plots: SharedPlots, @inject plot: PlayerDataStorageRemotesBuilding) {
 		super(player, {
 			id: "COLLIDER_TOOL",
-			name: `Collision Engineers`,
+			name: `Quantum Tunneling`,
 			description: `All the atoms perfectly aligned to phase through one other.`,
 			imageID: "120643910113970",
 		});
@@ -680,7 +680,8 @@ class AchievementWheelOnFire extends Achievement {
 		});
 
 		this.event.subscribe(fireffect.event.s2c.sent, (_, args) => {
-			const id = BlockManager.getBlockDataByPart(args.part)?.id;
+			const block = BlockManager.tryGetBlockModelByPart(args.part);
+			const id = block && BlockManager.manager.id.get(block);
 			// only complete wheels + tires, rims excluded
 			if (!id || blockList.blocks[id]?.logic?.ctor !== WheelBlockLogic) return;
 
@@ -1058,6 +1059,7 @@ const watchCee = (): ArgsSignal<[player: Player]> => {
 				lastTouch = player;
 				lastTouchAt = os.clock();
 				// made on the first touch rather than the fall, so every client has loaded the audio by then
+				// fixme: should be a Studio asset
 				scream ??= Element.create("Sound", {
 					SoundId: CEE_SCREAM_ID,
 					PlaybackRegionsEnabled: true,

@@ -103,7 +103,7 @@ export class LogicHeatVisualizer extends Component {
 
 	/**
 	 * Times the blocks for as long as this exists. A block calculates the ones it reads from in the middle of its own
-	 * work, so the clock of the reading one stands still meanwhile. @returns what to call after each tick
+	 * work, and that time counts for them, not for it. @returns what to call after each tick
 	 */
 	private measureTime() {
 		let current: Entry | undefined;
@@ -141,8 +141,7 @@ export class LogicHeatVisualizer extends Component {
 
 		return (ctx: BlockLogicTickContext) => {
 			finishedTick = ctx.tick;
-			// a block that threw never got to hand the clock back
-			current = undefined;
+			current = undefined; // still set if a block threw
 		};
 	}
 

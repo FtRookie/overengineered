@@ -304,7 +304,7 @@ export class UnreliableRemoteController extends HostedService {
 			const brokenAt = blockDamageController.getBrokenAt(model);
 			if (brokenAt !== undefined && os.clock() - brokenAt > MAX_BROKEN_DETONATION_DELAY) {
 				const late = string.format("%.1f", os.clock() - brokenAt);
-				print(`[blast] REFUSED: ${model.Name} broke ${late}s ago`);
+				$log(`[blast] REFUSED: ${model.Name} broke ${late}s ago`);
 				if (player) Kafka.reportSuspicion(player.UserId, "blast_after_break", `${late}s after it broke`);
 				return;
 			}
@@ -387,10 +387,11 @@ export class UnreliableRemoteController extends HostedService {
 			const selfOnly = !(off <= drift) && !(releaseOff <= releaseAllowed);
 			if (selfOnly) {
 				const measured = `off ${string.format("%.2f", off)} over ${string.format("%.2f", drift)}`;
-				print(`[blast] UNTRUSTED epicenter: ${measured}, sender-only`);
-				const pingMs = string.format("%.0f", ping * 1000);
-				if (player)
+				$log(`[blast] UNTRUSTED epicenter: ${measured}, sender-only`);
+				if (player) {
+					const pingMs = string.format("%.0f", ping * 1000);
 					Kafka.reportSuspicion(player.UserId, "blast_epicenter", `${measured} studs, ping ${pingMs}ms`);
+				}
 			}
 			model.SetAttribute(DETONATED, true);
 			if (player) kafka.reportDetonation(player);

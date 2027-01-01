@@ -108,16 +108,39 @@ const request = (options: RequestAsyncRequest): RequestAsyncResponse | undefined
 	return response;
 };
 
-/** "retry" keeps the messages for the next flush; "dropped" ones can never be taken, so they are not kept */
-const send = (messages: readonly KafkaEnvelope[]): "accepted" | "dropped" | "retry" => {
+/** Undefined when they hold something JSON cannot */
+const encode = (messages: readonly KafkaEnvelope[]): string | undefined => {
+	const [ok, text] = pcall(() => JSON.serialize({ messages }));
+	return ok ? text : undefined;
+};
+
+/**
+ * "retry" keeps the messages for the next flush; "dropped" ones can never be taken, so they are not kept.
+ * Removes from `messages` those that cannot be encoded, as one of them fails the whole batch
+ */
+const send = (messages: KafkaEnvelope[]): "accepted" | "dropped" | "retry" => {
 	const key = token.get();
 	if (key === undefined) return "dropped";
+
+	let encoded = encode(messages);
+	if (encoded === undefined) {
+		for (let i = messages.size() - 1; i >= 0; i--) {
+			if (encode([messages[i]]) !== undefined) continue;
+
+			warn(`[Kafka] Dropping a ${messages[i].topic} message that cannot be encoded`);
+			messages.remove(i);
+			dropped++;
+		}
+
+		encoded = messages.isEmpty() ? undefined : encode(messages);
+		if (encoded === undefined) return "dropped";
+	}
 
 	const response = request({
 		Url: `${baseUrl.get()}/messages`,
 		Method: "POST",
 		Headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-		Body: JSON.serialize({ messages }),
+		Body: encoded,
 	});
 	if (!response || !reachable) return "retry";
 
@@ -336,19 +359,21 @@ export namespace Kafka {
 		if (flushing) return;
 		flushing = true;
 
-		takeMerged();
-		while (!queue.isEmpty()) {
-			const batch: KafkaEnvelope[] = [];
-			while (batch.size() < BATCH_SIZE && !queue.isEmpty()) batch.push(queue.shift()!);
+		try {
+			takeMerged();
+			while (!queue.isEmpty()) {
+				const batch: KafkaEnvelope[] = [];
+				while (batch.size() < BATCH_SIZE && !queue.isEmpty()) batch.push(queue.shift()!);
 
-			if (send(batch) === "retry") {
-				// back to the front, in order, for the next flush
-				for (let i = batch.size() - 1; i >= 0; i--) queue.unshift(batch[i]);
-				break;
+				if (send(batch) === "retry") {
+					// back to the front, in order, for the next flush
+					for (let i = batch.size() - 1; i >= 0; i--) queue.unshift(batch[i]);
+					break;
+				}
 			}
+		} finally {
+			flushing = false;
 		}
-
-		flushing = false;
 	}
 
 	/** Messages of `topic` with `at` after `since`; undefined when the client could not be read */

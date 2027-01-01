@@ -23,6 +23,12 @@ const cleanText = (raw: string): string | undefined => {
 	return text.size() === 0 ? undefined : text;
 };
 
+// both relay limits count characters, not bytes
+const cutCharacters = (text: string, max: number): string => {
+	const cut = utf8.offset(text, max + 1);
+	return cut === undefined ? text : text.sub(1, cut - 1);
+};
+
 const relayedMessage = t.interface({ userId: t.number, text: t.string });
 
 const formatRemaining = (total: number): string => {
@@ -180,7 +186,7 @@ export class AnnouncementController extends HostedService {
 	 * on this server; like an announcement, the bot screens it for blocked words. Returns the line as shown.
 	 */
 	relay(name: string, text: string): string {
-		const line = `[${name.sub(1, MAX_RELAY_NAME)}]: ${text.sub(1, MAX_RELAY_TEXT)}`;
+		const line = `[${cutCharacters(name, MAX_RELAY_NAME)}]: ${cutCharacters(text, MAX_RELAY_TEXT)}`;
 		CustomRemotes.chat.systemMessage.send("everyone", Strings.sanitizeRichText(line));
 		return line;
 	}

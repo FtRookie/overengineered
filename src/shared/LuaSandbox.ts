@@ -50,7 +50,7 @@ export namespace LuaSandbox {
 		next,
 		select,
 		coroutine,
-		JSON: { encode: JSON.serialize, decode: JSON.deserialize },
+		JSON: table.freeze({ encode: JSON.serialize, decode: JSON.deserialize }),
 	};
 
 	/** Whether `value` holds no function or thread at any depth; Actor messages carried a function across VMs in testing */

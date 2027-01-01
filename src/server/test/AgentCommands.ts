@@ -134,8 +134,14 @@ export class AgentCommands extends HostedService {
 				return BlockConfigStore.get(block) ?? "none";
 			},
 			slots: (name?: string) => players.get(playerNamed(name).UserId).slots ?? [],
-			// read only: the slot list of any player, online or not, for `loadOtherSlot`
-			otherSlots: (userId: number) => players.get(userId).slots ?? [],
+			// read only: the slot list of any player, online or not, for `loadOtherSlot`. Not through
+			// `PlayerDatabase.get`, which writes the row it reads
+			otherSlots: (userId: number) => {
+				const row = ExternalDatabase.GetPlayer(userId);
+				if (!row.ok) throw row.error;
+
+				return row.value?.slots ?? [];
+			},
 			// what the server has each firing block of a ride firing from, in the shape of the client's `weapons`
 			weapons: (name?: string) =>
 				weapons.coresOf(playerNamed(name)).map((core) => ({

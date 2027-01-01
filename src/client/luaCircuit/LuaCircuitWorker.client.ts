@@ -86,7 +86,10 @@ if (actor) {
 				done.Fire(jobId, false, `${chunkName}: a result cannot hold a function or thread`, logs);
 				return;
 			}
-			done.Fire(jobId, ok, ok ? result : errorText(result), logs);
+			const value = ok ? result : errorText(result);
+			// an event refuses some plain data, such as a table that holds itself
+			const [sent, err] = pcall(() => done.Fire(jobId, ok, value, logs));
+			if (!sent) done.Fire(jobId, false, `${chunkName}: the result cannot be sent: ${err}`, logs);
 		},
 	);
 

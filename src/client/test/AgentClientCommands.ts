@@ -204,7 +204,6 @@ export class AgentClientCommands extends HostedService {
 
 				return logics.size();
 			},
-			// the running ride's logic tick times over `seconds`, in ms; tick is shadowed on the runner while measuring
 			// After every logic tick over `seconds`: each Calculatable block evaluated in that tick, its stored outputs
 			// against `calculate` run again on its inputs as they read now
 			calcInvariant: (seconds: number) => {
@@ -303,6 +302,7 @@ export class AgentClientCommands extends HostedService {
 				for (const [kind, count] of mismatches) kinds[kind] = count;
 				return { ticks, checked, mismatches: kinds, samples };
 			},
+			// the running ride's logic tick times over `seconds`, in ms; tick is shadowed on the runner while measuring
 			abTickTime: (seconds: number) => {
 				const machine = rideMode.getCurrentMachine();
 				if (!machine) throw "not in ride mode";
@@ -323,7 +323,7 @@ export class AgentClientCommands extends HostedService {
 
 				const sorted = [...times].sort();
 				let sum = 0;
-				for (const time of times) sum += time;
+				for (const tickTime of times) sum += tickTime;
 				const at = (p: number) => sorted[math.min(sorted.size() - 1, math.floor(sorted.size() * p))];
 
 				return { ticks: times.size(), mean: sum / times.size(), p50: at(0.5), p95: at(0.95), max: at(1) };
@@ -1018,7 +1018,6 @@ export class AgentClientCommands extends HostedService {
 				toolController.selectedTool.set(target);
 				return keys.find((key) => buildingMode.tools[key] === target) ?? "selected";
 			},
-			// the build tool holding a block, as a click in its block list would; requirements are not checked here
 			// the edit tool equipped with these blocks selected, as clicking them would leave it
 			editSelect: (uuids: readonly string[]) => {
 				const tool = buildingMode.tools.editTool;
@@ -1026,6 +1025,7 @@ export class AgentClientCommands extends HostedService {
 				tool.selected.setRange(uuids.map((uuid) => plot().getBlock(uuid as BlockUuid)));
 				return tool.selected.get().size();
 			},
+			// the build tool holding a block, as a click in its block list would; requirements are not checked here
 			selectBlock: (id: string) => {
 				const block = blockList.blocks[id as BlockId];
 				if (!block) throw `no block '${id}'`;
@@ -1081,8 +1081,7 @@ export class AgentClientCommands extends HostedService {
 			}: {
 				readonly pick?: readonly (readonly [number, number, number])[];
 				readonly by?: readonly [number, number, number];
-				/** Moves as a drag's release does: with the handle still held for a moment */
-				readonly drag?: boolean;
+				readonly drag?: boolean; // moves as a drag's release does: with the handle still held for a moment
 				readonly run?: "extend" | "fill" | "flatten";
 			}) => {
 				const tool = toolController.selectedTool.get();
@@ -1117,10 +1116,8 @@ export class AgentClientCommands extends HostedService {
 					readonly rotation?: readonly [number, number, number];
 					readonly config?: PlacedBlockConfig;
 					readonly mirror?: boolean;
-					/** 0–255 each; white without */
-					readonly color?: readonly [number, number, number];
-					/** along the block's own X, Y and Z; 1, 1, 1 without */
-					readonly scale?: readonly [number, number, number];
+					readonly color?: readonly [number, number, number]; // 0–255 each; white without
+					readonly scale?: readonly [number, number, number]; // along the block's own axes; 1, 1, 1 without
 				}[],
 			) => {
 				const target = plot();
@@ -1245,9 +1242,9 @@ export class AgentClientCommands extends HostedService {
 
 				const output = graphs.store.bindOutput(group, "agent" as BlockUuid, "result", "Agent", 1);
 				group.y.push(output.id);
-				for (const [time, value] of arg.samples) {
-					if (value === undefined) GraphData.pushGap(output, time, false);
-					else GraphData.push(output, time, value, value, value, 1);
+				for (const [sampleTime, value] of arg.samples) {
+					if (value === undefined) GraphData.pushGap(output, sampleTime, false);
+					else GraphData.push(output, sampleTime, value, value, value, 1);
 				}
 
 				graphs.visible.set(true);

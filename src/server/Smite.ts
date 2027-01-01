@@ -49,6 +49,7 @@ export namespace Smite {
 
 		strikeBolt(root.Position, boltStart);
 
+		// fixme: the thunder and the flash should be Studio assets
 		const thunder = Element.create("Sound", {
 			SoundId: thunderSoundId,
 			Volume: 1,

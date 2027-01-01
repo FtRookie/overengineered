@@ -55,10 +55,18 @@ const BURST_WINDOW = 10;
 const BURST_CALLS = 600;
 /**
  * Remotes a client sends once a rendered frame while a machine is in ride mode, which a frame rate above 60 passes
- * without anything unusual going on; this limit covers 240 fps. bs_batch has its own cap on what a call carries
+ * without anything unusual going on; this limit covers 240 fps. bs_batch has its own cap on what a call carries, and
+ * burn is sent once per part that touches lava, so a large build falling into it sends many at once
  */
 const PER_FRAME_BURST_CALLS = 2400;
-const perFrameRemotes = new ReadonlySet(["bs_batch", "particle_effect_c2s", "sound_effect_c2s"]);
+const perFrameRemotes = new ReadonlySet([
+	"bs_batch",
+	"particle_effect_c2s",
+	"sound_effect_c2s",
+	"block_damage",
+	"weapon_hit",
+	"burn",
+]);
 const MAX_IN_RIDE_MODE_REPORTED = 5;
 /** Client errors and tutorial events one player may report on a server, across rejoins */
 const CLIENT_REPORTS_PER_PLAYER = 200;
@@ -127,14 +135,11 @@ const tutorialProgressType = t.strictInterface({
 export type ServerHealth = {
 	readonly physicsFpsMean: number;
 	readonly physicsFpsMin: number;
-	/** frames per second over the slowest 1% of server frames */
-	readonly fpsLow1Percent: number;
-	/** seconds of the health window spent in server frames slower than {@link SLOW_FRAME_SECONDS} */
-	readonly slowSeconds: number;
+	readonly fpsLow1Percent: number; // frames per second over the slowest 1% of server frames
+	readonly slowSeconds: number; // of the health window, spent in server frames slower than SLOW_FRAME_SECONDS
 	readonly heartbeatMsMax: number;
 	readonly physicsStepMsMax: number;
-	/** across the players on the server now; absent with nobody on it */
-	readonly pingMsMedian?: number;
+	readonly pingMsMedian?: number; // across the players on the server now; absent with nobody on it
 	readonly pingMsMax?: number;
 	readonly highLoad: boolean;
 };
@@ -150,21 +155,20 @@ export class KafkaController extends HostedService {
 	private frames = 0;
 	private readonly slowSeconds: number[] = [];
 	private slowThisSecond = 0;
-	/** The block and value pairs of each kind each user has shown, so each is reported once; kept past a rejoin */
+	// The block and value pairs of each kind each user has shown, so each is reported once; kept past a rejoin
 	private readonly contentShown = new Map<number, Map<BlockContentKind, Set<string>>>();
-	/** os.clock() of each user's detonations within the last {@link TNT_WINDOW} seconds, oldest first */
+	// os.clock() of each user's detonations within the last TNT_WINDOW seconds, oldest first
 	private readonly detonations = new Map<number, number[]>();
-	/** os.clock() each user last warned of each kind; kept past a rejoin, so leaving does not reset the cooldown */
+	// os.clock() each user last warned of each kind; kept past a rejoin, so leaving does not reset the cooldown
 	private readonly heavyEffectWarnedAt = new Map<string, number>();
-	/** os.clock() each user last warned of a lag machine; kept past a rejoin, as above */
+	// os.clock() each user last warned of a lag machine; kept past a rejoin, as above
 	private readonly lagMachineWarnedAt = new Map<number, number>();
 	private readonly knownAssets = new Set<number>();
 	private readonly linkCodes = new Map<number, { readonly code: string; readonly expiresAt: number }>();
 	private readonly linkCodesSending = new Set<number>();
 	private readonly random = new Random();
-	/** The latest instance count by container, until it is sent */
-	private instancesIn?: { readonly [container in string]: number };
-	/** Each player's latest performance sample, with the `os.clock()` it arrived at */
+	private instancesIn?: { readonly [container in string]: number }; // the latest count, until it is sent
+	// Each player's latest performance sample, with the os.clock() it arrived at
 	private readonly samples = new Map<
 		Player,
 		{
@@ -230,6 +234,7 @@ export class KafkaController extends HostedService {
 			this.slowThisSecond = 0;
 			this.sampled++;
 		});
+		// not PostSimulation: its dt is simulated time, which can differ from the real time of a slow frame
 		this.event.subscribe(RunService.Heartbeat, (dt) => {
 			this.frameSeconds[this.frames % FRAME_WINDOW] = dt;
 			this.frames++;
@@ -394,6 +399,10 @@ export class KafkaController extends HostedService {
 				}
 				return true;
 			};
+			// assumed to stay set after Destroy and hold the channel, as measured for OnServerInvoke
+			channel.Destroying.Once(() => {
+				channel.ShouldDeliverCallback = undefined!;
+			});
 		};
 		for (const descendant of TextChatService.GetDescendants()) watchChannel(descendant);
 		this.event.subscribe(TextChatService.DescendantAdded, watchChannel);
@@ -461,6 +470,7 @@ export class KafkaController extends HostedService {
 		}
 
 		shown.add(key);
+		if (volume !== volume) volume = undefined; // JSON has no NaN
 		const userId = player.UserId;
 		const data = {
 			image: () => ({ userId, block, assetId: text }),
@@ -573,7 +583,7 @@ export class KafkaController extends HostedService {
 		}
 		this.players.set(player.UserId, { ...row, data: { ...data, surveyedVersion: game.PlaceVersion } });
 
-		let text: string | undefined = arg.text.gsub("^%s+", "")[0].gsub("%s+$", "")[0];
+		let text: string | undefined = arg.text.trim();
 		if (text !== "") {
 			const [ok, filtered] = pcall(() =>
 				TextService.FilterStringAsync(
@@ -771,7 +781,10 @@ export class KafkaController extends HostedService {
 		for (const player of Players.GetPlayers()) {
 			if (this.playModes.getPlayerMode(player) !== "ride") continue;
 
-			const blocks = this.plots.getPlotComponentByOwnerID(player.UserId).getBlocks().size();
+			const plot = this.plots.tryGetPlotByOwnerID(player.UserId);
+			if (!plot) continue;
+
+			const blocks = plot.getBlocks().size();
 			builds.push({ userId: player.UserId, blocks });
 		}
 

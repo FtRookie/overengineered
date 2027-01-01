@@ -33,6 +33,7 @@ export namespace Fling {
 		const velocity = direction.mul(math.clamp(speed, 0, maxSpeed));
 		CustomRemotes.chat.flung.send(player, { velocity, spin: spinAxis.mul(flingSpin) });
 
+		// fixme: should be a Studio asset
 		const boing = new Instance("Sound");
 		boing.SoundId = boingSoundId;
 		boing.Parent = root;

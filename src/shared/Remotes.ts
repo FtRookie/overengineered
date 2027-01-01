@@ -123,8 +123,7 @@ declare global {
 			readonly uuid: BlockUuid;
 			readonly group: string | undefined;
 		}[];
-		/** The groups' new order, where it changes too */
-		readonly order?: readonly string[];
+		readonly order?: readonly string[]; // the groups' new order, where it changes too
 	};
 
 	type PlayerUpdateSettingsRequest = PartialThrough<PlayerConfig>;
@@ -149,7 +148,7 @@ declare global {
 		readonly index: number;
 	};
 	type PlayerExportSlotRequest = {
-		/** `number` stores a static code on the server and answers with the short number it is found by */
+		// `number` stores a static code on the server and answers with the short number it is found by
 		readonly mode: "number" | "reference" | "static";
 
 		readonly creatorId: string;
@@ -169,10 +168,9 @@ declare global {
 	type PlayerImportSlotValidateResponse = Response<{
 		readonly reqId: string;
 		readonly issues: {
-			/** Counts by id of the blocks the importer may not place: unknown, hidden or locked */
+			// Counts by id of the blocks the importer may not place: unknown, hidden or locked
 			readonly invalidBlocks: Record<string, number>;
-			/** Why, by id, for the locked ones */
-			readonly lockedBlocks: Record<string, string>;
+			readonly lockedBlocks: Record<string, string>; // why, by id, for the locked ones
 			readonly wouldOverwrite: boolean;
 		};
 	}>;
@@ -188,7 +186,7 @@ declare global {
 		| SuccessResponse<{
 				readonly configs: { readonly [k: string]: PlacedBlockConfig };
 				readonly wasShifted: boolean;
-				/** The blocks past what can be placed, which were left out: how many, by the reason */
+				// The blocks past what can be placed, which were left out: how many, by the reason
 				readonly leftOut: Record<string, number>;
 		  }>;
 	type PlayerLoadSlotFromHistoryRequest = {
@@ -224,17 +222,14 @@ export type ServerKind = "public" | "private" | "reserved";
 
 export type ServerRosterEntry = {
 	readonly jobId: string;
-	/** absent from a server older than the field */
-	readonly kind?: ServerKind;
+	readonly kind?: ServerKind; // absent from a server older than the field
 	readonly secondsAgo: number;
 	readonly players: number;
-	/** IATA code of the airport nearest the server's datacenter; empty when unknown */
-	readonly region: string;
-	/** the median ping of the players on it; absent with nobody on it, or from a server older than the field */
+	readonly region: string; // IATA code of the airport nearest the server's datacenter; empty when unknown
+	// the median ping of the players on it; absent with nobody on it, or from a server older than the field
 	readonly pingMs?: number;
-	/** its physics ran well under its usual rate over the last minute */
-	readonly highLoad: boolean;
-	/** who is on it, as many as fit in its announcement; absent from a server older than the field */
+	readonly highLoad: boolean; // its physics ran well under its usual rate over the last minute
+	// who is on it, as many as fit in its announcement; absent from a server older than the field
 	readonly names?: readonly string[];
 };
 
@@ -249,8 +244,7 @@ export const AdminCommandArgs = {
 	kick: t.interface({ plrID: t.number, displayReason: t.string, privateReason: t.string }),
 	ban: t.interface({
 		plrID: t.number,
-		/** Seconds, -1 permanent */
-		duration: t.number,
+		duration: t.number, // seconds, -1 permanent
 		displayReason: t.string,
 		privateReason: t.string,
 	}),
@@ -301,19 +295,16 @@ export type TelemetryFeature = (typeof telemetryFeatures)[number];
 /** A run on a trigger course, as the server timed it; `startedAt` is `Workspace.GetServerTimeNow()` at the first marker */
 export type RideTimerRun = {
 	readonly course: string;
-	/** The folder in `Workspace.Triggers` that holds the course's markers */
-	readonly folder: string;
-	/** The course runs from the folder's last marker to `trigger00` */
-	readonly reversed: boolean;
+	readonly folder: string; // the folder in `Workspace.Triggers` that holds the course's markers
+	readonly reversed: boolean; // the course runs from the folder's last marker to `trigger00`
 	readonly startedAt: number;
 	readonly lap: number;
 	readonly laps: number;
-	/** The marker the run goes to next; 0 once a lap's last marker is passed and the next lap waits for the first */
+	// The marker the run goes to next; 0 once a lap's last marker is passed and the next lap waits for the first
 	readonly next: number;
 	readonly cuts: number;
-	/** Seconds the cuts add to the time */
-	readonly penalty: number;
-	/** The build had a thrust block as it crossed the first marker; boosted and unboosted runs have separate leaderboards */
+	readonly penalty: number; // seconds the cuts add to the time
+	// The build had a thrust block as it crossed the first marker; such runs have a leaderboard of their own
 	readonly boosted: boolean;
 };
 /** A course's best times this week, fastest first */
@@ -321,9 +312,8 @@ export type RideTimerBoard = {
 	readonly course: string;
 	readonly boosted: boolean;
 	readonly entries: readonly { readonly name: string; readonly ms: number }[];
-	/** The receiving player's best this week, in milliseconds */
-	readonly own?: number;
-	/** The saved times could not be read, as in Studio for a place that was never published: these are this server's own */
+	readonly own?: number; // the receiving player's best this week, in milliseconds
+	// The saved times could not be read, as in Studio for a place that was never published: these are this server's own
 	readonly unavailable?: boolean;
 };
 
@@ -357,28 +347,23 @@ export const catalogueGenres = [
 export type CatalogueGenre = (typeof catalogueGenres)[number];
 
 export type CatalogueBuild = {
-	/** What it is imported by, see BuildNumbers */
-	readonly number: string;
+	readonly number: string; // what it is imported by, see BuildNumbers
 	readonly name: string;
 	readonly description: string;
 	readonly color: SerializedColor;
 	readonly author: { readonly id: number; readonly name: string };
 	readonly blocks: number;
-	/** In bytes */
-	readonly size: number;
+	readonly size: number; // bytes
 	readonly loads: number;
 	readonly genres: readonly CatalogueGenre[];
-	/** Unix time in seconds */
-	readonly publishedAt: number;
+	readonly publishedAt: number; // Unix time in seconds
 };
 export type CatalogueSearch = {
-	/** Part of a build's or its author's name */
-	readonly query: string;
+	readonly query: string; // part of a build's or its author's name
 	readonly sort: "Newest" | "Popular";
 	readonly mine?: boolean;
 	readonly creator?: string;
-	/** Builds that have all of these */
-	readonly genres?: readonly CatalogueGenre[];
+	readonly genres?: readonly CatalogueGenre[]; // builds that have all of these
 	readonly minBlocks?: number;
 	readonly maxBlocks?: number;
 	readonly page: number;
@@ -429,8 +414,7 @@ export const CustomRemotes = {
 				readonly details?: string;
 				readonly device: InputType;
 				readonly severity: BugSeverity;
-				/** A block's model is wrong: its shape, collision or look */
-				readonly modelError: boolean;
+				readonly modelError: boolean; // a block's model is wrong: its shape, collision or look
 			},
 			Response
 		>("bug_report_submit"),
@@ -588,8 +572,7 @@ export const CustomRemotes = {
 		set: new C2S2CRemoteFunction<{
 			readonly mode: PlayModes;
 			readonly pos?: SpawnPosition;
-			/** Used instead of `pos` */
-			readonly spot?: SpawnSpot;
+			readonly spot?: SpawnSpot; // used instead of `pos`
 		}>("md_set").addMiddleware(PERemoteEventMiddlewares.rateLimiter(30, 60)),
 		setOnClient: new S2C2SRemoteFunction<PlayModes | undefined>("md_setc"),
 		/** Takes the sender's character off whatever seat or mount holds it */

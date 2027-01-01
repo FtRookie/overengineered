@@ -7,15 +7,11 @@ import type { AchievementId } from "server/AchievementList";
 export type SpawnPosition = string;
 export type SpawnPositionDefinition = {
 	readonly name: string;
-	/** A few words about the place, shown when it is chosen */
-	readonly description?: string;
-	/** Where the centre of the plot's building area goes; the plot itself when unset */
-	readonly pos?: CFrame;
-	/** The room there, X and Z along the plot's; unset when it was not measured */
-	readonly size?: Vector3;
-	/** On a railway: its track runs along the plot's X through the centre */
-	readonly onRails?: boolean;
-	/** The achievement that unlocks it; `reason` tells the player what to complete */
+	readonly description?: string; // shown when it is chosen
+	readonly pos?: CFrame; // where the centre of the plot's building area goes; the plot itself when unset
+	readonly size?: Vector3; // the room there, X and Z along the plot's; unset when it was not measured
+	readonly onRails?: boolean; // on a railway: its track runs along the plot's X through the centre
+	// The achievement that unlocks it; `reason` tells the player what to complete
 	readonly requirement?: { readonly achievementId: AchievementId; readonly reason: string };
 };
 
@@ -24,10 +20,8 @@ export const CUSTOM_SPAWN: SpawnPosition = "custom";
 
 /** A place in the world a build is put at instead of a {@link SpawnPosition} */
 export type SpawnSpot = {
-	/** The ground under the build's centre */
-	readonly position: Vector3;
-	/** Radians about the world's Y the build is turned from how it stands on the plot */
-	readonly turn: number;
+	readonly position: Vector3; // the ground under the build's centre
+	readonly turn: number; // radians about the world's Y the build is turned from how it stands on the plot
 };
 
 /** Studs around a spawn away from the plot that have to be there before the build is moved to it */

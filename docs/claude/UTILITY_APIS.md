@@ -96,7 +96,7 @@ What is under the cursor (the camera ray, the world point, and the plot or world
 - `readonly CursorService#held: ArgsSignal<[hit: CursorHit]>`
 - `readonly CursorService#released: ArgsSignal<[]>`
 - `readonly CursorService#rightPressed: ArgsSignal<[hit: CursorHit]>`
-- `new CursorService()`
+- `new CursorService(keybinds: Keybinds)`
 - `CursorService#getRay(): Ray`
 - `CursorService#getPoint(): Vector3`
 - `CursorService#getHit(filter?: CursorFilter): CursorHit | undefined`

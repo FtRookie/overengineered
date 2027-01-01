@@ -26,7 +26,7 @@ declare global {
 		readonly playerCentered: boolean;
 		readonly fov: number;
 		readonly zoomFov: number;
-		/** Camera turning keeps its speed on screen at any Field of View: unchanged at {@link fov}, slower when zoomed in */
+		// camera turning keeps its speed on screen at any Field of View: unchanged at fov, slower when zoomed in
 		readonly fovSensitivity: boolean;
 	};
 	type GraphicsConfiguration = {
@@ -35,14 +35,11 @@ declare global {
 		readonly propShadows: boolean;
 		readonly othersEffects: boolean;
 		readonly logicEffects: boolean;
-		/** Seconds a Lua Circuit's code may run in one logic tick */
-		readonly luaTimeout: number;
+		readonly luaTimeout: number; // seconds a Lua Circuit's code may run in one logic tick
 		readonly vaporCones: boolean;
 		readonly worldShadows: boolean;
-		/** Multiple of the place's own strength, 0 for none */
-		readonly sunRays: number;
-		/** Multiple of the place's own strength, 0 for none */
-		readonly bloom: number;
+		readonly sunRays: number; // multiple of the place's own strength, 0 for none
+		readonly bloom: number; // multiple of the place's own strength, 0 for none
 		readonly sunGlare: boolean;
 		readonly colorCorrection: boolean;
 		readonly menuBlur: boolean;
@@ -121,8 +118,7 @@ declare global {
 		readonly point: Color4;
 		readonly handleTransparency: number;
 		readonly fillTransparency: number;
-		/** Whether wireframe mode shows the points and edges alone */
-		readonly wireframeHidesShapes: boolean;
+		readonly wireframeHidesShapes: boolean; // wireframe mode shows the points and edges alone
 	};
 	type VisualsConfiguration = {
 		readonly selection: VisualsSelectionBox;
@@ -133,8 +129,7 @@ declare global {
 		readonly logicDebug: LogicDebugColorConfig;
 		readonly ide: IdeColorConfig;
 		readonly race: {
-			/** Outlines the marker the run goes to next */
-			readonly highlightCheckpoint: boolean;
+			readonly highlightCheckpoint: boolean; // outlines the marker the run goes to next
 		};
 	};
 	type UnitsConfiguration = {
@@ -152,29 +147,22 @@ declare global {
 		readonly generator: "Default" | "Realistic";
 		readonly resolution: number;
 		readonly foliage: boolean;
-		/** How far the map's trees load as full models; "giga" loads all of them */
+		// how far the map's trees load as full models; "giga" loads all of them
 		readonly treeQuality: "Off" | "Low" | "Medium" | "High" | "Ultra" | "giga";
 		readonly loadDistance: number;
 		readonly forwardLoading: boolean;
 		readonly culling: boolean;
-		/** Removes far Classic terrain and voxel water, which costs as much as generating it: the removal writes air */
+		// removes far Classic terrain and voxel water, which costs as much as generating it: the removal writes air
 		readonly cullVoxels: boolean;
 		readonly snowOnly: boolean;
-		/** How much snow falls while {@link snowOnly} is on, as a multiple of the default; 0 stops it */
-		readonly snowfall: number;
-		/** Flake size, as a multiple of the default */
-		readonly snowFlakeSize: number;
-		/** How fast the flakes fall, as a multiple of the default */
-		readonly snowFallSpeed: number;
-		/** How fast the wind blows the flakes sideways, in studs per second */
-		readonly snowWind: number;
-		/** How thick the fog gets while snow falls, as a multiple of the default; 0 for none */
-		readonly snowFog: number;
-		/** Keeps the snow fog under a roof, where the flakes stop */
-		readonly snowFogIndoors: boolean;
+		readonly snowfall: number; // while snowOnly is on, as a multiple of the default; 0 stops it
+		readonly snowFlakeSize: number; // multiple of the default
+		readonly snowFallSpeed: number; // multiple of the default
+		readonly snowWind: number; // how fast the flakes are blown sideways, in studs per second
+		readonly snowFog: number; // thickness while snow falls, as a multiple of the default; 0 for none
+		readonly snowFogIndoors: boolean; // keeps the snow fog under a roof, where the flakes stop
 		readonly snowTint: boolean;
-		/** How hard it rains; snow falls in its place while {@link snowOnly} is on */
-		readonly rain: "Off" | "Mist" | "Light" | "Heavy" | "Typhoon";
+		readonly rain: "Off" | "Mist" | "Light" | "Heavy" | "Typhoon"; // snow falls in its place while snowOnly is on
 		readonly override?: {
 			readonly enabled: boolean;
 			readonly material: Enum.Material["Name"];
@@ -195,8 +183,7 @@ declare global {
 		};
 		readonly water: {
 			readonly enabled: boolean;
-			/** Flat see-through parts at sea level in place of terrain water */
-			readonly simple: boolean;
+			readonly simple: boolean; // flat see-through parts at sea level in place of terrain water
 			readonly color: Color4;
 			readonly reflectance: number;
 			readonly waveSize: number;
@@ -221,18 +208,14 @@ declare global {
 		readonly advanced_aerodynamics: boolean;
 		readonly windVelocity: Vector3;
 		readonly gust: {
-			/** Off means no gusts at all, synced ones included */
-			readonly enabled: boolean;
-			/** The same drifting gusts as everyone else, instead of the two values below */
-			readonly sync: boolean;
-			/** Peak gust speed in studs per second; 0 for none */
-			readonly strength: number;
-			/** About how many gusts a minute */
-			readonly frequency: number;
+			readonly enabled: boolean; // off means no gusts at all, synced ones included
+			readonly sync: boolean; // the same drifting gusts as everyone else, instead of the two values below
+			readonly strength: number; // peak gust speed in studs per second; 0 for none
+			readonly frequency: number; // about how many gusts a minute
 		};
 		readonly impactFire: boolean;
 		readonly impactDestruction: ImpactDestructionConfiguration;
-		/** The plain blocks of one's own ride are merged into a few parts, on this client only */
+		// the plain blocks of one's own ride are merged into a few parts, on this client only
 		readonly mergeParts: boolean;
 	};
 	type MusicTrackVolume = {
@@ -281,8 +264,7 @@ declare global {
 	};
 	type SoundConfiguration = {
 		readonly master: number;
-		/** Silences every sound and the music, leaving the volumes as they are */
-		readonly muted: boolean;
+		readonly muted: boolean; // silences every sound and the music, leaving the volumes as they are
 		readonly volumes: { readonly [address: string]: number };
 		readonly dopplerScale: number;
 		readonly distanceFactor: number;
@@ -311,12 +293,11 @@ declare global {
 		readonly uiScale: number;
 		readonly fpsCounter: boolean;
 		readonly chatTips: boolean;
-		/** The game's own chat window in place of Roblox's; only developers can turn it on */
+		// the game's own chat window in place of Roblox's; only developers can turn it on
 		readonly customChat: boolean;
 		readonly surveys: boolean;
 		readonly nametags: boolean;
-		/** How see-through blocks outside the open block group are, 1 being invisible */
-		readonly groupFade: number;
+		readonly groupFade: number; // how see-through blocks outside the open block group are, 1 being invisible
 		readonly windowPositions: WindowPositionsConfiguration;
 		readonly touchButtonPositions: TouchButtonPositionsConfiguration;
 		/** The build tools' hotbar order, by BuildingMode's tool keys; empty is the default order */
@@ -326,10 +307,8 @@ declare global {
 		 * table, so it cannot remove a key, and a list would be merged index by index
 		 */
 		readonly favoriteBlocks: { readonly [id in BlockId]?: boolean };
-		/**
-		 * The place on the map picked as a spawn, in world studs; empty until one is picked. Removing it stores a flag,
-		 * as a settings update cannot remove a key
-		 */
+		// the place on the map picked as a spawn, in world studs; empty until one is picked. Removing it stores a flag,
+		// as a settings update cannot remove a key
 		readonly customSpawn: {
 			readonly x?: number;
 			readonly z?: number;
@@ -337,13 +316,12 @@ declare global {
 			readonly removed?: boolean;
 		};
 		readonly syntaxHighlight: boolean;
-		/** The code editor closes brackets and blocks and indents by itself while typing */
+		// the code editor closes brackets and blocks and indents by itself while typing
 		readonly typingAssists: boolean;
 		readonly unequipClearSelection: boolean;
-		/** The Building tool paints the blocks it places; off, they keep their model's colors and materials */
+		// the Building tool paints the blocks it places; off, they keep their model's colors and materials
 		readonly buildPaint: boolean;
-		/** The build tool turns blocks by the grid's rotation step instead of 90 degrees */
-		readonly buildRotateByGrid: boolean;
+		readonly buildRotateByGrid: boolean; // by the grid's rotation step instead of 90 degrees
 		readonly searchBehaviour: SearchBehaviourConfiguration;
 		readonly beacons: BeaconsConfiguration;
 		readonly telemetry: TelemetryConfiguration;
@@ -354,8 +332,7 @@ declare global {
 		readonly mapUnload: MapUnloadConfiguration;
 		readonly terrain: TerrainConfiguration;
 		readonly physics: PhysicsConfiguration;
-		/** The suspension test's bumps as the JSON its panel shows; empty for the defaults */
-		readonly suspensionTest: string;
+		readonly suspensionTest: string; // its bumps as the JSON its panel shows; empty for the defaults
 	};
 
 	namespace PlayerConfigTypes {
@@ -411,13 +388,12 @@ declare global {
 		readonly lastLaunchedVersion?: number;
 		readonly lastJoin?: number;
 		readonly lastSeenLog?: string;
-		/** The id of the last update cutscene the player was shown */
-		readonly lastSeenCutscene?: string;
+		readonly lastSeenCutscene?: string; // id of the last update cutscene the player was shown
 		readonly rulesAccepted?: boolean;
 		readonly warnings?: number;
-		/** The update log header (as `lastSeenLog`) of the update the survey last asked about, answered or closed */
+		// the update log header (as lastSeenLog) of the update the survey last asked about, answered or closed
 		readonly survey?: string;
-		/** The place version the player last answered the survey on; written only by the server, which allows one */
+		// the place version the player last answered the survey on; written only by the server, which allows one
 		readonly surveyedVersion?: number;
 	};
 

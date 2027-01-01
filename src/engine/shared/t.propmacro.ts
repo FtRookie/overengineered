@@ -35,7 +35,8 @@ export const TMacros: PropertyMacros<t_propmacro, t> = {
 					return false;
 				}
 				// a correctly rounded decimal is not an exact multiple in floating point: 50577.6 % 0.1 is 0.0999…
-				if (step && math.abs(value / step - math.round(value / step)) > 1e-6) {
+				// negated rather than > 1e-6, which NaN would pass
+				if (step && !(math.abs(value / step - math.round(value / step)) <= 1e-6)) {
 					result?.setText(`Value ${value} is not rounded to ${step}`);
 					return false;
 				}

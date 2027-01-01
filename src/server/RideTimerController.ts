@@ -67,55 +67,40 @@ const currentWeek = () => math.floor((Workspace.GetServerTimeNow() - 4 * 24 * 60
 
 type Course = {
 	readonly name: string;
-	/** The folder in `Workspace.Triggers` the markers are in; a reversible folder holds two courses */
-	readonly folder: string;
-	/** Run from the folder's last marker to `trigger00` */
-	readonly reversed: boolean;
+	readonly folder: string; // in `Workspace.Triggers`; a reversible folder holds two courses
+	readonly reversed: boolean; // run from the folder's last marker to `trigger00`
 	readonly markers: number;
-	/** Each marker's position, in order */
-	readonly points: readonly Vector3[];
-	/** Further than this from every line between the markers is out of bounds */
-	readonly boundsRadius: number;
+	readonly points: readonly Vector3[]; // each marker's position, in order
+	readonly boundsRadius: number; // studs from the lines between the markers
 	readonly laps: number;
-	/** Seconds added per marker skipped */
-	readonly cutPenalty: number;
-	/** More cuts than this void the run; undefined for no limit */
-	readonly maxCuts: number | undefined;
-	/** A clean run under this many seconds is reported for review, and still counts */
-	readonly suspectSeconds: number;
+	readonly cutPenalty: number; // seconds added per marker skipped
+	readonly maxCuts: number | undefined; // more than this void the run; undefined for no limit
+	readonly suspectSeconds: number; // a clean run under this is reported for review, and still counts
 };
 type BoardTime = { readonly name: string; readonly ms: number; readonly at: number };
 /** A course's leaderboard for one category, builds with a thrust block or without, over one week */
 type Ladder = {
 	readonly course: Course;
 	readonly boosted: boolean;
-	/** The week shown, see {@link currentWeek}; a new one starts the ladder empty with its own store */
-	week: number;
-	/** Each player's best time in milliseconds, keyed `User_<UserId>`; undefined where data stores are unavailable */
+	week: number; // see currentWeek; a new one starts the ladder empty with its own store
+	// each player's best time in milliseconds, keyed `User_<UserId>`; undefined where data stores are unavailable
 	store: OrderedDataStore | undefined;
-	/** The best times known here, by user id: this server's own until `loaded` */
-	times: Map<number, BoardTime>;
-	/** The store has been read */
-	loaded: boolean;
+	times: Map<number, BoardTime>; // best known here, by user id: this server's own until `loaded`
+	loaded: boolean; // the store has been read
 };
 type Run = {
 	readonly course: Course;
-	/** The category the build was in as it crossed the first marker */
-	readonly ladder: Ladder;
+	readonly ladder: Ladder; // by the build's category as it crossed the first marker
 	readonly startedAt: number;
 	next: number;
 	lap: number;
-	/** When the first marker last started the run or a lap */
-	passedFirstAt: number;
+	passedFirstAt: number; // when the first marker last started the run or a lap
 	cuts: number;
-	/** Seconds the cuts add to the time */
-	penalty: number;
-	/** Seconds the runner's physics fell behind real time, which the time leaves out; reported by their client */
+	penalty: number; // seconds the cuts add to the time
+	// seconds the runner's physics fell behind real time, which the time leaves out; reported by their client
 	lost: number;
-	/** The penalty parts already counted against this run, each only once */
-	readonly penaltiesHit: Set<BasePart>;
-	/** When the runner last went out of bounds; undefined while in bounds */
-	outSince: number | undefined;
+	readonly penaltiesHit: Set<BasePart>; // each counts once a run
+	outSince: number | undefined; // undefined while in bounds
 };
 type Board = Omit<RideTimerBoard, "own">;
 
@@ -139,7 +124,7 @@ const boardFiller = (part: BasePart) => {
 
 	template.Visible = false;
 	let rows: GuiObject[] = [];
-	const addRow = (rank: number, position: string, player: string, time: string) => {
+	const addRow = (rank: number, position: string, player: string, timeText: string) => {
 		const row = template.Clone();
 		row.Name = `Row${rank}`;
 		row.LayoutOrder = rank;
@@ -147,7 +132,7 @@ const boardFiller = (part: BasePart) => {
 		for (const [name, text] of [
 			["Position", position],
 			["Player", player],
-			["Time", time],
+			["Time", timeText],
 		] as const) {
 			const label = row.FindFirstChild(name);
 			if (label?.IsA("TextLabel")) label.Text = text;
@@ -200,7 +185,7 @@ const inBounds = ({ points, boundsRadius, laps }: Course, at: Vector3) => {
 @injectable
 export class RideTimerController extends HostedService {
 	private readonly _finished = new ArgsSignal<[player: Player, course: string, ms: number, cuts: number]>();
-	/** A run reached its last marker; `ms` includes the penalties for its `cuts` */
+	// `ms` includes the penalties for the run's `cuts`
 	readonly finished = this._finished.asReadonly();
 
 	constructor(
@@ -218,7 +203,6 @@ export class RideTimerController extends HostedService {
 		const runs = new Map<Player, Run>();
 		/** Each player's last finished run, by when it finished */
 		const finishes = new Map<Player, { readonly course: Course; readonly at: number }>();
-		const bests = new Map<Player, Map<Ladder, number | false>>();
 		const boardLock = new KeyedLock<Ladder>();
 		const ladders = new Map<Course, { readonly boosted: Ladder; readonly unboosted: Ladder }>();
 
@@ -269,7 +253,6 @@ export class RideTimerController extends HostedService {
 			ladder.store = storeOf(ladder.course, ladder.boosted, week);
 			ladder.times = new Map();
 			ladder.loaded = false;
-			for (const [, known] of bests) known.delete(ladder);
 			drawBoard(ladder);
 		};
 
@@ -319,44 +302,18 @@ export class RideTimerController extends HostedService {
 			return true;
 		};
 
-		const ownBest = (player: Player, ladder: Ladder): number | undefined => {
-			const known = bests.get(player)?.get(ladder);
-			if (known !== undefined) return known === false ? undefined : known;
-
-			const { store, week } = ladder;
-			const [ok, value] = pcall(() => store?.GetAsync(keyOf(player.UserId)));
-			if (player.Parent !== Players || ladder.week !== week) return;
-			if (!ok || !store) return ladder.times.get(player.UserId)?.ms;
-
-			const best = typeIs(value, "number") ? value : undefined;
-			bests.getOrSet(player, () => new Map()).set(ladder, best ?? false);
-			return best;
-		};
-
-		const sendBoard = (player: Player, ladder: Ladder) =>
-			task.spawn(() => {
-				startWeek(ladder);
-				if (!ladder.loaded) readBoard(ladder);
-				if (player.Parent !== Players) return;
-
-				const own = ownBest(player, ladder);
-				if (player.Parent !== Players) return;
-
-				CustomRemotes.rideTimer.board.send(player, { ...boardOf(ladder), own });
-			});
-
 		/** For a time the player just set, on a board that has been read */
 		const announceRecord = (player: Player, ladder: Ladder, ms: number) => {
 			let place = 1;
-			for (const [id, time] of ladder.times) {
-				if (id !== player.UserId && time.ms < ms) place++;
+			for (const [id, entry] of ladder.times) {
+				if (id !== player.UserId && entry.ms < ms) place++;
 			}
 			if (place > ANNOUNCED_PLACES) return;
 
 			const { title, board } = Courses[ladder.course.name as CourseName] as CourseDefinition;
 			const category = board !== undefined ? "" : ladder.boosted ? " (Boosted)" : " (Unboosted)";
-			const time = Strings.stopwatchTime(ms / 1000);
-			announcements.chat(`${player.DisplayName} is now #${place} on ${title}${category} with ${time}!`);
+			const shownTime = Strings.stopwatchTime(ms / 1000);
+			announcements.chat(`${player.DisplayName} is now #${place} on ${title}${category} with ${shownTime}!`);
 		};
 
 		const record = (player: Player, ladder: Ladder, ms: number) =>
@@ -399,10 +356,6 @@ export class RideTimerController extends HostedService {
 						if (!sent) $warn(`Record not sent to other servers: ${err}`);
 					}
 				}
-				if (player.Parent !== Players) return;
-
-				if (saved) bests.getOrSet(player, () => new Map()).set(ladder, best);
-				sendBoard(player, ladder);
 			});
 
 		const sendRun = (player: Player, run: Run) =>
@@ -442,41 +395,44 @@ export class RideTimerController extends HostedService {
 
 			checkingBounds = true;
 			task.spawn(() => {
-				while (runs.size() > 0 && !this.isDestroyed()) {
-					task.wait(BOUNDS_CHECK_SECONDS);
-					const now = Workspace.GetServerTimeNow();
-					for (const [player, run] of runs) {
-						const root = player.Character?.FindFirstChild("HumanoidRootPart");
-						if (!root?.IsA("BasePart")) continue;
+				try {
+					while (runs.size() > 0 && !this.isDestroyed()) {
+						task.wait(BOUNDS_CHECK_SECONDS);
+						const now = Workspace.GetServerTimeNow();
+						for (const [player, run] of runs) {
+							const root = player.Character?.FindFirstChild("HumanoidRootPart");
+							if (!root?.IsA("BasePart")) continue;
 
-						const course = run.course.name;
-						if (inBounds(run.course, root.Position)) {
-							if (run.outSince === undefined) continue;
+							const course = run.course.name;
+							if (inBounds(run.course, root.Position)) {
+								if (run.outSince === undefined) continue;
 
-							run.outSince = undefined;
-							CustomRemotes.rideTimer.bounds.send(player, { course });
-							continue;
-						}
+								run.outSince = undefined;
+								CustomRemotes.rideTimer.bounds.send(player, { course });
+								continue;
+							}
 
-						if (run.outSince === undefined) {
-							run.outSince = now;
-							CustomRemotes.rideTimer.bounds.send(player, {
+							if (run.outSince === undefined) {
+								run.outSince = now;
+								CustomRemotes.rideTimer.bounds.send(player, {
+									course,
+									cancelsAt: now + OUT_OF_BOUNDS_SECONDS,
+								});
+								continue;
+							}
+							if (now - run.outSince < OUT_OF_BOUNDS_SECONDS) continue;
+
+							runs.delete(player);
+							CustomRemotes.rideTimer.voided.send(player, {
 								course,
-								cancelsAt: now + OUT_OF_BOUNDS_SECONDS,
+								reason: "bounds",
+								seconds: OUT_OF_BOUNDS_SECONDS,
 							});
-							continue;
 						}
-						if (now - run.outSince < OUT_OF_BOUNDS_SECONDS) continue;
-
-						runs.delete(player);
-						CustomRemotes.rideTimer.voided.send(player, {
-							course,
-							reason: "bounds",
-							seconds: OUT_OF_BOUNDS_SECONDS,
-						});
 					}
+				} finally {
+					checkingBounds = false;
 				}
-				checkingBounds = false;
 			});
 		};
 
@@ -505,10 +461,7 @@ export class RideTimerController extends HostedService {
 			const ms = math.floor(elapsed * 1000 + 0.5);
 			CustomRemotes.rideTimer.finished.send(player, { course: course.name, ms, cuts: run.cuts });
 			this._finished.Fire(player, course.name, ms, run.cuts);
-			if (run.cuts > 0) {
-				sendBoard(player, run.ladder);
-				return;
-			}
+			if (run.cuts > 0) return;
 
 			if (elapsed < course.suspectSeconds) {
 				Kafka.reportSuspicion(
@@ -574,7 +527,6 @@ export class RideTimerController extends HostedService {
 				};
 				runs.set(player, started);
 				sendRun(player, started);
-				sendBoard(player, started.ladder);
 				checkBounds();
 				return;
 			}
@@ -747,7 +699,6 @@ export class RideTimerController extends HostedService {
 		this.event.subscribe(Players.PlayerRemoving, (player) => {
 			runs.delete(player);
 			finishes.delete(player);
-			bests.delete(player);
 		});
 	}
 }
