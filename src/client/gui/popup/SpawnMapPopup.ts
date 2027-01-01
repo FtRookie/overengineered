@@ -1,4 +1,4 @@
-import { UserInputService, Workspace } from "@rbxts/services";
+import { GamepadService, GuiService, RunService, UserInputService, Workspace } from "@rbxts/services";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { Interface } from "engine/client/gui/Interface";
@@ -45,6 +45,12 @@ const LAYOUT_ZOOM_STEP = 1.15;
 /** Seconds between two taps that make a double tap */
 const DOUBLE_TAP = 0.35;
 const MAX_NAME_LENGTH = 24;
+
+/** Of the thumbstick, which rarely rests at exactly 0 */
+const STICK_DEADZONE = 0.15;
+/** Screen heights a second the map moves by with the stick all the way over, and how many times larger a trigger makes it */
+const STICK_SPEED = 0.8;
+const TRIGGER_ZOOM = 3;
 
 export type CustomSpawn = {
 	// an empty name is one the player has not given
@@ -138,7 +144,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		this.nameTemplate = this.asTemplate(gui.View.Map.NameTemplate);
 
 		this.$onInjectAuto((theme: Theme, hideInterface: HideInterfaceController) => {
-			hideInterface.hud.and(this, false);
+			this.onEnable(() => hideInterface.hud.and(this, false)); // again after a change of input type
 			this.onDisable(() => hideInterface.hud.and(this, undefined));
 
 			this.parent(new Control(gui.PlayButton)) //
@@ -154,6 +160,7 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 
 			this.initPanels(theme);
 			this.initInput();
+			this.initGamepad();
 			this.fadeMapIn();
 			for (const shown of [gui.List, gui.Info, gui.PlayButton, gui.CloseButton]) this.fadeIn(shown);
 			this.event.subscribe(this.view.GetPropertyChangedSignal("AbsoluteSize"), () => this.resetView());
@@ -245,18 +252,24 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 
 		this.event.subscribeObservable(this.selected, () => this.showSelected(), true);
 
+		const hints = {
+			Desktop: "Right-click the map to place your own spawn",
+			Touch: "Double-tap the map to place your own spawn",
+			Gamepad: "Press Y for a cursor, then X to place your own spawn",
+		} as const satisfies { readonly [k in InputType]: string };
 		this.event.subscribeObservable(
-			InputController.isTouch,
-			(touch) =>
-				(list.HintLabel.Text = `${touch ? "Double-tap" : "Right-click"} the map to place your own spawn`),
+			InputController.inputType,
+			(inputType) => (list.HintLabel.Text = hints[inputType]),
 			true,
 		);
 		this.initCustomActions(theme);
 	}
 
 	private showSelected() {
+		this.describe(this.selected.get());
+	}
+	private describe(key: SpawnPosition) {
 		const info = this.instance.Info;
-		const key = this.selected.get();
 		const position =
 			key === CUSTOM_SPAWN ? this.customDefinition() : getSpawnPositions().find((p) => p[0] === key)?.[1];
 		info.TitleLabel.Text = (position?.name ?? key).upper();
@@ -347,8 +360,11 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		label.Text = name;
 		label.Parent = this.map;
 
-		// a gamepad moves its selection from dot to dot
-		this.event.subscribe(dot.SelectionGained, () => this.selectSpawn(key));
+		// a gamepad moves its selection from dot to dot, and picks the one it is on with A
+		this.event.subscribe(dot.SelectionGained, () => this.describe(key));
+		this.event.subscribe(dot.SelectionLost, () => {
+			if (!this.markers.any((m) => m.dot === GuiService.SelectedObject)) this.showSelected();
+		});
 		this.markers.push({ key, dot, label, at });
 	}
 	private initMarkers(theme: Theme) {
@@ -555,6 +571,54 @@ export class SpawnMapPopup extends Control<SpawnMapPopupDefinition> {
 		this.selectSpawn(CUSTOM_SPAWN);
 	}
 
+	private initGamepad() {
+		const cursor = () => UserInputService.GetMouseLocation().sub(GuiService.GetGuiInset()[0]);
+		const play = this.instance.PlayButton;
+		const hideCursor = () => {
+			if (GamepadService.GamepadCursorEnabled) GamepadService.DisableGamepadCursor();
+		};
+		this.onDisable(hideCursor);
+
+		// as the button is let go: its press would go on to the Play button, which is selected here
+		this.event.subscribe(UserInputService.InputEnded, ({ KeyCode }) => {
+			if (KeyCode === Enum.KeyCode.ButtonY) {
+				if (!GamepadService.GamepadCursorEnabled) GamepadService.EnableGamepadCursor(undefined);
+				else {
+					hideCursor();
+					GuiService.SelectedObject = play;
+				}
+				return;
+			}
+			if (KeyCode === Enum.KeyCode.ButtonX && GamepadService.GamepadCursorEnabled) return this.pick(cursor());
+			if (KeyCode !== Enum.KeyCode.ButtonA) return;
+
+			const marker = GamepadService.GamepadCursorEnabled
+				? this.markerAt(cursor())
+				: this.markers.find((m) => m.dot === GuiService.SelectedObject);
+			if (!marker) return;
+
+			this.selectSpawn(marker.key);
+			if (!GamepadService.GamepadCursorEnabled) GuiService.SelectedObject = play;
+		});
+
+		// the right stick moves the map, the triggers zoom it
+		this.event.subscribe(RunService.PreRender, (dt) => {
+			if (InputController.inputType.get() !== "Gamepad") return;
+
+			let zoom = 0;
+			let stick = Vector2.zero;
+			for (const input of UserInputService.GetGamepadState(Enum.UserInputType.Gamepad1)) {
+				if (input.KeyCode === Enum.KeyCode.ButtonR2) zoom += input.Position.Z;
+				else if (input.KeyCode === Enum.KeyCode.ButtonL2) zoom -= input.Position.Z;
+				else if (input.KeyCode === Enum.KeyCode.Thumbstick2)
+					stick = new Vector2(input.Position.X, -input.Position.Y);
+			}
+
+			const size = this.view.AbsoluteSize;
+			if (stick.Magnitude > STICK_DEADZONE) this.moveTo(this.center.sub(stick.mul(size.Y * STICK_SPEED * dt)));
+			if (math.abs(zoom) > STICK_DEADZONE) this.zoomBy(TRIGGER_ZOOM ** (zoom * dt), size.div(2));
+		});
+	}
 	private initInput() {
 		// one finger or the mouse drags, two fingers also zoom
 		const pointers = new Map<InputObject, Vector2>();
