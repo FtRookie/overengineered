@@ -13,16 +13,25 @@ import type { ImpactController } from "shared/block/impact/ImpactController";
 import type { BlockLogicTypes } from "shared/blockLogic/BlockLogicTypes";
 import type { ILogicValueStorage } from "shared/blockLogic/BlockLogicValueStorage";
 
+/** An input of a block that answers to keys */
+export type KeyedInput = {
+	readonly instance: BlockModel;
+	readonly block: string;
+	readonly input: string;
+	readonly keys: readonly string[];
+};
+
 @injectable
 export class ClientMachine extends SharedMachine {
 	readonly logicInputs = this.parent(new ComponentChildren<IClientBlockControl>());
+	readonly keyedInputs: KeyedInput[] = [];
 
 	constructor(
 		@inject private readonly playerData: PlayerDataStorage,
-		@inject blockList: BlockList,
+		@inject private readonly clientBlockList: BlockList,
 		@inject di: DIContainer,
 	) {
-		super(blockList, di);
+		super(clientBlockList, di);
 	}
 
 	getLogicInputs() {
@@ -105,6 +114,19 @@ export class ClientMachine extends SharedMachine {
 				this.parent(control);
 
 				this.logicInputs.add(control);
+
+				const keys = control
+					.getTouchButtonDatas()
+					.map((b) => b.name)
+					.filter((name) => name !== "");
+				if (!keys.isEmpty()) {
+					this.keyedInputs.push({
+						instance: block.instance,
+						block: this.clientBlockList.blocks[block.id]?.displayName ?? block.id,
+						input: logic.definition.input[k].displayName,
+						keys,
+					});
+				}
 
 				this.event.subscribeObservable(
 					this.occupiedByLocalPlayer,

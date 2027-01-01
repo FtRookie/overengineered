@@ -29,6 +29,9 @@ export class PlayerSettingsInterface extends ConfigControlList {
 			this.addToggle("Player nametags")
 				.setDescription("Shows the names above other players. Set a key for it in Keybinds")
 				.initToObjectPart(value, ["interface", "nametags"]);
+			this.addToggle("Show keys on start")
+				.setDescription("Points out which keys your build uses when you press Play")
+				.initToObjectPart(value, ["interface", "rideKeys"]);
 			const searchv = this.event.addObservable(
 				Observables.createObservableSwitchFromObject(value, {
 					changed: { interface: { searchBehaviour: { onSubmit: false } } },

@@ -298,6 +298,7 @@ declare global {
 		readonly customChat: boolean;
 		readonly surveys: boolean;
 		readonly nametags: boolean;
+		readonly rideKeys: boolean; // boxes naming the machine's keys as a ride starts
 		readonly groupFade: number; // how see-through blocks outside the open block group are, 1 being invisible
 		readonly windowPositions: WindowPositionsConfiguration;
 		readonly touchButtonPositions: TouchButtonPositionsConfiguration;
@@ -484,6 +485,7 @@ export const PlayerConfigDefinition = {
 			customChat: false as boolean,
 			surveys: true as boolean,
 			nametags: true as boolean,
+			rideKeys: true as boolean,
 			groupFade: 0.8 as number,
 			windowPositions: {} as WindowPositionsConfiguration,
 			touchButtonPositions: {} as TouchButtonPositionsConfiguration,

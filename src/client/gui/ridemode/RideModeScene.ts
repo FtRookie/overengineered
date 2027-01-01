@@ -8,6 +8,7 @@ import { FormattedLabelControl } from "client/gui/controls/FormattedLabelControl
 import { ProgressBarControl } from "client/gui/controls/ProgressBarControl";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { RideAeroController } from "client/gui/ridemode/RideAeroController";
+import { RideKeyHints } from "client/gui/ridemode/RideKeyHints";
 import { TouchModeButtonControl } from "client/gui/ridemode/TouchModeButtonControl";
 import { LogControl } from "client/gui/static/LogControl";
 import { requestMode } from "client/modes/PlayModeRequest";
@@ -40,6 +41,7 @@ import type { CheckBoxControlDefinition } from "client/gui/controls/CheckBoxCont
 import type { ProgressBarControlDefinition } from "client/gui/controls/ProgressBarControl";
 import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { PopupController } from "client/gui/PopupController";
+import type { RideKeyHintsDefinition } from "client/gui/ridemode/RideKeyHints";
 import type { WindowPositionController } from "client/gui/WindowPositions";
 import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { RideMode } from "client/modes/ride/RideMode";
@@ -106,6 +108,7 @@ const unitKeybinds: { readonly [k in keyof typeof unitCycles]: KeybindDefinition
 export class RideModeControls extends Control<RideModeControlsDefinition> {
 	readonly onEnterSettingsMode = new Signal<() => void>();
 	readonly onQuitSettingsMode = new Signal<() => void>();
+	readonly buttonPressed = new Signal<() => void>();
 
 	private readonly overlayTemplate;
 	private quitSettingsMode?: () => void;
@@ -314,6 +317,7 @@ export class RideModeControls extends Control<RideModeControlsDefinition> {
 		let pos = 0;
 		for (const control of controls) {
 			this.keyedChildren.add(control.text.get(), control);
+			control.pressed.Connect(() => this.buttonPressed.Fire());
 
 			const keycode = control.text.get() as KeyCode;
 
@@ -349,6 +353,7 @@ export type RideModeSceneDefinition = GuiObject & {
 		readonly Template: RideModeInfoControlDefinition & { Title: TextLabel };
 		readonly TextTemplate: RideModeInfoControlDefinition & { Title: TextLabel };
 	};
+	readonly KeyHints: RideKeyHintsDefinition;
 };
 
 @injectable
@@ -358,6 +363,8 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 
 	private readonly controls;
 	private readonly info;
+	private readonly keyHints = this.parent(new ComponentChild<RideKeyHints>(true));
+	private readonly keyHintsTemplate;
 
 	readonly infoTemplate;
 	readonly infoTextTemplate;
@@ -565,6 +572,8 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 
 		this.infoTemplate = this.asTemplate(this.gui.Info.Template);
 		this.infoTextTemplate = this.asTemplate(this.gui.Info.TextTemplate);
+		this.keyHintsTemplate = this.asTemplate(this.gui.KeyHints);
+		this.controls.buttonPressed.Connect(() => this.keyHints.get()?.notifyPressed());
 	}
 
 	private addMeters(machine: Component & { readonly blocks: ReadonlyComponentChildren<GenericBlockLogic> }) {
@@ -925,5 +934,16 @@ export class RideModeScene extends Control<RideModeSceneDefinition> {
 		this.addBeacons(machine);
 		this.initLogicController(machine, runLogic);
 		this.initAeroController(machine);
+		this.showKeyHints(machine);
+	}
+
+	private showKeyHints(machine: ClientMachine) {
+		this.keyHints.clear();
+		if (!this.playerData.config.get().interface.rideKeys || machine.keyedInputs.isEmpty()) return;
+
+		const gui = this.keyHintsTemplate();
+		gui.Parent = this.gui;
+		const hints = this.keyHints.set(new RideKeyHints(gui, machine));
+		machine.onDestroy(() => hints.destroy());
 	}
 }
