@@ -35,161 +35,62 @@ const logs: PreProcess[] = [
 	// },
 	{
 		Header: "Race Day",
-		Date: "2026-12-28",
+		Date: "2027-01-01",
 		Icon: "131377567787587",
 		Content: `
-			- New achievements for finishing each race, and for fast runs
-			- Two more new achievements, for you to find
-			- Removed five achievements that were impossible, or unlocked by accident
-			- Achievements for placing blocks count up to 200 blocks a minute
-			- Logic visualizer: blocks giving GARBAGE or AVAILABLELATER are colored
-			- Logic debug: Time heat colors blocks by how long they take to calculate
-			- ^^^^ Activity heat colors them by how often their values change
-			- ^^^^ Shows the total activity and how long logic takes each frame
-			- Touch: the block you are placing stays where you tapped
-			- Touch: placing several blocks ends once they are placed
-			- Camera block: your character stays hidden while you look through it
-			- Teleporting to your plot no longer takes the vehicle you sit in along
-			- Solid Rocket Motor: builds no longer freeze in the air as it burns down
-			- Races: a build with a Gyroscope now counts as boosted
-			- Races: checkpoints are thicker, so they are harder to miss
-			- Races: the next checkpoint has a gold outline. Turn it off in Colors
-			- Edit Tool: scaling shows the right total size for rotated blocks
-			- Weld Tool: blocks you weld again stay welded after ride mode
-			- Weld and Wire Tools: every block gets its markers, also late ones
-			- Laser pointer: at transparency 0 it erases your Synthesizer lines
-			- Synthesizer: removed Clear, use a Laser pointer instead
-			- Jet blades and rocket nozzles glow orange-hot as they run
-			- Trees lean less
-			- Radars: a long-range radar pointing down no longer stops working
-			- Lua Circuit: code can be up to 12 kilobytes, up from 8
-			- Gearboxes: new Infinite torque option, for strong motors and high speeds
-			- Logic gates show their circuit symbol on top
-			- Groups: drag a group by the dots on its left to put it in another
-			- ^^^^ Drop it above or below one to reorder. The order saves with the build
-			- ^^^^ New Groups button at the top right, in place of the open group's name
-			- IR Spotlight: switching it too often burns it out for 5 seconds
-			- Touch: ride mode buttons no longer start under the top bar or off screen
-			- Edit Tool: letting go of a handle over a menu ends the drag
-			- Edit Tool: moving or turning a big selection is about 10 times faster
-			- Build Tool: new option to turn blocks by the Grid's rotation step
-			- Edit Tool: Incremental scales each block by the same step, in Local
-			- Displays: bigger ones are visible from farther away, as Screens are
-			- Ride mode: with PvP off, Alt+R or the new button respawns you in place
-			- Spawn map: right-click or double-tap to place your own spawn
-			- Spawn map: fades in when you open it
 			- New block: Propeller, with 2 to 20 blades and adjustable pitch
+			- New block: Ablator, a heat shield that wears away to protect wings
 			- New block: Volatile Constant, for long text that need not be saved
-			- Driver seat: zooming in now centers the view on your head
-			- Driver seat: big builds no longer pull the camera in close
-			- Buttons: clicks no longer miss while your build is moving
-			- Merge alike parts, in Settings, Physics: big builds run smoother
-			- ^^^^ For plain blocks, with Impact destruction off
-			- Catalogue: search Roblox images from any image setting, like Texture ID
-			- ^^^^ Filter them by shape, background, color or creator
-			- TNT and Shaped Charges break through about twice as much
-			- Camera block: the one you switched on last has the view
-			- Races: a new top 10 time is announced in chat
-			- Space spawn: get the SPAAAAACE achievement to unlock it
-			- Simplified aerodynamics: level wings resist yaw twice as much
-			- ^^^^ Wings lift about 20% less, and drag half as much at steep angles
-			- ^^^^ Planes shake less, and light gliders no longer tear themselves apart
-			- ^^^^ Short planes no longer spin apart at low frame rates
-			- ^^^^ Lift follows the Air density setting
-			- Mach 1 is slower in thin air, for the speedometer, booms and vapor cones
-			- ^^^^ Jet engines reach their top speed sooner up high
-			- Craft faster than sound show a faint shock wave from the nose
-			- Sonic booms are louder up close
-			- Wings heat up at hypersonic speed until they catch fire
-			- ^^^^ From 2500 studs/s, or 1500 with realistic aerodynamics
-			- ^^^^ Metal lasts longer than plastic, and thin air heats less
-			- Added Ablator: a heat shield that wears away to protect wings behind it
-			- ^^^^ Your own Laser pointer at transparency 0 removes it too
-			- Flight Controller: fits its steering to your plane's size and shape
-			- ^^^^ On the ground it finds out which way your control surfaces turn
-			- ^^^^ Simplified aerodynamics: it learns what each one does in the air
-			- ^^^^ W and S pitch, A and D roll, Q and E yaw by hand, then it takes over
+			- Races: new achievements, and a new top 10 time is announced in chat
+			- ^^^^ Checkpoints are thicker, and the next one has a gold outline
+			- ^^^^ A build with a Gyroscope counts as boosted
+			- Flight Controller: fits its steering to your plane, and learns as it flies
+			- ^^^^ W and S pitch, A and D roll, Q and E yaw by hand
 			- ^^^^ Throttle is on Shift and Ctrl. Saved planes keep their old keys
-			- ^^^^ Banks only as far as your wings have lift to spare
-			- ^^^^ Turns much harder in dives, and steers with your rudder too
-			- ^^^^ Hold Shift past 100% Throttle to go as fast as the plane stays steady
-			- ^^^^ Look slightly down on your plane without sinking
-			- ^^^^ Lands by itself when low, slow and not looking up
-			- Shape Tool: snapping lines up with your earlier points and jumps less
-			- Shape Tool: the Shape mode is called Polygon again
+			- ^^^^ Turns harder, goes past 100% Throttle and lands by itself
+			- Simplified aerodynamics: planes shake less and no longer spin apart
+			- ^^^^ Wings lift about 20% less, and follow the Air density setting
+			- Wings heat up at hypersonic speed until they catch fire
+			- Mach 1 is slower in thin air, and fast craft show a faint shock wave
+			- TNT and Shaped Charges are twice as powerful
+			- Wheels weigh less than half as much, and withstand 7.5 times the impact
+			- Gearboxes: new Infinite torque option, for strong motors and high speeds
+			- Merge alike parts, in Settings, Physics: big builds run smoother
+			- Catalogue: search Roblox images from any image setting, like Texture ID
+			- Groups: new button at the top right. Drag groups to nest or reorder them
 			- Shape Tool: Edit moves the corners of shapes you already placed
-			- ^^^^ Shapes that share a corner move together, old builds too
-			- ^^^^ Extend adds a triangle to an edge with each click
-			- ^^^^ Fill covers the corners you pick, Flatten and Project level them
-			- ^^^^ Type exact positions in the Points window
-			- Shape Tool: Lock X, Y or Z to keep points level, also in mid-air
-			- Shape Tool: right-click places a point and starts the next shape from it
-			- Shape Tool: Wireframe shows every point and edge of placed shapes
-			- Shape Tool: points snap along edges, and square to your last point
-			- Shape Tool: Seal Folds closes the gaps between angled plates
-			- Shape Tool: slivers too small to place are left out of the shape
-			- Build codes import with text around them or the = at the end missing
-			- Export gives a short build number now. Enter it in Import & Load
+			- ^^^^ Extend, Fill, Flatten and Project, exact positions, and axis locks
+			- ^^^^ Better snapping, Wireframe, and Seal Folds to close gaps
+			- Spawn map: right-click or double-tap to place your own spawn
+			- Space spawn: get the SPAAAAACE achievement to unlock it
+			- Ride mode: with PvP off, Alt+R or the new button respawns you in place
+			- Export gives a short build number. Enter it in Import & Load
 			- ^^^^ Full codes are still there, also for other games
-			- Importing leaves out blocks too small to place, not the whole build
-			- Config: a curve with several positions no longer stops the scrolling
-			- Lua Circuit: typing assists can be turned off in Settings, Interface
-			- Lua Circuit: a new code editor for touch screens
-			- ^^^^ Tap a line to edit it, with buttons for symbols and indenting
-			- ^^^^ All Text shows the whole code, to copy it or paste another
-			- The Credits button and the first achievement have their icon again
-			- Exporting asks first when only you could import the code
-			- Searching your slots for [ no longer breaks the search
-			- New players keep the settings from their first visit
-			- Wheels weigh less than half as much in ride mode as before
-			- Bumps and scrapes too weak to hurt a block only throw sparks now
-			- Wheels take no damage from rolling, spinning or skidding
-			- Wheels withstand 7.5 times the impact of an ordinary block
-			- Gamepad: R2 presses Button blocks in the middle of the screen
-			- Gamepad: Groups rows, tutorials and the Spawn map work without a keyboard
-			- Gamepad: Y shows a cursor that can pull the Edit and Shape tools' handles
-			- ^^^^ Move is on D-pad Up, so X can select several blocks
-			- Gamepad: hold R2 to place a line of blocks. D-pad Up turns the line
-			- Gamepad: on-screen Sliders and Dials turn with the D-pad
-			- Gamepad: R2 picks with the pipettes, X cancels a wire or weld
-			- Touch: several Button blocks can be held at once
-			- ^^^^ Turning the camera no longer presses them
-			- Touch: ride mode buttons start beside the jump button, not over it
-			- Touch: Drag puts blocks where you tap, and shape points are easier to pick
-			- Gamepad: more windows open with a button selected
-			- Touch: pressing a Button block with two fingers no longer leaves it stuck
-			- Dying in build mode no longer makes Autosave keep an older build
-			- Fixed old settings that could stop you from joining
-			- Show welds no longer freezes big builds after every edit
-			- Changing water opacity no longer reloads all the terrain
-			- Freecam: closing it no longer leaves the camera zoomed in
-			- Edit Tool: moving blocks right after scaling no longer resizes them
-			- Edit Tool: mirrored blocks are previewed at the right size
-			- Mirrored and pasted blocks stay in their nested group
-			- Loading or riding while blocks are still being placed no longer loses them
-			- An undo that is refused twice is skipped, so older ones can be undone
-			- Exporting leaves out what you typed in a Volatile Constant
-			- PID Controller: Integral borders both at 0 mean no limit
-			- Screens: fast-changing text no longer falls behind for other players
-			- X-Ray Panel takes much less computing power
-			- Triangle terrain: lake ice is no longer hidden under Simple Water
+			- Logic debug: color blocks by calculation time or by activity
+			- Lua Circuit: up to 12 kilobytes, and a code editor for touch screens
+			- Laser pointer: at transparency 0 it erases your Synthesizer lines
+			- Driver seat: zooming in centers on your head, big builds do not block it
+			- Edit Tool: moving or turning a big selection is about 10 times faster
+			- Gamepad: tutorials, Groups, Spawn map, Sliders and Dials work without keys
+			- ^^^^ Y shows a cursor for handles, and hold R2 to place a line of blocks
+			- ^^^^ Edit Tool: Move is on D-pad Up, so X can select several blocks
+			- Touch: hold several Button blocks at once, and turn the camera over them
+			- ^^^^ Drag and placing follow your taps, and ride buttons stay on screen
 			- Phones and small windows: menus are larger, so their text can be read
-			- Less memory used for trees on phones
 			- Settings, Graphics: Lamp shadows can be turned off. Low and Medium do
+			- Jet blades and rocket nozzles glow orange-hot as they run
+			- Logic gates show their circuit symbol on top
+			- Achievements for placing blocks count up to 200 blocks a minute
+			- Removed five achievements that were impossible, or unlocked by accident
 			- Old saves: Fallbacks give their Fallback value again
-			- Mirrored edits and PAINT COLORS skip locked and hidden groups
-			- ^^^^ Also blocks outside the open group
-			- Races: a stutter no longer shortens your time
+			- PID Controller: Integral borders both at 0 mean no limit
+			- Tools skip locked and hidden groups, also when mirroring or painting all
+			- Loading or riding while blocks are still being placed no longer loses them
+			- Dying in build mode no longer makes Autosave keep an older build
 			- Undoing a paint gives unpainted blocks their own look back
-			- Wind works with Gravity at 0
-			- Clicking a sound id box no longer clears the sounds of several blocks
-			- Custom Display: others no longer see a wrong picture after a lag spike
-			- Laser Warning Sensors and Phosphors no longer react to broken lasers
-			- X-Ray Panel no longer leaves blocks hidden when you turn away from it
-			- Solid Rocket Motor: breaking mid-burn turns its Burning output off
-			- Suspension: scaled-up coils keep their width in ride mode
-			- JK Latch gives its Start state before J and K have a value
-			- Byte Arithmetic Shift Right is right for shifts above 8
+			- Less lag: Show welds, X-Ray Panel, fast-changing Screens, trees on phones
+			- Fixed Buttons, Radars, Solid Rocket Motor, Suspension and Freecam
+			- Many more small fixes to tools, displays, settings and menus
 		`,
 	},
 	{
