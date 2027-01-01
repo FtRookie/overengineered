@@ -18,7 +18,6 @@ type WeaponMarker = {
 };
 
 type MarkerName = string;
-type uuid = string;
 /** The free muzzles of one block, and what everything between it and the firing block does to the shot */
 export type WeaponOutput = {
 	readonly module: WeaponModule;
@@ -55,11 +54,10 @@ const collidedCollections = new Set<ModuleCollection>();
 
 @injectable
 export class WeaponModule {
-	static readonly allModules: Record<uuid, WeaponModule> = {};
+	static readonly allModules = new Map<BlockModel, WeaponModule>();
 
-	/** The registry is keyed by the uuid attribute; reading it any other way is a coincidence waiting to break. */
 	static forBlock(instance: BlockModel): WeaponModule | undefined {
-		return WeaponModule.allModules[BlockManager.manager.uuid.get(instance)];
+		return WeaponModule.allModules.get(instance);
 	}
 
 	readonly block: Block;
@@ -126,7 +124,7 @@ export class WeaponModule {
 			this.pinnedAt = undefined;
 		});
 
-		if (this.block.weaponConfig) WeaponModule.allModules[placedBlock.uuid] = this;
+		if (this.block.weaponConfig) WeaponModule.allModules.set(this.instance, this);
 		this.parentCollection.init();
 	}
 
@@ -430,7 +428,7 @@ export class WeaponModuleSystem extends HostedService {
 		// the geometry as it now stands
 		const rebuild = () => {
 			const modules: WeaponModule[] = [];
-			for (const [_, m] of pairs(WeaponModule.allModules)) {
+			for (const [, m] of WeaponModule.allModules) {
 				if (isLocalModule(m) && !m.parentCollection.markersFrozen) modules.push(m);
 			}
 			for (const m of modules) {
@@ -455,8 +453,7 @@ export class WeaponModuleSystem extends HostedService {
 
 		const remove = (module: WeaponModule) => {
 			module.parentCollection.removeModules(module);
-			// a block put back under the same uuid may already be registered
-			if (WeaponModule.allModules[module.uuid] === module) delete WeaponModule.allModules[module.uuid];
+			WeaponModule.allModules.delete(module.instance);
 		};
 		const add = (plot: SharedPlot, block: Instance) => {
 			// a block that is not a weapon can close a muzzle
@@ -491,7 +488,7 @@ export class WeaponModuleSystem extends HostedService {
 				if (module?.instance === block) remove(module);
 			});
 			blocks.Destroying.Connect(() => {
-				for (const [_, m] of pairs(WeaponModule.allModules)) {
+				for (const [, m] of WeaponModule.allModules) {
 					if (m.plot === plot && !m.instance.IsDescendantOf(Workspace)) remove(m);
 				}
 			});
@@ -515,7 +512,7 @@ export class WeaponModuleSystem extends HostedService {
 			if (mode !== "ride") return;
 
 			const seen = new Set<ModuleCollection>();
-			for (const [_, m] of pairs(WeaponModule.allModules)) {
+			for (const [, m] of WeaponModule.allModules) {
 				if (!isLocalModule(m)) continue;
 				if (seen.has(m.parentCollection)) continue;
 
@@ -536,7 +533,7 @@ export class WeaponModuleSystem extends HostedService {
 			// remote players see lasers/effects frozen at the ride-start position.
 			pinParts.clear();
 			pinCFrames.clear();
-			for (const [_, m] of pairs(WeaponModule.allModules)) {
+			for (const [, m] of WeaponModule.allModules) {
 				m.repinMarkers(pinParts, pinCFrames);
 			}
 			if (pinParts.size() !== 0) {
@@ -555,7 +552,7 @@ export class WeaponModuleSystem extends HostedService {
 			}
 
 			if (pass.size() === 0) {
-				for (const [_, m] of pairs(WeaponModule.allModules)) {
+				for (const [, m] of WeaponModule.allModules) {
 					if (isLocalModule(m)) pass.push(m);
 				}
 
@@ -569,12 +566,12 @@ export class WeaponModuleSystem extends HostedService {
 				due--;
 
 				const m = pass.pop()!;
-				if (WeaponModule.allModules[m.uuid] === m) m.update(); // unless removed during the pass
+				if (WeaponModule.allModules.get(m.instance) === m) m.update(); // unless removed during the pass
 			}
 			if (pass.size() !== 0) return;
 
 			liveCollections.clear();
-			for (const [_, m] of pairs(WeaponModule.allModules)) {
+			for (const [, m] of WeaponModule.allModules) {
 				if (isLocalModule(m)) liveCollections.add(m.parentCollection);
 			}
 			for (const c of liveCollections) c.recalc();

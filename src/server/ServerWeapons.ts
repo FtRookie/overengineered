@@ -146,7 +146,7 @@ export class ServerWeapons extends HostedService {
 		const guns: Gun[] = [];
 		const offsets = new Map<BasePart, CFrame>();
 		for (const module of modules) {
-			delete WeaponModule.allModules[module.uuid]; // only `update` looks modules up
+			WeaponModule.allModules.delete(module.instance); // only `update` looks modules up
 
 			const pivot = module.instance.GetPivot();
 			for (const { markerInstance, occupiedWith } of module.getModuleMarkers()) {

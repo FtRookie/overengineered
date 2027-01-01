@@ -962,7 +962,7 @@ export class AgentClientCommands extends HostedService {
 			// every weapon of the server's plots as the module graph has it: what each firing block fires from, and how
 			// many modules, markers and collections are held
 			weapons: () => {
-				const modules = asMap(WeaponModule.allModules).values();
+				const modules = WeaponModule.allModules.values();
 				const cores = modules.filter((m) => m.block.weaponConfig?.type === "CORE");
 				return {
 					modules: modules.size(),

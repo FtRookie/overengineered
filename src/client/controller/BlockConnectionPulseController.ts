@@ -1,7 +1,6 @@
 import { Players } from "@rbxts/services";
 import { BlockPulse } from "client/BlockPulse";
 import { HostedService } from "engine/shared/di/HostedService";
-import { BlockManager } from "shared/building/BlockManager";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { SharedPlots } from "shared/building/SharedPlots";
@@ -44,7 +43,7 @@ export class BlockConnectionPulseController extends HostedService {
 		// Union of the connected weapon groups the placed blocks belong to.
 		const modules = new Set<WeaponModule>();
 		for (const model of models) {
-			const module = WeaponModule.allModules[BlockManager.manager.uuid.get(model)];
+			const module = WeaponModule.forBlock(model);
 			if (!module) continue;
 			for (const m of module.parentCollection.modules) modules.add(m);
 		}
