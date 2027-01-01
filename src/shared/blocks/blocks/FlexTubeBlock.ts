@@ -64,9 +64,9 @@ interface Segment {
 }
 
 // every Flex Tube is the same mesh
-let segment: Segment | false | undefined;
+let segment: Segment | undefined;
 const loadSegment = (meshId: string): Segment | undefined => {
-	if (segment !== undefined) return segment || undefined;
+	if (segment) return segment;
 
 	let mesh: EditableMesh | undefined;
 	try {
@@ -121,11 +121,11 @@ const loadSegment = (meshId: string): Segment | undefined => {
 			triangles,
 		};
 	} catch {
-		segment = false;
+		// a device out of memory for it may have some at the next tube
 	}
 	mesh?.Destroy();
 
-	return segment || undefined;
+	return segment;
 };
 
 /*
@@ -577,7 +577,7 @@ const step = (dt: number) => {
 		visual.lastA = a;
 		visual.lastB = b;
 
-		const shape = segment || undefined;
+		const shape = segment;
 		if (part && mesh) {
 			if (shape) draw(visual, shape, mesh, a, b);
 		} else if (skinned) {
@@ -643,8 +643,10 @@ if (RunService.IsClient()) {
 
 const isUnit = (v: Vector3) => v.Magnitude >= 0.9 && v.Magnitude <= 1.1;
 /** B's hook within reach of A's, with a true rotation; NaN fails every comparison */
+// fixme: picked, not measured. Diameters a wide tube gains once its folds lie straight, more than the mesh can give
+const foldReach = 4;
 export const isValidFlexTubeShape = (block: FlexTubeModel, relative: CFrame): boolean =>
-	relative.Position.Magnitude <= lengthOf(block) * 1.5 + 1 &&
+	relative.Position.Magnitude <= lengthOf(block) * 1.5 + 1 + lookOf(block).diameter * foldReach &&
 	isUnit(relative.RightVector) &&
 	isUnit(relative.UpVector) &&
 	isUnit(relative.LookVector);
@@ -675,7 +677,7 @@ class Logic extends InstanceBlockLogic<typeof definition, FlexTubeModel> {
 		// disabled in the asset, which holds the length at scale 1: physics starts before this does. The shape is
 		// loaded by the tube's drawing in build mode; without it, the tube cannot stretch past its length as built
 		const rope = this.instance.RopeSide.RopeConstraint;
-		const shape = segment || undefined;
+		const shape = segment;
 		rope.Length = shape ? longestSpan(shape, lookOf(this.instance)) : lengthOf(this.instance);
 		rope.Enabled = true;
 	}

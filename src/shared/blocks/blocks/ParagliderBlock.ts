@@ -8,6 +8,7 @@ import { leash } from "shared/blocks/blocks/ParachuteBlock";
 import { PublicEffects } from "shared/blocks/PublicEffects";
 import { Colors } from "shared/Colors";
 import { GameEnvironment } from "shared/data/GameEnvironment";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
@@ -714,7 +715,7 @@ const openCanopy = (color: Color3, image: number, linesKept: number): Pick<Glide
 	}
 
 	canopy.Color = color;
-	if (image > 0) canopy.TextureID = `rbxassetid://${image}`;
+	if (image > 0) canopy.TextureID = AssetUtils.uri(image);
 	canopy.Anchored = true;
 	canopy.CanCollide = false;
 	canopy.CanQuery = false;
@@ -988,8 +989,7 @@ class Logic extends InstanceBlockLogic<typeof definition, GliderModel> {
 		this.onkFirstInputs(["canopyColor"], ({ canopyColor: value }) => (canopyColor = value));
 		let canopyImage = 0;
 		this.onkFirstInputs(["canopyImage"], ({ canopyImage: value }) => {
-			const id = tonumber(value.gsub("^%s*rbxassetid://", "")[0]);
-			canopyImage = id !== undefined && id > 0 && id % 1 === 0 && id <= 2 ** 53 ? id : 0;
+			canopyImage = AssetUtils.idOf(value) ?? 0;
 		});
 
 		// first true deploys, the next cuts it away

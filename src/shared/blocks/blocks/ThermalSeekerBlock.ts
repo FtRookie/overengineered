@@ -26,6 +26,7 @@ const retargetSeconds = 5;
 const lostSightGraceTicks = 1;
 
 const definition = {
+	stateful: true,
 	inputOrder: [
 		"maxDistance",
 		"fieldOfView",

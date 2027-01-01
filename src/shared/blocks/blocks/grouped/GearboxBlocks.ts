@@ -426,6 +426,8 @@ const rebuild = () => {
 	for (const [hinge, drive] of drives) if (!used.has(hinge)) release(hinge, drive);
 };
 
+// a burning Solid Rocket Motor changes the mass all the time, and every rebuild goes over the whole build
+const MASS_TOLERANCE = 0.02;
 const changed = () => {
 	steps++;
 	const checkMass = steps % MASS_CHECK_STEPS === 0;
@@ -435,7 +437,7 @@ const changed = () => {
 	if (!checkMass) return false;
 	for (const [root, body] of bodies) {
 		if (!root.Parent || root.AssemblyRootPart !== root || root.IsGrounded() !== body.fixed) return true;
-		if (math.abs(root.AssemblyMass - body.mass) > 0.01) return true;
+		if (math.abs(root.AssemblyMass - body.mass) > math.max(0.01, body.mass * MASS_TOLERANCE)) return true;
 	}
 	return false;
 };

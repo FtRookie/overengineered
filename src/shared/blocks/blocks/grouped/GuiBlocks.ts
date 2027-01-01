@@ -1304,6 +1304,36 @@ const bindDrag = (gui: GuiObject, moved: (position: Vector2) => void, released: 
 	};
 };
 
+/** Shares of the range a D-pad press moves by where there is no step */
+const dpadSteps = 20;
+/**
+ * Lets a gamepad select `gui` and turn it with the D-pad: `moved` gets 1 or -1 for each press, and `released` runs once
+ * it is no longer selected; returns a disconnect
+ */
+const bindDpad = (gui: GuiObject, moved: (direction: number) => void, released: () => void) => {
+	gui.Selectable = true;
+	gui.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop;
+	gui.SelectionBehaviorRight = Enum.SelectionBehavior.Stop;
+
+	let pressed: RBXScriptConnection | undefined;
+	const gained = gui.SelectionGained.Connect(() => {
+		pressed?.Disconnect();
+		pressed = UserInputService.InputBegan.Connect(({ KeyCode }) => {
+			if (KeyCode === Enum.KeyCode.DPadRight) moved(1);
+			else if (KeyCode === Enum.KeyCode.DPadLeft) moved(-1);
+		});
+	});
+	const lost = gui.SelectionLost.Connect(() => {
+		pressed?.Disconnect();
+		pressed = undefined;
+		released();
+	});
+
+	return () => {
+		for (const connection of [gained, lost, pressed]) connection?.Disconnect();
+	};
+};
+
 const fractionOf = (value: number, min: number, max: number) => (max === min ? 0 : (value - min) / (max - min));
 /** `value` held between `min` and `max`, either way round, and on a multiple of `step` from `min` */
 const snap = (value: number, min: number, max: number, step: number) => {
@@ -1841,6 +1871,9 @@ class GuiSliderLogic extends GuiLogic<typeof definitionSlider, SliderGui> {
 		this.onk(["textColor"], ({ textColor }) => (track.Label.TextColor3 = textColor));
 		this.onk(["textTransparency"], ({ textTransparency }) => (track.Label.TextTransparency = textTransparency));
 
+		const release = () => {
+			if (springBack) set(startValue);
+		};
 		const unbind = bindDrag(
 			track,
 			(pointer) => {
@@ -1849,11 +1882,16 @@ class GuiSliderLogic extends GuiLogic<typeof definitionSlider, SliderGui> {
 				const fraction = vertical ? 1 - (pointer.Y - origin.Y) / size.Y : (pointer.X - origin.X) / size.X;
 				set(min + math.clamp(fraction, 0, 1) * (max - min));
 			},
-			() => {
-				if (springBack) set(startValue);
-			},
+			release,
 		);
 		this.onDisable(unbind);
+		this.onDisable(
+			bindDpad(
+				track,
+				(direction) => set(value + direction * (step > 0 ? step : (max - min) / dpadSteps)),
+				release,
+			),
+		);
 	}
 }
 const previewSlider = BlockCreation.preview(
@@ -1994,6 +2032,10 @@ class GuiDialLogic extends GuiLogic<typeof definitionDial, DialGui> {
 		let lastAngle: number | undefined;
 		/** 0-1 through the sweep, before the step snaps it, so that slow turns add up */
 		let turned = 0;
+		const release = () => {
+			lastAngle = undefined;
+			if (springBack) set(startValue);
+		};
 		const unbind = bindDrag(
 			dial,
 			(pointer) => {
@@ -2014,12 +2056,16 @@ class GuiDialLogic extends GuiLogic<typeof definitionDial, DialGui> {
 				turned = math.clamp(turned + delta / sweep, 0, 1);
 				set(min + turned * (max - min));
 			},
-			() => {
-				lastAngle = undefined;
-				if (springBack) set(startValue);
-			},
+			release,
 		);
 		this.onDisable(unbind);
+		this.onDisable(
+			bindDpad(
+				dial,
+				(direction) => set(value + direction * (step > 0 ? step : (max - min) / dpadSteps)),
+				release,
+			),
+		);
 	}
 }
 const previewDial = BlockCreation.preview(

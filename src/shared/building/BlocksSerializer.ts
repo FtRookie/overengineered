@@ -2161,6 +2161,7 @@ const v49: UpgradableBlocksSerializer<SerializedBlocks<SerializedBlockV9>, typeo
 					location: block.location,
 					scale: (block.scale ?? Vector3.one).mul(flipbookScale),
 					collidable: false,
+					group: block.group,
 					config: {
 						particle: {
 							type: "wire",

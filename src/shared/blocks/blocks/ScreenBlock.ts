@@ -103,6 +103,9 @@ export const dataToString = (data: t.Infer<typeof updateEventType.props.data>): 
 	return tostring(data);
 };
 
+/** Minimum seconds between sends: each waits for the server's text filter, one after another */
+const sendInterval = 0.1;
+
 export type { Logic as ScreenBlockLogic };
 export type ScreenBlockModel = ScreenBlock;
 class Logic extends InstanceBlockLogic<typeof definition, ScreenBlock> {
@@ -114,11 +117,29 @@ class Logic extends InstanceBlockLogic<typeof definition, ScreenBlock> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
 
+		let pending: t.Infer<typeof updateEventType> | undefined;
+		let lastSend = -math.huge;
+		const send = () => {
+			if (!pending || !this.isEnabled()) return;
+
+			lastSend = time();
+			events.update.sendOrBurn(pending, this);
+			pending = undefined;
+		};
+
 		this.on(({ data, textColor }) => {
 			if (typeIs(data, "string") && data.size() > Logic.maxTextLength) {
 				data = dataToString(data);
 			}
-			events.update.sendOrBurn({ block: this.instance, color: textColor, data }, this);
+			const shown = { block: this.instance, color: textColor, data };
+			update(shown);
+
+			// the latest text waits out the interval rather than being dropped
+			const waiting = pending !== undefined;
+			pending = shown;
+			const wait = lastSend + sendInterval - time();
+			if (wait <= 0) send();
+			else if (!waiting) task.delay(wait, send);
 		});
 
 		this.onEnable(() => {

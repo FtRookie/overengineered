@@ -5,6 +5,7 @@ import { t } from "engine/shared/t";
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockSynchronizer } from "shared/blockLogic/BlockSynchronizer";
 import { BlockCreation } from "shared/blocks/BlockCreation";
+import type { LogControl } from "client/gui/static/LogControl";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder, BlockLogicInfo } from "shared/blocks/Block";
 
@@ -246,8 +247,9 @@ if (RunService.IsClient()) {
 }
 
 export { Logic as CustomDisplayBlockLogic };
+@injectable
 class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
-	constructor(block: InstanceBlockLogicArgs) {
+	constructor(block: InstanceBlockLogicArgs, @tryInject logControl?: LogControl) {
 		super(definition, block);
 
 		if (!RunService.IsClient()) return;
@@ -322,6 +324,7 @@ class Logic extends InstanceBlockLogic<typeof definition, CustomDisplayModel> {
 			picture = buffer.create(size * size * RGB);
 			flags = buffer.create(size * size);
 			screen = createScreen(this.instance.Screen, size);
+			if (!screen) logControl?.addLine("No memory left on this device to show a Custom Display");
 		});
 
 		this.onk(["posx", "posy", "color", "update"], ({ posx, posy, color, update }) => {

@@ -126,6 +126,9 @@ class ScreenBounds {
 	}
 }
 
+/** Seconds between two looks at what is behind the panel, each of which goes over up to MAX_PARTS parts */
+const PASS_INTERVAL = 1 / 15;
+
 class Logic extends InstanceBlockLogic<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
@@ -150,7 +153,12 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 
 		const ticker = new Component();
 		ticker.onDisable(showAll);
-		ticker.event.subscribe(RunService.PreRender, () => {
+		let sincePass = math.huge;
+		ticker.event.subscribe(RunService.PreRender, (dt) => {
+			sincePass += dt;
+			if (sincePass < PASS_INTERVAL) return;
+			sincePass = 0;
+
 			const view = PerspectiveService.cameraCFrame();
 			if (!view || !box.Parent) return;
 

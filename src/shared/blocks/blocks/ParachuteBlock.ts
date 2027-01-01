@@ -8,6 +8,7 @@ import { Motion } from "shared/blocks/PonderHelpers";
 import { PublicEffects } from "shared/blocks/PublicEffects";
 import { Colors } from "shared/Colors";
 import { GameEnvironment } from "shared/data/GameEnvironment";
+import { AssetUtils } from "shared/utils/AssetUtils";
 import type { PonderScope } from "client/ponders/Ponder";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
@@ -749,7 +750,7 @@ const deployCanopy = (block: ParachuteModel, deployment: Deployment) => {
 	const cloth = canopy.part;
 	cloth.Name = "Cloth";
 	cloth.Color = deployment.color;
-	if (deployment.image > 0) cloth.TextureID = `rbxassetid://${deployment.image}`;
+	if (deployment.image > 0) cloth.TextureID = AssetUtils.uri(deployment.image);
 	cloth.Anchored = true;
 	cloth.CanCollide = false;
 	cloth.CanQuery = false;
@@ -996,8 +997,7 @@ class Logic extends InstanceBlockLogic<typeof definition, ParachuteModel> {
 		this.onkFirstInputs(["canopyColor"], ({ canopyColor: value }) => (canopyColor = value));
 		let canopyImage = 0;
 		this.onkFirstInputs(["canopyImage"], ({ canopyImage: value }) => {
-			const id = tonumber(value.gsub("^%s*rbxassetid://", "")[0]);
-			canopyImage = id !== undefined && id > 0 && id % 1 === 0 && id <= 2 ** 53 ? id : 0;
+			canopyImage = AssetUtils.idOf(value) ?? 0;
 		});
 
 		// first true deploys, the next detaches

@@ -14,6 +14,7 @@ import type { BlockBuilder } from "shared/blocks/Block";
 import type { FlightSample, SurfaceMap } from "shared/SurfaceMapping";
 
 const definition = {
+	stateful: true,
 	inputOrder: ["throttleInput", "topSpeed", "pitchInput", "rollInput", "yawInput", "maxAngle", "response"],
 	outputOrder: [
 		"throttle",
