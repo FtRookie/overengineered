@@ -173,6 +173,7 @@ const logs: PreProcess[] = [
 			- X-Ray Panel takes much less computing power
 			- Triangle terrain: lake ice is no longer hidden under Simple Water
 			- Less memory used for trees on phones
+			- Settings, Graphics: Lamp shadows can be turned off. Low and Medium do
 			- Old saves: Fallbacks give their Fallback value again
 			- Mirrored edits and PAINT COLORS skip locked and hidden groups
 			- ^^^^ Also blocks outside the open group

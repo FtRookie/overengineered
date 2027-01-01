@@ -15,6 +15,7 @@ type GraphicsLook = Pick<
 	| "localShadows"
 	| "othersShadows"
 	| "propShadows"
+	| "lampShadows"
 	| "sunRays"
 	| "sunGlare"
 	| "bloom"
@@ -34,6 +35,7 @@ const defaultLook = ((g, t): GraphicsLook => ({
 	localShadows: g.localShadows,
 	othersShadows: g.othersShadows,
 	propShadows: g.propShadows,
+	lampShadows: g.lampShadows,
 	sunRays: g.sunRays,
 	sunGlare: g.sunGlare,
 	bloom: g.bloom,
@@ -62,6 +64,7 @@ const graphicsPresets: readonly (readonly [PresetId, { name: string; description
 				localShadows: false,
 				othersShadows: false,
 				propShadows: false,
+				lampShadows: false,
 				sunRays: 0,
 				sunGlare: false,
 				bloom: 0,
@@ -83,7 +86,7 @@ const graphicsPresets: readonly (readonly [PresetId, { name: string; description
 		{
 			name: "Medium",
 			description: "Only your own build has shadows, and there are fewer trees",
-			look: { ...defaultLook, othersShadows: false, treeQuality: "Low" },
+			look: { ...defaultLook, othersShadows: false, lampShadows: false, treeQuality: "Low" },
 		},
 	],
 	["default", { name: "Default", description: "The game's own look", look: defaultLook }],
@@ -153,6 +156,10 @@ export class PlayerSettingsGraphics extends ConfigControlList {
 			this.addToggle("Prop shadows") //
 				.initToObjectPart(value, ["graphics", "propShadows"])
 				.setDescription("Shadows of buildings, lamps, barriers and signs on the map");
+
+			this.addToggle("Lamp shadows") //
+				.initToObjectPart(value, ["graphics", "lampShadows"])
+				.setDescription("Shadows cast by the light of street, station and airport lamps at night");
 		}
 
 		this.addCategory("Light");

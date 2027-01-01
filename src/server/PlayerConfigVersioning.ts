@@ -669,6 +669,22 @@ const v32: UpdatablePlayerConfigVersion<PlayerConfigV32, PlayerConfigV31> = {
 	},
 };
 
+// Added graphics.lampShadows, which the Low and Medium presets turn off, as they do the shadows of others
+type PlayerConfigV33 = PlayerConfig & { readonly version: number };
+const v33: UpdatablePlayerConfigVersion<PlayerConfigV33, PlayerConfigV32> = {
+	version: 33,
+
+	update(prev: Partial<PlayerConfigV32>): Partial<PlayerConfigV33> {
+		if (prev.graphics?.othersShadows !== false) return { ...prev, version: this.version };
+
+		return {
+			...prev,
+			version: this.version,
+			graphics: { ...prev.graphics, lampShadows: prev.graphics.lampShadows ?? false },
+		};
+	},
+};
+
 /** Top-level keys that v26 moved into groups; only a config from before it has one */
 const ungroupedKeys: readonly string[] = [
 	...["music", "mutedMusic", "playlist", "betterCamera", "beacons", "impact_destruction", "others_gfx", "dayCycle"],
@@ -680,7 +696,7 @@ const ungroupedKeys: readonly string[] = [
 
 const versions = [
 	...([v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15] as const),
-	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32] as const),
+	...([v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33] as const),
 ] as const;
 const current = versions[versions.size() - 1] as typeof versions extends readonly [...unknown[], infer T] ? T : never;
 

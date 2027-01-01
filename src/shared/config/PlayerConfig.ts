@@ -51,6 +51,7 @@ declare global {
 		readonly weaponPulse: boolean;
 		readonly airportLights: boolean;
 		readonly plotLights: boolean;
+		readonly lampShadows: boolean;
 		readonly asteroids: boolean;
 		readonly aurora: boolean;
 		readonly halo: boolean;
@@ -548,6 +549,7 @@ export const PlayerConfigDefinition = {
 			weaponPulse: true as boolean,
 			airportLights: true as boolean,
 			plotLights: true as boolean,
+			lampShadows: true as boolean,
 			asteroids: true as boolean,
 			aurora: true as boolean,
 			halo: true as boolean,

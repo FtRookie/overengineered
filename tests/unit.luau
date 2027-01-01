@@ -422,6 +422,13 @@ test("PlayerConfigUpdater carries the oldest config to the newest", function()
 	assertEq(PlayerConfigUpdater.update(upgraded).version, upgraded.version, "chain is not settled")
 end)
 
+test("PlayerConfigUpdater turns lamp shadows off where the shadows of others are", function()
+	local off = PlayerConfigUpdater.update({ version = 32, graphics = { othersShadows = false } })
+	assertEq(off.graphics.lampShadows, false, "others off")
+	local on = PlayerConfigUpdater.update({ version = 32, graphics = { othersShadows = true } })
+	assertEq(on.graphics.lampShadows, nil, "others on")
+end)
+
 test("PlayerConfigUpdater handles a config with no version", function()
 	-- a save from before versioning existed; update() backfills v10 rather than throwing
 	local upgraded = PlayerConfigUpdater.update({})
