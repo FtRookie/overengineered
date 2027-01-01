@@ -11,7 +11,8 @@ type DiffName = keyof (typeof PlaneTutorialDiffs)["diffs"];
 const { message, goal, build } = TutorialSteps;
 
 // the first tutorial system's plane, step for step
-const steps = (): readonly TutorialStep<DiffName>[] => {
+const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] => {
+	const key = TutorialSteps.keyNamer(keys);
 	const desktop = InputController.inputType.get() === "Desktop";
 
 	return [
@@ -104,7 +105,9 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 			`Select the second field and enter "-15"`,
 			"",
 			"If you deleted a field use '+' button to add it back",
-			"Don't forget to set the R and F keys back",
+			keys
+				? `Set the first key to ${key("R")} and the second to ${key("F")}`
+				: "Don't forget to set the R and F keys back",
 		]),
 		message("Very good! You just configured your first blocks.\nRemember: a lot of the blocks are configurable."),
 		goal(
@@ -114,8 +117,8 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 			[
 				"Select the config tool",
 				"Select two servo motors behind your front wings",
-				"Press 'R' and replace it with 'D'",
-				"Press 'F' and replace it with 'A'",
+				`Press '${key("R")}' and replace it with '${key("D")}'`,
+				`Press '${key("F")}' and replace it with '${key("A")}'`,
 			],
 		),
 		goal(
@@ -126,12 +129,12 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 				"Select the config tool",
 				"",
 				"Select the tail servo on the left side of your plane",
-				"Replace first key 'R' with key 'W'",
-				"Replace second key 'F' with key 'S'",
+				`Replace first key '${key("R")}' with key '${key("W")}'`,
+				`Replace second key '${key("F")}' with key '${key("S")}'`,
 				"",
 				"Select the tail servo on the right side of your plane",
-				"Replace first key 'R' with key 'S'",
-				"Replace second key 'F' with key 'W'",
+				`Replace first key '${key("R")}' with key '${key("S")}'`,
+				`Replace second key '${key("F")}' with key '${key("W")}'`,
 			],
 		),
 		message("We're almost done! Very soon you'll have your plane flying."),
@@ -142,15 +145,15 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 			[
 				"Select the config tool",
 				"Select servomotors",
-				"Replace first key with 'A'",
-				"Replace second key with 'D'",
+				`Replace first key with '${key("A")}'`,
+				`Replace second key with '${key("D")}'`,
 			],
 		),
 		goal("configureEngine", (t) => [t.configTool], "And, finally, adjust the engine controls", [
 			"Select the config tool",
 			"Select the small rocket engine",
-			"Replace first key with 'R'",
-			"Replace second key with 'F'",
+			`Replace first key with '${key("R")}'`,
+			`Replace second key with '${key("F")}'`,
 		]),
 		message("Your plane is ready! When you're ready, just press the triangle button on the top of your screen."),
 		message(
@@ -253,7 +256,10 @@ const withFlightController = (
 export const PlaneTutorial = {
 	name: "Basics/plane",
 	description: "Build a simple plane",
-	start: (tutorial) => TutorialSteps.start(tutorial, "Basic plane", PlaneTutorialDiffs, steps()),
+	start: (tutorial) => {
+		const keys = TutorialSteps.recordedKeysFor(keysFor.Gamepad);
+		TutorialSteps.start(tutorial, "Basic plane", PlaneTutorialDiffs, steps(keys), keys);
+	},
 	finished: (blockList, inputType) =>
 		withFlightController(
 			TutorialSteps.finished(PlaneTutorialDiffs, steps(), blockList, keysFor[inputType]),
@@ -263,12 +269,12 @@ export const PlaneTutorial = {
 	// each button's bottom-right corner as a share of the screen, the buttons a tenth of it each way: pitch and roll
 	// in a diamond at the left and the throttle at the right, in the bottom half where the thumbs rest
 	touchControls: {
-		[keysFor.Touch.W]: { pos: [0.22, 0.7] },
-		[keysFor.Touch.A]: { pos: [0.12, 0.8] },
-		[keysFor.Touch.D]: { pos: [0.32, 0.8] },
-		[keysFor.Touch.S]: { pos: [0.22, 0.9] },
-		[keysFor.Touch.R]: { pos: [0.98, 0.75] },
-		[keysFor.Touch.F]: { pos: [0.98, 0.87] },
+		W: { pos: [0.22, 0.7] },
+		A: { pos: [0.12, 0.8] },
+		D: { pos: [0.32, 0.8] },
+		S: { pos: [0.22, 0.9] },
+		R: { pos: [0.98, 0.75] },
+		F: { pos: [0.98, 0.87] },
 	},
 	// pitch and roll in the diamond at the left as above, throttle at the right edge, yaw beside it; dragging the
 	// screen turns the camera, which the plane follows

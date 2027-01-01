@@ -23,7 +23,8 @@ const configHints = (keys: string) => [
 const configure = (diff: DiffName, text: string, keys: string): TutorialStep<DiffName> =>
 	goal(diff, (t) => [t.configTool], text, configHints(keys));
 
-const steps = (): readonly TutorialStep<DiffName>[] => {
+const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] => {
+	const key = TutorialSteps.keyNamer(keys);
 	const desktop = InputController.inputType.get() === "Desktop";
 
 	return [
@@ -75,11 +76,19 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 		configure(
 			"configClimb",
 			"The farthest Controller is for climbing. Instant mode makes it jump straight to a key's value and back to 0 when you let go.",
-			"Keys: Left Shift 150, Left Control -150",
+			`Keys: ${key("LeftShift")} 150, ${key("LeftControl")} -150`,
 		),
-		configure("configPitch", "The next Controller is for pitch: tipping nose down and up.", "Keys: W 25, S -25"),
-		configure("configRoll", "The next one is for roll: tipping left and right.", "Keys: A 25, D -25"),
-		configure("configTurn", "The nearest one is for turning.", "Keys: E 25, Q -25"),
+		configure(
+			"configPitch",
+			"The next Controller is for pitch: tipping nose down and up.",
+			`Keys: ${key("W")} 25, ${key("S")} -25`,
+		),
+		configure(
+			"configRoll",
+			"The next one is for roll: tipping left and right.",
+			`Keys: ${key("A")} 25, ${key("D")} -25`,
+		),
+		configure("configTurn", "The nearest one is for turning.", `Keys: ${key("E")} 25, ${key("Q")} -25`),
 		build("negates", "Diagonal motors spin opposite ways, so two Negates flip the climb value for one pair.", [
 			"Select the build tool",
 			`Select "Negate"`,
@@ -102,15 +111,71 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 			wireHints(desktop),
 		),
 		message(
-			"Your quadcopter is ready! Press the triangle button at the top of your screen.\nLeft Shift climbs, Left Control descends, W and S pitch, A and D roll, E and Q turn.",
+			[
+				"Your quadcopter is ready! Press the triangle button at the top of your screen.",
+				`${key("LeftShift")} climbs, ${key("LeftControl")} descends, ${key("W")} and ${key("S")} pitch,`,
+				`${key("A")} and ${key("D")} roll, ${key("E")} and ${key("Q")} turn.`,
+			].join("\n"),
 		),
 	];
 };
+
+// the recording binds desktop keys; Left Shift and Left Control climb and descend, W/S pitch, A/D roll, E/Q turn
+const keysFor = {
+	Touch: {
+		LeftShift: "Climb",
+		LeftControl: "Descend",
+		W: "Forward",
+		S: "Back",
+		A: "Roll L",
+		D: "Roll R",
+		E: "Turn R",
+		Q: "Turn L",
+	},
+	Gamepad: {
+		LeftShift: "ButtonR2",
+		LeftControl: "ButtonL2",
+		W: "DPadUp",
+		S: "DPadDown",
+		A: "DPadLeft",
+		D: "DPadRight",
+		E: "ButtonR1",
+		Q: "ButtonL1",
+	},
+	Desktop: undefined,
+} as const satisfies { readonly [k in InputType]: Readonly<Record<string, string>> | undefined };
+const touchKeys = { LeftShift: "R", LeftControl: "F" } as const;
 
 export const QuadcopterTutorial = {
 	name: "Vehicles/quadcopter",
 	description: "Build a quadcopter",
 	photo: { image: 126107918593177, aspect: 1474 / 680 },
-	start: (tutorial) => TutorialSteps.start(tutorial, "Quadcopter", QuadcopterTutorialDiffs, steps()),
-	finished: (blockList) => TutorialSteps.finished(QuadcopterTutorialDiffs, steps(), blockList),
+	start: (tutorial) => {
+		const keys = TutorialSteps.recordedKeysFor(keysFor.Gamepad, touchKeys);
+		TutorialSteps.start(tutorial, "Quadcopter", QuadcopterTutorialDiffs, steps(keys), keys);
+	},
+	finished: (blockList, inputType) =>
+		TutorialSteps.finished(QuadcopterTutorialDiffs, steps(), blockList, keysFor[inputType]),
+	// each button's bottom-right corner as a share of the screen: pitch and roll in a diamond at the left, climbing at
+	// the right edge and turning beside it
+	touchControls: {
+		W: { pos: [0.22, 0.7] },
+		A: { pos: [0.12, 0.8] },
+		D: { pos: [0.32, 0.8] },
+		S: { pos: [0.22, 0.9] },
+		[touchKeys.LeftShift]: { pos: [0.98, 0.75] },
+		[touchKeys.LeftControl]: { pos: [0.98, 0.87] },
+		Q: { pos: [0.75, 0.87] },
+		E: { pos: [0.86, 0.87] },
+	},
+	finishedTouchControls: {
+		[keysFor.Touch.W]: { pos: [0.22, 0.7] },
+		[keysFor.Touch.A]: { pos: [0.12, 0.8] },
+		[keysFor.Touch.D]: { pos: [0.32, 0.8] },
+		[keysFor.Touch.S]: { pos: [0.22, 0.9] },
+		[keysFor.Touch.LeftShift]: { pos: [0.98, 0.75] },
+		[keysFor.Touch.LeftControl]: { pos: [0.98, 0.87] },
+		[keysFor.Touch.Q]: { pos: [0.75, 0.87] },
+		[keysFor.Touch.E]: { pos: [0.86, 0.87] },
+	},
 } satisfies TutorialDescription;

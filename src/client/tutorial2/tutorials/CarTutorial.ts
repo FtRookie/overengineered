@@ -7,7 +7,8 @@ import type { TutorialStep } from "client/tutorial2/TutorialSteps";
 type DiffName = keyof (typeof CarTutorialDiffs)["diffs"];
 const { message, goal, build } = TutorialSteps;
 
-const steps = (): readonly TutorialStep<DiffName>[] => {
+const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] => {
+	const key = TutorialSteps.keyNamer(keys);
 	const desktop = InputController.inputType.get() === "Desktop";
 
 	return [
@@ -75,8 +76,8 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 			[
 				"Select the config tool",
 				"Select the right side motors",
-				"Set the first key to W",
-				"Set the second key to S",
+				`Set the first key to ${key("W")}`,
+				`Set the second key to ${key("S")}`,
 			],
 		),
 		goal(
@@ -86,15 +87,15 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 			[
 				"Select the config tool",
 				"Select the left side motors",
-				"Set the first key to S",
-				"Set the second key to W",
+				`Set the first key to ${key("S")}`,
+				`Set the second key to ${key("W")}`,
 			],
 		),
 		goal("configServos", (t) => [t.configTool], "Now the servos, so the car can steer.", [
 			"Select the config tool",
 			"Select both servos",
-			"Set the first key to A",
-			"Set the second key to D",
+			`Set the first key to ${key("A")}`,
+			`Set the second key to ${key("D")}`,
 		]),
 		message("Your car is ready! Press the triangle button at the top of your screen to drive it. Good luck!"),
 	];
@@ -110,11 +111,20 @@ const keysFor = {
 export const CarTutorial = {
 	name: "Basics/car",
 	description: "Build a simple car",
-	start: (tutorial) => TutorialSteps.start(tutorial, "Car", CarTutorialDiffs, steps()),
+	start: (tutorial) => {
+		const keys = TutorialSteps.recordedKeysFor(keysFor.Gamepad);
+		TutorialSteps.start(tutorial, "Car", CarTutorialDiffs, steps(keys), keys);
+	},
 	finished: (blockList, inputType) =>
 		TutorialSteps.finished(CarTutorialDiffs, steps(), blockList, keysFor[inputType]),
 	// each button's bottom-right corner as a share of the screen: steering at the left, driving at the right
 	touchControls: {
+		A: { pos: [0.12, 0.85] },
+		D: { pos: [0.24, 0.85] },
+		W: { pos: [0.98, 0.75] },
+		S: { pos: [0.98, 0.87] },
+	},
+	finishedTouchControls: {
 		[keysFor.Touch.A]: { pos: [0.12, 0.85] },
 		[keysFor.Touch.D]: { pos: [0.24, 0.85] },
 		[keysFor.Touch.W]: { pos: [0.98, 0.75] },

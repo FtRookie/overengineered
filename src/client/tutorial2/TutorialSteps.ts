@@ -2,6 +2,8 @@ import { RunService } from "@rbxts/services";
 import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { BuildingDiffer } from "client/tutorial2/BuildingDiffer";
 import { TutorialTimeline } from "client/tutorial2/TutorialTimeline";
+import { InputController } from "engine/client/InputController";
+import { Keys } from "engine/shared/fixes/Keys";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
@@ -115,12 +117,34 @@ export namespace TutorialSteps {
 	const changeOf = <K extends string>(recording: TutorialRecording<K>, name: K) =>
 		BuildingDiffer.fromChangeList(recording.diffs[name], recording.saveVersion);
 
-	/** Sets the steps up on {@link tutorial} and starts it */
+	/** Recorded control keys to the keys to use instead of them */
+	export type KeyMap = Readonly<Record<string, string>>;
+	/** Gives a recorded control key the name of the key `keys` puts in its place, as the config tool shows it */
+	export const keyNamer = (keys: KeyMap | undefined) => (key: string) => {
+		const used = keys?.[key] ?? key;
+		return Keys.isKey(used) ? Keys.toReadable(used) : used;
+	};
+
+	/**
+	 * The keys a running tutorial asks for: `gamepad` with one in hand, `touch` on a touch screen, whose key list has
+	 * only letters, digits and gamepad buttons, and the recorded keys otherwise
+	 */
+	export const recordedKeysFor = (gamepad: KeyMap, touch?: KeyMap): KeyMap | undefined => {
+		const input = InputController.inputType.get();
+		if (input === "Gamepad") return gamepad;
+		return input === "Touch" ? touch : undefined;
+	};
+
+	/**
+	 * Sets the steps up on {@link tutorial} and starts it; `keys` renames the control keys the recording binds, for both
+	 * what a step asks for and what its Skip sets
+	 */
 	export function start<K extends string>(
 		tutorial: TutorialStarter,
 		title: string,
 		recording: TutorialRecording<K>,
 		steps: readonly TutorialStep<K>[],
+		keys?: KeyMap,
 	): void {
 		tutorial.$onInjectAuto(
 			(
@@ -150,6 +174,17 @@ export namespace TutorialSteps {
 					if (RunService.IsStudio()) return skip();
 					confirm("Are you sure you want to skip this step?", skip);
 				});
+
+				const changeFor = (diff: K): BuildingDiffChange => {
+					const change = changeOf(recording, diff);
+					if (!keys || !change.configChanged) return change;
+
+					const configChanged: Record<BlockUuid, PlacedBlockConfig> = {};
+					for (const [uuid, config] of pairs(change.configChanged)) {
+						configChanged[uuid] = rebind(config as PlacedBlockConfig, keys);
+					}
+					return { ...change, configChanged };
+				};
 
 				// the plot as each step leaves it, replayed in the order the steps are set up, which is the order they
 				// run in
@@ -339,10 +374,10 @@ export namespace TutorialSteps {
 					} else if (step.kind === "mirror") {
 						mirrorStep(step.mode, step.text, step.hints);
 					} else if (step.kind === "goal") {
-						const change = changeOf(recording, step.diff);
+						const change = changeFor(step.diff);
 						ask(change, step.tools(tools), step.text, step.hints, step.modes, step.point);
 					} else {
-						build(changeOf(recording, step.diff), step.text, step.hints, step.point);
+						build(changeFor(step.diff), step.text, step.hints, step.point);
 					}
 				}
 
@@ -365,7 +400,7 @@ export namespace TutorialSteps {
 		readonly keys?: readonly { readonly key: string }[];
 	};
 	// every control key in `config` that `keys` names, replaced by what it maps to
-	export const rebind = (config: PlacedBlockConfig, keys: Readonly<Record<string, string>>): PlacedBlockConfig => {
+	export const rebind = (config: PlacedBlockConfig, keys: KeyMap): PlacedBlockConfig => {
 		const ret: Record<string, PlacedBlockConfig[string]> = {};
 		for (const [name, input] of pairs(config)) {
 			const control = input.controlConfig as ControlConfig | undefined;
@@ -393,7 +428,7 @@ export namespace TutorialSteps {
 		recording: TutorialRecording<K>,
 		steps: readonly TutorialStep<K>[],
 		blockList: BlockList,
-		keys?: Readonly<Record<string, string>>,
+		keys?: KeyMap,
 	): readonly LatestSerializedBlock[] {
 		const timeline = new TutorialTimeline();
 		for (const step of steps) {

@@ -14,7 +14,9 @@ const placeHints = (block: string) => [
 const configure = (diff: DiffName, text: string, hints: readonly string[]): TutorialStep<DiffName> =>
 	goal(diff, (t) => [t.configTool], text, ["Select the config tool", ...hints]);
 
-const steps = (): readonly TutorialStep<DiffName>[] => {
+const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] => {
+	const key = TutorialSteps.keyNamer(keys);
+
 	return [
 		message(
 			"This tutorial will teach you how to build a car with suspension.\nEach wheel hangs on two arms that swing up and down, so the wheels follow the ground over bumps.",
@@ -75,20 +77,25 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 		configure(
 			"configFrontSteering",
 			"The front is the end the seat faces. Set up the two front servos to steer, with Infinite torque so nothing can push them off their angle.",
-			["Select the two front Servos", `Turn on "Infinite torque"`, "Angular Speed: 1", "Keys: A 25, D -25"],
+			[
+				"Select the two front Servos",
+				`Turn on "Infinite torque"`,
+				"Angular Speed: 1",
+				`Keys: ${key("A")} 25, ${key("D")} -25`,
+			],
 		),
 		configure("configRearSteering", "The rear servos turn the other way, and less, to tighten the turn.", [
 			"Select the two rear Servos",
 			`Turn on "Infinite torque"`,
 			"Angular Speed: 1",
-			"Keys: D 10, A -10",
+			`Keys: ${key("D")} 10, ${key("A")} -10`,
 		]),
 		configure(
 			"configMotorsRight",
 			"Now the motors on the right side. Smooth change speeds them up gradually, so the wheels do not spin.",
 			[
 				"Select the two right Motors",
-				"Keys: W 50, S -50",
+				`Keys: ${key("W")} 50, ${key("S")} -50`,
 				`Turn on "Smooth change"`,
 				`Mode: "Instant reset on release"`,
 				"Speed: 20",
@@ -96,7 +103,7 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 		),
 		configure("configMotorsLeft", "The motors on the left side face the other way, so their keys are swapped.", [
 			"Select the two left Motors",
-			"Keys: S 50, W -50",
+			`Keys: ${key("S")} 50, ${key("W")} -50`,
 			`Turn on "Smooth change"`,
 			`Mode: "Instant reset on release"`,
 			"Speed: 20",
@@ -137,7 +144,13 @@ const steps = (): readonly TutorialStep<DiffName>[] => {
 			],
 		),
 		message(
-			"Your car is ready! Press the triangle button at the top of your screen.\nW and S drive, A and D steer. If the car flips over, hold F to turn it upright.",
+			[
+				"Your car is ready! Press the triangle button at the top of your screen.",
+				`${key("W")} and ${key("S")} drive, ${key("A")} and ${key("D")} steer.`,
+				keys
+					? `To turn the car upright when it flips over, first set the Key Sensor's key to ${key("F")}, then hold it.`
+					: "If the car flips over, hold F to turn it upright.",
+			].join("\n"),
 		),
 	];
 };
@@ -154,7 +167,10 @@ export const SuspensionCarTutorial = {
 	description: "Build a car",
 	photo: { image: 84443611320054, aspect: 1474 / 680 },
 	about: "Each wheel hangs on a MacPherson strut: a spring holds it up, and an arm below lets it move up and down over bumps. All four wheels steer: the rear wheels turn a little the opposite way to the front ones, so the car turns tighter.",
-	start: (tutorial) => TutorialSteps.start(tutorial, "Suspension car", SuspensionCarTutorialDiffs, steps()),
+	start: (tutorial) => {
+		const keys = TutorialSteps.recordedKeysFor(keysFor.Gamepad);
+		TutorialSteps.start(tutorial, "Suspension car", SuspensionCarTutorialDiffs, steps(keys), keys);
+	},
 	finished: (blockList, inputType) =>
 		TutorialSteps.finished(SuspensionCarTutorialDiffs, steps(), blockList, keysFor[inputType]),
 	// each button's bottom-right corner as a share of the screen: steering at the left, driving and flipping at the right
