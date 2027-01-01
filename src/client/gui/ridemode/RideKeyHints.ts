@@ -6,8 +6,7 @@ import { Keys } from "engine/shared/fixes/Keys";
 import type { ClientMachine, KeyedInput } from "client/blocks/ClientMachine";
 
 type RowDefinition = GuiObject & {
-	readonly Key: TextLabel;
-	readonly KeyImage: ImageLabel;
+	readonly Key: ImageLabel & { readonly KeyLabel: TextLabel };
 	readonly Label: TextLabel;
 };
 type BoxDefinition = GuiObject & {
@@ -158,20 +157,17 @@ export class RideKeyHints extends Control<RideKeyHintsDefinition> {
 
 			for (let k = 0; k < math.min(keys.size(), maxKeysInRow); k++) {
 				const key = keys[k];
+				const cap = row.Key.Clone();
 				if (Keys.isKeyGamepad(key)) {
-					const image = row.KeyImage.Clone();
-					image.Image = UserInputService.GetImageForKeyCode(key);
-					image.LayoutOrder = k;
-					image.Parent = row;
+					cap.Image = UserInputService.GetImageForKeyCode(key);
+					cap.KeyLabel.Text = "";
 				} else {
-					const label = row.Key.Clone();
-					label.Text = Keys.isKey(key) ? Keys.toReadable(key) : key;
-					label.LayoutOrder = k;
-					label.Parent = row;
+					cap.KeyLabel.Text = Keys.isKey(key) ? Keys.toReadable(key) : key;
 				}
+				cap.LayoutOrder = k;
+				cap.Parent = row;
 			}
 			row.Key.Destroy();
-			row.KeyImage.Destroy();
 			row.Parent = box;
 		}
 		rowTemplate.Destroy();
