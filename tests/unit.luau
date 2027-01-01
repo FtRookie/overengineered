@@ -476,7 +476,7 @@ test("a logic number stores -0 as 0", function()
 	end
 end)
 
--- a saved setting can hold a table where the compared look holds a plain value (Settings, Environment threw)
+-- a saved setting can hold a table where the compared look holds a plain value
 test("Objects.objectDeepEqualsExisting compares a table with a plain value as unequal", function()
 	local Objects = rbxRequire("out/engine/shared/fixes/Objects").Objects
 	local ok, result = pcall(Objects.objectDeepEqualsExisting, { a = { b = 1 } }, { a = true })

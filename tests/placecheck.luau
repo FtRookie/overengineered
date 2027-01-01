@@ -33,6 +33,7 @@ local mounts = {
 	{ "out/engine/server", "ServerScriptService", { "engine" } },
 	{ "out/shared", "ReplicatedStorage", { "TS" } },
 	{ "out/engine/shared", "ReplicatedStorage", { "engine" } },
+	{ "out/first", "ReplicatedFirst", { "TS" } },
 	{ "out/client", "StarterPlayer", { "StarterPlayerScripts", "TS" } },
 	{ "out/engine/client", "StarterPlayer", { "StarterPlayerScripts", "engine" } },
 }

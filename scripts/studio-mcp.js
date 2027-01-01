@@ -941,6 +941,7 @@ async function assembly(client, args) {
 }
 
 async function runPlan(client, steps, out) {
+	fs.mkdirSync(path.dirname(out), { recursive: true });
 	const results = [];
 	let broken = false;
 	for (const [index, step] of steps.entries()) {
@@ -949,19 +950,25 @@ async function runPlan(client, steps, out) {
 
 		const started = Date.now();
 		let reply;
-		if (step[0] === "sleep") {
-			await sleep(step[1]);
-			continue;
-		} else if (step[0] === "play") {
-			reply = await play(client, step.slice(1));
-		} else if (step[0] === "stop") {
-			reply = await stop(client);
-		} else if (step[0] === "agent" || step[0] === "client") {
-			reply = await bridge(client, step[0], step[1], step[2], step[3]);
-		} else {
-			const where = step[2] ? await resolve(client, step[2]) : {};
-			const res = await client.call(step[0], { ...where, ...(step[1] ?? {}) });
-			reply = failed(res) ? { ok: false, error: reasonOf(res) } : { ok: true, values: [textOf(res)] };
+		try {
+			if (step[0] === "sleep") {
+				await sleep(step[1]);
+				continue;
+			} else if (step[0] === "play") {
+				reply = await play(client, step.slice(1));
+			} else if (step[0] === "stop") {
+				reply = await stop(client);
+			} else if (step[0] === "agent" || step[0] === "client") {
+				reply = await bridge(client, step[0], step[1], step[2], step[3]);
+			} else {
+				const where = step[2] ? await resolve(client, step[2]) : {};
+				const res = await client.call(step[0], { ...where, ...(step[1] ?? {}) });
+				reply = failed(res) ? { ok: false, error: reasonOf(res) } : { ok: true, values: [textOf(res)] };
+			}
+		} catch (err) {
+			// play throws only before it starts anything; the final stop could then end a session already running
+			if (step[0] === "play") throw err;
+			reply = { ok: false, error: err.message };
 		}
 
 		console.log(
@@ -1035,7 +1042,6 @@ async function main() {
 		} else if (command === "plan") {
 			const at = rest.indexOf("--out");
 			const out = path.resolve(at >= 0 ? rest[at + 1] : path.join(os.tmpdir(), "studio-mcp", "results.json"));
-			fs.mkdirSync(path.dirname(out), { recursive: true });
 			await runPlan(client, JSON.parse(fs.readFileSync(rest[0], "utf8")), out);
 		} else if (command === "tool") {
 			const args = rest[1] ? JSON.parse(rest[1]) : {};

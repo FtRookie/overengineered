@@ -207,4 +207,5 @@ if #skipped > 0 then print("  " .. table.concat(skipped, ", ")) end
 local split = process.exec("lune", { "run", "lune/savechanges", CONFIG.OutputPath, CONFIG.OutputRoot })
 local lines = string.split(split.stdout, "\n")
 for i = math.max(1, #lines - 4), #lines do print(lines[i]) end
-if not split.ok then process.exit(1) end
+-- savechanges exits with 0 after an error it caught itself
+if not split.ok or split.stdout:find("Extraction failed", 1, true) then process.exit(1) end
