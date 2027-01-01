@@ -73,25 +73,25 @@ const page = BlockCreation.page(
 	(article) => {
 		article.addPage("Counting");
 		{
-			article.addHeader("Adds every logic tick");
-			article.addBody("<b>Output</b> starts at <b>New value</b>.");
+			article.addHeader("Counts on every logic tick");
+			article.addBody("<b>Output</b> begins at <b>New value</b>.");
 			article.addBody(
-				"Every logic tick that <b>Step</b> is true, <b>Step value</b> is added to <b>Output</b>. Holding <b>Step</b> true keeps adding. A negative <b>Step value</b> counts down.",
+				"While <b>Step</b> is true, <b>Output</b> goes up by <b>Step value</b> on each logic tick, so holding <b>Step</b> keeps counting. Use a negative <b>Step value</b> to count down.",
 			);
-			article.addBody("While any input has no value, <b>Output</b> stays as it is.");
+			article.addBody("If any input is missing a value, <b>Output</b> does not change.");
 		}
 		article.addPage("Rewrite");
 		{
-			article.addHeader("Going back to New value");
+			article.addHeader("Returning to New value");
 			article.addBody(
-				"<b>Rewrite</b> has to be wired. Every logic tick it is true, <b>Output</b> is set to <b>New value</b>. If <b>Rewrite</b> and <b>Step</b> are both true, <b>Rewrite</b> takes priority.",
+				"<b>Rewrite</b> only works when wired. On every logic tick where it is true, <b>Output</b> becomes <b>New value</b>. <b>Rewrite</b> wins over <b>Step</b> if both are true.",
 			);
 		}
 		article.addPage("Once per press");
 		{
-			article.addHeader("Counting presses");
+			article.addHeader("Counting button presses");
 			article.addBody(
-				"To count once per button press, put a Signal Edge Detector between the button and <b>Step</b>.",
+				"To add only once each time a button is pressed, place a Signal Edge Detector between the button and <b>Step</b>.",
 			);
 		}
 	},
