@@ -143,7 +143,7 @@ export class AchievementController extends HostedService {
 				init(list, controller.player, achdata);
 				if (!this.inCutscene.has(player)) list.start();
 
-				this.sessions.set(player.UserId, {
+				const session: Session = {
 					current: () => {
 						const data: { [id in string]: AchievementData } = {};
 						for (const [id, achievement] of list.list) {
@@ -162,8 +162,11 @@ export class AchievementController extends HostedService {
 					},
 					get: (id) => list.list.get(id),
 					start: () => list.start(),
+				};
+				this.sessions.set(player.UserId, session);
+				controller.onDestroy(() => {
+					if (this.sessions.get(player.UserId) === session) this.sessions.delete(player.UserId);
 				});
-				controller.onDestroy(() => this.sessions.delete(player.UserId));
 
 				// player update sending loop
 				controller.event.loop(1, () => {

@@ -76,6 +76,8 @@ export class ComponentKeyedChildren<TKey extends defined, T extends Component = 
 
 		child.onDestroy(() => {
 			if (this.clearing) return;
+			// the handlers before this one may have yielded, and another child taken the key meanwhile
+			if (this.children.get(key) !== child) return;
 			this.remove(key);
 		});
 
