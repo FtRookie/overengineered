@@ -104,11 +104,11 @@ const ponder = BlockCreation.ponder((p) => {
 	value(4, 255, "Every bit on is 255, displayed as the largest hexadecimal, FF");
 	/** Counts up by one every `every` seconds from `from` to `to`, starting at once */
 	const count = (s: PonderScope, from: number, to: number, every: number) => {
-		let time = 0;
+		let elapsed = 0;
 		let shown = -1;
 		s.loop((dt) => {
-			time += dt;
-			const code = math.min(from + math.floor(time / every), to);
+			elapsed += dt;
+			const code = math.min(from + math.floor(elapsed / every), to);
 			if (code === shown) return;
 			shown = code;
 			show(s, code);

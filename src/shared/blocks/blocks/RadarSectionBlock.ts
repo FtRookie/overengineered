@@ -401,10 +401,10 @@ const radarPonder = (
 
 				const target = s.model("target");
 				const start = s.at("target");
-				let time = 0;
+				let elapsed = 0;
 				s.sceneLoop((dt) => {
-					time += dt;
-					target.PivotTo(start.add(to.sub(from).mul(math.min(time / 2.5, 1))));
+					elapsed += dt;
+					target.PivotTo(start.add(to.sub(from).mul(math.min(elapsed / 2.5, 1))));
 				});
 			})
 			.step(5, (s) =>

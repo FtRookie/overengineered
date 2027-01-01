@@ -25,7 +25,7 @@ export namespace BuildingManager {
 			readonly blocks: readonly BlockModel[];
 			readonly weight: BasePart;
 			readonly hub: BasePart;
-			/** Where each of `blocks` stands, from the hub */
+			// Where each of `blocks` stands, from the hub
 			readonly offsets: readonly CFrame[];
 		}
 	>();
@@ -135,7 +135,7 @@ export namespace BuildingManager {
 		readonly id: BlockId;
 		readonly pos: CFrame;
 		readonly scale: Vector3;
-		/** Comes back as it has to be on the reflection */
+		// Comes back as it has to be on the reflection
 		readonly customData?: PlacedBlockData["customData"];
 	};
 	export function getMirroredBlocks(
@@ -319,12 +319,12 @@ export namespace BuildingManager {
 	type MirrorTwin = {
 		readonly block: BlockModel;
 		readonly source: BlockModel;
-		/** Index into {@link getMirroredBlockCombinations} of the source */
+		// Index into getMirroredBlockCombinations of the source
 		readonly combination: number;
 	};
 	type MirrorSource = {
 		readonly instance: BlockModel;
-		/** Where the block stood; a block being edited has already moved locally */
+		// Where the block stood; a block being edited has already moved locally
 		readonly pivot: CFrame;
 		readonly scale: Vector3 | undefined;
 	};

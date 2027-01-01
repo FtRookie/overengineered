@@ -723,12 +723,12 @@ class ScaleComponent extends Component implements EditComponent {
 			return is90DegreeMultiple(m00) && is90DegreeMultiple(m11) && is90DegreeMultiple(m22);
 		};
 		const rotated = blocks.any((b) => !areRotations90DegreesApart(bb.center, b.block.GetPivot()));
-		const shared = inLocal && blocks.size() > 1 ? sharedAxes(editing, bb) : [];
+		const commonAxes = inLocal && blocks.size() > 1 ? sharedAxes(editing, bb) : [];
 		/** Along a shared axis every block grows by the same amount, instead of by its share of the whole */
 		const incremental = OverlayValueStorage.bool();
-		if (rotated && !shared.isEmpty()) incremental.and("kb", true);
+		if (rotated && !commonAxes.isEmpty()) incremental.and("kb", true);
 
-		const isIncremental = (axis: Vector3) => incremental.get() && !sameSize.get() && shared.includes(axis);
+		const isIncremental = (axis: Vector3) => incremental.get() && !sameSize.get() && commonAxes.includes(axis);
 		const axisOf = (face: Enum.NormalId) => Vector3.FromNormalId(face).Abs();
 
 		const pivot = Element.create(
@@ -869,7 +869,7 @@ class ScaleComponent extends Component implements EditComponent {
 		const [{ centered, uniform }, buttons] = createButtonSwitchList<string>(this, mainScreen, theme, {
 			centered: { state: centerBased },
 			uniform: { state: sameSize },
-			...(shared.isEmpty() ? {} : { incremental: { state: incremental } }),
+			...(commonAxes.isEmpty() ? {} : { incremental: { state: incremental } }),
 		});
 		const sameSizeErr = (uniform as Control<ControlWithErrorDefinition>).getComponent(ControlWithError);
 
@@ -891,7 +891,7 @@ class ScaleComponent extends Component implements EditComponent {
 			});
 
 		// #region Block rotation check
-		if (rotated && shared.isEmpty()) {
+		if (rotated && commonAxes.isEmpty()) {
 			sameSize.and("multipleBlocks", true);
 			sameSizeErr.setError(
 				"Uniform scaling is forced because the selection has blocks with non-aligned rotations.",

@@ -163,10 +163,10 @@ const ponder = BlockCreation.ponder((p) => {
 				smoke.Size.Keypoints.map((k) => new NumberSequenceKeypoint(k.Time, k.Value * scale, k.Envelope)),
 			);
 			smoke.Enabled = true;
-			let time = 0;
+			let elapsed = 0;
 			s.loop((dt) => {
-				time += dt;
-				if (time >= SMOKE_SECONDS) smoke.Enabled = false;
+				elapsed += dt;
+				if (elapsed >= SMOKE_SECONDS) smoke.Enabled = false;
 			});
 
 			// as the server's overlap query: a block goes out once any of its bounds is within the radius

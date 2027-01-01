@@ -169,11 +169,11 @@ export const radioPonder = BlockCreation.ponder((p) => {
 			const antenna = s.at("transmitter", transmitter.FindFirstChild("Antenna") as BasePart).Position;
 
 			let value = false;
-			let time = sendEvery;
+			let sinceSent = sendEvery;
 			s.sceneLoop((dt) => {
-				time += dt;
-				if (time < sendEvery) return;
-				time -= sendEvery;
+				sinceSent += dt;
+				if (sinceSent < sendEvery) return;
+				sinceSent -= sendEvery;
 				value = !value;
 
 				blinkTransmitter();

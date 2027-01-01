@@ -158,12 +158,12 @@ const ponder = BlockCreation.ponder((p) => {
 			});
 			s.step.onDestroy(() => finger.Destroy());
 
-			let time = 0;
+			let elapsed = 0;
 			let pressed = -1;
 			s.loop((dt) => {
-				time += dt;
-				const index = math.min(math.floor(time / cycle), presses.size() - 1);
-				const within = time - index * cycle;
+				elapsed += dt;
+				const index = math.min(math.floor(elapsed / cycle), presses.size() - 1);
+				const within = elapsed - index * cycle;
 				const at = face.PointToWorldSpace(
 					new Vector3(presses[index].X, (side * screen.Size.Y) / 2, presses[index].Y),
 				);

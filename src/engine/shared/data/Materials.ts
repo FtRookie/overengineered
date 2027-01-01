@@ -343,11 +343,11 @@ export type GameMaterialId = number & { readonly ___nominal: "GameMaterialId" };
 export type GameMaterial = {
 	readonly id: GameMaterialId;
 	readonly displayName: string;
-	/** Picker thumbnail, an `rbxassetid://` url or "" */
+	// Picker thumbnail, an `rbxassetid://` url or ""
 	readonly texture: string;
-	/** What `BasePart.Material` is set to */
+	// What `BasePart.Material` is set to
 	readonly engine: Enum.Material;
-	/** A tiled image drawn over the engine material on every face, by `MaterialLookRenderer` on each client */
+	// A tiled image drawn over the engine material on every face, by `MaterialLookRenderer` on each client
 	readonly look?: {
 		readonly color: string;
 		readonly studsPerTile: number;
@@ -359,9 +359,9 @@ export type GameMaterial = {
 		readonly frictionWeight: number;
 		readonly elasticityWeight: number;
 	};
-	/** Multiplies block health */
+	// Multiplies block health
 	readonly strength: number;
-	/** As authored, without the defaults filled in: its readers fall back differently */
+	// As authored, without the defaults filled in: its readers fall back differently
 	readonly thermal: MaterialThermal | undefined;
 	readonly sound: MaterialSound;
 };

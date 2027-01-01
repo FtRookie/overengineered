@@ -230,10 +230,10 @@ export class PlayerDatabase {
 		this.recovering.add(userId);
 
 		task.spawn(() => {
-			let delay = RECOVERY_FIRST_DELAY_SEC;
+			let retryDelay = RECOVERY_FIRST_DELAY_SEC;
 			let banned = false;
 			while (this.onlinePlayers.has(userId) && this.unresolved.has(userId)) {
-				task.wait(delay);
+				task.wait(retryDelay);
 				// ignore if they left during the wait
 				if (!this.onlinePlayers.has(userId)) break;
 
@@ -251,7 +251,7 @@ export class PlayerDatabase {
 					this._foundBanned.Fire(userId, external.banned);
 				}
 
-				delay = math.min(delay * 2, RECOVERY_MAX_DELAY_SEC);
+				retryDelay = math.min(retryDelay * 2, RECOVERY_MAX_DELAY_SEC);
 			}
 
 			this.recovering.delete(userId);

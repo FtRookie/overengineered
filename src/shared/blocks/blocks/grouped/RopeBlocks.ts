@@ -109,9 +109,9 @@ class Logic extends InstanceBlockLogic<typeof definition, RopeModel> {
 			// the latest look waits out the interval rather than being dropped
 			const waiting = pending !== undefined;
 			pending = look;
-			const wait = lastSend + sendInterval - time();
-			if (wait <= 0) send();
-			else if (!waiting) task.delay(wait, send);
+			const waitSeconds = lastSend + sendInterval - time();
+			if (waitSeconds <= 0) send();
+			else if (!waiting) task.delay(waitSeconds, send);
 		});
 	}
 }

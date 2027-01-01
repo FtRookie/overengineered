@@ -4,11 +4,11 @@ import type { PonderScope } from "client/ponders/Ponder";
 /** Scripted motion for ponders, run on the ponder's clock */
 export namespace Motion {
 	/** Runs `func` with the seconds since it started, until this step ends, or with `scene` until the ponder restarts */
-	export function elapsed(s: PonderScope, func: (time: number, dt: number) => void, scene = false) {
-		let time = 0;
+	export function elapsed(s: PonderScope, func: (elapsed: number, dt: number) => void, scene = false) {
+		let passed = 0;
 		const step = (dt: number) => {
-			time += dt;
-			func(time, dt);
+			passed += dt;
+			func(passed, dt);
 		};
 
 		if (scene) s.sceneLoop(step);
@@ -23,7 +23,7 @@ export namespace Motion {
 		direction: Enum.EasingDirection,
 		func: (alpha: number) => void,
 	) {
-		elapsed(s, (time) => func(TweenService.GetValue(math.min(time / seconds, 1), style, direction)));
+		elapsed(s, (passed) => func(TweenService.GetValue(math.min(passed / seconds, 1), style, direction)));
 	}
 
 	/** Moves placed blocks by `transform`, a world-space transform applied to where each was placed */

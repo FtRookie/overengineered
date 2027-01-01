@@ -239,7 +239,7 @@ export const AdminCommandArgs = {
 	dataFor: t.number,
 	updateMeta: t.interface({ plrID: t.number }),
 	migrate: t.interface({ from: t.number, to: t.number }),
-	/** Delete player metadata */
+	// Delete player metadata
 	wipeData: t.number,
 	unlockSlot: t.interface({ plrID: t.number, index: t.number }),
 	kick: t.interface({ plrID: t.number, displayReason: t.string, privateReason: t.string }),
@@ -373,16 +373,16 @@ export type CatalogueSearch = {
 export const CustomRemotes = {
 	initPlayer: new C2S2CRemoteFunction<undefined, Response<PlayerInitResponse>>("player_init"),
 	playerLoaded: new C2SRemoteEvent("player_loaded"),
-	/** The points the update cutscene looks at, streamed in round each for its sender until it sends an empty list; a later, shorter one drops the points it leaves out */
+	// The points the update cutscene looks at, streamed in round each for its sender until it sends an empty list; a later, shorter one drops the points it leaves out
 	cutsceneFocus: new C2SRemoteEvent<readonly Vector3[]>("cutscene_focus"),
-	/** True before `playerLoaded` when the update cutscene is about to play, false once it has ended */
+	// True before `playerLoaded` when the update cutscene is about to play, false once it has ended
 	cutscenePlaying: new C2SRemoteEvent<boolean>("cutscene_playing"),
 
 	tutorial: {
 		finished: new C2SRemoteEvent("tutorial_finished"),
 		cancelled: new C2SRemoteEvent("tutorial_cancelled"),
 		skipped: new C2SRemoteEvent("tutorial_skipped"),
-		/** Each step a tutorial reaches, 0 as it starts: where players stop is the last step sent before `cancelled` */
+		// Each step a tutorial reaches, 0 as it starts: where players stop is the last step sent before `cancelled`
 		progress: new C2SRemoteEvent<{
 			readonly tutorial: string;
 			readonly step: number;
@@ -390,23 +390,21 @@ export const CustomRemotes = {
 			readonly firstTime: boolean;
 		}>("tutorial_progress"),
 	},
-	/**
-	 * The player survey: 1-5 stars and an optional comment, filtered on the server and reported to Kafka without the
-	 * sender. Once per game version per player
-	 */
+	// The player survey: 1-5 stars and an optional comment, filtered on the server and reported to Kafka without the
+	// sender. Once per game version per player
 	survey: {
 		submit: new C2S2CRemoteFunction<
 			{ readonly rating: number; readonly text: string; readonly device: InputType },
 			Response
 		>("survey_submit"),
 	},
-	/** A short-lived code the player redeems with /verify on Discord, sent to `game.account_link` with their id */
+	// A short-lived code the player redeems with /verify on Discord, sent to `game.account_link` with their id
 	accountLink: {
 		request: new C2S2CRemoteFunction<undefined, Response<{ readonly code: string; readonly minutes: number }>>(
 			"account_link_request",
 		),
 	},
-	/** A player's bug report, sent to `game.bug_report` with their id; the server adds which server and when */
+	// A player's bug report, sent to `game.bug_report` with their id; the server adds which server and when
 	bugReport: {
 		submit: new C2S2CRemoteFunction<
 			{
@@ -420,32 +418,30 @@ export const CustomRemotes = {
 			Response
 		>("bug_report_submit"),
 	},
-	/** One player reporting another on the same server, sent to `game.player_report`; the server adds when and where */
+	// One player reporting another on the same server, sent to `game.player_report`; the server adds when and where
 	playerReport: {
 		submit: new C2S2CRemoteFunction<
 			{ readonly targetId: number; readonly reason: string; readonly body: string },
 			Response
 		>("player_report_submit"),
 	},
-	/** The image an id entered as a texture stands for: a decal's image, or the id itself when it already is one */
+	// The image an id entered as a texture stands for: a decal's image, or the id itself when it already is one
 	imageId: new C2S2CRemoteFunction<number, Response<{ readonly id: number }>>("image_id"),
-	/** The builds players have published for everyone */
+	// The builds players have published for everyone
 	catalogue: {
 		search: new C2S2CRemoteFunction<
 			CatalogueSearch,
 			Response<{ readonly builds: readonly CatalogueBuild[]; readonly more: boolean }>
 		>("catalogue_search"),
 	},
-	/** What a client reports about itself (`ClientTelemetry`); the server checks and budgets every one */
+	// What a client reports about itself (`ClientTelemetry`); the server checks and budgets every one
 	telemetry: {
-		/** Script errors, merged on the client and sent at most once per batch */
+		// Script errors, merged on the client and sent at most once per batch
 		errors: new C2SRemoteEvent<
 			readonly { readonly message: string; readonly stack: string; readonly count: number }[]
 		>("client_errors"),
-		/**
-		 * Once a minute: frames per second over a few seconds, memory, input device and graphics quality (0 = auto).
-		 * Also the client's check-in: `state` carries {@link SampleState} findings, and a finding sends one at once
-		 */
+		// Once a minute: frames per second over a few seconds, memory, input device and graphics quality (0 = auto).
+		// Also the client's check-in: `state` carries SampleState findings, and a finding sends one at once
 		sample: new C2SRemoteEvent<{
 			readonly fps: number;
 			readonly memoryMb: number;
@@ -453,22 +449,22 @@ export const CustomRemotes = {
 			readonly quality: number;
 			readonly state: number;
 		}>("client_sample"),
-		/** Once a minute from the moment the player joins, sent by the ReplicatedFirst script `first/checkIn`, which loads nothing else */
+		// Once a minute from the moment the player joins, sent by the ReplicatedFirst script `first/checkIn`, which loads nothing else
 		checkIn: new C2SRemoteEvent("client_check_in"),
-		/** A feature the player opened themselves */
+		// A feature the player opened themselves
 		featureUsed: new C2SRemoteEvent<TelemetryFeature>("feature_used"),
-		/** A speaker of the sender's held its playback loudness over the threshold, once per sound it plays */
+		// A speaker of the sender's held its playback loudness over the threshold, once per sound it plays
 		loudSpeaker: new C2SRemoteEvent<{
 			readonly block: BlockModel;
 			readonly peak: number;
 			readonly mean: number;
 		}>("loud_speaker"),
-		/** A speaker of the sender's went over the blocking loudness, so its sound is stopped and blocked for them */
+		// A speaker of the sender's went over the blocking loudness, so its sound is stopped and blocked for them
 		tooLoudSpeaker: new C2SRemoteEvent<{ readonly block: BlockModel }>("too_loud_speaker"),
 	},
 
 	admin: {
-		/** Every `AdminCommandArgs` command; send through `sendAdminCommand` */
+		// Every `AdminCommandArgs` command; send through `sendAdminCommand`
 		command: new C2S2CRemoteFunction<{ readonly command: AdminCommand; readonly args: unknown }, Response>(
 			"adm_command",
 		),
@@ -479,7 +475,7 @@ export const CustomRemotes = {
 		systemMessage: new S2CRemoteEvent<string>("chat_sysmsg", "RemoteEvent"),
 		announcePopup: new S2CRemoteEvent<{ readonly text: string }>("announce_popup", "RemoteEvent"),
 		privateMessage: new S2CRemoteEvent<{ readonly text: string }>("admin_pm", "RemoteEvent"),
-		/** An admin flung this player: their client owns the character, so it sets the velocity itself */
+		// An admin flung this player: their client owns the character, so it sets the velocity itself
 		flung: new S2CRemoteEvent<{ readonly velocity: Vector3; readonly spin: Vector3 }>("admin_flung", "RemoteEvent"),
 	},
 	/** Server → other clients: a player turned these public settings off, so stop what their blocks are playing */
@@ -488,7 +484,7 @@ export const CustomRemotes = {
 		"RemoteEvent",
 	),
 	updateSaves: new S2CRemoteEvent<readonly SlotMeta[]>("pl_save_update", "RemoteEvent"),
-	/** Server → client: the player's custom spawn is named this, filtered; empty where the filter failed */
+	// Server → client: the player's custom spawn is named this, filtered; empty where the filter failed
 	customSpawnNamed: new S2CRemoteEvent<string>("pl_spawn_named", "RemoteEvent"),
 	updateBlockLimits: new S2CRemoteEvent<PlayerBlockLimits>("pl_blocks_update", "RemoteEvent"),
 	/** Server → client: a player row that failed to load came back and replaces the client's data */
@@ -518,39 +514,39 @@ export const CustomRemotes = {
 		),
 		isAfk: new C2SRemoteEvent<boolean>("pl_achs_isAfk"),
 	},
-	/** The trigger course timer; the server times every run from its own trigger touches, less the runner's `lost` */
+	// The trigger course timer; the server times every run from its own trigger touches, less the runner's `lost`
 	rideTimer: {
-		/** A run started, passed a marker, began a lap or was given a corner cut */
+		// A run started, passed a marker, began a lap or was given a corner cut
 		run: new S2CRemoteEvent<RideTimerRun>("ride_timer_run", "RemoteEvent"),
-		/** The run was abandoned: the player left ride mode */
+		// The run was abandoned: the player left ride mode
 		cancelled: new S2CRemoteEvent("ride_timer_cancelled", "RemoteEvent"),
-		/** The run cut more corners than the course allows, or stayed out of bounds too long */
+		// The run cut more corners than the course allows, or stayed out of bounds too long
 		voided: new S2CRemoteEvent<
 			| { readonly course: string; readonly reason: "cuts"; readonly cuts: number; readonly max: number }
 			| { readonly course: string; readonly reason: "bounds"; readonly seconds: number }
 		>("ride_timer_voided", "RemoteEvent"),
-		/** The runner went out of bounds, and the run is cancelled at `cancelsAt` (server time); without it, back in bounds */
+		// The runner went out of bounds, and the run is cancelled at `cancelsAt` (server time); without it, back in bounds
 		bounds: new S2CRemoteEvent<{ readonly course: string; readonly cancelsAt?: number }>(
 			"ride_timer_bounds",
 			"RemoteEvent",
 		),
-		/** The run reached its last marker, in milliseconds with the penalties; only a run without cuts is recorded */
+		// The run reached its last marker, in milliseconds with the penalties; only a run without cuts is recorded
 		finished: new S2CRemoteEvent<{ readonly course: string; readonly ms: number; readonly cuts: number }>(
 			"ride_timer_finished",
 			"RemoteEvent",
 		),
 		board: new S2CRemoteEvent<RideTimerBoard>("ride_timer_board", "RemoteEvent"),
-		/** Seconds the runner's physics has fallen behind real time since the run that began at `startedAt` */
+		// Seconds the runner's physics has fallen behind real time since the run that began at `startedAt`
 		lost: new C2SRemoteEvent<{ readonly startedAt: number; readonly seconds: number }>("ride_timer_lost"),
 	},
 
 	damageSystem: {
 		healthInit: new S2CRemoteEvent<{ block: BlockModel; health: number }[]>("block_damage_init", "RemoteEvent"),
-		/** Client → server: damage the sender's own blocks or character. */
+		// Client → server: damage the sender's own blocks or character.
 		damage: new C2SRemoteEvent<readonly { readonly block: Instance; readonly damage: ClientBlockDamage }[]>(
 			"block_damage",
 		),
-		/** Client → server: what the sender's shots hit. */
+		// Client → server: what the sender's shots hit.
 		hit: new C2SRemoteEvent<readonly WeaponHit[]>("weapon_hit"),
 		/** Server → all clients: a block was destroyed (drives client reactions like TNT chains). */
 		broken: new S2CRemoteEvent<BlockModel>("block_broken"),
@@ -576,18 +572,16 @@ export const CustomRemotes = {
 			readonly spot?: SpawnSpot; // used instead of `pos`
 		}>("md_set").addMiddleware(PERemoteEventMiddlewares.rateLimiter(30, 60)),
 		setOnClient: new S2C2SRemoteFunction<PlayModes | undefined>("md_setc"),
-		/** Takes the sender's character off whatever seat or mount holds it */
+		// Takes the sender's character off whatever seat or mount holds it
 		detachCharacter: new C2S2CRemoteFunction("md_detach"),
 		ride: {
 			teleportOnSeat: new C2SRemoteEvent("mdr_seat"),
-			/**
-			 * Parts of the player's own ride to be the roots of their bodies, and the ones to be so if a body splits. A
-			 * client that merges blocks would otherwise pick another root than the server, which freezes the build
-			 */
+			// Parts of the player's own ride to be the roots of their bodies, and the ones to be so if a body splits. A
+			// client that merges blocks would otherwise pick another root than the server, which freezes the build
 			pinRoots: new C2SRemoteEvent<{ readonly roots: readonly BasePart[]; readonly hubs: readonly BasePart[] }>(
 				"mdr_roots",
 			),
-			/** Streams the map around a spawn away from the plot for a while; answers with the parts there, to wait for */
+			// Streams the map around a spawn away from the plot for a while; answers with the parts there, to wait for
 			loadSpawn: new C2S2CRemoteFunction<SpawnPosition, Response<{ readonly parts: number }>>("mdr_load"),
 		},
 	},

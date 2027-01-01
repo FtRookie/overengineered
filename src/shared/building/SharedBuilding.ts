@@ -68,7 +68,7 @@ export namespace SharedBuilding {
 
 	interface ScalePlanPart {
 		readonly size: Vector3;
-		/** The part's axes and position, from the asset's pivot */
+		// The part's axes and position, from the asset's pivot
 		readonly axisX: Vector3;
 		readonly axisY: Vector3;
 		readonly axisZ: Vector3;
@@ -79,7 +79,7 @@ export namespace SharedBuilding {
 		readonly parentRotation: CFrame;
 	}
 	interface ScalePlanEntry {
-		/** Index of the parent among the instances found so far, 0 being the model */
+		// Index of the parent among the instances found so far, 0 being the model
 		readonly parent: number;
 		readonly name: string;
 		readonly part?: ScalePlanPart;
@@ -164,16 +164,16 @@ export namespace SharedBuilding {
 	export interface BlockPreview {
 		readonly block: BlockModel;
 		readonly originalModel: BlockModel;
-		/** Unset when the block is moved as a whole: a nested model's pivot does not follow BulkMoveTo */
+		// Unset when the block is moved as a whole: a nested model's pivot does not follow BulkMoveTo
 		readonly parts?: readonly BasePart[];
-		/** Of `parts`, from the block's pivot */
+		// Of `parts`, from the block's pivot
 		readonly offsets: CFrame[];
-		/** The asset's side of the first of `parts`, with their rotations from the block's pivot */
+		// The asset's side of the first of `parts`, with their rotations from the block's pivot
 		readonly scaled: readonly ScalePlanPart[];
 		readonly rotations: readonly CFrame[];
 		readonly attachments: readonly Attachment[];
 		readonly scaledAttachments: readonly ScalePlanAttachment[];
-		/** Whether no part is loose, held in place by a weld whose offset a scale has to update */
+		// Whether no part is loose, held in place by a weld whose offset a scale has to update
 		readonly anchored: boolean;
 		location?: CFrame;
 		scale?: Vector3;

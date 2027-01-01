@@ -32,7 +32,7 @@ export class BuildingPlot extends ReadonlyPlot {
 	private readonly _blockEdited = new ArgsSignal<[req: EditBlockRequest]>();
 	readonly blockEdited = this._blockEdited.asReadonly();
 
-	/** Whether blocks may be moved or scaled past the plot's edge */
+	// Whether blocks may be moved or scaled past the plot's edge
 	editPastEdge = false;
 
 	constructor(

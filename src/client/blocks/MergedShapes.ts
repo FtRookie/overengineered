@@ -21,7 +21,7 @@ type Piece = {
 	readonly lump: Lump;
 	readonly members: readonly Member[];
 	readonly union: PartOperation;
-	/** Carries the blocks' weight exactly where they had it, which the union's own shape only comes close to */
+	// Carries the blocks' weight exactly where they had it, which the union's own shape only comes close to
 	readonly weight: Part;
 	readonly unionOffset: CFrame;
 	readonly weightOffset: CFrame;
@@ -77,10 +77,10 @@ export class MergedShapes extends Component {
 
 	private folder?: Folder;
 	private readonly pieces: Piece[] = [];
-	/** Goes up with every start and stop, for the work of the one before to end at its next wait */
+	// Goes up with every start and stop, for the work of the one before to end at its next wait
 	private run = 0;
 	private bench?: Folder;
-	/** Something broke: the real blocks stay for the rest of the ride */
+	// Something broke: the real blocks stay for the rest of the ride
 	private finished = false;
 
 	constructor(

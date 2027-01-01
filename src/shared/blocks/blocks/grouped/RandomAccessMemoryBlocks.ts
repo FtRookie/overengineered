@@ -209,7 +209,7 @@ const ramPonder = BlockCreation.ponder((p) => {
 	const show = (s: PonderScope, uid: string, data: number | undefined) =>
 		(s.model<ScreenBlockModel>(uid).Part.SurfaceGui.TextLabel.Text = data === undefined ? "" : dataToString(data));
 	/** Applies the inputs the way the logic does: a write first, then a read */
-	const tick = (s: PonderScope) => {
+	const runTick = (s: PonderScope) => {
 		if (write) {
 			memory.set(address, value);
 			show(s, "size", memory.size());
@@ -219,7 +219,7 @@ const ramPonder = BlockCreation.ponder((p) => {
 	const change = (s: PonderScope, text: string, callouts: readonly [keyof typeof sources, string][]) => {
 		s.text(text, new Vector2(0.5, 0.2));
 		for (const [source, label] of callouts) s.text(label, sources[source].add(new Vector3(0, 1, 0)));
-		tick(s);
+		runTick(s);
 	};
 
 	p.setTitle("RAM", "Writing and reading by address")

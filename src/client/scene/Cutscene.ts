@@ -459,10 +459,10 @@ export class Cutscene extends Component {
 			};
 		};
 
-		const show = (frame: CFrame, fov: number, time: number) => {
+		const show = (frame: CFrame, fov: number, clockTime: number) => {
 			PerspectiveService.moveCamera(camera, frame, frame);
 			camera.FieldOfView = fov;
-			Lighting.ClockTime = time;
+			Lighting.ClockTime = clockTime;
 			focus = frame;
 			ahead = undefined;
 		};

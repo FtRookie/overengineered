@@ -27,9 +27,9 @@ import { CustomRemotes } from "shared/Remotes";
 
 export type BlockDamage = Partial<{
 	heatDamage: number;
-	/** A collision; one under the block's damage threshold does nothing */
+	// A collision; one under the block's damage threshold does nothing
 	impactDamage: number;
-	/** What a projectile's hit does, whatever the threshold */
+	// What a projectile's hit does, whatever the threshold
 	projectileDamage: number;
 	explosiveDamage: number;
 	impulseHeat: boolean;
@@ -39,10 +39,10 @@ export type BlockDamage = Partial<{
 export type ClientBlockDamage = Omit<BlockDamage, "projectileDamage">;
 
 export type WeaponHit = {
-	/** The muzzle of the player's own build it was fired from */
+	// The muzzle of the player's own build it was fired from
 	readonly originPart: BasePart;
 	readonly target: Instance;
-	/** How long the projectile flew, or how long a beam burned the target */
+	// How long the projectile flew, or how long a beam burned the target
 	readonly seconds: number;
 };
 

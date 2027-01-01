@@ -342,10 +342,10 @@ const ponder = BlockCreation.ponder((p) => {
 
 		const model = s.model(uid);
 		const start = s.at(uid);
-		let time = 0;
+		let elapsed = 0;
 		s.sceneLoop((dt) => {
-			time += dt;
-			model.PivotTo(start.add(to.sub(from).mul(math.min(time / 2.5, 1))));
+			elapsed += dt;
+			model.PivotTo(start.add(to.sub(from).mul(math.min(elapsed / 2.5, 1))));
 		});
 	};
 

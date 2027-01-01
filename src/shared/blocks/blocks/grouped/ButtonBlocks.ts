@@ -306,9 +306,9 @@ class Logic extends InstanceBlockLogic<typeof definition, ButtonBlockModel> {
 			// the latest text waits out the interval rather than being dropped
 			const waiting = pendingText !== undefined;
 			pendingText = { block: inst, text, buttonColor };
-			const wait = lastTextSend + textSendInterval - time();
-			if (wait <= 0) sendText();
-			else if (!waiting) task.delay(wait, sendText);
+			const waitSeconds = lastTextSend + textSendInterval - time();
+			if (waitSeconds <= 0) sendText();
+			else if (!waiting) task.delay(waitSeconds, sendText);
 		});
 
 		this.onAlwaysInputs(({ switchMode }) => {

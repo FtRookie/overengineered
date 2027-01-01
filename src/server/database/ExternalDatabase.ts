@@ -55,7 +55,7 @@ export type ExternalSaveRead =
 			readonly ok: true;
 			readonly value: ExternalSave | undefined;
 			readonly hashes: RowHashes;
-			/** Some backend did not answer, so it may hold a newer copy */
+			// Some backend did not answer, so it may hold a newer copy
 			readonly partial: boolean;
 	  }
 	| { readonly ok: false; readonly error: string };
@@ -131,7 +131,7 @@ class Backend {
 	healthy = true; // observed state; isDown() expiring means retry, not recovered
 	private downUntil = 0;
 	private lastError = "no requests have failed"; // shown by downError(), else callers only see "unavailable"
-	/** What it supports, asked before the first save */
+	// What it supports, asked before the first save
 	readonly offers = {
 		negotiated: false,
 		gzip: false,

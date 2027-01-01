@@ -18,9 +18,9 @@ export type BlockPonder = (ponder: PonderBuilder) => void;
 /** @client */
 export type BlockHelpPage = {
 	readonly write: (article: HelpArticle) => void;
-	/** The help menu name for every block sharing this page, listed once under it */
+	// The help menu name for every block sharing this page, listed once under it
 	readonly family?: string;
-	/** Blocks the page names, linked under it */
+	// Blocks the page names, linked under it
 	readonly related?: readonly string[];
 };
 export type BlockLogicInfo = {
@@ -56,11 +56,11 @@ export type BlockBuilder = {
 	readonly logic?: BlockLogicInfo;
 	/** A demonstration of the block, opened from its title in the build tool */
 	readonly ponder?: BlockPonder;
-	/** A help article about the block, listed under Blocks in the help popup */
+	// A help article about the block, listed under Blocks in the help popup
 	readonly page?: BlockHelpPage;
 	readonly weaponConfig?: {
 		type: WeaponBlockType;
-		/** What a CORE fires */
+		// What a CORE fires
 		projectile?: ProjectileKind;
 		modifier: ProjectileModifier;
 		/** Shots per second (fire-rate / reload gate). Omit for no limit. */
@@ -98,34 +98,28 @@ export type BlockBuilder = {
 		rolls?: boolean; // its spin and rubbing along a surface do no impact damage, only hitting one
 		impactHeatStrength?: number; // multiplier on heat generated from impact (0 = no heat, default 1)
 	};
-	/** What thermal views see of the block; unset gives off no heat of its own */
+	// What thermal views see of the block; unset gives off no heat of its own
 	readonly heat?: BlockHeat;
 
-	/** Who sees and may place the block; unset lets everyone. The `BlockLimits` helpers cover developers, grants and achievements */
+	// Who sees and may place the block; unset lets everyone. The `BlockLimits` helpers cover developers, grants and achievements
 	readonly requirements?: BlockLimits.Requirements;
 	readonly logicPriority?: number;
-	/**
-	 * The model axis along which its hand-made weld regions keep their distance to the ColBox faces when scaled
-	 * (PlotWelder), as a shaft's end caps keep their thickness along its length; across it they scale with the block
-	 */
+	// The model axis along which its hand-made weld regions keep their distance to the ColBox faces when scaled
+	// (PlotWelder), as a shaft's end caps keep their thickness along its length; across it they scale with the block
 	readonly weldBorderAxis?: "X" | "Y" | "Z";
-	/**
-	 * A part of the block that is a cylinder along its own Y axis, whose two round ends the Shape tool can pick, and
-	 * how many flat sides its mesh has, the first corner on the part's X axis
-	 */
+	// A part of the block that is a cylinder along its own Y axis, whose two round ends the Shape tool can pick, and
+	// how many flat sides its mesh has, the first corner on the part's X axis
 	readonly rims?: { readonly part: string; readonly sides: number };
-	/**
-	 * Weld regions worked out from the placed block itself, in place of its asset's: frames around its pivot and sizes,
-	 * in studs (PlotWelder). Returning nothing falls back to the asset's
-	 */
+	// Weld regions worked out from the placed block itself, in place of its asset's: frames around its pivot and sizes,
+	// in studs (PlotWelder). Returning nothing falls back to the asset's
 	readonly weldRegionsOf?: (
 		block: BlockModel,
 	) => readonly { readonly cframe: CFrame; readonly size: Vector3 }[] | undefined;
-	/** How much a build full of this block weighs toward being a lag machine (`LagScore`); unset weighs nothing */
+	// How much a build full of this block weighs toward being a lag machine (`LagScore`); unset weighs nothing
 	readonly lagWeight?: number;
-	/** Puts a race run on the Boosted board, as every block in Movement › Propulsion does without it */
+	// Puts a race run on the Boosted board, as every block in Movement › Propulsion does without it
 	readonly boosted?: boolean;
-	/** Its settings last while the build is on the plot, rides included, and are in no save */
+	// Its settings last while the build is on the plot, rides included, and are in no save
 	readonly volatile?: boolean;
 	readonly featured?: boolean; // Generates a special button
 	readonly search?: BlockSearchInfo;
@@ -152,7 +146,7 @@ declare global {
 		readonly category: BlockCategoryPath;
 		readonly markerPositions: BlockMarkerPositions;
 		readonly weldRegions: BlockWeldRegions;
-		/** The regions saves from before v47 were built with, from the asset's `WeldRegionsV46` folder (PlotWelder) */
+		// The regions saves from before v47 were built with, from the asset's `WeldRegionsV46` folder (PlotWelder)
 		readonly weldRegionsV46?: BlockWeldRegions;
 	};
 

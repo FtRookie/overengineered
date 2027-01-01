@@ -232,7 +232,7 @@ export class PonderScope {
 		if (animation) {
 			const waiting: (() => void)[] = [];
 			this.ponder.settling.set(uid, waiting);
-			const delay = this.animatedPlacements * placementStagger;
+			const placementDelay = this.animatedPlacements * placementStagger;
 			this.animatedPlacements++;
 			PonderAnimation.play(
 				this.ponder.runner,
@@ -243,7 +243,7 @@ export class PonderScope {
 					this.ponder.settling.delete(uid);
 					for (const func of waiting) func();
 				},
-				delay,
+				placementDelay,
 			);
 		}
 		return this;

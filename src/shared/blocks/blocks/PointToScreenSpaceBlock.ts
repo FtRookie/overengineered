@@ -160,13 +160,13 @@ const ponder = BlockCreation.ponder((p) => {
 	/** The drawn screen's size; its aspect is the one the result is worked out for */
 	const screenSize = new Vector2(256, 144);
 	const screenText = CFrame.Angles(0, math.rad(-35), 0);
-	let time = 0;
+	let elapsed = 0;
 	/** When the target started moving behind the camera, on the scene's clock */
 	let behindAt: number | undefined;
 
 	p.setTitle("Point to Screen Space", "Finding a point on the screen")
 		.step(4, (s) => {
-			time = 0;
+			elapsed = 0;
 			behindAt = undefined;
 			s.placeBlock("convert", "pointtoscreenspace", new CFrame(2, 0, -5)).highlightBlock(
 				"convert",
@@ -246,9 +246,9 @@ const ponder = BlockCreation.ponder((p) => {
 				shown ? string.format("%.2f, %.2f", shown.X, shown.Y) : "no value",
 			).readout("On Screen", () => tostring(shown !== undefined));
 			s.sceneLoop((dt) => {
-				time += dt;
-				const away = behindAt !== undefined ? math.min(time - behindAt, 2) / 2 : 0;
-				const wander = new Vector3(0, 2 * math.sin(time * 1.3), 4 * math.sin(time * 0.8));
+				elapsed += dt;
+				const away = behindAt !== undefined ? math.min(elapsed - behindAt, 2) / 2 : 0;
+				const wander = new Vector3(0, 2 * math.sin(elapsed * 1.3), 4 * math.sin(elapsed * 0.8));
 				target.PivotTo(start.add(wander.mul(1 - away)).add(new Vector3(-20 * away, 0, 0)));
 
 				const result = toScreen(
@@ -268,7 +268,7 @@ const ponder = BlockCreation.ponder((p) => {
 			});
 		})
 		.step(6, (s) => {
-			behindAt = time;
+			behindAt = elapsed;
 			s.text("Behind the camera, Screen Position has no value and On Screen is false");
 		});
 });

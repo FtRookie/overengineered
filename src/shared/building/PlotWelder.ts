@@ -642,14 +642,14 @@ export class PlotWelder extends Component {
 		const welds1 = this.weldCache.get(part1);
 		if (!welds0 || !welds1 || welds0.count < denseWelds || welds1.count < denseWelds) return false;
 
-		let shared = 0;
+		let common = 0;
 		for (const [other, weld0] of welds0.others) {
 			const weld1 = welds1.others.get(other);
 			// a destroyed weld stays listed until its Destroying signal, which can come later
 			if (!weld1 || !weld0.Parent || !weld1.Parent || !weld0.Enabled || !weld1.Enabled) continue;
 
-			shared++;
-			if (shared >= sharedWelds) return true;
+			common++;
+			if (common >= sharedWelds) return true;
 		}
 		return false;
 	}
