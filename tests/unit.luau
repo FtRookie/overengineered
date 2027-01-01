@@ -304,6 +304,13 @@ test("upgradeSave carries the oldest save shape to latestVersion", function()
 	assertEq(#upgraded.blocks, 1, "block count preserved")
 end)
 
+test("upgradeSave keeps an old Fallback's typed value", function()
+	local old = { version = 34, blocks = { { id = "fallback", uuid = "a", config = { fallback = { type = "number", config = 42 } } } } }
+	local fallback = BlocksSerializer.upgradeSave(old, emptyBlockList).blocks[1].config.fallback
+	assertEq(fallback.type, "number", "type")
+	assertEq(fallback.config, 42, "value")
+end)
+
 test("upgradeSave leaves a current-version save alone", function()
 	local current = { version = BlocksSerializer.latestVersion, blocks = {} }
 	local result = BlocksSerializer.upgradeSave(current, emptyBlockList)
