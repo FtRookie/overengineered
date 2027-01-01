@@ -19,13 +19,21 @@ import type { MainScreenLayout } from "client/gui/MainScreenLayout";
 import type { ActionController } from "client/modes/build/ActionController";
 import type { PlayerDataStorageRemotes } from "shared/remotes/PlayerDataRemotes";
 
+/** A block's drawn weld regions, and what they were built from */
+type DrawnRegions = {
+	readonly pivot: CFrame;
+	readonly scale: Vector3 | undefined;
+	readonly customData: unknown;
+	readonly parts: readonly BasePart[];
+};
+
 @injectable
 export class WeldVisualizer extends Component {
 	private readonly viewportFrame: ViewportFrame;
 
 	private readonly free: Part[] = [];
 	private readonly rendered: Part[] = [];
-	private readonly regions: BasePart[] = [];
+	private readonly regions = new Map<BlockModel, DrawnRegions>();
 	private machineCOM: Model | undefined;
 
 	constructor(
@@ -72,9 +80,10 @@ export class WeldVisualizer extends Component {
 			}
 
 			this.rendered.clear();
-
-			for (const region of this.regions) region.Destroy();
-			this.regions.clear();
+		};
+		const removeRegions = (block: BlockModel) => {
+			for (const part of this.regions.get(block)?.parts ?? []) part.Destroy();
+			this.regions.delete(block);
 		};
 		const nextWeldInstance = (): Part => {
 			const item = this.free.pop() ?? prefab.Clone();
@@ -117,11 +126,27 @@ export class WeldVisualizer extends Component {
 
 			// each block's weld regions, sized as the welder sizes them
 			const drawRegions = (block: BlockModel) => {
-				if (isGroupHidden(block) || !isInOpenGroup(block)) return;
+				const pivot = block.GetPivot();
+				const scale = BlockManager.manager.scale.get(block);
+				// unparsed: only compared
+				const customData = block.GetAttribute("customData");
+				const drawn = this.regions.get(block);
+				if (
+					drawn &&
+					drawn.pivot === pivot &&
+					drawn.scale === scale &&
+					drawn.customData === customData &&
+					// these depend on the block's settings too
+					!blockList.blocks[BlockManager.manager.id.get(block)]?.weldRegionsOf
+				) {
+					return;
+				}
 
+				removeRegions(block);
 				const model = PlotWelder.buildRegions(block, blockList);
 				if (!model) return;
 
+				const parts: BasePart[] = [];
 				for (const part of model.GetDescendants()) {
 					if (!part.IsA("BasePart")) continue;
 
@@ -134,15 +159,23 @@ export class WeldVisualizer extends Component {
 					part.CanTouch = false;
 					part.CastShadow = false;
 					part.Parent = regionsFolder;
-					this.regions.push(part);
+					parts.push(part);
 				}
 				model.Destroy();
+				this.regions.set(block, { pivot, scale, customData, parts });
 			};
 
+			const visible = new Set<BlockModel>();
 			const blocks = parent.GetChildren() as BlockModel[];
 			for (const block of blocks) {
 				PartUtils.applyToAllDescendantsOfType("WeldConstraint", block, drawWeld);
+				if (isGroupHidden(block) || !isInOpenGroup(block)) continue;
+
+				visible.add(block);
 				drawRegions(block);
+			}
+			for (const [block] of this.regions) {
+				if (!visible.has(block)) removeRegions(block);
 			}
 		};
 
@@ -153,15 +186,16 @@ export class WeldVisualizer extends Component {
 
 			this.rendered.clear();
 
-			for (const region of this.regions) region.Destroy();
-			this.regions.clear();
+			for (const [block] of this.regions) removeRegions(block);
 		};
 
 		this.event.subscribe(actionController.onRedo, update);
 		this.event.subscribe(actionController.onUndo, update);
 		this.event.subscribe(playerRemotes.slots.load.sent, clear);
 		this.event.subscribe(playerRemotes.slots.load.completed, (v) => (v.success ? update() : undefined));
-		this.event.subscribe(SharedPlot.anyChanged, update);
+		this.event.subscribe(SharedPlot.anyChanged, (plot) => {
+			if (plot.instance === parent.Parent) update();
+		});
 		this.event.subscribeObservable(openBlockGroup, update);
 		this.event.subscribe(hiddenBlockGroups.changed, update);
 

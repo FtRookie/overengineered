@@ -14,6 +14,8 @@ export class BlockMirrorer extends Component {
 		}[]
 	>([]);
 	private readonly tracking = new Map<Model, Partial<Record<BlockId, Model[]>>>();
+	/** What each ghost was last scaled to */
+	private readonly scales = new WeakMap<Model, Vector3>();
 
 	constructor(@inject private readonly blockList: BlockList) {
 		super();
@@ -102,15 +104,15 @@ export class BlockMirrorer extends Component {
 					const instance = this.blockList.blocks[mirror.id]?.model.Clone();
 					if (!instance) continue;
 
-					if (block.scale) {
-						SharedBuilding.scale(instance, this.blockList.blocks[mirror.id]!.model, mirror.scale);
-					}
-
 					BlockGhoster.ghostModel(instance);
 					track.push(instance);
 				}
 
 				const ghost = track[types[id]!];
+				if ((this.scales.get(ghost) ?? Vector3.one) !== mirror.scale) {
+					SharedBuilding.scale(ghost as BlockModel, this.blockList.blocks[id]!.model, mirror.scale);
+					this.scales.set(ghost, mirror.scale);
+				}
 				if (ghost.GetPivot() !== mirror.pos) ghost.PivotTo(mirror.pos);
 				types[id]!++;
 			}

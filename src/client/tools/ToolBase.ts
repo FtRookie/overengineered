@@ -19,8 +19,7 @@ export abstract class ToolBase extends Component {
 	protected readonly mouse: Mouse;
 	readonly mode: BuildingMode;
 	protected readonly tooltipHolder: TooltipsHolder;
-	/** Something {@link refreshOnArrival} watches for arrived since the tool last cleared this */
-	protected hasArrivals = false;
+	protected hasArrivals = false; // something refreshOnArrival watches for arrived since the tool last cleared this
 
 	constructor(mode: BuildingMode) {
 		super();
@@ -58,12 +57,12 @@ export abstract class ToolBase extends Component {
 	protected refreshOnArrival(wanted: (instance: Instance) => boolean, isBusy: () => boolean, refresh: () => void) {
 		let arrivedAt = 0;
 		let waiting = false;
-		const wait = () => {
+		const waitToSettle = () => {
 			waiting = true;
 			task.delay(ARRIVAL_SETTLE, () => {
 				waiting = false;
 				if (!this.isEnabled() || !this.hasArrivals) return;
-				if (isBusy() || os.clock() - arrivedAt < ARRIVAL_SETTLE) return wait();
+				if (isBusy() || os.clock() - arrivedAt < ARRIVAL_SETTLE) return waitToSettle();
 
 				refresh();
 			});
@@ -77,7 +76,7 @@ export abstract class ToolBase extends Component {
 
 					this.hasArrivals = true;
 					arrivedAt = os.clock();
-					if (!waiting) wait();
+					if (!waiting) waitToSettle();
 				}),
 			true,
 		);

@@ -174,7 +174,11 @@ export class ClientBuilding {
 
 	placeBlocks({ plot, blocks: requested }: ClientBuildingTypes.PlaceBlocksArgs) {
 		const group = openBlockGroup.get();
-		const blocks = group === undefined ? requested : requested.map((b) => ({ ...b, group }));
+		// a mirrored or pasted block keeps the group it has inside the open one
+		const blocks =
+			group === undefined
+				? requested
+				: requested.map((b) => ({ ...b, group: BlockGroups.isIn(b.group, group) ? b.group : group }));
 		let placed: readonly BlockUuid[];
 		const result = this.actionController.execute(
 			"Place blocks",

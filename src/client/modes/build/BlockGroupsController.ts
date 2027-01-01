@@ -155,6 +155,7 @@ export class BlockGroupsController extends Component {
 		collapseAllButton.LayoutOrder = hideAllButton.LayoutOrder + 1;
 		collapseAllButton.Parent = actions;
 		// laid out like the bottom bar's buttons: an icon, then the label
+		// fixme: should be a Studio asset
 		const labelButton = (button: TextButton, image: string) => {
 			button.Text = "";
 			button.Size = new UDim2(0.5, -3, 1, 0);
@@ -276,6 +277,8 @@ export class BlockGroupsController extends Component {
 			);
 
 		const collapsed = new ObservableCollectionSet<string>();
+		/** While a group is open: false fades the other blocks by the setting, true hides them */
+		const isolated = new ObservableValue(false);
 		/**
 		 * Moves the open group and the hidden, locked and collapsed groups along with a renamed or removed group. Read
 		 * before the regroup, whose refresh forgets the groups that no longer exist, and applied after it
@@ -295,10 +298,12 @@ export class BlockGroupsController extends Component {
 			const opened = openBlockGroup.get();
 			const reopen =
 				opened === undefined || !BlockGroups.isIn(opened, from) ? opened : BlockGroups.moved(opened, from, to);
+			const reisolate = reopen !== undefined && isolated.get();
 
 			return () => {
 				for (const { set, paths } of sets) set.setRange(paths);
 				openBlockGroup.set(reopen);
+				isolated.set(reisolate);
 			};
 		};
 
@@ -317,8 +322,12 @@ export class BlockGroupsController extends Component {
 				return false;
 			}
 
-			clientBuilding.regroupOperation.execute({ plot: plot(), blocks: selected, group: nest, description });
-			return true;
+			return clientBuilding.regroupOperation.execute({
+				plot: plot(),
+				blocks: selected,
+				group: nest,
+				description,
+			}).success;
 		};
 		// blocks taken out of the open group move up into the group around it
 		this.event.subscribe(groupTool.removeClicked, (clicked) => {
@@ -378,17 +387,24 @@ export class BlockGroupsController extends Component {
 		).themeButton(theme, "buttonActive");
 
 		const amount = playerData.config.createBased((c) => c.interface.groupFade);
-		/** While a group is open: false fades the other blocks by the setting, true hides them */
-		const isolated = new ObservableValue(false);
-		const faded = new Set<BasePart | Decal>();
-		const restores: (() => void)[] = [];
-		const unfade = () => {
-			for (const part of faded) part.LocalTransparencyModifier = 0;
-			faded.clear();
-			for (const restore of restores) restore();
-			restores.clear();
+		type FadedBlock = {
+			readonly amount: number;
+			readonly parts: Set<BasePart | Decal>;
+			readonly restores: (() => void)[];
+			readonly added: RBXScriptConnection;
 		};
-		const fadeGui = (gui: GuiObject | UIStroke, fade: number) => {
+		const fadedBlocks = new Map<BlockModel, FadedBlock>();
+		const unfadeBlock = (block: BlockModel, { parts, restores, added }: FadedBlock) => {
+			fadedBlocks.delete(block);
+			added.Disconnect();
+			for (const part of parts) part.LocalTransparencyModifier = 0;
+			// newest first, as each puts back the value it found
+			for (let i = restores.size() - 1; i >= 0; i--) restores[i]();
+		};
+		const unfade = () => {
+			for (const [block, state] of fadedBlocks) unfadeBlock(block, state);
+		};
+		const fadeGui = (gui: GuiObject | UIStroke, fade: number, restores: (() => void)[]) => {
 			const more = (transparency: number) => 1 - (1 - transparency) * (1 - fade);
 			if (gui.IsA("UIStroke")) {
 				const stroke = gui.Transparency;
@@ -414,7 +430,10 @@ export class BlockGroupsController extends Component {
 				restores.push(() => (gui.ImageTransparency = image));
 			}
 		};
-		const switchOff = (effect: Light | ParticleEmitter | Beam | Trail | Fire | Smoke | Sparkles) => {
+		const switchOff = (
+			effect: Light | ParticleEmitter | Beam | Trail | Fire | Smoke | Sparkles,
+			restores: (() => void)[],
+		) => {
 			if (!effect.Enabled) return;
 
 			effect.Enabled = false;
@@ -422,17 +441,19 @@ export class BlockGroupsController extends Component {
 		};
 		const fadeBlock = (block: BlockModel, fadeAmount: number) => {
 			const hidden = fadeAmount >= 1;
-			for (const instance of block.GetDescendants()) {
+			const parts = new Set<BasePart | Decal>();
+			const restores: (() => void)[] = [];
+			const fadeInstance = (instance: Instance) => {
 				if (instance.IsA("BasePart") || instance.IsA("Decal")) {
 					instance.LocalTransparencyModifier = fadeAmount;
-					faded.add(instance);
+					parts.add(instance);
 					// on this client only, which simulates its own character, so the player walks through what they hid
 					if (hidden && instance.IsA("BasePart") && instance.CanCollide) {
 						instance.CanCollide = false;
 						restores.push(() => (instance.CanCollide = true));
 					}
 				} else if (instance.IsA("GuiObject") || instance.IsA("UIStroke")) {
-					fadeGui(instance, fadeAmount);
+					fadeGui(instance, fadeAmount, restores);
 				} else if (
 					hidden &&
 					(instance.IsA("Light") ||
@@ -443,23 +464,34 @@ export class BlockGroupsController extends Component {
 						instance.IsA("Smoke") ||
 						instance.IsA("Sparkles"))
 				) {
-					switchOff(instance);
+					switchOff(instance, restores);
 				}
-			}
+			};
+			for (const instance of block.GetDescendants()) fadeInstance(instance);
+
+			// a block's parts can still be arriving from the server
+			const added = block.DescendantAdded.Connect(fadeInstance);
+			fadedBlocks.set(block, { amount: fadeAmount, parts, restores, added });
 		};
 		const isHidden = (group: string | undefined) =>
 			group !== undefined && hiddenBlockGroups.getArr().any((path) => BlockGroups.isIn(group, path));
 		const fade = () => {
-			unfade();
-
 			const open = openBlockGroup.get();
-			if (open === undefined && hiddenBlockGroups.size() === 0) return;
+			if (open === undefined && hiddenBlockGroups.size() === 0) return unfade();
 
+			const wanted = new Map<BlockModel, number>();
 			const outsideAmount = isolated.get() ? 1 : amount.get();
 			for (const block of plot().getBlocks()) {
 				const group = groupOf(block);
-				if (isHidden(group)) fadeBlock(block, 1);
-				else if (open !== undefined && !BlockGroups.isIn(group, open)) fadeBlock(block, outsideAmount);
+				if (isHidden(group)) wanted.set(block, 1);
+				else if (open !== undefined && !BlockGroups.isIn(group, open)) wanted.set(block, outsideAmount);
+			}
+
+			for (const [block, state] of fadedBlocks) {
+				if (wanted.get(block) !== state.amount) unfadeBlock(block, state);
+			}
+			for (const [block, wantedAmount] of wanted) {
+				if (!fadedBlocks.has(block)) fadeBlock(block, wantedAmount);
 			}
 		};
 		this.event.subscribeObservable(amount, fade);
@@ -589,7 +621,7 @@ export class BlockGroupsController extends Component {
 		};
 		/**
 		 * Moves group `path` and the groups inside it to `to`, next to the group `beside` where given; false when that
-		 * would be too deep or too long
+		 * would be too deep or too long, or was refused
 		 */
 		const moveGroup = (
 			path: string,
@@ -611,9 +643,15 @@ export class BlockGroupsController extends Component {
 				beside !== undefined || !BlockGroups.getOrder(plot().instance.WaitForChild("Blocks")).isEmpty();
 			const order = ordered ? orderAfter(path, to, beside) : undefined;
 			const followed = follow(path, to, false);
-			clientBuilding.regroupOperation.execute({ plot: plot(), blocks, group: regroup, description, order });
-			followed();
-			return true;
+			const response = clientBuilding.regroupOperation.execute({
+				plot: plot(),
+				blocks,
+				group: regroup,
+				description,
+				order,
+			});
+			if (response.success) followed();
+			return response.success;
 		};
 
 		const rowTemplate = this.asTemplate(list.Template);
@@ -699,6 +737,7 @@ export class BlockGroupsController extends Component {
 			const holder = shownRows.find((row) => row.path === path)?.instance;
 			if (!holder) return;
 
+			// fixme: should be Studio assets, this stroke and the drop line
 			if (!target.beside) {
 				const stroke = new Instance("UIStroke");
 				stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
@@ -740,6 +779,7 @@ export class BlockGroupsController extends Component {
 			for (const instance of [copy, ...copy.GetDescendants()]) {
 				if (instance.IsA("GuiObject")) instance.ZIndex += LIFTED_ZINDEX;
 			}
+			// fixme: should be a Studio asset
 			const stroke = new Instance("UIStroke");
 			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
 			stroke.Thickness = DROP_STROKE;
@@ -845,6 +885,7 @@ export class BlockGroupsController extends Component {
 			// under the arrow of the group `level` deep around this one
 			const columnX = (level: number) => level * INDENT + (level > 0 ? rowGap : 0) + ARROW_SIZE / 2;
 
+			// fixme: should be a Studio asset
 			const branches = new Instance("Frame");
 			branches.Name = "Branches";
 			branches.BackgroundTransparency = 1;
@@ -920,6 +961,7 @@ export class BlockGroupsController extends Component {
 
 			fade();
 			endPress();
+			if (!groupTool.isEnabled()) return; // the panel is hidden, and equipping the tool refreshes it
 			rows.clear();
 			shownRows = [];
 
@@ -946,6 +988,7 @@ export class BlockGroupsController extends Component {
 					addBranches(row.instance, path, tree);
 					shownRows.push({ path, instance: row.instance });
 
+					// fixme: should be a Studio asset
 					const grip = new Instance("TextButton");
 					grip.Name = "Grip";
 					grip.Size = new UDim2(0, GRIP_WIDTH, 1, 0);
@@ -990,6 +1033,7 @@ export class BlockGroupsController extends Component {
 					box.Text = name;
 					box.TextTransparency = isHidden(path) ? HIDDEN_TEXT_TRANSPARENCY : 0;
 					// over the name, so a click selects the group's blocks rather than focusing the box to rename it
+					// fixme: should be a Studio asset
 					const grab = new Instance("TextButton");
 					grab.Name = "Grab";
 					grab.Text = "";
@@ -1054,14 +1098,14 @@ export class BlockGroupsController extends Component {
 					// removes the group and keeps its blocks, which move up into the group around it
 					button(row, row.instance.Delete, () => {
 						const followed = follow(path, parentPath, true);
-						clientBuilding.regroupOperation.execute({
+						const response = clientBuilding.regroupOperation.execute({
 							plot: plot(),
 							blocks: blocksIn(path),
 							group: (group) =>
 								group === undefined ? undefined : BlockGroups.moved(group, path, parentPath),
 							description: `Remove group ${path}`,
 						});
-						followed();
+						if (response.success) followed();
 					}).themeButton(theme, "buttonNegative");
 
 					if (!collapsed.has(path)) addRows(path);
@@ -1092,7 +1136,12 @@ export class BlockGroupsController extends Component {
 		// a slot load places its blocks on the server and does not fire the plot's changed
 		this.event.subscribeObservable(groupTool.enabledState, (enabled) => enabled && refresh());
 		this.event.subscribeObservable(isolated, refresh);
-		this.event.subscribe(actionController.onUndo, refresh);
-		this.event.subscribe(actionController.onRedo, refresh);
+		// either can change the collision or look of a block that stays faded
+		const refade = () => {
+			unfade();
+			refresh();
+		};
+		this.event.subscribe(actionController.onUndo, refade);
+		this.event.subscribe(actionController.onRedo, refade);
 	}
 }

@@ -407,8 +407,10 @@ namespace Scene {
 			const isTouch = new ObservableValue(false);
 			this.event.onPrepare((inputType) => isTouch.set(inputType === "Touch"));
 
+			// in Edit mode it would pick whatever lies behind the button
+			const notEditing = this.event.addObservable(tool.editing.fReadonlyCreateBased((editing) => !editing));
 			this.parent(mainScreen.right.push("+")) //
-				.subscribeVisibilityFrom({ main: this.enabledState, isTouch })
+				.subscribeVisibilityFrom({ main: this.enabledState, isTouch, notEditing })
 				.addButtonAction(() => tool.addPoint(tool.targetPointPosition));
 			const hasPoints = new ObservableValue(false);
 			this.parent(mainScreen.right.push("Undo Point")) //
@@ -500,13 +502,15 @@ namespace Scene {
 					return control;
 				};
 
+				// two rows: one of all five reaches under the second row of the top right buttons
 				const topLayer = this.parentGui(mainScreen.top.push());
 				topLayer.parentGui(newToggle("Manual Winding", tool.manualWinding));
 				topLayer.parentGui(newToggle("Flip Normal", tool.flippedNormal));
-				const precision = topLayer.parentGui(newToggle("Precision mode", tool.precisionMode));
-				topLayer.parentGui(newToggle("Seal Folds", tool.sealFolds));
-				topLayer.parentGui(newToggle("Wireframe", tool.wireframe));
-				const adding = topLayer.parentGui(newToggle("Pick Several", tool.editor.adding));
+				const secondLayer = this.parentGui(mainScreen.top.push());
+				const precision = secondLayer.parentGui(newToggle("Precision mode", tool.precisionMode));
+				secondLayer.parentGui(newToggle("Seal Folds", tool.sealFolds));
+				secondLayer.parentGui(newToggle("Wireframe", tool.wireframe));
+				const adding = secondLayer.parentGui(newToggle("Pick Several", tool.editor.adding));
 				this.event.subscribeObservable(
 					tool.editing,
 					(editing) => {
@@ -1403,30 +1407,6 @@ export class ShapeTool extends ToolBase {
 
 		{
 			const layer = this.parentGui(mainScreen.bottom.push());
-			noController.subscribe((nc) => layer.setVisibleAndEnabled(nc));
-
-			for (const [name, lock, keybind] of [
-				["Lock X", this.locks.x, shapeKeybinds.lockX],
-				["Lock Y", this.locks.y, shapeKeybinds.lockY],
-				["Lock Z", this.locks.z, shapeKeybinds.lockZ],
-			] as const) {
-				const action = this.parent(new Action(() => lock.toggle()));
-				action.subCanExecuteFrom({ noController });
-				action.initKeybind(keybinds.fromDefinition(keybind));
-				const button = layer
-					.addButton(name)
-					.initializeSimpleTransform("BackgroundColor3")
-					.subscribeToAction(action);
-				this.event.subscribeObservable(
-					lock,
-					(on) => button.overlayValue("BackgroundColor3", theme.get(on ? "buttonActive" : "buttonNormal")),
-					true,
-				);
-			}
-		}
-
-		{
-			const layer = this.parentGui(mainScreen.bottom.push());
 			const show = () => layer.setVisibleAndEnabled(noController.get() && !this.editing.get());
 			noController.subscribe(show);
 			this.event.subscribeObservable(this.editing, show, true);
@@ -1485,6 +1465,26 @@ export class ShapeTool extends ToolBase {
 				.addButton("Edit")
 				.initializeSimpleTransform("BackgroundColor3")
 				.subscribeToAction(editAction);
+
+			// in this row, as one more would push the material button up beside the block list on a 4:3 screen
+			for (const [name, lock, keybind] of [
+				["Lock X", this.locks.x, shapeKeybinds.lockX],
+				["Lock Y", this.locks.y, shapeKeybinds.lockY],
+				["Lock Z", this.locks.z, shapeKeybinds.lockZ],
+			] as const) {
+				const action = this.parent(new Action(() => lock.toggle()));
+				action.subCanExecuteFrom({ noController });
+				action.initKeybind(keybinds.fromDefinition(keybind));
+				const button = layer
+					.addButton(name)
+					.initializeSimpleTransform("BackgroundColor3")
+					.subscribeToAction(action);
+				this.event.subscribeObservable(
+					lock,
+					(on) => button.overlayValue("BackgroundColor3", theme.get(on ? "buttonActive" : "buttonNormal")),
+					true,
+				);
+			}
 
 			const showMode = () => {
 				const editing = this.editing.get();

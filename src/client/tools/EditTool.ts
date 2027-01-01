@@ -158,7 +158,7 @@ namespace Controllers {
 		private submitted = false;
 		private readonly editor: BlockEditor;
 		private readonly mirrorMode: MirrorMode;
-		/** Found before anything moves: the preview moves them, so they are no longer where a reflection lands */
+		// found before anything moves: the preview moves them, so they are no longer where a reflection lands
 		private readonly twins: readonly {
 			readonly block: BlockModel;
 			readonly source: BlockModel;
@@ -361,17 +361,6 @@ namespace Controllers {
 				return b;
 			});
 
-			const mirrorer = this.parent(di.resolveForeignClass(BlockMirrorer));
-			mirrorer.blocks.set(blocks.map((b, i) => ({ id: b.id, model: this.blocks[i], scale: b.scale })));
-			let lastPivot: CFrame | undefined;
-			this.event.subscribe(RunService.PreRender, () => {
-				const pivot = this.blocks[0]?.GetPivot();
-				if (pivot === lastPivot) return;
-
-				lastPivot = pivot;
-				mirrorer.updatePositions(plot.instance, tool.mirrorMode.get());
-			});
-
 			const commitAction = this.parent(
 				new Action(() => {
 					this.submit();
@@ -387,6 +376,24 @@ namespace Controllers {
 				moveGrid: tool.mode.moveGrid,
 				rotateGrid: tool.mode.rotateGrid,
 				scaleGrid: tool.mode.moveGrid,
+			});
+
+			const mirrorer = this.parent(di.resolveForeignClass(BlockMirrorer));
+			let revision: number | undefined;
+			let mirrorMode: MirrorMode | undefined;
+			this.event.subscribe(RunService.PreRender, () => {
+				if (revision === this.editor.getRevision() && mirrorMode === tool.mirrorMode.get()) return;
+				revision = this.editor.getRevision();
+				mirrorMode = tool.mirrorMode.get();
+
+				mirrorer.blocks.set(
+					this.editor.getUpdate().map(({ instance, newScale }) => ({
+						id: BlockManager.manager.id.get(instance),
+						model: instance,
+						scale: newScale,
+					})),
+				);
+				mirrorer.updatePositions(plot.instance, mirrorMode);
 			});
 
 			this.event.subscribe(this.editor.completed, (state) => {

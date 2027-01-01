@@ -184,19 +184,15 @@ export class PointsWindow extends Component {
 
 /** The Shape tool's Edit mode: moves the points of placed shapes, and builds new ones from them */
 export class ShapeEditor extends Component {
-	/** The picked points, in the order they were picked */
-	readonly selected = new ObservableValue<readonly Vector3[]>([]);
-	/** Clicks add to the picked points, for devices without Shift */
-	readonly adding = new ObservableValue(false);
-	/** The next click picks the surface the points are projected onto */
-	readonly projecting = new ObservableValue(false);
+	readonly selected = new ObservableValue<readonly Vector3[]>([]); // points, in the order they were picked
+	readonly adding = new ObservableValue(false); // clicks add to the picked points, for devices without Shift
+	readonly projecting = new ObservableValue(false); // the next click picks the surface the points are projected onto
 
 	private hover?: Hover;
 	private handle?: ShapePoint;
 	private grabbed = false;
 	private busy = false;
-	/** The shapes a drag reshapes, read once as it starts */
-	private dragged?: readonly PlacedShape[];
+	private dragged?: readonly PlacedShape[]; // read once as the drag starts
 	private readonly dots: Model[] = [];
 	private readonly hidden = new Map<BasePart, number>();
 

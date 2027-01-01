@@ -1,5 +1,5 @@
 import { Players, ReplicatedStorage, RunService, Workspace } from "@rbxts/services";
-import { getCursorRay, snapNormalToFace } from "client/CursorService";
+import { getCursorRay, isOutOfReach, snapNormalToFace } from "client/CursorService";
 import { TooltipsHolder } from "client/gui/static/TooltipsControl";
 import { FloatingText } from "client/tools/additional/FloatingText";
 import { MoveGrid, ScaleGrid } from "client/tools/additional/Grid";
@@ -470,16 +470,22 @@ class DragComponent extends Component implements EditComponent {
 		grid: ReadonlyObservableValue<MoveGrid>,
 		finish: () => void,
 		cancel: () => void,
+		@inject plot: SharedPlot,
 	) {
 		super();
 
 		const params = new RaycastParams();
 		const character = LocalPlayer.character.get();
-		const excluded: Instance[] = editing.blocks.map((b) => b.block);
+		const excluded: Instance[] = plot.getBlocks().filter((block) => isOutOfReach(block));
+		for (const { block } of editing.blocks) {
+			excluded.push(block);
+		}
 		if (character) excluded.push(character);
 		params.ExcludeInstances = excluded;
 
 		const follow = () => {
+			if (Interface.isCursorOnVisibleGui()) return;
+
 			const ray = getCursorRay();
 			const hit = Workspace.Raycast(ray.Origin, ray.Direction.mul(1000), params);
 			if (!hit) return;
@@ -815,6 +821,10 @@ class ScaleComponent extends Component implements EditComponent {
 		};
 
 		this.event.subscribeObservable(grid, updateFromCurrentMovement);
+		// a mode key can end the drag before the handle is released
+		this.onDisable(() => {
+			if (currentMovement) rebase();
+		});
 
 		// #region Keyboard controls initialization
 		const tooltips = this.parent(TooltipsHolder.createComponent("Edit Tool > Scale"));
@@ -834,7 +844,7 @@ class ScaleComponent extends Component implements EditComponent {
 			const isPressed = followHandlePress(this.event, handle, () => {
 				currentMovement = undefined;
 				pivot.CFrame = CFrame.identity;
-				bb = BB.fromPart(handles);
+				bb = originalBB = rebase();
 			});
 			this.event.subscribe(handle.MouseDrag, (face, distance) => {
 				if (!isPressed()) return;
@@ -1230,7 +1240,15 @@ export class BlockEditor extends Component {
 			if (!child?.error) return;
 			this._errors.addSource(child.error);
 		});
-		this.event.subscribeObservable(this.currentMode, (mode) => container.set(modes[mode]()), true);
+		this.event.subscribeObservable(
+			this.currentMode,
+			(mode) => {
+				// first, as leaving a scale can rebase the bounds that the next mode starts from
+				container.clear();
+				container.set(modes[mode]());
+			},
+			true,
+		);
 		this.event.subscribeObservable(editMode, () => {
 			rebaseBlocks();
 

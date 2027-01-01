@@ -206,6 +206,7 @@ export class BuildingModeScene extends Scene {
 				CanTouch: false,
 				CastShadow: false,
 			} as const;
+			// fixme: should be a Studio asset, the rails too
 			const outline = Element.create(
 				"Part",
 				{ ...ghost, Transparency: 1 },
@@ -639,7 +640,6 @@ export class BuildingMode extends PlayMode {
 		return "build";
 	}
 
-	/** Read by the PlayerModule's VehicleCamera: the Improved camera's starting angle is a world one */
 	private startRide(runLogic: boolean, spawnPosition: SpawnPosition, spot?: SpawnSpot): boolean {
 		if (Freecam.isFreecaming.get()) Freecam.toggle.execute();
 		RideMode.runWithoutLogicThisTime = !runLogic;
@@ -759,6 +759,7 @@ export class BuildingMode extends PlayMode {
 
 	private setCameraDirection(direction: CFrame) {
 		const [, yaw] = direction.ToOrientation();
+		// read by the PlayerModule's VehicleCamera: the Improved camera's starting angle is a world one
 		Workspace.SetAttribute("camera_direction", yaw);
 	}
 
