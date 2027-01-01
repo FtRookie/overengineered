@@ -152,6 +152,7 @@ export class ActionController extends Component {
 		});
 	}
 
+	private refused: Operation | undefined;
 	/** Moves the operation to the other history only once it ran, so a refused or failed one can be pressed again */
 	private run(
 		from: ObservableCollectionArr<Operation>,
@@ -172,7 +173,10 @@ export class ActionController extends Component {
 		try {
 			const response = operation[kind]();
 			if (response && !response.success) {
-				fail(response.message);
+				// a second refusal is one that stays, and it would keep the operations before it out of reach
+				dropped = this.refused === operation;
+				this.refused = operation;
+				fail(dropped ? `${response.message}. Skipped` : response.message);
 				return;
 			}
 
