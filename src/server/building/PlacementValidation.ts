@@ -187,7 +187,8 @@ export namespace PlacementValidation {
 		return undefined;
 	}
 
-	export function validatePaint({ color, material }: PaintBlocksRequest): string | undefined {
+	export function validatePaint({ color, material, unpainted }: PaintBlocksRequest): string | undefined {
+		if (unpainted !== undefined && !typeIs(unpainted, "boolean")) return "Invalid unpainted";
 		return checkMaterial(material) ?? checkColor(color);
 	}
 	export function validateEdit(blocks: EditBlocksRequest["blocks"]): string | undefined {

@@ -349,6 +349,29 @@ export namespace SharedBuilding {
 		BlockManager.manager.unpainted.set(block, true);
 		applyMaterialPhysics(block, GameMaterials.get(GameMaterials.plastic));
 	}
+	/** Undoes {@link paint} on a block that was placed without paint */
+	export function unpaint(block: BlockModel, originalModel: BlockModel) {
+		block.SetAttribute("color", undefined);
+		block.SetAttribute("material", undefined);
+		PartUtils.switchDescendantsTransparency(block, 0); // drops what it stored on parts with their own transparency
+		copyLook(originalModel, block);
+		placeUnpainted(block);
+	}
+	function copyLook(from: Instance, to: Instance) {
+		const left = to.GetChildren();
+		for (const original of from.GetChildren()) {
+			const index = left.findIndex((c) => c.Name === original.Name && c.ClassName === original.ClassName);
+			if (index === -1) continue;
+
+			const child = left.remove(index)!;
+			if (original.IsA("BasePart") && child.IsA("BasePart")) {
+				child.Color = original.Color;
+				child.Material = original.Material;
+				child.Transparency = original.Transparency;
+			}
+			copyLook(original, child);
+		}
+	}
 	function applyMaterialPhysics(block: BlockModel, entry: GameMaterial) {
 		const physics = GameMaterials.physicalProperties(entry);
 		PartUtils.applyToAllDescendantsOfType("BasePart", block, (part) => {

@@ -1422,7 +1422,7 @@ class AchievementEveryMaterial extends Achievement {
 		});
 
 		this.event.subscribe(building.paintBlocks.processed, (_, arg) => {
-			if (arg.material === undefined) return; // colour-only repaint
+			if (arg.material === undefined && !arg.unpainted) return; // colour-only repaint
 			if (!isOwnPlot(arg.plot)) return;
 			if (arg.blocks === "all") return rescan();
 

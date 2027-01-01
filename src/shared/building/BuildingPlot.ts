@@ -266,12 +266,20 @@ export class BuildingPlot extends ReadonlyPlot {
 		BlockManager.manager.config.set(inputBlock, config);
 		return { success: true, config };
 	}
-	paintBlocks({ blocks, color, material }: Omit<PaintBlocksRequest, "plot">): Response {
+	paintBlocks({ blocks, color, material, unpainted }: Omit<PaintBlocksRequest, "plot">): Response {
 		if (blocks !== "all" && blocks.size() === 0) {
 			return success;
 		}
 
 		blocks = blocks === "all" ? this.getBlocks() : blocks;
+		if (unpainted) {
+			for (const block of blocks) {
+				const info = this.blockList.blocks[BlockManager.manager.id.get(block)];
+				if (info) SharedBuilding.unpaint(block, info.model);
+			}
+			return success;
+		}
+
 		SharedBuilding.paint(blocks, color, material, false);
 		return success;
 	}

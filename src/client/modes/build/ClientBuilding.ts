@@ -39,12 +39,17 @@ export namespace ClientBuildingTypes {
 		readonly blocks: readonly EditBlockInfo[];
 	};
 
+	export type BlockPaint = {
+		readonly material: GameMaterialId;
+		readonly color: Color4;
+		readonly unpainted: boolean | undefined;
+	};
 	export type PaintBlocksArgs = {
 		readonly plot: SharedPlot;
 		readonly blocks: readonly BlockModel[] | "all";
 		readonly material: GameMaterialId | undefined;
 		readonly color: Color4 | undefined;
-		readonly original?: ReadonlyMap<BlockModel, { readonly material: GameMaterialId; readonly color: Color4 }>;
+		readonly original?: ReadonlyMap<BlockModel, BlockPaint>;
 	};
 
 	export type UpdateConfigArgs = {
@@ -409,6 +414,7 @@ export class ClientBuilding {
 								{
 									material: BlockManager.manager.material.get(b),
 									color: BlockManager.manager.color.get(b),
+									unpainted: BlockManager.manager.unpainted.get(b),
 								},
 							] as const,
 					),
@@ -419,11 +425,26 @@ export class ClientBuilding {
 			"Paint blocks",
 			() => {
 				const grouped = new Map<GameMaterialId, Map<string, BlockUuid[]>>();
-				for (const [uuid, { material, color }] of origData) {
+				const unpainted: BlockModel[] = [];
+				for (const [uuid, { material, color, unpainted: wasUnpainted }] of origData) {
+					if (wasUnpainted) {
+						unpainted.push(plot.getBlock(uuid));
+						continue;
+					}
+
 					grouped
 						.getOrSet(material, () => new Map())
 						.getOrSet(Color4.toHex(color), () => [])
 						.push(uuid);
+				}
+
+				if (!unpainted.isEmpty()) {
+					const result = this.building.paintBlocks.send({
+						plot: plot.instance,
+						blocks: unpainted,
+						unpainted: true,
+					});
+					if (!result.success) return result;
 				}
 
 				for (const [material, colorgroup] of grouped) {

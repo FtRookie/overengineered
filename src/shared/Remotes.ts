@@ -68,6 +68,7 @@ declare global {
 		readonly blocks: readonly BlockModel[] | "all";
 		readonly color?: Color4;
 		readonly material?: GameMaterialId;
+		readonly unpainted?: boolean; // gives the blocks their model's own look back, in place of the two above
 	};
 	type NormalizeRootpartsRequest = {
 		readonly parts: BasePart[];

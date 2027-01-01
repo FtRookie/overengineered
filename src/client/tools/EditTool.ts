@@ -511,10 +511,7 @@ namespace Controllers {
 	export class Paint extends Component {
 		private static readonly material = new ObservableValue<GameMaterialId>(GameMaterials.plastic);
 		private static readonly color = new ObservableValue<Color4>({ color: new Color3(1, 1, 1), alpha: 1 });
-		private readonly origData: ReadonlyMap<
-			BlockModel,
-			{ readonly material: GameMaterialId; readonly color: Color4 }
-		>;
+		private readonly origData: ReadonlyMap<BlockModel, ClientBuildingTypes.BlockPaint>;
 		private canceled = false;
 
 		constructor(
@@ -523,6 +520,7 @@ namespace Controllers {
 			blocks: readonly BlockModel[],
 			@inject mainScreen: MainScreenLayout,
 			@inject private readonly clientBuilding: ClientBuilding,
+			@inject private readonly blockList: BlockList,
 			@inject keybinds: Keybinds,
 		) {
 			super();
@@ -535,6 +533,7 @@ namespace Controllers {
 							{
 								material: BlockManager.manager.material.get(b),
 								color: BlockManager.manager.color.get(b),
+								unpainted: BlockManager.manager.unpainted.get(b),
 							},
 						] as const,
 				),
@@ -599,8 +598,10 @@ namespace Controllers {
 		cancel() {
 			this.canceled = true;
 
-			for (const [block, { material, color }] of this.origData) {
-				SharedBuilding.paint([block], color, material);
+			for (const [block, { material, color, unpainted }] of this.origData) {
+				const info = unpainted ? this.blockList.blocks[BlockManager.manager.id.get(block)] : undefined;
+				if (info) SharedBuilding.unpaint(block, info.model);
+				else SharedBuilding.paint([block], color, material);
 			}
 		}
 	}

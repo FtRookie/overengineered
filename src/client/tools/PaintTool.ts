@@ -150,16 +150,12 @@ export class PaintTool extends ToolBase {
 			color: (enableColor ?? this.enableColor.get()) ? this.selectedColor.get() : undefined,
 		});
 	}
-	paint(
-		blocks: readonly BlockModel[],
-		original?: ReadonlyMap<BlockModel, { readonly material: GameMaterialId; readonly color: Color4 }>,
-	) {
+	paint(blocks: readonly BlockModel[]) {
 		return this.clientBuilding.paintOperation.execute({
 			plot: this.targetPlot.get(),
 			blocks,
 			material: this.enableMaterial.get() ? this.selectedMaterial.get() : undefined,
 			color: this.enableColor.get() ? this.selectedColor.get() : undefined,
-			original,
 		});
 	}
 
