@@ -102,6 +102,7 @@ import { PingSensor } from "shared/blocks/blocks/PingSensor";
 import { PistonBlock } from "shared/blocks/blocks/PistonBlock";
 import { PlayerDetectorBlock } from "shared/blocks/blocks/PlayerDetectorBlock";
 import { PointToScreenSpaceBlock } from "shared/blocks/blocks/PointToScreenSpaceBlock";
+import { PropellerBlock } from "shared/blocks/blocks/PropellerBlock";
 import { PwmBlock } from "shared/blocks/blocks/PwmBlock";
 import { QueueMemoryBlock } from "shared/blocks/blocks/QueueMemoryBlock";
 import { RadarBlocks } from "shared/blocks/blocks/RadarSectionBlock";
@@ -207,6 +208,7 @@ export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 		WorkLightBlock,
 		...RocketBlocks,
 		SolidRocketMotorBlock,
+		PropellerBlock,
 		...ServoMotorBlocks,
 		...TNTBlocks,
 		...RopeBlocks,

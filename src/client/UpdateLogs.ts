@@ -78,6 +78,7 @@ const logs: PreProcess[] = [
 			- Ride mode: with PvP off, Alt+R or the new button respawns you in place
 			- Spawn map: right-click or double-tap to place your own spawn
 			- Spawn map: fades in when you open it
+			- New block: Propeller, with 2 to 20 blades and adjustable pitch
 			- New block: Volatile Constant, for long text that need not be saved
 			- Driver seat: zooming in now centers the view on your head
 			- Driver seat: big builds no longer pull the camera in close
