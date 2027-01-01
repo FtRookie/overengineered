@@ -193,7 +193,7 @@ export class TerrainController extends HostedService {
 		// otherwise color/waves, cloud, and loadDistance apply live without a rebuild
 		const regenShape = (t: TerrainConfiguration) => ({
 			...t,
-			water: [t.water.enabled, t.water.simple && t.water.color],
+			water: [t.water.enabled, t.water.simple && t.water.color.color],
 			cloud: undefined,
 			loadDistance: undefined,
 			forwardLoading: undefined,

@@ -167,7 +167,7 @@ export class AsteroidFieldController extends HostedService {
 			this.small = [template("Rock"), template("Boulder")];
 			this.large = [template("Asteroid1"), template("Asteroid2"), template("Asteroid3")];
 
-			this.stepping = RunService.Heartbeat.Connect(() => {
+			this.stepping = RunService.PostSimulation.Connect(() => {
 				if (profiling) debug.profilebegin("AsteroidField step");
 				this.step();
 				if (profiling) debug.profileend();

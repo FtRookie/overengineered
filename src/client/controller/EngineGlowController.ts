@@ -87,8 +87,8 @@ export class EngineGlowController extends HostedService {
 			this.run();
 		};
 		for (const block of blocks.GetChildren()) add(block);
-		this.event.subscribe(blocks.ChildAdded, add);
-		this.event.subscribe(blocks.ChildRemoved, (block) => this.engines.delete(block as BlockModel));
+		blocks.ChildAdded.Connect(add);
+		blocks.ChildRemoved.Connect((block) => this.engines.delete(block as BlockModel));
 	}
 
 	private run() {

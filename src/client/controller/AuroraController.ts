@@ -7,16 +7,14 @@ import type { AtmosphereService } from "client/AtmosphereService";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
 const Sky = {
-	/** Seconds between checks of whether the aurora can be seen at all */
-	checkInterval: 2,
-	/** Sun elevation, in degrees below the horizon, where the aurora starts to show and where it is at full strength */
+	checkInterval: 2, // seconds between checks of whether the aurora can be seen at all
+	// sun elevation, in degrees below the horizon, where the aurora starts to show and where it is at full strength
 	duskDepth: 8,
 	nightDepth: 16,
-	/** Cloud cover over which the aurora is hidden and under which it is clear */
+	// cloud cover under which the aurora is clear and over which it is hidden
 	clearCover: 0.55,
 	overcastCover: 0.85,
-	/** Seconds the aurora takes to fade fully in or out */
-	fade: 6,
+	fade: 6, // seconds to fade fully in or out
 } as const;
 
 /**
@@ -27,27 +25,22 @@ const Sky = {
 const rayTexture = "rbxassetid://96273312032532";
 
 type Band = {
-	/** Studs from the camera of the band's middle, and its heading in degrees from north (-Z) toward east (+X) */
+	// studs from the camera of the band's middle, and its heading in degrees from north (-Z) toward east (+X)
 	readonly centre: Vector2;
 	readonly heading: number;
 	readonly length: number;
-	/** Studs above the camera of the lower edge */
-	readonly base: number;
-	/** Studs the band swings to each side of its line, and how many swings it holds */
+	readonly base: number; // studs above the camera of the lower edge
+	// studs the band swings to each side of its line, and how many swings it holds
 	readonly swing: number;
 	readonly waves: number;
-	/** Share of each swing spent going one way in the band's angular stretches: 0.5 is a triangle, near 0 or 1 a sawtooth */
+	// share of each swing spent going one way in the band's angular stretches: 0.5 is a triangle, near 0 or 1 a sawtooth
 	readonly lean: number;
 	readonly strength: number;
-	/**
-	 * Lays the band along a spiral around its centre instead of a line: studs out from the centre at the band's middle,
-	 * turns from end to end, and turns a second of the whole spiral at the flow rate
-	 */
+	// Lays the band along a spiral around its centre instead of a line: studs out from the centre at the band's middle,
+	// turns from end to end, and turns a second of the whole spiral at the flow rate
 	readonly spiral?: { readonly radius: number; readonly turns: number; readonly spin: number };
-	/** Shown only in the band's flares, rather than brighter in them */
-	readonly onlyInFlares?: boolean;
-	/** Multiplies how fast the band's shape and patches change */
-	readonly flowRate?: number;
+	readonly onlyInFlares?: boolean; // rather than brighter in them
+	readonly flowRate?: number; // multiplies how fast the band's shape and patches change
 };
 const bands: readonly Band[] = [
 	{
@@ -106,41 +99,28 @@ const leaningTriangle = (x: number, lean: number) => {
 const Ray = {
 	perStraight: 90,
 	perSpiral: 60,
-	/** Share of them a phone draws, each widened to close the gaps */
-	touchShare: 0.5,
-	/** Ray width as a share of the gap seen between neighbouring rays; well over 1, so the soft rays merge */
-	overlap: 9,
-	/**
-	 * The least gap a ray's width is taken from, as a share of its distance: where a band runs away from the camera its
-	 * rays stand almost behind each other
-	 */
+	touchShare: 0.5, // share of them a phone draws, each widened to close the gaps
+	overlap: 9, // ray width as a share of the gap seen between neighbouring rays; well over 1, so the soft rays merge
+	// The least gap a ray's width is taken from, as a share of its distance: where a band runs away from the camera its
+	// rays stand almost behind each other
 	leastGap: 0.012,
-	/** Neighbours to each side the gap is averaged over */
-	gapReach: 3,
-	/** Frames over which every ray is moved once, each frame taking its share: writing to the beams is most of the cost */
+	gapReach: 3, // neighbours to each side the gap is averaged over
+	// frames over which every ray is moved once, each frame taking its share: writing to the beams is most of the cost
 	updateFrames: 4,
-	/**
-	 * Ray height as a multiple of its band's base height: real rays rise from about 100 km to 200 to 300 km. A band
-	 * overhead then has rays tall enough to meet in perspective near the zenith, which is the corona seen from below it
-	 */
+	// Ray height as a multiple of its band's base height: real rays rise from about 100 km to 200 to 300 km. A band
+	// overhead then has rays tall enough to meet in perspective near the zenith, which is the corona seen from below it
 	heightRatio: 1.6,
 	brightness: 0.3,
-	/** Brightness under which a ray cannot be seen and is disabled, as a beam at no brightness still draws */
-	dimmest: 0.001,
-	/** Studs each ray stands in front of or behind its band's line at most, so the band reads as a folded sheet */
+	dimmest: 0.001, // under this a ray cannot be seen and is disabled, as a beam at no brightness still draws
+	// studs each ray stands in front of or behind its band's line at most, so the band reads as a folded sheet
 	scatter: 350,
-	/** The lowest the lower edge dips, as a share of its band's base height */
-	leastBase: 0.3,
-	/** Share by which a ray's height differs from the others at most, so the top edge is ragged */
-	heightSpread: 0.6,
-	/** Share of its length at each end over which a band fades out */
-	endFade: 0.25,
-	/**
-	 * Studs from a straight band's middle to each end, whatever its length: real arcs run from horizon to horizon. Its
-	 * length sets how far apart its bends are
-	 */
+	leastBase: 0.3, // the lowest the lower edge dips, as a share of its band's base height
+	heightSpread: 0.6, // share by which a ray's height differs from the others at most, so the top edge is ragged
+	endFade: 0.25, // share of its length at each end over which a band fades out
+	// Studs from a straight band's middle to each end, whatever its length: real arcs run from horizon to horizon. Its
+	// length sets how far apart its bends are
 	reach: 17500,
-	/** Rays of a straight band stand cosh of this times farther apart at its ends than at its middle, nearest the camera */
+	// rays of a straight band stand cosh of this times farther apart at its ends than at its middle, nearest the camera
 	crowding: 2,
 } as const;
 
@@ -149,15 +129,12 @@ const Ray = {
  * horizon. Its folds are widened there and its lower edge raised, so it hangs as a curtain
  */
 const EndOn = {
-	/** Cosine of the angle between a band and the sightline over which this starts; it is in full at 1 */
-	from: 0.8,
-	/** Past the first distance, the folds gain their own width again for each this many studs */
+	from: 0.8, // cosine of the angle between a band and the sightline over which this starts; it is in full at 1
+	// past the first distance, the folds gain their own width again for each of the second, in studs
 	widenFrom: 2500,
 	widenDistance: 3000,
-	/** Degrees above the horizon the lower edge is raised to, before it rises and dips */
-	elevation: 22,
-	/** Added to {@link Ray.leastBase}, so the lower edge dips less far back toward the horizon */
-	leastBase: 0.6,
+	elevation: 22, // degrees above the horizon the lower edge is raised to, before it rises and dips
+	leastBase: 0.6, // added to Ray.leastBase, so the lower edge dips less far back toward the horizon
 } as const;
 
 /**
@@ -166,9 +143,8 @@ const EndOn = {
  */
 const Behind = {
 	distance: 25000,
-	/** The furthest that may be, as a share of the fog's end: the fog hides the mountains beyond it too */
-	fogShare: 0.25,
-	/** Height of a ray's foot over its distance, under which it is moved fully and over which not at all */
+	fogShare: 0.25, // the furthest that may be, as a share of the fog's end: the fog hides the mountains beyond it too
+	// height of a ray's foot over its distance, under which it is moved fully and over which not at all
 	low: 0.5,
 	high: 0.8,
 } as const;
@@ -223,13 +199,11 @@ const Glow = {
 	radius: 25000,
 	from: -1700,
 	to: 29000,
-	/** Just over 1: beams that only meet leave dark seams between them */
-	overlap: 1.004,
+	overlap: 1.004, // just over 1: beams that only meet leave dark seams between them
 	color: new ColorSequence(Color3.fromRGB(20, 35, 120), Color3.fromRGB(20, 40, 110)),
 	transparency: new NumberSequence(1, 0.45),
 	brightness: 2.4,
-	/** Least change of brightness worth writing to every beam of it */
-	brightnessStep: 0.01,
+	brightnessStep: 0.01, // least change worth writing to every beam of it
 } as const;
 
 /**
@@ -239,49 +213,42 @@ const Glow = {
  */
 const Ceiling = {
 	strips: 30,
-	/** Each strip covers this many of its neighbours' spacings, so every point has as many strips over it */
-	cover: 2,
+	cover: 2, // each strip covers this many of its neighbours' spacings, so every point has as many strips over it
 	height: 6000,
-	/** Studs out from overhead, along the strips and across them, at which the glow is gone */
-	reach: 15000,
-	/** Of each strip overhead, where the glow is strongest */
-	transparency: 0.7,
+	reach: 15000, // studs out from overhead, along the strips and across them, at which the glow is gone
+	transparency: 0.7, // of each strip overhead, where the glow is strongest
 } as const;
 
 const Motion = {
-	/** How fast the folds and bends travel and change, as a multiple of the rates written into the shape */
-	flow: 3,
-	/** How fast single rays brighten and dim, and by how much at most */
+	flow: 3, // how fast the folds and bends travel and change, as a multiple of the rates written into the shape
+	// how fast single rays brighten and dim, and by how much at most
 	flicker: 1.2,
 	flickerDepth: 0.6,
-	/** Bright pulses running along each band: radians a second, waves along the band, and depth */
+	// bright pulses running along each band: radians a second, waves along the band, and depth
 	pulse: 1.5,
 	pulseWaves: 3,
 	pulseDepth: 0.3,
 } as const;
 
 type AuroraRay = {
-	/** One per entry of {@link layers}, with the attachments at its ends */
+	// one per entry of layers, with the attachments at its ends
 	readonly beams: readonly Beam[];
 	readonly ends: readonly (readonly [Attachment, Attachment])[];
 	readonly band: number;
-	/** Where along its band the ray stands, in band lengths from the middle: -reach to reach */
+	// where along its band the ray stands, in band lengths from the middle: -reach to reach
 	readonly along: number;
 	readonly reach: number;
-	/** Indices of its band's first and last ray */
+	// indices of its band's first and last ray
 	readonly first: number;
 	readonly last: number;
-	/** Multiplies its width: neighbours differ, so their streaks do not line up across them */
-	readonly widthScale: number;
-	/** Multiplies its band's swing, and studs its foot is raised by: 1 and 0 except where {@link EndOn} applies */
+	readonly widthScale: number; // neighbours differ, so their streaks do not line up across them
+	// multiplies its band's swing, and studs its foot is raised by: 1 and 0 except where EndOn applies
 	readonly widen: number;
 	readonly rise: number;
-	/** The lowest its foot dips, as a share of its band's base height, before it is raised */
-	readonly leastBase: number;
-	/** Where its band's line passes, before the ray's scatter, in studs east (X) and south (Y) of the camera */
+	readonly leastBase: number; // the lowest its foot dips, as a share of its band's base height, before it is raised
+	// where its band's line passes, before the ray's scatter, in studs east (X) and south (Y) of the camera
 	line: Vector2;
-	/** How many times larger and further away it is drawn, for {@link Behind} */
-	scale: number;
+	scale: number; // how many times larger and further away it is drawn, for Behind
 	shown: boolean;
 };
 
@@ -293,13 +260,10 @@ export class AuroraController extends HostedService {
 	private glow: Beam[] = [];
 	private frame = 0;
 	private glowBrightness = 0;
-	/** 0 to 1 per band, how far it is into a flare */
-	private readonly surges = bands.map(() => 0);
+	private readonly surges = bands.map(() => 0); // 0 to 1 per band, how far it is into a flare
 	private stepping?: RBXScriptConnection;
-	/** 0 to 1, how visible the aurora is now */
-	private strength = 0;
-	/** 0 to 1, how visible the sky would let it be, which it fades toward */
-	target = 0;
+	private strength = 0; // 0 to 1, how visible the aurora is now
+	target = 0; // 0 to 1, how visible the sky would let it be, which it fades toward
 
 	constructor(
 		@inject atmosphere: AtmosphereService,
@@ -356,6 +320,7 @@ export class AuroraController extends HostedService {
 	}
 
 	private beam(anchor: Part, width: number, props: Partial<WritableInstanceProperties<Beam>>) {
+		// fixme: should be a Studio asset
 		const bottom = Element.create("Attachment", { Parent: anchor });
 		const top = Element.create("Attachment", { Parent: anchor });
 		const beam = Element.create("Beam", {
@@ -379,6 +344,7 @@ export class AuroraController extends HostedService {
 	}
 
 	private build() {
+		// fixme: should be a Studio asset
 		const anchor = Element.create("Part", {
 			Name: "Aurora",
 			Anchored: true,

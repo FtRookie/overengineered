@@ -78,12 +78,16 @@ export class CameraController extends HostedService {
 				zoom.onUp(() => {
 					if (!zoomed) return "Pass";
 					zoomed = false;
-					if (Workspace.CurrentCamera && !Freecam.isFreecaming.get()) {
-						Workspace.CurrentCamera.FieldOfView = camera().fov;
-					}
+					if (Workspace.CurrentCamera) Workspace.CurrentCamera.FieldOfView = camera().fov;
 					return "Sink";
 				}),
 			];
+		});
+		// fires before freecam reads the field of view it puts back when it closes
+		this.event.subscribeObservable(Freecam.isFreecaming, (freecaming) => {
+			if (!freecaming || !zoomed) return;
+			zoomed = false;
+			if (Workspace.CurrentCamera) Workspace.CurrentCamera.FieldOfView = camera().fov;
 		});
 
 		this.event.readonlyObservableFromInstanceParam(Workspace, "CurrentCamera").subscribe((camera) => {

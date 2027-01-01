@@ -22,43 +22,36 @@ type TitlePart = {
 };
 /** A title in the middle of the screen: `text` fades in from left to right, then `icon` from the bottom up */
 export type CutsceneTitle = {
-	/** Fraction of the screen's width */
-	readonly width: number;
-	/** Width over height */
-	readonly aspectRatio: number;
+	readonly width: number; // fraction of the screen's width
+	readonly aspectRatio: number; // width over height
 	readonly icon: TitlePart;
 	readonly text: TitlePart;
 };
 
 type CutsceneView = {
 	readonly position: Vector3;
-	/** Degrees, as Studio shows a camera's rotation: pitch, yaw, roll */
-	readonly rotation: Vector3;
+	readonly rotation: Vector3; // degrees, as Studio shows a camera's rotation: pitch, yaw, roll
 };
 /** A view the camera passes `at` this fraction of a move, 0 to 1 */
 type CutsceneWaypoint = CutsceneView & { readonly at: number };
 
 export type CutsceneShot = CutsceneView & {
 	readonly fieldOfView: number;
-	/** Hours, 0 to 24 */
-	readonly timeOfDay: number;
-	/** Seconds the camera takes to move here from the previous shot */
-	readonly travel?: number;
-	/** How the move here from the previous shot speeds up and slows down; Sine by default */
-	readonly easing?: Enum.EasingStyle;
-	/** Views the move here passes without stopping, in order; its yaw goes from one number to the next, never round past 180 */
+	readonly timeOfDay: number; // hours, 0 to 24
+	readonly travel?: number; // seconds the camera takes to move here from the previous shot
+	readonly easing?: Enum.EasingStyle; // of the move here from the previous shot; Sine by default
+	// views the move here passes without stopping, in order; its yaw goes from one number to the next, never round past
+	// 180
 	readonly through?: readonly CutsceneWaypoint[];
-	/** Jumps straight here instead of moving from the previous shot; the first shot always does */
-	readonly cut?: boolean;
-	/** Seconds of a fade through black into this shot, half out and half in; jumps here as {@link cut} does */
+	readonly cut?: boolean; // jumps straight here instead of moving from the previous shot; the first shot always does
+	// seconds of a fade through black into this shot, half out and half in; jumps here as `cut` does
 	readonly transition?: number;
-	/** Seconds the camera stays here */
-	readonly hold?: number;
-	/** Seconds of the move here still left when the hold begins; the camera moves on under the hold, title and fade */
+	readonly hold?: number; // seconds the camera stays here
+	// seconds of the move here still left when the hold begins; the camera moves on under the hold, title and fade
 	readonly moveOn?: number;
-	/** Fades in as the hold begins and out after it, before the next shot or the fade to black */
+	// fades in as the hold begins and out after it, before the next shot or the fade to black
 	readonly title?: CutsceneTitle;
-	/** Read on the last shot only: seconds of a fade to black after its hold, before the player is given back */
+	// read on the last shot only: seconds of a fade to black after its hold, before the player is given back
 	readonly fadeOut?: number;
 };
 
@@ -67,42 +60,30 @@ const defaults = { travel: 6, hold: 0.5 } as const;
 const isPhone = InputController.getPhysicalInputType() === "Touch";
 
 const Loading = {
-	/** Seconds the first shot waits at most for the island's meshes and the shots' trees and surroundings */
-	limit: 40,
-	/** Seconds the camera spends under black at each shot it will jump to, so what that shot shows is asked for early */
+	limit: 40, // seconds the first shot waits at most for the island's meshes and the shots' trees and surroundings
+	// seconds the camera spends under black at each shot it will jump to, so what that shot shows is asked for early
 	visit: 1,
-	/** Seconds the first shot is given to load at least, under black, after those visits */
-	firstShot: 3,
-	/** Trees are loaded round points this many studs apart along the camera's path */
-	treeSpacing: 1000,
-	/** Seconds of the fade in from black to the first shot, and to the game at the end */
-	fadeIn: 0.5,
-	/** Seconds the screen stays black at the end, while the camera and the trees catch up with the player */
-	arrival: 0.5,
-	/** What a shot looks at is streamed in round points this far ahead, along these directions in degrees either side */
+	firstShot: 3, // seconds the first shot is given to load at least, under black, after those visits
+	treeSpacing: 1000, // trees are loaded round points this many studs apart along the camera's path
+	fadeIn: 0.5, // seconds of the fade in from black to the first shot, and to the game at the end
+	arrival: 0.5, // seconds the screen stays black at the end, while the camera and the trees catch up with the player
+	// what a shot looks at is streamed in round points this far ahead, along these directions in degrees either side
 	distances: [2500, 5000, 7500],
-	/** On a phone only the nearest: all of them hold most of the map in memory at once */
-	touchDistances: [2500],
+	touchDistances: [2500], // on a phone only the nearest: all of them hold most of the map in memory at once
 	spread: [-25, 0, 25],
-	/** Points closer together than this are streamed in once */
-	spacing: 2000,
-	/** At most this many points; the server refuses more */
-	points: 64,
-	/** Shown on the black screen until the first shot */
-	message: "Please be patient, game assets are loading",
-	/** Added under it, except on a phone */
-	qualityHint: "\nFor best experience, turn up your game quality",
+	spacing: 2000, // points closer together than this are streamed in once
+	points: 64, // at most this many; the server refuses more
+	message: "Please be patient, game assets are loading", // on the black screen until the first shot
+	qualityHint: "\nFor best experience, turn up your game quality", // added under it, except on a phone
 } as const;
 
 const Title = {
-	/** Seconds the text takes to fade in, then the wait before the icon, then the icon's fade in */
+	// seconds the text takes to fade in, then the wait before the icon, then the icon's fade in
 	text: 1.2,
 	pause: 0.5,
 	icon: 1.6,
-	/** Seconds both take to fade out after the shot's hold */
-	out: 0.6,
-	/** Width of the fade's soft edge, as a fraction of the picture */
-	edge: 0.3,
+	out: 0.6, // seconds both take to fade out after the shot's hold
+	edge: 0.3, // width of the fade's soft edge, as a fraction of the picture
 } as const;
 
 /**
@@ -123,8 +104,7 @@ const frameOf = ({ position, rotation }: CutsceneView) =>
 
 type ViewPoint = {
 	readonly point: Vector3;
-	/** 1-based number of the last shot that looks near it */
-	lastShot: number;
+	lastShot: number; // 1-based number of the last shot that looks near it
 };
 /** Points covering what the shots look at, at most one per {@link Loading.spacing} studs and {@link Loading.points} in all */
 const viewPoints = (shots: readonly CutsceneShot[]): readonly ViewPoint[] => {
@@ -232,11 +212,10 @@ const timeBetween = (from: number, to: number, alpha: number) => (from + ((to - 
  * the services that do
  */
 export class Cutscene extends Component {
-	/** Whether one is on screen, its loading under black included */
-	static isPlaying = false;
+	static isPlaying = false; // whether one is on screen, its loading under black included
 
 	readonly runner = this.parent(new SceneRunner());
-	/** Outlive the cutscene: {@link play} clears them once the player has arrived */
+	// outlive the cutscene: `play` clears them once the player has arrived
 	private readonly screen: ScreenGui;
 	private readonly black: Frame;
 
@@ -344,7 +323,7 @@ export class Cutscene extends Component {
 		let home: CFrame | undefined;
 		let focus: CFrame | undefined;
 		let ahead: CFrame | undefined;
-		this.event.subscribe(RunService.Heartbeat, () => {
+		this.event.subscribe(RunService.PostSimulation, () => {
 			const part = root();
 			const target = ahead ?? focus;
 			if (!part || !target) return;
@@ -374,6 +353,7 @@ export class Cutscene extends Component {
 			}
 		});
 
+		// fixme: should be a Studio asset (the screen, its black frame and message)
 		const black = Element.create("Frame", {
 			BackgroundColor3: new Color3(0, 0, 0),
 			BackgroundTransparency: 0,
@@ -413,6 +393,7 @@ export class Cutscene extends Component {
 				Enum.EasingStyle.Linear,
 			);
 
+		// fixme: should be a Studio asset
 		const createTitle = ({ width, aspectRatio, icon, text }: CutsceneTitle) => {
 			const frame = Element.create("Frame", {
 				AnchorPoint: new Vector2(0.5, 0.5),

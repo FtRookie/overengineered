@@ -37,7 +37,9 @@ export class MaterialLookRenderer extends HostedService {
 		for (const model of blocks.GetChildren()) {
 			this.watch(model);
 		}
-		this.event.subscribe(blocks.ChildAdded, (model) => this.watch(model));
+		// connected directly: a folder and its connections go with the player who claimed the plot
+		blocks.ChildAdded.Connect((model) => this.watch(model));
+		blocks.Destroying.Once(() => this.observedFolders.delete(blocks));
 	}
 
 	private watch(model: Instance) {

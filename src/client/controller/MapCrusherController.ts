@@ -8,12 +8,9 @@ import type { BlockDamageController } from "engine/shared/BlockDamageController"
 import type { SharedPlot } from "shared/building/SharedPlot";
 
 const Crusher = {
-	/** Radians a second */
-	speed: 0.8,
-	/** Share of the way to a new speed covered each second */
-	response: 2,
-	/** Studs from the camera past which it holds still and does nothing */
-	range: 3000,
+	speed: 0.8, // radians a second
+	response: 2, // share of the way to a new speed covered each second
+	range: 3000, // studs from the camera past which it holds still and does nothing
 	checkInterval: 1,
 } as const;
 
@@ -26,23 +23,18 @@ const Reverse = {
 
 const Grind = {
 	interval: 0.1,
-	/** Studs around a roller that count as touching it */
-	reach: 2,
-	/** Health a block touching a roller loses each interval; most have between 700 and 10000 */
+	reach: 2, // studs around a roller that count as touching it
+	// health a block touching a roller loses each interval; most have between 700 and 10000
 	block: new NumberRange(150, 450),
 	limb: 20,
-	/** Seconds a broken off part may lie on the rollers before it falls through them */
-	jam: 6,
-	/** The most studs below the rollers that such a part falls before it is solid again */
-	maxDrop: 24,
+	jam: 6, // seconds a broken off part may lie on the rollers before it falls through them
+	maxDrop: 24, // the most studs below the rollers that such a part falls before it is solid again
 } as const;
 
 type Roller = {
 	readonly part: BasePart;
-	/** As placed */
-	readonly home: CFrame;
-	/** Which way round its own X it turns to pull things in: 1 or -1 */
-	readonly direction: number;
+	readonly home: CFrame; // as placed
+	readonly direction: number; // which way round its own X it turns to pull things in: 1 or -1
 };
 
 const isOnDoor = (door: BasePart, position: Vector3) => {

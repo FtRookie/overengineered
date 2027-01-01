@@ -12,15 +12,13 @@ const heldWidth = 8;
 type Door = {
 	readonly part: BasePart;
 	readonly home: CFrame;
-	/** Which way along its own Z it opens: 1 or -1 */
-	readonly outward: number;
+	readonly outward: number; // which way along its own Z it opens: 1 or -1
 };
 type Crusher = {
 	readonly doors: readonly Door[];
 	readonly lever: readonly { readonly part: BasePart; readonly upright: CFrame }[];
 	readonly hinge: CFrame | undefined;
-	/** How far through opening it is, 0 to 1: the lever comes down first, then the doors slide */
-	opened: number;
+	opened: number; // how far through opening it is, 0 to 1: the lever comes down first, then the doors slide
 };
 
 const build = (instance: Instance): Crusher => {
@@ -98,7 +96,7 @@ export class MapCrusherDoors extends HostedService {
 			if (!crusher) {
 				crusher = build(instance);
 				crushers.set(instance, crusher);
-				instance.GetAttributeChangedSignal(MapCrusher.open).Connect(() => move(instance));
+				this.event.subscribe(instance.GetAttributeChangedSignal(MapCrusher.open), () => move(instance));
 			}
 
 			crusher.opened = targetOf(instance);

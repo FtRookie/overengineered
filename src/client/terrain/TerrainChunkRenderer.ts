@@ -5,8 +5,7 @@ import type { ChunkGenerator, ChunkRenderer } from "client/terrain/ChunkLoader";
 type config = {
 	readonly snowOnly: boolean;
 	readonly generator?: string;
-	/** Leaves out the water below sea level */
-	readonly noWater?: boolean;
+	readonly noWater?: boolean; // leaves out the water below sea level
 };
 /**
  * Whether a chunk of `cells` voxels a side lies wholly outside Terrain.MaxExtents, where terrain holds nothing. Far
@@ -151,9 +150,8 @@ export const TerrainChunkRenderer = (
 		renderChunk(chunkX: number, chunkZ: number): true {
 			if (isChunkOutsideTerrain(chunkX, chunkZ, chunkSize)) return true;
 
-			// Until every worker VM is bound, so round-robin dispatch never targets an unbound actor. Waited for here
-			// and not while the renderer is made: a terrain setting changed during that wait left two renderers
-			// writing the same chunks, or none.
+			// Round-robin dispatch must not reach an actor that is not bound yet. The wait is here because making a
+			// renderer must not yield: TerrainController's update could then run again halfway through.
 			while (readyCount < actorAmount && actors.size() > 0) task.wait();
 			actorSemaphore.wait();
 

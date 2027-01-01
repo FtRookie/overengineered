@@ -12,8 +12,7 @@ export interface ChunkGenerator {
 export interface ChunkRenderer<T = defined> {
 	readonly chunkSize: number;
 	readonly loadDistanceMultiplier?: number;
-	/** Forward loading leaves the chunks behind the camera in place until they are out of range */
-	readonly keepBehind?: boolean;
+	readonly keepBehind?: boolean; // forward loading leaves the chunks behind the camera until they are out of range
 
 	renderChunk(chunkX: number, chunkZ: number): T | undefined;
 	destroyChunk(chunkX: number, chunkZ: number, chunk: T): void;
@@ -31,8 +30,7 @@ export class ChunkLoader<T = defined> extends Component {
 	/** Minimum destroyed per frame before the time budget is consulted, so the fill loop can't outpace the sweep and leak Instances. */
 	private static readonly unloadMinPerFrame = 8;
 
-	/** Loads around this point instead of the camera's focus while set */
-	static center: Vector3 | undefined;
+	static center: Vector3 | undefined; // loads around this point instead of the camera's focus while set
 
 	private loadedChunks: Record<number, Record<number, { chunk?: T; loading?: true }>> = {};
 	private radiusLoaded = 0;
@@ -143,7 +141,8 @@ export class ChunkLoader<T = defined> extends Component {
 			}
 
 			if (this.isTooHigh()) {
-				if (this.culling) {
+				const unloaded = this.culling;
+				if (unloaded) {
 					for (const [x, c] of pairs(this.loadedChunks)) {
 						for (const [y] of pairs(c)) {
 							this.unloadChunk(x, y);
@@ -155,7 +154,7 @@ export class ChunkLoader<T = defined> extends Component {
 
 				do {
 					task.wait();
-				} while (this.isTooHigh());
+				} while ((unloaded || !this.culling) && this.isTooHigh());
 
 				// What was unloaded above is rebuilt from ring 0; otherwise the radius still reads "filled" and nothing reloads.
 				beginFill();

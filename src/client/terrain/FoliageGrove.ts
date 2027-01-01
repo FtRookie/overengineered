@@ -4,8 +4,7 @@ import { GameDefinitions } from "shared/data/GameDefinitions";
 
 export type GroveTree = {
 	readonly model: string;
-	/** Where the trunk meets the ground */
-	readonly position: Vector3;
+	readonly position: Vector3; // where the trunk meets the ground
 	readonly yaw: number;
 	readonly scale: number;
 };
@@ -33,47 +32,39 @@ const Grow = {
 } as const;
 
 type Climate = {
-	/** Altitude in studs: it gets rarer and smaller from `ThinsFrom` up, and there is none from `MaxHeight` */
+	// altitude in studs: it gets rarer and smaller from `ThinsFrom` up, and there is none from `MaxHeight`
 	readonly maxHeight: number;
 	readonly thinsFrom: number;
-	/** Studs kept from snow and from sand */
+	// studs kept from snow and from sand
 	readonly snowClearance: number;
 	readonly sandClearance: number;
-	/** Grows only beside a tall tree */
-	readonly shaded: boolean;
+	readonly shaded: boolean; // grows only beside a tall tree
 };
 type Template = {
 	readonly model: Model;
-	/** The model as it is placed: without its picture, its parts anchored and touching nothing */
-	readonly placed: Model;
+	readonly placed: Model; // as it is placed: without its picture, its parts anchored and touching nothing
 	readonly height: number;
 	readonly crownRatio: number;
 	readonly pivotRotation: CFrame;
-	/** The bounding box's centre relative to the pivot, and its size, at the model's own scale */
+	// the bounding box's centre relative to the pivot, and its size, at the model's own scale
 	readonly boxOffset: Vector3;
 	readonly boxSize: Vector3;
 	readonly standInColor: Color3;
-	/**
-	 * The model's `GrowsOn` attribute: it is only grown where the island's visible surface is of this material, the last
-	 * part of the surface's name; elsewhere the model named by `Substitution` grows there at the same height, if set
-	 */
+	// the model's `GrowsOn` attribute: it is only grown where the island's visible surface is of this material, the
+	// last part of the surface's name; elsewhere the model named by `Substitution` grows there at the same height, if
+	// set
 	readonly growsOn?: string;
 	readonly substitution?: string;
 	readonly trunk?: { readonly offset: Vector3; readonly size: Vector3; readonly color: Color3 };
-	/**
-	 * The model's `NearOnly` attribute: too small to be drawn as anything but the full model. It is undergrowth, grown
-	 * once every tree stands
-	 */
+	// the model's `NearOnly` attribute: too small to be drawn as anything but the full model. It is undergrowth, grown
+	// once every tree stands
 	readonly nearOnly: boolean;
-	/** Where the model can live, from its attributes of the same names; undefined without a `MaxHeight` */
-	readonly climate?: Climate;
-	/** The colour of the model's leaves, set when its `VariedColor` attribute is: each plant then gets one of `shades` */
+	readonly climate?: Climate; // from the model's attributes of the same names; undefined without a `MaxHeight`
+	// the colour of the model's leaves, set when its `VariedColor` attribute is: each plant then gets one of `shades`
 	readonly leafColor?: Color3;
-	/**
-	 * The model's `Sprite` child: a picture of the whole model from its front, filling its bounding box, for the flat
-	 * trees. A SurfaceAppearance, as a script cannot give one its picture, only clone it; its Color was measured to
-	 * bring the picture to the full model's brightness
-	 */
+	// the model's `Sprite` child: a picture of the whole model from its front, filling its bounding box, for the flat
+	// trees. A SurfaceAppearance, as a script cannot give one its picture, only clone it; its Color was measured to
+	// bring the picture to the full model's brightness
 	readonly sprite?: {
 		readonly surface: SurfaceAppearance;
 		readonly image: string;
@@ -338,7 +329,12 @@ const lyingGap = 0.1;
 /** A picture's upright panel, one stud each way, for {@link FoliageGrove.falling} to clone */
 let panel: MeshPart | undefined;
 const makePanel = () => {
-	const mesh = AssetService.CreateEditableMesh();
+	const mesh = AssetService.CreateEditableMesh() as EditableMesh | undefined;
+	if (!mesh) {
+		$warn("No editable-mesh memory for falling trees");
+		return;
+	}
+
 	const uvs = [new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0), new Vector2(0, 0)].map((uv) =>
 		mesh.AddUV(uv),
 	);

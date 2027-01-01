@@ -71,6 +71,9 @@ export type AirportLight = {
 
 const lights: AirportLight[] = [];
 const indices = new Map<AirportLight, number>();
+/** A box around every lamp; removing some does not shrink it */
+let boxMin: Vector3 | undefined;
+let boxMax: Vector3 | undefined;
 
 let anchor: Part | undefined;
 const attachments: Attachment[] = [];
@@ -185,6 +188,22 @@ const show = (
 	if (i >= shown) billboards[i].Enabled = true;
 };
 
+/** Whether every lamp is outside the camera's view, from the box around them */
+const areAllOffScreen = (camera: Camera, focal: number): boolean => {
+	if (!boxMin || !boxMax) return true;
+
+	const { LookVector: look, RightVector: right, UpVector: up } = camera.CFrame;
+	const { X: width, Y: height } = camera.ViewportSize;
+	const half = boxMax.sub(boxMin).div(2);
+	const middle = boxMin.add(half).sub(camera.CFrame.Position);
+	const across = look.mul(width / (2 * focal));
+	const along = look.mul(height / (2 * focal));
+	// the normals of the view's sides, pointing into it: the box is out of view when it is wholly behind one of them
+	return [look, across.add(right), across.sub(right), along.add(up), along.sub(up)].any(
+		(side) => middle.Dot(side) + half.Dot(side.Abs()) < 0,
+	);
+};
+
 const render = (dt: number) => {
 	strength = math.clamp(target, strength - dt / Dusk.fade, strength + dt / Dusk.fade);
 	if (strength <= 0 && target <= 0) return stopRendering();
@@ -196,11 +215,13 @@ const render = (dt: number) => {
 	const look = camera.CFrame.LookVector;
 	const focal = camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2));
 	const t = time();
+	const offScreen = areAllOffScreen(camera, focal);
 
 	let count = 0;
 	for (const light of lights) {
+		// off screen too: the PAPI's fades and the spread of its casts depend on running every frame
 		light.step?.(light, from, t);
-		if (light.brightness <= 0) continue;
+		if (offScreen || light.brightness <= 0) continue;
 
 		const to = from.sub(light.position);
 		const distance = to.Magnitude;
@@ -352,6 +373,8 @@ export namespace AirportLights {
 
 		indices.set(light, lights.size());
 		lights.push(light);
+		boxMin = boxMin?.Min(light.position) ?? light.position;
+		boxMax = boxMax?.Max(light.position) ?? light.position;
 		if (checking) return;
 
 		checking = true;
@@ -369,7 +392,10 @@ export namespace AirportLights {
 			lights[index] = last;
 			indices.set(last, index);
 		}
-		if (lights.size() === 0) stopRendering();
+		if (lights.size() === 0) {
+			boxMin = boxMax = undefined;
+			stopRendering();
+		}
 	}
 
 	/** Draws every part with the tag while the owner is enabled, built by `make` */

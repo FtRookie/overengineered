@@ -2,6 +2,7 @@ import { GuiService, Players, RunService, UserInputService, Workspace } from "@r
 import { Signals } from "client/Signals";
 import { setFallbackCursor } from "engine/client/gui/Cursor";
 import { Interface } from "engine/client/gui/Interface";
+import { Keybinds } from "engine/client/Keybinds";
 import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
 import { ObservableCollectionSet } from "engine/shared/event/ObservableCollection";
@@ -146,14 +147,20 @@ function castReachable(filter: CursorFilter, from: Vector3, direction: Vector3):
 	}
 }
 
-/** What is in the middle of the screen, wherever the cursor or the last touch is */
-export function castScreenCenter(filter: CursorFilter = "plot"): CursorHit | undefined {
+function getScreenCenterRay(): Ray | undefined {
 	const camera = PerspectiveService.camera();
 	if (!camera) return;
 
 	const { X: x, Y: y } = camera.ViewportSize;
-	const { Origin: from, Direction: direction } = camera.ViewportPointToRay(x / 2, y / 2);
-	return castReachable(filter, from, direction);
+	return camera.ViewportPointToRay(x / 2, y / 2);
+}
+
+/** What is in the middle of the screen, wherever the cursor or the last touch is */
+export function castScreenCenter(filter: CursorFilter = "plot"): CursorHit | undefined {
+	const ray = getScreenCenterRay();
+	if (!ray) return;
+
+	return castReachable(filter, ray.Origin, ray.Direction);
 }
 
 function castPlot(): CursorHit | undefined {
@@ -226,6 +233,13 @@ const isLMB = (input: InputObject) =>
 
 const isRMB = (input: InputObject) => input.UserInputType === Enum.UserInputType.MouseButton2;
 
+// R2 is what Roblox's PlayerModule activates ClickDetectors with on a gamepad
+const pressKeybind = Keybinds.registerDefinition(
+	"rideMode_pressButton",
+	["Ride mode", "Press Button block"],
+	[["ButtonR2"]],
+);
+
 /** decal 428074925, a pointing hand made as a mouse icon: its fingertip is at the centre, where the cursor points */
 const CLICK_CURSOR = "rbxassetid://428074924";
 
@@ -257,7 +271,7 @@ export class CursorService extends HostedService {
 	/** PC-specific right mouse button click trigger */
 	readonly rightPressed = new ArgsSignal<[hit: CursorHit]>();
 
-	constructor() {
+	constructor(@inject keybinds: Keybinds) {
 		super();
 
 		let holding = false;
@@ -269,12 +283,13 @@ export class CursorService extends HostedService {
 		 * Input comes at the start of a frame, when physics has moved the build and the camera has not followed yet: at 100
 		 * studs per second the ray misses a button the cursor is on. After rendering both are where the player sees them
 		 */
-		const pressButton = () => {
+		const pressButton = (getRay: () => Ray | undefined) => {
 			pendingPress?.Disconnect();
 			releasedMeanwhile = false;
 			pendingPress = RunService.PreAnimation.Once(() => {
 				pendingPress = undefined;
-				ButtonPresses.press(LocalPlayer.mouse.UnitRay);
+				const ray = getRay();
+				if (ray) ButtonPresses.press(ray);
 				if (releasedMeanwhile) ButtonPresses.release();
 			});
 		};
@@ -285,6 +300,21 @@ export class CursorService extends HostedService {
 		this.onDisable(() => {
 			pendingPress?.Disconnect();
 			pendingPress = undefined;
+		});
+
+		this.event.subscribeRegistration(() => {
+			const press = keybinds.fromDefinition(pressKeybind);
+			return [
+				// "Pass", as R2 is also the throttle of a VehicleSeat
+				press.onDown(() => {
+					pressButton(getScreenCenterRay);
+					return "Pass";
+				}),
+				press.onUp(() => {
+					releaseButton();
+					return "Pass";
+				}),
+			];
 		});
 
 		this.event.subscribe(UserInputService.InputBegan, (input, processed) => {
@@ -299,7 +329,7 @@ export class CursorService extends HostedService {
 			if (!holding && isLMB(input)) {
 				holding = true;
 				pressTouch = input.UserInputType === Enum.UserInputType.Touch ? input : undefined;
-				if (isCursorUsable()) pressButton();
+				if (isCursorUsable()) pressButton(() => LocalPlayer.mouse.UnitRay);
 				const hit = this.getHit();
 				if (hit) this.pressed.Fire(hit);
 				return;

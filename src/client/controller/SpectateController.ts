@@ -33,6 +33,7 @@ export class SpectateController extends HostedService {
 	constructor() {
 		super();
 
+		// fixme: should be a Studio asset
 		const back = button("<", new UDim2(0, 4, 0.5, 0), new Vector2(0, 0.5));
 		const forward = button(">", new UDim2(1, -48, 0.5, 0), new Vector2(1, 0.5));
 		const stop = button("×", new UDim2(1, -4, 0.5, 0), new Vector2(1, 0.5));
@@ -73,9 +74,9 @@ export class SpectateController extends HostedService {
 			const index = current ? players.indexOf(current) : -1;
 			this.target.set(players[(index + by + players.size()) % players.size()]);
 		};
-		back.Activated.Connect(() => step(-1));
-		forward.Activated.Connect(() => step(1));
-		stop.Activated.Connect(() => this.target.set(undefined));
+		this.event.subscribe(back.Activated, () => step(-1));
+		this.event.subscribe(forward.Activated, () => step(1));
+		this.event.subscribe(stop.Activated, () => this.target.set(undefined));
 
 		const follow = () => {
 			const camera = PerspectiveService.camera();

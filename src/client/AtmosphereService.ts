@@ -173,23 +173,18 @@ export class AtmosphereService extends HostedService {
 	private readonly _inSpace = new ObservableValue(false);
 	readonly inSpace = this._inSpace.asReadonly(); // camera above ZeroAirHeight, where the sky is fully black
 
-	/** 0 to 1, how far the fog has closed in to {@link weatherFogEnd}; set by WeatherController while snow or rain falls */
+	// 0 to 1, how far the fog has closed in to weatherFogEnd; set by WeatherController while snow or rain falls
 	weatherFog = 0;
 	weatherFogEnd = math.huge;
-	/** The colour the weather fog turns, by day and by night */
 	weatherFogColor = snowFogColor;
 	weatherNightFogColor = nightSnowFogColor;
-	/** Whether the Snow setting is on; set by WeatherController */
-	snow = false;
-	/** The least cloud cover while snow or rain falls, set by WeatherController */
-	weatherCloudCover = 0;
-	/** 0 to 1, how much a rainstorm darkens the clouds and the light; set by WeatherController */
-	storm = 0;
-	/** The farthest the fog may end, so far land fades toward the sky's colour; set by SkyEffectsController */
+	snow = false; // the setting, not whether it falls now; set by WeatherController
+	weatherCloudCover = 0; // the least while snow or rain falls, set by WeatherController
+	storm = 0; // 0 to 1, how much a rainstorm darkens the clouds and the light; set by WeatherController
+	// the farthest the fog may end, so far land fades toward the sky's colour; set by SkyEffectsController
 	hazeEnd = math.huge;
-	/** Whether the glow drawn over the screen at the sun shows; set by GraphicsSettingsController */
-	sunGlare = true;
-	/** Leaves out the fog of the weather, of haze and of the player's visibility setting; set by Cutscene */
+	sunGlare = true; // the glow drawn over the screen at the sun; set by GraphicsSettingsController
+	// leaves out the fog of the weather, of haze and of the player's visibility setting; set by Cutscene
 	clearView = false;
 
 	/** A fog distance, drawn in by haze and by falling snow or rain, and capped by the player's visibility setting */

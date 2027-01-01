@@ -172,6 +172,7 @@ const rainDotTexture = "rbxassetid://1822856633";
 
 /** Flakes falling through a box over and ahead of the camera, lit by the scene instead of glowing */
 const createFlakeBox = (name: string, width: number, height: number) => {
+	// fixme: should be a Studio asset
 	const box = new Instance("Part");
 	box.Name = name;
 	box.Anchored = true;
@@ -209,6 +210,7 @@ const createSnowfall = () => ({
 
 /** Rain drops released from a flat box over the camera, seen as streaks from the side and as drops from above */
 const createRainfall = () => {
+	// fixme: should be a Studio asset
 	const box = new Instance("Part");
 	box.Name = "Rainfall";
 	box.Anchored = true;
@@ -282,6 +284,7 @@ const createRainfall = () => {
 
 /** A cooler, less saturated picture while it snows */
 const createWinterTint = () => {
+	// fixme: should be a Studio asset
 	const tint = new Instance("ColorCorrectionEffect");
 	tint.Name = "Winter";
 	tint.TintColor = Color3.fromRGB(240, 246, 255);
@@ -322,10 +325,12 @@ export class WeatherController extends Component {
 			if (!snow && !foliage) return;
 
 			const island = Workspace.FindFirstChild("IslandMesh");
+			const lawns = Instances.findChild(Workspace, "Map", "Airport", "Landside");
 			foliage ??= [
 				Instances.waitForChild(Workspace, "Map", "Permanent"),
 				...GetUnloadables(),
 				...(island ? [island] : []),
+				...(lawns ? [lawns] : []),
 			]
 				.flatmap((root) => root.GetDescendants())
 				.filter((d): d is BasePart => d.IsA("BasePart") && foliageMaterials.has(d.Material))

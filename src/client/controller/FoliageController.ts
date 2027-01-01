@@ -34,27 +34,21 @@ const qualityReach: { readonly [k in Exclude<TerrainConfiguration["treeQuality"]
 };
 
 const Fall = {
-	/** Studs around the player in which trees can be knocked over */
-	reach: 128,
-	/** Studs a second a part has to move at to knock one over, faster than a walk */
-	minSpeed: 25,
-	/** Seconds a tree 100 studs tall takes to fall; the others by the root of their height */
-	seconds: 1.1,
-	/** How far a tree comes up again once down, as a share of the fall, and for how many seconds */
+	reach: 128, // studs around the player in which trees can be knocked over
+	minSpeed: 25, // studs a second a part has to move at to knock one over, faster than a walk
+	seconds: 1.1, // that a tree 100 studs tall takes to fall; the others by the root of their height
+	// how far a tree comes up again once down, as a share of the fall, and for how many seconds
 	bounce: 0.06,
 	bounceSeconds: 0.3,
-	/** How far up the tree the slope it falls on is looked for, as a share of its height */
-	slopeAt: 0.6,
+	slopeAt: 0.6, // how far up the tree the slope it falls on is looked for, as a share of its height
 } as const;
 
 type FoliageRenderers = ReturnType<typeof FoliageChunkRenderer>;
 
 /** Trees kept loaded wherever the camera is */
 export type LoadedTreeRegion = {
-	/** Whether every tree in the region is shown; true while the trees are turned off */
-	readonly isLoaded: () => boolean;
-	/** Leaves the region's trees to the camera's distance again */
-	readonly release: () => void;
+	readonly isLoaded: () => boolean; // whether every tree in it is shown; true while the trees are turned off
+	readonly release: () => void; // leaves its trees to the camera's distance again
 };
 
 /**
@@ -73,9 +67,8 @@ export type LoadedTreeRegion = {
 @injectable
 export class FoliageController extends HostedService {
 	private renderers: FoliageRenderers | undefined;
-	/** How far round the camera trees load as full models now */
-	private treeRadius = defaultRadius;
-	/** Whether the player's build and character knock over the trees they run into, on this client only */
+	private treeRadius = defaultRadius; // how far round the camera trees load as full models now
+	// whether the player's build and character knock over the trees they run into, on this client only
 	readonly collidableTrees = new ObservableValue<boolean>(false);
 	private readonly heldRegions = new Set<{ readonly center: Vector3; readonly radius: number }>();
 
@@ -154,9 +147,10 @@ export class FoliageController extends HostedService {
 			} else {
 				renderers.standIns.destroy();
 			}
+			// not parented: a parent keeps its children after they are destroyed, and each rebuild makes new ones
 			for (const loader of loaders) {
-				this.parent(loader);
 				loader.setForwardLoading(false);
+				loader.enable();
 			}
 			return () => {
 				for (const loader of loaders) loader.destroy();
@@ -238,7 +232,7 @@ export class FoliageController extends HostedService {
 			falling.push({ tree: fallen, seconds: Fall.seconds * math.sqrt(height / 100), age: 0 });
 		};
 
-		const step = RunService.Heartbeat.Connect((dt) => {
+		const step = RunService.PostSimulation.Connect((dt) => {
 			falling = falling.filter((f) => {
 				if (!f.tree.root.IsDescendantOf(Workspace)) return false;
 

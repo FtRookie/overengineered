@@ -71,10 +71,10 @@ type ChatWindowDefinition = FloatingWindowDefinition & {
 	};
 };
 
-/** Beside Roblox's own buttons, which nothing can be added to */
 /** Seconds after the chat key in which the letter it also types into the box is taken back out */
 const focusKeySeconds = 0.15;
 
+/** Beside Roblox's own buttons, which nothing can be added to */
 type ChatTopBarDefinition = ScreenGui & { readonly Button: GuiButton & { readonly Icon: TextLabel } };
 
 type Tab = {
@@ -116,15 +116,13 @@ class ChatWindow extends Component {
 
 	private readonly touch = InputController.inputType.get() === "Touch";
 	private readonly shown = new ObservableValue(true);
-	/** Down to its header */
-	private readonly collapsed = new ObservableValue(false);
+	private readonly collapsed = new ObservableValue(false); // down to its header
 	private readonly unread = new ObservableValue(false);
 	private readonly tabs = new Map<TextChannel, Tab>();
 	private readonly rows: Row[] = [];
 	private tab?: Tab;
 	private nextOrder = 0;
-	/** Whether the list follows new messages, which it stops doing once scrolled up */
-	private atNewest = true;
+	private atNewest = true; // the list follows new messages, until scrolled up
 	private readonly bubbles: ChatBubbles;
 	private robloxWindow?: TextChannelWindow;
 
@@ -580,6 +578,11 @@ class ChatWindow extends Component {
 		this.event.subscribe(command.Triggered, () => {
 			for (const row of this.rows) row.gui?.Destroy();
 			this.rows.clear();
+			for (const [, tab] of this.tabs) {
+				tab.unread = 0;
+				this.refreshTab(tab);
+			}
+			this.markRead();
 		});
 	}
 
