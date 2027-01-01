@@ -135,6 +135,28 @@ export const PlaneTutorialV3Diffs = {
 				},
 				type: "added",
 			},
+			{
+				uuid: "b24f5c0b-662d-4dd3-b0e3-bbcd0246e21d",
+				value: {
+					type: "number",
+					config: 0,
+					controlConfig: {
+						enabled: true,
+						startValue: 0,
+						mode: {
+							type: "instant",
+							instant: { mode: "onRelease" },
+							smooth: { speed: 72, mode: "stopOnRelease" },
+						},
+						keys: [
+							{ key: "A", value: 45 },
+							{ key: "D", value: -45 },
+						],
+					},
+				},
+				type: "configChanged",
+				key: "angle",
+			},
 		],
 		hinges: [
 			{

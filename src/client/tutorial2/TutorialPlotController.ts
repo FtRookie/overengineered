@@ -231,7 +231,10 @@ export class TutorialPlotController extends Component {
 			done: () => states.all((state) => this.isAt(state)),
 			skip: () => {
 				const blocks = missing().map((state) =>
-					BlocksSerializer.serializedBlockToPlaceRequest(state as LatestSerializedBlock, this.splot.origin),
+					BlocksSerializer.serializedBlockToPlaceRequest(
+						{ ...state, config: this.configOf(state) } as LatestSerializedBlock,
+						this.splot.origin,
+					),
 				);
 				if (blocks.isEmpty()) return;
 
@@ -377,6 +380,14 @@ export class TutorialPlotController extends Component {
 		};
 	}
 
+	/** What a placed block is to come with, whole: a step records only the keys it sets */
+	private configOf(state: TutorialBlockState): PlacedBlockConfig | undefined {
+		const input = this.blockList.blocks[state.id]?.logic?.definition.input;
+		if (!input || !state.config) return;
+
+		return Objects.deepCombine(BlockConfig.addDefaults({}, input), state.config as PlacedBlockConfig);
+	}
+
 	private isAt(state: TutorialBlockState): boolean {
 		const block = this.splot.tryGetBlock(state.uuid);
 		if (!block) return false;
@@ -444,6 +455,7 @@ export class TutorialPlotController extends Component {
 				uuid: target.uuid,
 				location: area.ToWorldSpace(target.location),
 				scale: target.scale,
+				config: this.configOf(target) ?? request.config,
 			});
 		}
 

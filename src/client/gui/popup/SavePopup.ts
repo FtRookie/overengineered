@@ -480,6 +480,14 @@ class ImportSaveItem extends Control<GuiButton> {
 					return this.parent(popupController.showPopup(input));
 				};
 				const receive = (text: string) => {
+					if (ExportCodeParts.isCutByDiscord(text)) {
+						collector.reset();
+						popupController.showPopup(
+							new AlertPopup("Cut off by Discord. Download the file there and copy all of its text."),
+						);
+						return;
+					}
+
 					const code = ExportCodeParts.trimStart(text);
 					if (ExportCodeParts.isSpliced(code)) {
 						collector.reset();

@@ -5,7 +5,7 @@ import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { TutorialStep } from "client/tutorial2/TutorialSteps";
 
 type DiffName = keyof (typeof QuadcopterTutorialDiffs)["diffs"];
-const { message, goal, build, mirror } = TutorialSteps;
+const { message, goal, build, mirror, run } = TutorialSteps;
 
 const wireHints = (desktop: boolean) => [
 	"Select the wire tool",
@@ -110,7 +110,7 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 			"Now wire the circuit. Every wire it needs is shown as a cyan line between two outlined markers: fill them all in. Each row passes its Result down to the row below, and the last row drives the motors.",
 			wireHints(desktop),
 		),
-		message(
+		run(
 			[
 				"Your quadcopter is ready! Press the triangle button at the top of your screen.",
 				`${key("LeftShift")} climbs, ${key("LeftControl")} descends, ${key("W")} and ${key("S")} pitch,`,

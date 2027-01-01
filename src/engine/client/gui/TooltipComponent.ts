@@ -149,11 +149,33 @@ export class TooltipComponent extends Component {
 		const hovered = new ObservableValue(false);
 		this.hovered = hovered;
 
-		const start = () => hovered.set(true);
-		const stop = () => hovered.set(false);
+		const gui = parent.instance;
+		const isPointerInside = () => {
+			const from = gui.AbsolutePosition;
+			const to = from.add(gui.AbsoluteSize);
+			const { X, Y } = Interface.mouse;
+			return X >= from.X && X <= to.X && Y >= from.Y && Y <= to.Y;
+		};
 
-		this.event.subscribe(parent.instance.MouseEnter, start);
-		this.event.subscribe(parent.instance.MouseLeave, stop);
+		// MouseLeave does not fire for a button that something opened over
+		let watching: RBXScriptConnection | undefined;
+		const stop = () => {
+			watching?.Disconnect();
+			watching = undefined;
+			hovered.set(false);
+		};
+		const start = () => {
+			watching ??= RunService.Heartbeat.Connect(() => {
+				if (!isPointerInside()) stop();
+			});
+			hovered.set(true);
+		};
+
+		this.event.subscribe(gui.MouseEnter, start);
+		this.event.subscribe(gui.MouseLeave, stop);
+		this.event.subscribe(gui.InputBegan, (input) => {
+			if (input.UserInputType === Enum.UserInputType.MouseButton1) stop();
+		});
 		this.onDisable(stop);
 
 		controller.init(this);

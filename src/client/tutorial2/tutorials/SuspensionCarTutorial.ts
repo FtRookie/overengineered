@@ -4,7 +4,7 @@ import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { TutorialStep } from "client/tutorial2/TutorialSteps";
 
 type DiffName = keyof (typeof SuspensionCarTutorialDiffs)["diffs"];
-const { message, goal, build, mirror } = TutorialSteps;
+const { message, goal, build, mirror, run } = TutorialSteps;
 
 const placeHints = (block: string) => [
 	"Select the build tool",
@@ -143,7 +143,7 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 				"On touch, tap the output, then the input",
 			],
 		),
-		message(
+		run(
 			[
 				"Your car is ready! Press the triangle button at the top of your screen.",
 				`${key("W")} and ${key("S")} drive, ${key("A")} and ${key("D")} steer.`,

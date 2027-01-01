@@ -41,6 +41,11 @@ export namespace ExportCodeParts {
 		return text.find("#%d+/%d+#", 2)[0] !== undefined;
 	}
 
+	/** Copied from Discord's preview of a file, which shows its start and then `... (41 KB left)` */
+	export function isCutByDiscord(text: string): boolean {
+		return text.sub(-64).find("%.%.%.%s*%(%s*[%d%.,]+%s*[KkMm]?[Bb]%s+left%s*%)%s*$")[0] !== undefined;
+	}
+
 	/** The part header at the start of `text` (`#1/2#`), read from its first characters only, as it is being pasted */
 	export function header(text: string): { readonly index: number; readonly total: number } | undefined {
 		const [index, total] = text.sub(1, 16).match("^#(%d+)/(%d+)#");

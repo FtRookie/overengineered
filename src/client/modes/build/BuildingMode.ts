@@ -763,7 +763,8 @@ export class BuildingMode extends PlayMode {
 		Workspace.SetAttribute("camera_direction", yaw);
 	}
 
-	teleportToPlot(centered: boolean) {
+	/** @param offset From the center, when centered: x to the right and z backwards of the way the player faces */
+	teleportToPlot(centered: boolean, offset = Vector3.zero) {
 		const rootPart = LocalPlayer.rootPart.get();
 		if (!rootPart) return;
 
@@ -782,7 +783,10 @@ export class BuildingMode extends PlayMode {
 			params.IncludeInstances = [tplot.instance];
 
 			const height = SharedPlot.heightLimit;
-			const center = tplot.getCenter().mul(CFrame.Angles(0, math.pi / 2, 0)); // 90 deg offset because plots are rotated
+			const center = tplot
+				.getCenter()
+				.mul(CFrame.Angles(0, math.pi / 2, 0)) // 90 deg offset because plots are rotated
+				.mul(new CFrame(offset));
 			const hit = Workspace.Raycast(
 				center.mul(new CFrame(0, height, 0)).Position,
 				new Vector3(0, -height, 0),

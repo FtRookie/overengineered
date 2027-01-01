@@ -5,7 +5,7 @@ import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { TutorialStep } from "client/tutorial2/TutorialSteps";
 
 type DiffName = keyof (typeof PlaneTutorialV3Diffs)["diffs"];
-const { message, goal, build } = TutorialSteps;
+const { message, goal, build, run } = TutorialSteps;
 
 const placeHints = (block: string, several: boolean) => [
 	"Select the build tool",
@@ -41,7 +41,7 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 			"Control Surfaces behind the wings tilt up and down. One goes up as the other goes down, which rolls the plane.",
 			placeHints("Control Surface", true),
 		),
-		build("fin", "A fin on the tail keeps the plane pointing forward.", [
+		build("fin", "A fin on top of the engine keeps the plane pointing forward.", [
 			...placeHints("Wing Panel", false),
 			touch
 				? "Hint: It is turned for you here. Later, turn blocks with X, Y and Z on the right"
@@ -49,16 +49,20 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 		]),
 		build(
 			"elevator",
-			"A Control Surface behind the fin lifts and lowers the nose.",
+			"A Control Surface behind the top of the fin lifts and lowers the nose.",
 			placeHints("Control Surface", false),
 		),
 		build(
 			"servo",
-			"Under the front, a Servo turns the front wheel to steer on the ground.",
+			"A Servo under the seat turns the front wheel to steer on the ground.",
 			placeHints("Servo", false),
 		),
-		build("hinges", "Hinges let the wheels spin.", placeHints("Small hinge", true)),
-		build("wheels", "And the wheels.", placeHints("Small old fashioned wheel", true)),
+		build(
+			"hinges",
+			"Hinges on the Servo and on the block under the back let the wheels spin.",
+			placeHints("Small hinge", true),
+		),
+		build("wheels", "And a wheel on each hinge.", placeHints("Small old fashioned wheel", true)),
 		build(
 			"flightController",
 			"The Flight Controller flies the plane: it steers to where you look. Its arrow has to point at the nose.",
@@ -106,12 +110,18 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 						],
 					),
 				]),
-		goal("configServo", (t) => [t.configTool], "Last, the Servo of the front wheel.", [
-			"Select the config tool",
-			"Select the Servo",
-			`Angle keys: ${key("A")} 15, ${key("D")} -15`,
-		]),
-		message(
+		goal(
+			"configServo",
+			(t) => [t.configTool],
+			`Last, the Servo of the front wheel. ${key("A")} and ${key("D")} already turn it, but too far.`,
+			[
+				"Select the config tool",
+				"Select the Servo",
+				`Target Angle: change the 45 of ${key("A")} to 15`,
+				`Change the -45 of ${key("D")} to -15`,
+			],
+		),
+		run(
 			[
 				"Your plane is ready! Press the triangle button at the top of your screen.",
 				`Hold ${key("LeftShift")} to speed up and ${key("LeftControl")} to slow down. ${key("A")} and ${key("D")} steer on the ground.`,

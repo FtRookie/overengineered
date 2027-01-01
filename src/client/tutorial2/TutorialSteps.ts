@@ -67,6 +67,11 @@ export type TutorialStep<K extends string> =
 			readonly mode: MirrorMode;
 			readonly text: string;
 			readonly hints: readonly string[];
+	  }
+	// the last step: done once the player starts the build; Skip ends it without starting
+	| {
+			readonly kind: "run";
+			readonly text: string;
 	  };
 
 export namespace TutorialSteps {
@@ -101,6 +106,10 @@ export namespace TutorialSteps {
 		hints: readonly string[],
 	): TutorialStep<K> {
 		return { kind: "mirror", mode, text, hints };
+	}
+
+	export function run<K extends string>(text: string): TutorialStep<K> {
+		return { kind: "run", text };
 	}
 
 	/** Every wire {@link change} connects */
@@ -233,6 +242,23 @@ export namespace TutorialSteps {
 						},
 						done: () => pressed,
 						skip: () => (pressed = true),
+					});
+				};
+				const runStep = (text: string) => {
+					let skipped = false;
+					runner.add({
+						begin: (scope) => {
+							skipped = false;
+							say(scope, text);
+							scope.parent(gui.progress.addTask("Press ►", 0));
+							pointAt(scope, () => [
+								mainScreen.top.main.instance.FindFirstChild("Run") as GuiObject | undefined,
+							]);
+							// the tutorial's end allows it as well, so it is not taken back
+							buildingMode.runAction.canExecute.and("this_tutorialMode", true);
+						},
+						done: () => skipped || !buildingMode.isEnabled(),
+						skip: () => (skipped = true),
 					});
 				};
 				const ask = (
@@ -381,6 +407,8 @@ export namespace TutorialSteps {
 				for (const step of steps) {
 					if (step.kind === "message") {
 						message(step.text, step.hints, step.point);
+					} else if (step.kind === "run") {
+						runStep(step.text);
 					} else if (step.kind === "mirror") {
 						mirrorStep(step.mode, step.text, step.hints);
 					} else if (step.kind === "goal") {
@@ -442,7 +470,7 @@ export namespace TutorialSteps {
 	): readonly LatestSerializedBlock[] {
 		const timeline = new TutorialTimeline();
 		for (const step of steps) {
-			if (step.kind === "message" || step.kind === "mirror") continue;
+			if (step.kind === "message" || step.kind === "mirror" || step.kind === "run") continue;
 			timeline.apply(changeOf(recording, step.diff));
 		}
 

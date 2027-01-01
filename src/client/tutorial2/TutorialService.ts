@@ -1,6 +1,8 @@
+import { Workspace } from "@rbxts/services";
 import { LoadingController } from "client/controller/LoadingController";
 import { TutorialStarter } from "client/tutorial2/TutorialStarter";
 import { InputController } from "engine/client/InputController";
+import { LocalPlayer } from "engine/client/LocalPlayer";
 import { HostedService } from "engine/shared/di/HostedService";
 import { BlocksSerializer } from "shared/building/BlocksSerializer";
 import { CustomRemotes } from "shared/Remotes";
@@ -10,6 +12,9 @@ import type { BuildingMode } from "client/modes/build/BuildingMode";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { GameHostBuilder } from "engine/shared/GameHostBuilder";
+
+/** From the middle of the plot, where the lessons build: clear of the blocks, and aside so the player does not hide them */
+const startOffset = new Vector3(7, 0, 20);
 
 /** Runs one tutorial at a time and reports its outcome to the server */
 @injectable
@@ -44,6 +49,18 @@ class TutorialService extends HostedService {
 		if (!result.success) $warn(result.message);
 	}
 
+	/** Stands the player by the middle of the plot, facing it */
+	private moveToStart(): void {
+		this.buildingMode.teleportToPlot(true, startOffset);
+
+		const root = LocalPlayer.rootPart.get();
+		const camera = Workspace.CurrentCamera;
+		if (!root || !camera) return;
+
+		// the camera scripts keep the direction they find
+		camera.CFrame = root.CFrame.mul(new CFrame(0, 8, 14)).mul(CFrame.Angles(math.rad(-15), 0, 0));
+	}
+
 	/** Yields while switching to build mode */
 	run(tutorial: TutorialDescription, firstTime = false): void {
 		if (this.running) {
@@ -62,6 +79,7 @@ class TutorialService extends HostedService {
 		if (starter.isDestroyed()) return;
 
 		this.buildingMode.switchTutorialMode(true);
+		this.moveToStart();
 		starter.onDestroy(() => {
 			this.buildingMode.switchTutorialMode(false);
 			this.running = undefined;

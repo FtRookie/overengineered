@@ -5,7 +5,7 @@ import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { TutorialStep } from "client/tutorial2/TutorialSteps";
 
 type DiffName = keyof (typeof CarTutorialDiffs)["diffs"];
-const { message, goal, build } = TutorialSteps;
+const { message, goal, build, run } = TutorialSteps;
 
 const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] => {
 	const key = TutorialSteps.keyNamer(keys);
@@ -97,7 +97,7 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 			`Set the first key to ${key("A")}`,
 			`Set the second key to ${key("D")}`,
 		]),
-		message("Your car is ready! Press the triangle button at the top of your screen to drive it. Good luck!"),
+		run("Your car is ready! Press the triangle button at the top of your screen to drive it. Good luck!"),
 	];
 };
 

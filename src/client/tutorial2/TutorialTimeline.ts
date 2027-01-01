@@ -18,6 +18,7 @@ export type TutorialTargets = {
 	readonly moved: readonly TutorialBlockState[];
 	readonly rotated: readonly TutorialBlockState[];
 	readonly scaled: readonly TutorialBlockState[];
+	// not the placed ones: those come with their config
 	readonly configured: readonly TutorialBlockState[];
 };
 
@@ -73,7 +74,7 @@ export class TutorialTimeline {
 			moved: finished([...moved].filter((uuid) => !scaled.has(uuid))),
 			rotated: finished([...rotated].filter((uuid) => !moved.has(uuid) && !scaled.has(uuid))),
 			scaled: finished([...scaled]),
-			configured: finished([...configured]),
+			configured: finished([...configured].filter((uuid) => !placed.has(uuid))),
 		};
 	}
 
