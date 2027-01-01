@@ -20,7 +20,7 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 
 	return [
 		message(
-			"Welcome to OverEngineered!\nThis tutorial will teach you how to build a small plane that steers itself.",
+			"Welcome to Underengineered!\nThis tutorial will teach you how to build a small plane that steers itself.",
 			[`Hint: Press "next" to advance`, "Hint: You can play this tutorial again.\nLook for it in the settings."],
 		),
 		build("beam", "First, the body of the plane: one long beam.", placeHints("Block", false)),

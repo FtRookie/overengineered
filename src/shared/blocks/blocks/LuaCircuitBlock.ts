@@ -62,7 +62,7 @@ const definition = {
 								end
 							end)
 
-							print("Hello, OverEngineered!")`.gsub("\n" + "\t".rep(7), "\n")[0],
+							print("Hello, Underengineered!")`.gsub("\n" + "\t".rep(7), "\n")[0],
 					lengthLimit: 12288,
 				},
 			},

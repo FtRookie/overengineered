@@ -33,7 +33,7 @@ export class BasicCarTutorial implements TutorialDescriber {
 				t.partText(
 					"Welcome to",
 					" ",
-					"OverEngineered!",
+					"Underengineered!",
 					"!",
 					"\n",
 					"This tutorial will teach you the basics of the game.",

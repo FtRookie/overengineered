@@ -16,7 +16,7 @@ const definition = {
 			tooltip: "The text to be spoken",
 			types: {
 				string: {
-					config: "Hello Overengineered!",
+					config: "Hello Underengineered!",
 				},
 			},
 		},

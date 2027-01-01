@@ -68,7 +68,7 @@ class AchievementWelcome extends Achievement {
 		super(player, {
 			id: "WELCOME",
 			name: `Hello World!`,
-			description: `Welcome to OverEngineered!`,
+			description: `Welcome to Underengineered!`,
 			imageID: "86716823764445",
 		});
 

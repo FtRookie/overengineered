@@ -1,3 +1,3 @@
 export const gameInfo: GameInfo = {
-	gameName: `⚙️ OverEngineered 🔧`,
+	gameName: `⚙️ Underengineered 🔧`,
 };

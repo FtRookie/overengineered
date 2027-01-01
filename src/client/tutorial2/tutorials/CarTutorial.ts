@@ -10,7 +10,7 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 	const key = TutorialSteps.keyNamer(keys);
 
 	return [
-		message("Welcome to OverEngineered!\nThis tutorial will teach you how to build a car.", [
+		message("Welcome to Underengineered!\nThis tutorial will teach you how to build a car.", [
 			`Hint: Press "next" to advance`,
 		]),
 		build("chassis", "First, the floor of the car.", [
