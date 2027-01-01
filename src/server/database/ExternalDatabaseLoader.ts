@@ -443,7 +443,7 @@ export class DatabaseLoader {
 		let blocksData: ExportRead;
 		if (args.slotIndex === "current") {
 			// Read data directly from the build
-			const blockData = BlocksSerializer.serializeToObject(blocks);
+			const blockData = BlocksSerializer.serializeForSave(blocks, this.blockList);
 			blocksData = { ok: true, value: blockData };
 		} else {
 			// Ignore local if mode is static, as it doesn't need the database (still needs the signature though)

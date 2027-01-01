@@ -252,7 +252,8 @@ export class RideMode implements PlayModeBase {
 		if (!playerController || !controller) throw "what";
 
 		const loading: ErrorResponse = { success: false, message: "Still loading a build, ride once it finishes" };
-		if (playerController.slotRequests.isRebuilding()) return loading;
+		const busy = () => playerController.slotRequests.isRebuilding() || playerController.slotRequests.isBuilding();
+		if (busy()) return loading;
 
 		// before the checks and the snapshot below, as it yields
 		const seated = player.Character?.FindFirstChildOfClass("Humanoid");
@@ -260,7 +261,7 @@ export class RideMode implements PlayModeBase {
 			this.unseat(seated);
 			if (player.Parent !== Players) return { success: false, message: "left" };
 		}
-		if (playerController.slotRequests.isRebuilding()) return loading;
+		if (busy()) return loading;
 
 		const plot = controller.plot;
 		const spotBounds = spot && plot.localBuildBounds();

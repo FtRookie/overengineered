@@ -96,6 +96,9 @@ export class ServerSlotRequestController extends Component {
 	// From ride start's snapshot until the plot is rebuilt: lastRun holds the build, and the plot is the ride
 	private riding = false;
 
+	// Set while a build request changes the plot, which yields between blocks
+	private building = false;
+
 	// Slots that would not load this session. Autosaves leave them alone, as they may hold the only copy of a build
 	private readonly unloadable = new Set<number>();
 
@@ -202,6 +205,7 @@ export class ServerSlotRequestController extends Component {
 		// `from` is a slot of this player's, and the plot's owner would read it as one of their own
 		if (this.plotOwner) return this.plotOwner.rebuild(undefined, func);
 		if (this.rebuilding) return { success: false, message: "Still loading the previous build" };
+		if (this.building) return { success: false, message: "Still placing blocks, try again once they are placed" };
 
 		const rebuilding = { from, replacing: false };
 		this.rebuilding = rebuilding;
@@ -228,6 +232,18 @@ export class ServerSlotRequestController extends Component {
 	 */
 	halfBuilt(): { readonly from: number | undefined } | undefined {
 		return this.rebuilding?.replacing ? this.rebuilding : undefined;
+	}
+	/** Runs a request that changes the plot's blocks; nothing else may replace or snapshot them meanwhile */
+	build<T extends Response>(func: () => T): T {
+		this.building = true;
+		try {
+			return func();
+		} finally {
+			this.building = false;
+		}
+	}
+	isBuilding(): boolean {
+		return this.building;
 	}
 	startRide() {
 		this.riding = true;
@@ -298,6 +314,7 @@ export class ServerSlotRequestController extends Component {
 			if (this.isRebuilding()) {
 				return { success: false, message: "Still loading a build, save once it finishes" };
 			}
+			if (this.building) return { success: false, message: "Still placing blocks, save once they are placed" };
 
 			const blocks = BlocksSerializer.serializeForSave(this.blocks, this.blockList);
 
@@ -437,6 +454,9 @@ export class ServerSlotRequestController extends Component {
 		// Make sure the player sending the request is the owner
 		if (args.creatorId !== tostring(player.UserId)) {
 			return { success: false, message: "Player invalid" };
+		}
+		if (args.slotIndex === "current" && (this.isRebuilding() || this.building)) {
+			return { success: false, message: "Still loading a build, export once it finishes" };
 		}
 		$log(`Encoding packet for ${player.UserId}'s slot ${args.slotIndex}`);
 		try {

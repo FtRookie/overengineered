@@ -79,10 +79,13 @@ export class ServerBuildingRequestController extends Component {
 			<A, R extends Response>(handler: (arg: A) => R) =>
 			(_: Player, arg: A): R | ErrorResponse =>
 				lock.execute(() => {
-					if (this.playModes.getPlayerModeById(this.playerId) === "ride") return errBuildingNotPermitted;
+					// riding already while ride mode starts, before the mode is recorded
+					if (this.playModes.getPlayerModeById(this.playerId) === "ride" || this.slotRequests.isRiding()) {
+						return errBuildingNotPermitted;
+					}
 					if (this.slotRequests.isRebuilding()) return errorResponse("Still loading a build");
 
-					return handler(arg);
+					return this.slotRequests.build(() => handler(arg));
 				});
 
 		const b = buildingRemotes;

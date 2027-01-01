@@ -119,7 +119,7 @@ export class ServerPlayerController extends Component {
 
 		const autosave = () => {
 			if (!autosavesEnabled) return;
-			if (slotRequests.halfBuilt()) return; // the next one, 5 minutes later, sees the whole build
+			if (slotRequests.halfBuilt() || slotRequests.isBuilding()) return; // the next one, 5 minutes later, sees the whole build
 			if (nothingToSave()) return;
 
 			const index = writableSlot(SlotsMeta.autosaveSlotIndex, SlotsMeta.quitSlotIndex);
