@@ -172,6 +172,7 @@ const logs: PreProcess[] = [
 			- Screens: fast-changing text no longer falls behind for other players
 			- X-Ray Panel takes much less computing power
 			- Triangle terrain: lake ice is no longer hidden under Simple Water
+			- Phones and small windows: menus are larger, so their text can be read
 			- Less memory used for trees on phones
 			- Settings, Graphics: Lamp shadows can be turned off. Low and Medium do
 			- Old saves: Fallbacks give their Fallback value again

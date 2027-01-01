@@ -37,14 +37,14 @@ const renderAll = () => {
  * Beacon with a public position setter
  */
 export class ManualBeacon extends Component {
-	/** Distances are measured from the camera instead of the character */
+	// Distances are measured from the camera instead of the character
 	static measureFromCamera = false;
 
 	readonly billboard;
 	showUpDistance = 30;
 
 	position = Vector3.zero;
-	/** Read each frame before rendering, for a beacon that follows something; it hides while this gives nothing */
+	// Read each frame before rendering, for a beacon that follows something; it hides while this gives nothing
 	source?: () => Vector3 | undefined;
 
 	// last values written, so an unchanged frame writes nothing; nothing else writes these properties

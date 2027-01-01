@@ -23,12 +23,10 @@ const hideInterfaceKeybind = Keybinds.registerDefinition(
 
 @injectable
 export class HideInterfaceController extends HostedService {
-	/** The player's own hide toggle */
+	// The player's own hide toggle
 	readonly visible = new ObservableValue(true);
-	/**
-	 * Whether the HUD (main screens, floating windows, touch buttons) shows: the player's toggle and every other
-	 * owner that hides it (an open Ponder) each hold a key, so one closing never undoes another's hide
-	 */
+	// Whether the HUD (main screens, floating windows, touch buttons) shows: the player's toggle and every other
+	// owner that hides it (an open Ponder) each hold a key, so one closing never undoes another's hide
 	readonly hud = OverlayValueStorage.bool();
 
 	private readonly hudGuis = [Interface.getUnscaled(), Interface.getInterface()] as const;

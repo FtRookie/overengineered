@@ -20,7 +20,7 @@ export class ProgressBarControl extends PartialControl<ProgressBarControlDefinit
 		max: number,
 		step?: number,
 		parts?: ProgressBarControlDefinitionParts,
-		/** The knob's edge, not its centre, reaches each end of the track */
+		// The knob's edge, not its centre, reaches each end of the track
 		private readonly withinTrack = false,
 	) {
 		super(gui, parts);

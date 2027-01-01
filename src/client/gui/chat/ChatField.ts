@@ -3,9 +3,9 @@ import { Component } from "engine/shared/component/Component";
 
 export type ChatFieldDefinition = Frame & {
 	readonly TextBox: TextBox;
-	/** Never shown */
+	// Never shown
 	readonly Measure: TextLabel;
-	/** Laid over the character that stands for the image, in the field's own color */
+	// Laid over the character that stands for the image, in the field's own color
 	readonly Emoji: Frame & { readonly ImageLabel: ImageLabel };
 };
 

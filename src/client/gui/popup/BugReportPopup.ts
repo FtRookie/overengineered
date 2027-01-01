@@ -52,7 +52,7 @@ export namespace ReportForm {
 		readonly question: string;
 		readonly topic: { readonly placeholder: string; readonly max: number; readonly text?: string };
 		readonly body: { readonly placeholder: string; readonly max: number };
-		/** Yields; the popup closes on success, and shows the message otherwise */
+		// Yields; the popup closes on success, and shows the message otherwise
 		readonly send: (topic: string, body: string) => Response;
 		readonly thanks: string;
 	};

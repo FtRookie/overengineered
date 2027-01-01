@@ -83,10 +83,8 @@ export type GraphGroup = {
 	readonly cursors: number[];
 	/** Observable so the manager row and the window's own eye stay in step whichever one is clicked. */
 	readonly visible: ObservableValue<boolean>;
-	/**
-	 * The group whose window draws this one's series, on that window's axes. Only the drawing moves: X, the clock, the
-	 * rolling window and every sample stay this group's own. Set through {@link GraphSessionStore.merge}.
-	 */
+	// The group whose window draws this one's series, on that window's axes. Only the drawing moves: X, the clock, the
+	// rolling window and every sample stay this group's own. Set through GraphSessionStore.merge.
 	readonly mergedInto: ObservableValue<GraphGroup | undefined>;
 	/** Monotonic, so each new window cascades instead of landing exactly on the last one. */
 	readonly spawnIndex: number;
@@ -264,7 +262,7 @@ export namespace GraphData {
  */
 export class GraphSessionStore {
 	readonly groups = new ObservableCollectionArr<GraphGroup>();
-	/** Fires after any group is merged or split, so the manager can regroup its rows. */
+	// Fires after any group is merged or split, so the manager can regroup its rows.
 	readonly mergesChanged = new ArgsSignal<[]>();
 	private nextId = 0;
 	private spawned = 0;

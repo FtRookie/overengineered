@@ -13,6 +13,11 @@ import { EventHandler } from "engine/shared/event/EventHandler";
 import type { BlurController } from "client/controller/BlurController";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 
+/** The smallest scale of a window: most text in them is 18 to 24, which this leaves at 12 to 17 pixels */
+const MIN_SCALE = 0.7;
+/** How much of the screen's width or height a window may take up */
+const FILLED = 0.98;
+
 export type { Popup };
 class Popup extends InstanceComponent<ScreenGui> {
 	readonly bg?: Control;
@@ -28,7 +33,13 @@ class Popup extends InstanceComponent<ScreenGui> {
 		super(gui);
 
 		this.parentGui(control);
-		this.getComponent(AutoUIScaledComponent);
+		// a full-screen window says by its FitWidth and FitHeight attributes how much room its parts need; one that says
+		// nothing keeps the interface's scale
+		const window = control.instance;
+		const width = (window.GetAttribute("FitWidth") as number | undefined) ?? window.Size.X.Offset;
+		const height = (window.GetAttribute("FitHeight") as number | undefined) ?? window.Size.Y.Offset;
+		const scaled = this.getComponent(AutoUIScaledComponent);
+		if (width > 0) scaled.keepReadable(MIN_SCALE, () => new Vector2(width, height).div(FILLED));
 
 		control.onDisable(() => this.disable());
 		control.onDestroy(() => this.destroy());

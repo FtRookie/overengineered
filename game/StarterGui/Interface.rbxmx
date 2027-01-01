@@ -46985,7 +46985,7 @@ end</string>
               <X>0.5</X>
               <Y>0.5</Y>
             </Vector2>
-            <BinaryString name="AttributesSerialize"></BinaryString>
+            <BinaryString name="AttributesSerialize">AgAAAAkAAABGaXRIZWlnaHQFAAA+RAgAAABGaXRXaWR0aAUAAEhE</BinaryString>
             <bool name="AutoLocalize">true</bool>
             <token name="AutomaticSize">0</token>
             <Color3 name="BackgroundColor3">
@@ -57271,7 +57271,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
               <X>0</X>
               <Y>0</Y>
             </Vector2>
-            <BinaryString name="AttributesSerialize"></BinaryString>
+            <BinaryString name="AttributesSerialize">AgAAAAkAAABGaXRIZWlnaHQFAAAbRAgAAABGaXRXaWR0aAUAAJtE</BinaryString>
             <bool name="AutoLocalize">true</bool>
             <token name="AutomaticSize">0</token>
             <Color3 name="BackgroundColor3">
@@ -86799,9 +86799,9 @@ If you have any problem, do not overwrite your slot in any case and let us know 
             </BinaryString>
             <token name="Sink">0</token>
             <UDim2 name="Size">
-              <XS>0.6</XS>
-              <XO>0</XO>
-              <YS>0.75</YS>
+              <XS>0</XS>
+              <XO>1152</XO>
+              <YS>0.8</YS>
               <YO>0</YO>
             </UDim2>
             <token name="SizeConstraint">0</token>
@@ -97338,7 +97338,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
               <X>0.5</X>
               <Y>0.5</Y>
             </Vector2>
-            <BinaryString name="AttributesSerialize"></BinaryString>
+            <BinaryString name="AttributesSerialize">AgAAAAkAAABGaXRIZWlnaHQFAAA+RAgAAABGaXRXaWR0aAUAAEhE</BinaryString>
             <bool name="AutoLocalize">true</bool>
             <token name="AutomaticSize">0</token>
             <Color3 name="BackgroundColor3">
@@ -109264,7 +109264,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
               <X>0</X>
               <Y>0</Y>
             </Vector2>
-            <BinaryString name="AttributesSerialize"></BinaryString>
+            <BinaryString name="AttributesSerialize">AgAAAAkAAABGaXRIZWlnaHQFAAD6QwgAAABGaXRXaWR0aAUAAHpE</BinaryString>
             <bool name="AutoLocalize">true</bool>
             <token name="AutomaticSize">0</token>
             <Color3 name="BackgroundColor3">
@@ -114919,7 +114919,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
               <X>0</X>
               <Y>0</Y>
             </Vector2>
-            <BinaryString name="AttributesSerialize"></BinaryString>
+            <BinaryString name="AttributesSerialize">AQAAAAgAAABGaXRXaWR0aAUAALRE</BinaryString>
             <bool name="AutoLocalize">true</bool>
             <token name="AutomaticSize">0</token>
             <Color3 name="BackgroundColor3">
@@ -171277,7 +171277,7 @@ If you have any problem, do not overwrite your slot in any case and let us know 
           <UDim2 name="Position">
             <XS>0.92325026</XS>
             <XO>0</XO>
-            <YS>0.26</YS>
+            <YS>0.35</YS>
             <YO>0</YO>
           </UDim2>
           <Ref name="RootLocalizationTable">null</Ref>
