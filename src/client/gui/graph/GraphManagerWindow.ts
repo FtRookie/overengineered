@@ -121,6 +121,10 @@ export function styleTreeRow(
 	box.TextSize = style.textSize;
 	box.TextTruncate = Enum.TextTruncate.AtEnd;
 
+	// the icons added to a row are clones of these
+	row.Visibility.Selectable = true;
+	row.Delete.Selectable = true;
+
 	if (row.Delete.IsA("TextButton")) row.Delete.Text = "";
 	setSquareIcon(row.Delete, DELETE_ICON);
 }

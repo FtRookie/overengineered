@@ -1,4 +1,4 @@
-import { UserInputService } from "@rbxts/services";
+import { GuiService, UserInputService } from "@rbxts/services";
 import { castCursor, hiddenBlockGroups, isOutOfReach, lockedBlockGroups, openBlockGroup } from "client/CursorService";
 import {
 	addRowIcon,
@@ -10,6 +10,7 @@ import {
 import { LogControl } from "client/gui/static/LogControl";
 import { ServiceIntegrityChecker } from "client/integrity/ServiceIntegrityChecker";
 import { GROUP_TOOL_ICON } from "client/tools/GroupTool";
+import { BlockSelect } from "client/tools/highlighters/BlockSelect";
 import { ButtonControl } from "engine/client/gui/Button";
 import { Control } from "engine/client/gui/Control";
 import { HoldPress, holdSeconds, holdSlop } from "engine/client/gui/HoldPress";
@@ -856,17 +857,19 @@ export class BlockGroupsController extends Component {
 				return;
 			}
 
-			if (lastClick && lastClick.path === p.path && os.clock() - lastClick.at < DOUBLE_CLICK) {
+			clickName(p.path, p.row);
+		});
+		const clickName = (path: string, row: TreeRowDefinition) => {
+			if (lastClick && lastClick.path === path && os.clock() - lastClick.at < DOUBLE_CLICK) {
 				lastClick = undefined;
-				p.row.GraphName.CaptureFocus();
+				row.GraphName.CaptureFocus();
 				return;
 			}
 
-			lastClick = { path: p.path, at: os.clock() };
-			const reachable = blocksIn(p.path).filter((block) => !isOutOfReach(block));
-			if (InputController.isShiftPressed()) groupTool.selected.add(...reachable);
-			else groupTool.selected.setRange(reachable);
-		});
+			lastClick = { path, at: os.clock() };
+			const reachable = blocksIn(path).filter((block) => !isOutOfReach(block));
+			BlockSelect.selectBlocksByClick(groupTool.selected, reachable, InputController.isShiftPressed());
+		};
 
 		/**
 		 * Draws the tree's lines in the space a row is indented by: a line down from each group around it that has
@@ -962,6 +965,9 @@ export class BlockGroupsController extends Component {
 			fade();
 			endPress();
 			if (!groupTool.isEnabled()) return; // the panel is hidden, and equipping the tool refreshes it
+			const selected = GuiService.SelectedObject;
+			const selectedRow = selected ? shownRows.findIndex((r) => selected.IsDescendantOf(r.instance)) : -1;
+			const selectedPath = shownRows[selectedRow]?.path;
 			rows.clear();
 			shownRows = [];
 
@@ -1012,6 +1018,7 @@ export class BlockGroupsController extends Component {
 					expand.button.Size = UDim2.fromOffset(ARROW_SIZE, ARROW_SIZE);
 					expand.button.Rotation = collapsed.has(path) ? -90 : 0;
 					expand.icon.ImageTransparency = inside.isEmpty() ? 1 : 0;
+					expand.button.Selectable = !inside.isEmpty();
 					if (!inside.isEmpty()) button(row, expand.button, () => toggle(collapsed, path));
 
 					const eye = iconButton(row, "Hide", -2, hiddenBlockGroups.has(path) ? HIDDEN_ICON : VISIBLE_ICON);
@@ -1039,7 +1046,6 @@ export class BlockGroupsController extends Component {
 					grab.Text = "";
 					grab.BackgroundTransparency = 1;
 					grab.AutoButtonColor = false;
-					grab.Selectable = false;
 					grab.Size = UDim2.fromScale(1, 1);
 					grab.Parent = box;
 					row.event.subscribe(grab.InputBegan, (input) => {
@@ -1049,6 +1055,10 @@ export class BlockGroupsController extends Component {
 							row: row.instance,
 							from: positionOf(input),
 						};
+					});
+					row.event.subscribe(grab.Activated, (input) => {
+						if (input.UserInputType !== Enum.UserInputType.Gamepad1) return;
+						clickName(path, row.instance);
 					});
 					row.parent(new HoldPress(grab, holdSeconds, () => pickUp(path)));
 					row.event.subscribe(box.FocusLost, () => {
@@ -1112,6 +1122,13 @@ export class BlockGroupsController extends Component {
 				}
 			};
 			addRows("");
+
+			// the row a gamepad had selected a button of is a new one now
+			if (!selected || selectedRow === -1) return;
+			const kept =
+				shownRows.find((r) => r.path === selectedPath) ??
+				shownRows[math.min(selectedRow, shownRows.size() - 1)];
+			GuiService.SelectedObject = kept?.instance.FindFirstChild(selected.Name, true) as GuiObject | undefined;
 		};
 
 		/** Tools build their markers and lists when equipped, so a change to what they can reach re-equips them */
