@@ -13,7 +13,7 @@ import type { BlockBuilder } from "shared/blocks/Block";
 
 const minBlades = 2;
 const maxBlades = 20;
-const maxPitch = 60;
+const maxPitch = 90;
 
 const definition = {
 	input: {
@@ -34,7 +34,7 @@ const definition = {
 			unit: "degrees",
 			types: {
 				number: {
-					config: 25,
+					config: 45,
 					clamp: { showAsSlider: true, min: -maxPitch, max: maxPitch },
 				},
 			},
@@ -45,9 +45,7 @@ const definition = {
 
 type PropellerModel = BlockModel & {
 	Hub: BasePart;
-	// the blade along the hub's X and the one across from it, which carry the weight; the blades seen are drawn over them
-	Blade: MeshPart;
-	Blade2: MeshPart;
+	Blade: MeshPart; // along the hub's X, and not seen once placed: the blades seen are drawn around the hub
 };
 
 /** Measured on the mesh: how far the blade is turned at 0.75 of its length (12 by the hub, 30 at the tip), and its mean width over its widest */
@@ -70,7 +68,7 @@ type Visual = {
 	queued: boolean;
 };
 const visuals = new Map<PropellerModel, Visual>();
-const looks = ["Color", "Material", "MaterialVariant", "Transparency", "Reflectance"] as const;
+const looks = ["Color", "Material", "MaterialVariant", "Reflectance"] as const;
 
 const lookType = t.interface({
 	block: t.instance("Model").nominal("blockModel").as<PropellerModel>(),
@@ -83,16 +81,16 @@ type PropellerLook = t.Infer<typeof lookType>;
 const layOut = (model: PropellerModel, visual: Visual) => {
 	const hub = model.FindFirstChild("Hub") as BasePart | undefined;
 	const first = model.FindFirstChild("Blade") as MeshPart | undefined;
-	const across = model.FindFirstChild("Blade2") as MeshPart | undefined;
-	if (!hub || !first || !across) return;
+	if (!hub || !first) return;
 
-	for (const carrier of [first, across]) carrier.LocalTransparencyModifier = 1;
+	// not LocalTransparencyModifier, which leaves it in the outline of a selected block
+	first.Transparency = 1;
+	const transparency = 1 - BlockManager.manager.color.get(model).alpha;
 	while (visual.clones.size() > visual.blades) visual.clones.pop()!.Destroy();
 	while (visual.clones.size() < visual.blades) {
 		const clone = first.Clone();
 		clone.ClearAllChildren();
 		clone.Name = `DrawnBlade${visual.clones.size()}`;
-		clone.LocalTransparencyModifier = 0;
 		clone.Anchored = false;
 		clone.Massless = true;
 		clone.CanCollide = false;
@@ -111,6 +109,7 @@ const layOut = (model: PropellerModel, visual: Visual) => {
 	const offset = hub.CFrame.ToObjectSpace(first.CFrame).mul(turn);
 	visual.clones.forEach((clone, i) => {
 		clone.Size = first.Size;
+		clone.Transparency = transparency;
 		for (const look of looks) (clone as unknown as Record<string, unknown>)[look] = first[look];
 		(clone.FindFirstChild("Weld") as Weld).C0 = CFrame.Angles(0, (i / visual.blades) * 2 * math.pi, 0).mul(offset);
 		if (clone.Parent !== model) clone.Parent = model;
@@ -143,7 +142,7 @@ const show = ({ block, blades, pitch }: PropellerLook) => {
 			if (visuals.get(block) === visual) layOut(block, visual);
 		});
 	};
-	for (const property of ["Size", ...looks] as const) {
+	for (const property of ["Size", "Transparency", ...looks] as const) {
 		visual.connections.push(first.GetPropertyChangedSignal(property).Connect(queue));
 	}
 	block.Destroying.Once(() => {
@@ -205,12 +204,25 @@ class Logic extends InstanceBlockLogic<typeof definition, PropellerModel> {
 
 	/** The blades push as wings of their size would, summed up at the hub: along its axis, and against its turning */
 	private simulate(blades: number, getPitch: () => number, airDensity: number) {
-		const { Hub: hub, Blade: blade, Blade2: across } = this.instance;
+		const { Hub: hub, Blade: blade } = this.instance;
 
-		// the two blades of the asset weigh as much as all of them
+		// a second part across from the blade balances it, and the two weigh as much as all the blades
+		const counterweight = blade.Clone();
+		counterweight.ClearAllChildren();
+		counterweight.Name = "Counterweight";
+		counterweight.Transparency = 1;
+		counterweight.Anchored = false;
+		counterweight.CanQuery = false;
+		const weld = new Instance("Weld");
+		weld.Part0 = hub;
+		weld.Part1 = counterweight;
+		weld.C0 = CFrame.Angles(0, math.pi, 0).mul(hub.CFrame.ToObjectSpace(blade.CFrame));
+		weld.Parent = counterweight;
+		counterweight.Parent = this.instance;
+
 		const material = GameMaterials.get(BlockManager.manager.material.get(this.instance)).physics;
 		const density = math.min((math.max(0.7, material.density / 2) * blades) / 2, 100);
-		for (const part of [blade, across]) {
+		for (const part of [blade, counterweight]) {
 			part.CustomPhysicalProperties = new PhysicalProperties(density, 0.3, 0.5, 1, 1);
 			part.EnableFluidForces = false;
 		}
@@ -277,7 +289,6 @@ class Logic extends InstanceBlockLogic<typeof definition, PropellerModel> {
 const immediate = BlockCreation.immediate(definition, (block: PropellerModel, config) => {
 	Instances.waitForChild(block, "Hub");
 	Instances.waitForChild(block, "Blade");
-	Instances.waitForChild(block, "Blade2");
 
 	events.look.send({
 		block,
@@ -302,7 +313,7 @@ const page = BlockCreation.page(
 			);
 			article.addHeader("Pitch");
 			article.addBody(
-				`<b>Pitch</b> is how far the blades are turned, in degrees, measured three quarters of the way out. They are flatter by the hub and steeper at the tip. A higher pitch pushes more and is harder to turn, and a faster build needs more of it. Below 0 they push the other way. It can be wired and changed in ride mode, from ${-maxPitch} to ${maxPitch}.`,
+				`<b>Pitch</b> is how far the blades are turned, in degrees, measured three quarters of the way out. They are flatter by the hub and steeper at the tip. A build standing still is pushed most at 45, and a faster one needs more. At 0 and at 90 they do not push, and a higher pitch is always harder to turn. Below 0 they push the other way. It can be wired and changed in ride mode, from ${-maxPitch} to ${maxPitch}.`,
 			);
 			article.addBody(
 				"Each blade pushes as much as a wing of its size and speed, so a larger Propeller pushes much more.",
