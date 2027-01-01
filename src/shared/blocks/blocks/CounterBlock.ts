@@ -71,9 +71,8 @@ class Logic extends BlockLogic<typeof definition> {
 
 const page = BlockCreation.page(
 	(article) => {
-md
-suggestion
-		article.addPage("Counting");
+
+    article.addPage("Counting");
 
 		{
 			article.addHeader("Counts on every logic tick");
