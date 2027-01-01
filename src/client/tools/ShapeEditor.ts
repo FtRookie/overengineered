@@ -37,6 +37,10 @@ type Hover = { readonly points: readonly Vector3[]; readonly shape: PlacedShape 
 
 /** How much nearer than a snap to a corner the cursor has to be to pick a point or an edge */
 const pickReach = 1 / 40;
+/** About 17 pixels on a phone, where nothing shows what a tap is going to pick */
+const touchPickReach = 1 / 16;
+/** As a share of an edge, so that the middle of a small shape still picks all of it */
+const maxPickReach = 1 / 5;
 
 const refuse = (message: string) => {
 	LogControl.instance.addLine(message, Colors.red);
@@ -249,14 +253,19 @@ export class ShapeEditor extends Component {
 
 		const depth = hit.position.sub(camera.CFrame.Position).Dot(camera.CFrame.LookVector);
 		// the points can be under the surface by the whole plate
-		const reach = depth * pickReach + shape.thickness;
+		let picking = depth * pickReach;
+		if (InputController.inputType.get() === "Touch") {
+			const edges = ShapeGeometry.edgesOf(shape).map(([from, to]) => from.sub(to).Magnitude);
+			picking = math.max(picking, math.min(depth * touchPickReach, math.min(math.huge, ...edges) * maxPickReach));
+		}
+		const reach = picking + shape.thickness;
 		const flat = (point: Vector3) => {
 			const away = point.sub(hit.position);
 			return shape.kind === "line" ? away : away.sub(shape.normal.mul(away.Dot(shape.normal)));
 		};
 		const near = <T>(items: readonly T[], distance: (item: T) => number): T | undefined => {
 			let best: T | undefined;
-			let bestDistance = depth * pickReach;
+			let bestDistance = picking;
 			for (const item of items) {
 				const away = distance(item);
 				if (away >= bestDistance) continue;

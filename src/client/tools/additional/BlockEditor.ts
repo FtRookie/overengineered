@@ -4,7 +4,7 @@ import { TooltipsHolder } from "client/gui/static/TooltipsControl";
 import { FloatingText } from "client/tools/additional/FloatingText";
 import { MoveGrid, ScaleGrid } from "client/tools/additional/Grid";
 import { RotateGrid } from "client/tools/additional/Grid";
-import { followHandlePress } from "client/tools/additional/HandlePress";
+import { followHandlePress, initHandleCursor } from "client/tools/additional/HandlePress";
 import { Action } from "engine/client/Action";
 import { Interface } from "engine/client/gui/Interface";
 import { InputController } from "engine/client/InputController";
@@ -507,7 +507,11 @@ class DragComponent extends Component implements EditComponent {
 			handles.PivotTo(rotation.add(position));
 			reposition(editing, originalBB, BB.fromPart(handles));
 		};
-		this.event.subscribe(RunService.PostSimulation, follow);
+		// on touch only a tap moves it: the last touch can be a finger on the thumbstick or turning the camera
+		this.event.subscribe(RunService.PostSimulation, () => {
+			if (InputController.inputType.get() !== "Touch") follow();
+		});
+		this.event.onPrepareTouch((_, ih) => ih.onTouchTap(follow, false));
 
 		let rightDownAt: number | undefined;
 		this.event.subInput((ih) => {
@@ -933,7 +937,7 @@ class CompoundObservableSet<T extends defined> {
 @injectable
 export class BlockEditor extends Component {
 	static readonly keybinds = {
-		move: Keybinds.registerDefinition("edit_move", ["Edit tool", "Move"], [["F"], ["ButtonX"]]),
+		move: Keybinds.registerDefinition("edit_move", ["Edit tool", "Move"], [["F"], ["DPadUp"]]),
 		rotate: Keybinds.registerDefinition("edit_rotate", ["Edit tool", "Rotate"], [["R"]]),
 		scale: Keybinds.registerDefinition("edit_scale", ["Edit tool", "Scale"], [["B"]]),
 		drag: Keybinds.registerDefinition("edit_drag", ["Edit tool", "Drag"], []),
@@ -989,6 +993,8 @@ export class BlockEditor extends Component {
 		actions.drag.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.drag), { priority: -1 });
 		actions.cancel.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.cancel), { priority: -1 });
 		actions.finish.initKeybind(keybinds.fromDefinition(BlockEditor.keybinds.finish), { priority: -1 });
+
+		initHandleCursor(this, keybinds);
 
 		actions.move.subCanExecuteFrom({ main: new ObservableValue(true) });
 		actions.drag.subCanExecuteFrom({ main: new ObservableValue(true) });

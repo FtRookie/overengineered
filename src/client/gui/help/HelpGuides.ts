@@ -256,12 +256,13 @@ export class HelpEditingTool extends HelpArticle {
 				Desktop:
 					"Hold {key:edit_move_sideways} while moving to slide flat instead of along the arrow. While scaling, hold {key:edit_scale_centerBased} to grow from the center, and hold {key:edit_scale_sameSize} to keep the shape.",
 				Touch: "The SIDEWAYS, CENTERED and UNIFORM buttons change how the handles move. The camera stays still while you hold a handle.",
-				Gamepad: "The SIDEWAYS, CENTERED and UNIFORM buttons change how the handles move.",
+				Gamepad:
+					"Press {key:edit_handleCursor} for a cursor that can pull the handles. The SIDEWAYS, CENTERED and UNIFORM buttons change how they move.",
 			});
 			this.addBody({
 				Desktop:
 					"Drag makes the blocks follow your cursor and sit on the surface under it. Left click to drop them. A quick right click cancels.",
-				Touch: "Snap to grid lines the blocks up with the grid.",
+				Touch: "Drag moves the blocks to where you tap, onto the surface there. Snap to grid lines them up with the grid.",
 				Gamepad: "Snap to grid lines the blocks up with the grid.",
 			});
 			this.addBody(
@@ -521,7 +522,8 @@ export class HelpShapeTool extends HelpArticle {
 			this.addBody({
 				Desktop: "Hold Shift while clicking to pick more. Pull an arrow to move what you picked.",
 				Touch: "Turn on Pick Several to pick more. Pull an arrow to move what you picked.",
-				Gamepad: "Turn on Pick Several to pick more. Pull an arrow to move what you picked.",
+				Gamepad:
+					"Turn on Pick Several to pick more. Press {key:edit_handleCursor} for a cursor, then pull an arrow to move what you picked.",
 			});
 			this.addBody(
 				"Everything that shares a point moves with it. The Points window shows where it is on your plot, and you can type a new place there.",

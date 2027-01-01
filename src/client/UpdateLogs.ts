@@ -145,6 +145,10 @@ const logs: PreProcess[] = [
 			- Wheels take no damage from rolling, spinning or skidding
 			- Wheels withstand 7.5 times the impact of an ordinary block
 			- Gamepad: R2 presses Button blocks in the middle of the screen
+			- Gamepad: Groups rows, tutorials and the Spawn map work without a keyboard
+			- Gamepad: Y shows a cursor that can pull the Edit and Shape tools' handles
+			- ^^^^ Move is on D-pad Up, so X can select several blocks
+			- Touch: Drag puts blocks where you tap, and shape points are easier to pick
 			- Gamepad: more windows open with a button selected
 			- Touch: pressing a Button block with two fingers no longer leaves it stuck
 			- Dying in build mode no longer makes Autosave keep an older build

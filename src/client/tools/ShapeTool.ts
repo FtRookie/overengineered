@@ -9,6 +9,7 @@ import { BlockGhoster } from "client/tools/additional/BlockGhoster";
 import { FloatingText } from "client/tools/additional/FloatingText";
 import { MoveGrid } from "client/tools/additional/Grid";
 import { followHandlePress } from "client/tools/additional/HandlePress";
+import { initHandleCursor } from "client/tools/additional/HandlePress";
 import { LoftEnds } from "client/tools/LoftEnds";
 import { PlacedShapes, PointsWindow, ShapeEditor } from "client/tools/ShapeEditor";
 import { ShapeWireframe } from "client/tools/ShapeWireframe";
@@ -572,7 +573,9 @@ namespace PlaceController {
 					}),
 				);
 			on(shapeKeybinds.addPoint, () => this.tool.addPoint(this.tool.targetPointPosition));
-			on(shapeKeybinds.undoPoint, () => this.tool.undoLastPoint());
+			on(shapeKeybinds.undoPoint, () => {
+				if (!this.tool.editing.get()) this.tool.undoLastPoint();
+			});
 			on(shapeKeybinds.winding, () => this.tool.manualWinding.toggle());
 			on(shapeKeybinds.flip, () => this.tool.flippedNormal.toggle());
 			// D-pad Up rotates, as in the build tool, so alignment cycles on one button
@@ -596,7 +599,8 @@ namespace PlaceController {
 	}
 	@injectable
 	export class Touch extends Controller {
-		prevTarget: CursorHit | undefined;
+		// what the last tap in the world hit, if anything, and its ray
+		target: { readonly hit: CursorHit | undefined; readonly ray: Ray } | undefined;
 
 		constructor(@inject state: ShapeTool, @inject di: DIContainer) {
 			super(state, di);
@@ -605,10 +609,7 @@ namespace PlaceController {
 				ih.onTouchTap(() => {
 					if (Interface.isCursorOnVisibleGui()) return;
 
-					const hit = castCursor("world");
-					if (hit) {
-						this.prevTarget = hit;
-					}
+					this.target = { hit: castCursor("world"), ray: getCursorRay() };
 					if (this.tool.editing.get()) this.tool.editor.click();
 				}, false);
 			});
@@ -618,6 +619,7 @@ namespace PlaceController {
 	class Gamepad extends Desktop {
 		constructor(@inject state: ShapeTool, @inject di: DIContainer) {
 			super(state, di);
+			initHandleCursor(this, di.resolve<Keybinds>(), () => state.editing.get());
 		}
 
 		protected override pick() {
@@ -1989,17 +1991,14 @@ export class ShapeTool extends ToolBase {
 		}
 
 		const controller = this.currentMode.get();
-		let info = undefined;
-		if (controller instanceof PlaceController.Touch) {
-			info = controller.prevTarget;
-			if (!info) return;
-		}
+		const touched = controller instanceof PlaceController.Touch ? controller.target : undefined;
+		if (controller instanceof PlaceController.Touch && !touched) return;
 
 		if (!this.targetPoint) {
 			$warn("Target point does not exist!");
 			return;
 		}
-		const hit = info ?? castCursor("world");
+		const hit = touched ? touched.hit : castCursor("world");
 		const plate: Plate = { thickness: this.shapeThickness.get(), alignment: this.alignment.get() };
 		const gridPos =
 			hit &&
@@ -2033,7 +2032,8 @@ export class ShapeTool extends ToolBase {
 		this.showGuide(snap?.line);
 
 		const snapped = rim?.cframe.Position ?? corner ?? snap?.position;
-		const pos = this.atLock(snapped, positions[positions.size() - 1]) ?? snapped ?? gridPos;
+		const pos =
+			this.atLock(snapped, positions[positions.size() - 1], touched?.ray ?? getCursorRay()) ?? snapped ?? gridPos;
 		if (pos) {
 			if (this.extending) this.extendNearest(pos);
 			this.targetPointPosition = pos;
@@ -2064,13 +2064,13 @@ export class ShapeTool extends ToolBase {
 	 * The point under the cursor level with `anchor` along the locked axes, which no surface has to be behind. One that
 	 * snapped to something is moved level with it instead. Undefined when nothing is locked
 	 */
-	private atLock(snapped: Vector3 | undefined, anchor: Vector3 | undefined): Vector3 | undefined {
+	private atLock(snapped: Vector3 | undefined, anchor: Vector3 | undefined, ray: Ray): Vector3 | undefined {
 		const axes = this.lockedAxes();
 		if (axes.isEmpty() || !anchor) return;
 		if (snapped) return anchor.add(this.withoutLocked(snapped.sub(anchor)));
 		if (axes.size() === 3) return anchor;
 
-		const { Origin: eye, Direction: look } = getCursorRay();
+		const { Origin: eye, Direction: look } = ray;
 		// level along one axis is a plane; along two it is a line, met where the plane through it facing the eye is
 		let normal = axes[0];
 		if (axes.size() === 2) {

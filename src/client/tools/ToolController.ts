@@ -6,6 +6,7 @@ import { ComponentChild } from "engine/shared/component/ComponentChild";
 import { ComponentDisabler } from "engine/shared/component/ComponentDisabler";
 import { ObservableCollectionArr } from "engine/shared/event/ObservableCollection";
 import { ObservableValue } from "engine/shared/event/ObservableValue";
+import type { PopupController } from "client/gui/PopupController";
 import type { ToolBase } from "client/tools/ToolBase";
 import type { KeybindDefinition } from "engine/client/Keybinds";
 import type { DebuggableComponent } from "engine/shared/component/Component";
@@ -55,7 +56,7 @@ class ToolInputController extends Component {
 
 			toolController.selectedTool.set(toolController.tools.get()[newIndex]);
 		};
-		this.$onInjectAuto((keybinds: Keybinds) => {
+		this.$onInjectAuto((keybinds: Keybinds, popupController: PopupController) => {
 			const on = (definition: KeybindDefinition, func: () => void) =>
 				this.event.subscribeRegistration(() =>
 					keybinds.fromDefinition(definition).onDown(() => {
@@ -74,9 +75,13 @@ class ToolInputController extends Component {
 
 				on(slot, toggle);
 			});
-			on(toolKeybinds.unequip, () => toolController.selectedTool.set(undefined));
-			on(toolKeybinds.next, () => gamepadSelectTool(true));
-			on(toolKeybinds.previous, () => gamepadSelectTool(false));
+			const onWithoutPopup = (definition: KeybindDefinition, func: () => void) =>
+				on(definition, () => {
+					if (!popupController.isShown.get()) func();
+				});
+			onWithoutPopup(toolKeybinds.unequip, () => toolController.selectedTool.set(undefined));
+			onWithoutPopup(toolKeybinds.next, () => gamepadSelectTool(true));
+			onWithoutPopup(toolKeybinds.previous, () => gamepadSelectTool(false));
 		});
 	}
 }
