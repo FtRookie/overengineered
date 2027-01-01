@@ -18,6 +18,9 @@ const OUT_OF_BOUNDS_FLASH_RATE = 8;
 
 /** The physics has to fall this much further behind before the server is told */
 const LOST_STEP_SECONDS = 0.01;
+// A slow frame's time is simulated in the frame after it, so what counts as lost is the least missing over this long
+const LOST_WINDOW_SECONDS = 0.2;
+const LOST_WINDOW_FRAMES = 3;
 
 const white = new Color3(1, 1, 1);
 const gold = Color3.fromRGB(255, 209, 82);
@@ -176,14 +179,25 @@ export class RideTimerController extends HostedService {
 		let simulated = 0;
 		/** Seconds the physics has fallen behind real time in this run, as last sent */
 		let lost = 0;
+		/** The least the physics was behind since the window began */
+		let leastBehind = math.huge;
+		let windowFrom = 0;
+		let windowFrames = 0;
 
 		const step = (dt: number) => {
 			if (simulatedFrom === undefined) simulatedFrom = os.clock();
 			else simulated += dt;
-			const behind = os.clock() - simulatedFrom - simulated;
-			if (behind - lost >= LOST_STEP_SECONDS && runStartedAt !== undefined) {
-				lost = behind;
-				CustomRemotes.rideTimer.lost.send({ startedAt: runStartedAt, seconds: lost });
+			const clock = os.clock();
+			leastBehind = math.min(leastBehind, clock - simulatedFrom - simulated);
+			windowFrames++;
+			if (clock - windowFrom >= LOST_WINDOW_SECONDS && windowFrames >= LOST_WINDOW_FRAMES) {
+				if (leastBehind - lost >= LOST_STEP_SECONDS && runStartedAt !== undefined) {
+					lost = leastBehind;
+					CustomRemotes.rideTimer.lost.send({ startedAt: runStartedAt, seconds: lost });
+				}
+				leastBehind = math.huge;
+				windowFrom = clock;
+				windowFrames = 0;
 			}
 
 			const now = Workspace.GetServerTimeNow();
@@ -229,6 +243,9 @@ export class RideTimerController extends HostedService {
 				simulatedFrom = undefined;
 				simulated = 0;
 				lost = 0;
+				leastBehind = math.huge;
+				windowFrom = os.clock();
+				windowFrames = 0;
 			}
 
 			current = run.course;
