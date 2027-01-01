@@ -332,7 +332,12 @@ namespace Scene {
 				.addButtonAction(() => tool.rotateBlock("z"))
 				.with((c) => (c.instance.BackgroundColor3 = Color3.fromRGB(18, 68, 144)));
 			this.parent(mainScreen.right.push("++")) //
-				.subscribeVisibilityFrom({ main: this.enabledState, isTouch, isBlockSelected })
+				.subscribeVisibilityFrom({
+					main: this.enabledState,
+					isTouch,
+					isBlockSelected,
+					allowed: tool.multiPlaceAllowed,
+				})
 				.addButtonAction(() => tool.multiPlaceBlock());
 		}
 	}
@@ -1114,6 +1119,8 @@ namespace MultiPlaceController {
 		di: DIContainer,
 		prevTarget?: CursorHit,
 	) {
+		if (!state.multiPlaceAllowed.get()) return;
+
 		const selectedBlock = state.selectedBlock.get();
 		if (!selectedBlock) return;
 
@@ -1165,6 +1172,8 @@ export class BuildTool extends ToolBase {
 	);
 	/** Where the block goes on touch, until the next tap on the world */
 	touchTarget: CursorHit | undefined;
+	/** Lessons turn it off: a row of blocks has more of them than the outlines it is placed in */
+	readonly multiPlaceAllowed = new ObservableValue(true);
 	readonly controller;
 	readonly gui;
 

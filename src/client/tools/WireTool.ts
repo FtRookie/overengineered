@@ -281,6 +281,21 @@ namespace Scene {
 
 namespace Visual {
 	const hidden: Record<string, Set<Markers.Marker> | undefined> = {};
+	let guides: readonly WireGuide[] = [];
+
+	/** While there are any, an output only connects where one leads */
+	export function setGuides(value: readonly WireGuide[]) {
+		guides = value;
+	}
+	function isGuided(from: Markers.Output, to: Markers.Input): boolean {
+		if (guides.isEmpty()) return true;
+
+		const fromUuid = BlockManager.manager.uuid.get(from.block);
+		const toUuid = BlockManager.manager.uuid.get(to.block);
+		return guides.any(
+			(g) => g.from === fromUuid && g.output === from.data.id && g.to === toUuid && g.input === to.data.id,
+		);
+	}
 
 	function hide(tipe: string, marker: Markers.Marker) {
 		(hidden[tipe] ??= new Set()).add(marker);
@@ -302,7 +317,8 @@ namespace Visual {
 
 			if (
 				marker instanceof Markers.Output ||
-				(marker instanceof Markers.Input && !BlockWireManager.canConnect(from.marker, marker.marker))
+				(marker instanceof Markers.Input &&
+					(!BlockWireManager.canConnect(from.marker, marker.marker) || !isGuided(from, marker)))
 			) {
 				marker.disable();
 				hide("connectable", marker);
@@ -617,6 +633,7 @@ export class WireTool extends ToolBase {
 			}
 		});
 		this.onDisable(() => this.hideConnected.set(false));
+		this.guides.subscribe((guides) => Visual.setGuides(guides));
 		this.event.subscribeObservable(this.guides, () => this.showGuides());
 	}
 

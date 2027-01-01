@@ -1,6 +1,5 @@
 import { CarTutorialDiffs } from "client/tutorial2/tutorials/CarTutorial.diff";
 import { TutorialSteps } from "client/tutorial2/TutorialSteps";
-import { InputController } from "engine/client/InputController";
 import type { TutorialDescription } from "client/tutorial2/TutorialDescription";
 import type { TutorialStep } from "client/tutorial2/TutorialSteps";
 
@@ -9,7 +8,6 @@ const { message, goal, build, run } = TutorialSteps;
 
 const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] => {
 	const key = TutorialSteps.keyNamer(keys);
-	const desktop = InputController.inputType.get() === "Desktop";
 
 	return [
 		message("Welcome to OverEngineered!\nThis tutorial will teach you how to build a car.", [
@@ -24,7 +22,6 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 			"Select the build tool",
 			`Select "Block"`,
 			"Place all the highlighted blocks",
-			desktop ? "Hint: Hold shift to build multiple blocks" : 'Hint: Press "++" to build multiple blocks',
 		]),
 		build("slopes", "Wedges round off the nose and make a windshield.", [
 			"Select the build tool",

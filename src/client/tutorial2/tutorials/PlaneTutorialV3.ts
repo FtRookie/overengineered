@@ -24,10 +24,7 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 			[`Hint: Press "next" to advance`, "Hint: You can play this tutorial again.\nLook for it in the settings."],
 		),
 		build("beam", "First, the body of the plane: one long beam.", placeHints("Block", false)),
-		build("frame", "A block in front of it, and one under its back for the wheels.", [
-			...placeHints("Block", true),
-			desktop ? "Hint: Hold shift to build multiple blocks" : 'Hint: Press "++" to build multiple blocks',
-		]),
+		build("frame", "A block in front of it, and one under its back for the wheels.", placeHints("Block", true)),
 		build("seat", "A seat at the front, for the pilot.", placeHints("Driver seat", false)),
 		build("engine", "An engine at the back pushes the plane forward.", placeHints("Small Rocket Engine", false)),
 		build(

@@ -4,6 +4,9 @@ import { ConfirmPopup } from "client/gui/popup/ConfirmPopup";
 import { BuildingDiffer } from "client/tutorial2/BuildingDiffer";
 import { TutorialTimeline } from "client/tutorial2/TutorialTimeline";
 import { InputController } from "engine/client/InputController";
+import { LocalPlayer } from "engine/client/LocalPlayer";
+import { ComponentChild } from "engine/shared/component/ComponentChild";
+import { EventHandler } from "engine/shared/event/EventHandler";
 import { Keys } from "engine/shared/fixes/Keys";
 import { Objects } from "engine/shared/fixes/Objects";
 import { BlockConfig } from "shared/blockLogic/BlockConfig";
@@ -427,6 +430,30 @@ export namespace TutorialSteps {
 				});
 				// the mirrored copy of a block has no target, and the whole placement is refused with it
 				buildingMode.mirrorMode.set({});
+
+				tools.buildTool.multiPlaceAllowed.set(false);
+				tutorial.onDestroy(() => tools.buildTool.multiPlaceAllowed.set(true));
+
+				// walking into the seat of the build sits the player down, and nothing else says why they stopped
+				const seatTask = tutorial.parent(new ComponentChild<Component>(true));
+				const seatEvents = new EventHandler();
+				tutorial.onDestroy(() => seatEvents.unsubscribeAll());
+				tutorial.event.subscribeObservable(
+					LocalPlayer.humanoid,
+					(humanoid) => {
+						seatEvents.unsubscribeAll();
+						seatTask.clear();
+						if (!humanoid) return;
+
+						const update = () => {
+							if (humanoid.Sit) seatTask.set(gui.progress.addTask("Jump to get out of the seat", 0));
+							else seatTask.clear();
+						};
+						seatEvents.subscribe(humanoid.GetPropertyChangedSignal("Sit"), update);
+						update();
+					},
+					true,
+				);
 
 				tutorial.start();
 			},

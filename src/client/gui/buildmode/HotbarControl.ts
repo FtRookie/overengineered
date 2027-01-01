@@ -99,7 +99,9 @@ export class HotbarControl extends InstanceComponent<HotbarControlDefinition> {
 			for (const [tool, control] of toolButtons.getAll()) {
 				const isenabled = toolController.enabledTools.isEnabled(tool);
 
-				control.instance.BackgroundTransparency = isenabled ? 0.2 : 0.6;
+				control.instance.BackgroundTransparency = 0.2;
+				control.instance.ImageLabel.ImageTransparency = isenabled ? 0 : 0.85;
+				control.instance.NumLabel.TextTransparency = isenabled ? 0 : 0.85;
 				control.instance.Active = isenabled;
 				control.instance.Interactable = isenabled;
 				control.instance.AutoButtonColor = isenabled;
