@@ -524,13 +524,13 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>77</X>
-            <Y>-16335.01</Y>
+            <Y>-16334.51</Y>
             <Z>43</Z>
-            <R00>1</R00>
-            <R01>0</R01>
+            <R00>0</R00>
+            <R01>-1</R01>
             <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
+            <R10>1</R10>
+            <R11>0</R11>
             <R12>0</R12>
             <R20>0</R20>
             <R21>0</R21>
@@ -591,8 +591,8 @@
           </BinaryString>
           <token name="shape">2</token>
           <Vector3 name="size">
-            <X>1</X>
-            <Y>0.1</Y>
+            <X>1.1</X>
+            <Y>1</Y>
             <Z>1</Z>
           </Vector3>
           <int64 name="SourceAssetId">-1</int64>
