@@ -7,6 +7,7 @@
 	- a script under a Rojo-mapped folder differs from out/, or a compiled script is missing from the place
 	- a test hook is left in it: an instance whose name starts with "zz", or "TEST ONLY" in any script
 	- a Workspace property the game depends on has another value than tests/_workspace.luau lists
+	- the avatar type is not Player Choice
 
 	Only warns about the Rojo-synced studioconfig a Studio save captures: it sits in ServerScriptService, which never
 	replicates, and ExternalDatabase reads it only in Studio.
@@ -91,6 +92,12 @@ end
 local differences, properties = workspaceProperties.differences(game:GetService("Workspace"))
 for _, difference in differences do
 	report.fail(`{difference}; set it in Studio's Properties window and save, or change tests/_workspace.luau`)
+end
+
+-- publishing another place of the experience sets it for this one too
+local avatar = (game:GetService("StarterPlayer") :: any).GameSettingsAvatar
+if avatar.Name ~= "PlayerChoice" then
+	report.fail(`the avatar type is {avatar.Name}, not PlayerChoice; Studio's Game Settings > Avatar sets it`)
 end
 
 report.detail(`{checked} scripts compared with out/, {properties} Workspace properties checked`)
