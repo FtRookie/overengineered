@@ -409,6 +409,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Engines your rocket into the space and onto the ground",
 		page,
 		heat,
+		physics: { breakBlast: { radius: 10, pressure: 1200 } },
 		logic,
 		mirror: {
 			behaviour: "offset180",
@@ -421,6 +422,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Engines your rocket into the space and onto the ground, but smaller",
 		page,
 		heat,
+		physics: { breakBlast: { radius: 6, pressure: 700 } },
 		logic,
 		mirror: {
 			behaviour: "offset180",
@@ -433,6 +435,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Pushes in pulses, 4 times as hard at the start, the same on average",
 		page: pulsePage,
 		heat,
+		physics: { breakBlast: { radius: 10, pressure: 1200 } },
 		logic: pulseLogic,
 		mirror: {
 			behaviour: "offset180",

@@ -114,7 +114,13 @@ class Logic extends InstanceBlockLogic<typeof definition, ControlSurfaceModel> {
 		} else {
 			this.onkFirstInputs(["enabled"], ({ enabled }) => {
 				if (!enabled) return;
-				WingLift.simulate(this, wing, this.instance, physics.airDensityMultiplier);
+				WingLift.simulate(
+					this,
+					wing,
+					this.instance,
+					physics.airDensityMultiplier,
+					physics.impactDestruction.enabled,
+				);
 			});
 		}
 

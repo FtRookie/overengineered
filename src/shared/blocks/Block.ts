@@ -97,6 +97,8 @@ export type BlockBuilder = {
 		forcedDamageThreshold?: number; // share of max health an impact must reach to do any damage
 		rolls?: boolean; // its spin and rubbing along a surface do no impact damage, only hitting one
 		impactHeatStrength?: number; // multiplier on heat generated from impact (0 = no heat, default 1)
+		// how it explodes once destroyed, with Impact destruction on: studs at its usual size, and pressure as TNT has it
+		breakBlast?: { readonly radius: number; readonly pressure: number };
 	};
 	// What thermal views see of the block; unset gives off no heat of its own
 	readonly heat?: BlockHeat;

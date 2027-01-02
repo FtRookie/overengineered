@@ -1,4 +1,4 @@
-import { ContextActionService } from "@rbxts/services";
+import { ContextActionService, Debris } from "@rbxts/services";
 import { FlyController } from "client/controller/FlyController";
 import { Keybinds } from "engine/client/Keybinds";
 import { LocalPlayer } from "engine/client/LocalPlayer";
@@ -7,7 +7,9 @@ import { Component } from "engine/shared/component/Component";
 import { ComponentEvents } from "engine/shared/component/ComponentEvents";
 import { HostedService } from "engine/shared/di/HostedService";
 import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
+import { ReplicatedAssets } from "shared/ReplicatedAssets";
 import { CharacterJoints, SharedRagdoll } from "shared/SharedRagdoll";
+import { Sound } from "shared/Sound";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { ReadonlyObservableValue } from "engine/shared/event/ObservableValue";
 
@@ -204,6 +206,15 @@ export class RagdollController extends HostedService {
 				return "Pass";
 			}),
 		);
+		this.event.subscribe(SharedRagdoll.scream.invoked, (part) => {
+			// undefined where the character is not loaded
+			if (!(part as BasePart | undefined)?.Parent) return;
+
+			const sound = Sound.cloneRouted(ReplicatedAssets.waitForAsset<Sound>("Sounds", "Death", "Wilhelm"));
+			sound.Parent = part;
+			sound.Play();
+			Debris.AddItem(sound, Sound.unloadedLifetime);
+		});
 		this.event.subscribeObservable(
 			LocalPlayer.humanoid,
 			(humanoid) => {

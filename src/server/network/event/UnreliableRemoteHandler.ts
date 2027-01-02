@@ -1,4 +1,4 @@
-import { Debris, RunService, Workspace } from "@rbxts/services";
+import { Debris, Players, RunService, Workspace } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { t } from "engine/shared/t";
 import { ServerBlockLogic } from "server/blocks/ServerBlockLogic";
@@ -10,6 +10,7 @@ import { BlockConfig } from "shared/blockLogic/BlockConfig";
 import { ExtinguisherBombBlock, popExtinguisherCap } from "shared/blocks/blocks/ExtinguisherBombBlock";
 import { TNT } from "shared/blocks/blocks/grouped/TNTBlocks";
 import { BlockManager } from "shared/building/BlockManager";
+import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
 import { GameEnvironment } from "shared/data/GameEnvironment";
 import { explodeType, RemoteEvents } from "shared/RemoteEvents";
 import { CustomRemotes } from "shared/Remotes";
@@ -42,6 +43,9 @@ import type { ProjectileKind, ProjectileModifier } from "shared/weaponProjectile
 const profiling = RunService.IsStudio();
 
 const FLAMMABLE_EXPLOSION_HEAT = 6.0;
+const defaultImpact = PlayerConfigDefinition.environment.config.physics.impactDestruction;
+/** Destroyed engines that explode in one frame; the rest wait for the next ones */
+const BREAK_BLASTS_PER_FRAME = 2;
 /** set on a detonated TNT so it can't fire twice; cleared free by ride->build regen */
 const DETONATED = "detonated";
 
@@ -209,6 +213,7 @@ export class UnreliableRemoteController extends HostedService {
 			selfOnly = false,
 			shieldBudgetScale?: number,
 			cone?: BlastCone,
+			pushesAttacker = false,
 		) => {
 			if (radius <= 0) return;
 
@@ -228,12 +233,17 @@ export class UnreliableRemoteController extends HostedService {
 			);
 
 			// push is applied by whichever client owns the blocks (BlastImpulse). the attacker already pushed
-			// their own before sending, so they are left out. an untrusted blast reaches no other client at all
+			// their own before sending, so they are left out, unless the server set it off. an untrusted blast
+			// reaches no other client at all
 			if (!selfOnly) {
 				const others = attacker
 					? this.playersController
 							.getPlayers()
-							.filter((p) => p !== attacker && blockDamageController.mayHarm(attacker.UserId, p.UserId))
+							.filter((p) =>
+								p === attacker
+									? pushesAttacker
+									: blockDamageController.mayHarm(attacker.UserId, p.UserId),
+							)
 					: this.playersController.getPlayers();
 				CustomRemotes.physics.blast.send(others, { epicenter, radius, pressure, cone });
 			}
@@ -263,6 +273,54 @@ export class UnreliableRemoteController extends HostedService {
 			fxPart.Anchored = true;
 			Debris.AddItem(fxPart, 5);
 		};
+
+		const breakBlasts: BlockModel[] = [];
+		let blasting = false;
+		const explodeBroken = (block: BlockModel) => {
+			const part = block.PrimaryPart;
+			const blast = this.blockList.blocks[BlockManager.manager.id.get(block)]?.physics?.breakBlast;
+			if (!part || !blast || !block.IsDescendantOf(Workspace)) return;
+
+			const scale = BlockManager.manager.scale.get(block) ?? Vector3.one;
+			const size = (scale.X * scale.Y * scale.Z) ** (1 / 3);
+			blastAt(
+				part.Position,
+				math.min(blast.radius * size, TNT.maxRadius),
+				blast.pressure,
+				true,
+				part,
+				Players.GetPlayerByUserId((block.Parent?.Parent?.GetAttribute("ownerid") as number | undefined) ?? 0),
+				undefined,
+				false,
+				1,
+				undefined,
+				true,
+			);
+		};
+		// later, as it breaks in the middle of other damage being dealt
+		this.event.subscribe(blockDamageController.blockBroken, (block) => {
+			if (!BlockManager.isBlockModel(block)) return;
+			if (!this.blockList.blocks[BlockManager.manager.id.get(block)]?.physics?.breakBlast) return;
+
+			const ownerId = block.Parent?.Parent?.GetAttribute("ownerid") as number | undefined;
+			if (ownerId === undefined) return;
+			const physics = this.playerData.get(ownerId).settings?.environment?.physics;
+			if (!(physics?.impactDestruction?.enabled ?? defaultImpact.enabled)) return;
+
+			breakBlasts.push(block);
+			if (blasting) return;
+			blasting = true;
+			task.defer(() => {
+				while (!breakBlasts.isEmpty()) {
+					for (let i = 0; i < BREAK_BLASTS_PER_FRAME; i++) {
+						const broken = breakBlasts.shift();
+						if (broken) explodeBroken(broken);
+					}
+					task.wait();
+				}
+				blasting = false;
+			});
+		});
 
 		// neither A2S nor C2S validates — both hand the raw payload straight to the handler — so the check is
 		// here, and a mismatch is a forged call rather than a mistake

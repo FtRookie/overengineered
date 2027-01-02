@@ -1,9 +1,13 @@
-import { Debris } from "@rbxts/services";
+import { Debris, Players } from "@rbxts/services";
 import { HostedService } from "engine/shared/di/HostedService";
 import { PlayerWatcher } from "engine/shared/PlayerWatcher";
 import { ReplicatedAssets } from "shared/ReplicatedAssets";
 import { CharacterJoints, SharedRagdoll } from "shared/SharedRagdoll";
 import { PartUtils } from "shared/utils/PartUtils";
+import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
+
+/** Share of deaths with a Wilhelm scream */
+const screamChance = 0.01;
 
 namespace RagdollModule {
 	type ConstraintConfig = {
@@ -285,19 +289,46 @@ function initRagdollMain(): RBXScriptConnection {
 			humanoid.AutoRotate = false;
 			setPlayerRagdoll(humanoid, true);
 			humanoid.UnequipTools();
-			PartUtils.applyToAllDescendantsOfType("BasePart", character, (part) => {
-				// a corpse still seat-welded into a machine must not steal that whole assembly's ownership
-				if (!part.AssemblyRootPart?.IsDescendantOf(character)) return;
-				if (part.CanSetNetworkOwnership()[0]) part.SetNetworkOwner(player);
-			});
+			if (humanoid.RootPart && math.random() < screamChance) {
+				SharedRagdoll.scream.send("everyone", humanoid.RootPart);
+			}
+			giveBody(character, player);
 		});
 	});
 }
+/** Lets the player simulate every part of their character, which a ragdoll leaves on its own */
+function giveBody(character: Model, player: Player) {
+	PartUtils.applyToAllDescendantsOfType("BasePart", character, (part) => {
+		// a corpse still seat-welded into a machine must not steal that whole assembly's ownership
+		if (!part.AssemblyRootPart?.IsDescendantOf(character)) return;
+		if (part.CanSetNetworkOwnership()[0]) part.SetNetworkOwner(player);
+	});
+}
+/** Throws out whoever sits in the destroyed block, if it is a seat */
+function ejectFrom(block: Instance) {
+	const seat = block.FindFirstChildOfClass("VehicleSeat");
+	if (!seat) return;
 
+	const humanoid = seat.Occupant;
+	// or touching it on the way out sits them down again
+	seat.Disabled = true;
+	if (!humanoid) return;
+
+	seat.FindFirstChild("SeatWeld")?.Destroy();
+	humanoid.Sit = false;
+	setPlayerRagdoll(humanoid, true);
+
+	const character = humanoid.Parent as Model | undefined;
+	const player = character && Players.GetPlayerFromCharacter(character);
+	if (player) giveBody(character, player);
+}
+
+@injectable
 export class RagdollController extends HostedService {
-	constructor() {
+	constructor(@inject damage: ServerBlockDamageController) {
 		super();
 
+		this.event.subscribe(damage.blockBroken, ejectFrom);
 		this.event.subscribeRegistration(initSounds);
 		this.event.subscribe(SharedRagdoll.event.invoked, (player, ragdoll) => {
 			if (!typeIs(ragdoll, "boolean")) return;

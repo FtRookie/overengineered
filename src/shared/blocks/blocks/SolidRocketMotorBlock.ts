@@ -383,6 +383,7 @@ export const SolidRocketMotorBlock = {
 	limitFamily: "engine",
 	limit: 50,
 	heat: { kind: "rocket", generation: 1, max: 1 },
+	physics: { breakBlast: { radius: 8, pressure: 1200 } },
 
 	logic: { definition, ctor: Logic, events: Logic.events },
 	ponder,

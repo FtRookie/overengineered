@@ -533,6 +533,7 @@ const civilPage = jetPage("Mach 0.4", "Mach 1.5");
 const militaryPage = jetPage("Mach 1.1", "Mach 2.9");
 
 const heat = { kind: "jet", generation: 0.8 / maxSoundVolume, max: 0.8, glow: ["TurbineShaft"] } as const;
+const physics = { breakBlast: { radius: 10, pressure: 1200 } } as const;
 const search = { partialAliases: ["turbine", "engine", "military", "civil", "engine", "afterburner"] };
 const civilLogic: BlockLogicInfo = { definition, ctor: CivilJet };
 const militaryLogic: BlockLogicInfo = { definition, ctor: MilitaryJet };
@@ -543,6 +544,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Engines your jet or whatever",
 		page: civilPage,
 		heat,
+		physics,
 		logic: civilLogic,
 		mirror: { behaviour: "offset180" },
 		search,
@@ -553,6 +555,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Long live military jet engine! ",
 		hidden: true,
 		heat,
+		physics,
 		logic: militaryLogic,
 		search,
 	},
@@ -562,6 +565,7 @@ const list: BlockBuildersWithoutIdAndDefaults = {
 		description: "Engines your jet or whatever (military grade)",
 		page: militaryPage,
 		heat,
+		physics,
 		logic: militaryLogic,
 		mirror: { behaviour: "offset180" },
 		search,

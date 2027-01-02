@@ -1,4 +1,4 @@
-import { C2SRemoteEvent } from "engine/shared/event/PERemoteEvent";
+import { C2SRemoteEvent, S2CRemoteEvent } from "engine/shared/event/PERemoteEvent";
 import { Instances } from "engine/shared/fixes/Instances";
 
 /**
@@ -47,6 +47,8 @@ export namespace CharacterJoints {
 
 export namespace SharedRagdoll {
 	export const event = new C2SRemoteEvent<boolean>("ragdoll_trigger");
+	/** Plays the scream of a character that died, from this part of it */
+	export const scream = new S2CRemoteEvent<BasePart>("death_scream", "RemoteEvent");
 	const ragdollAttributeName = "Radgoll";
 
 	export function subscribeToPlayerRagdollChange(humanoid: Humanoid, func: () => void): RBXScriptConnection {

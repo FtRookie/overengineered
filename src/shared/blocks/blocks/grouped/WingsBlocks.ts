@@ -5,6 +5,7 @@ import { BlockCreation } from "shared/blocks/BlockCreation";
 import { BlockManager } from "shared/building/BlockManager";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { GameEnvironment } from "shared/data/GameEnvironment";
+import { RemoteEvents } from "shared/RemoteEvents";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Component } from "engine/shared/component/Component";
 import type { PlacedBlockConfig } from "shared/blockLogic/BlockConfig";
@@ -137,6 +138,43 @@ const createLiftSmoothing = (): ((lift: Vector3) => Vector3) => {
 	};
 };
 
+// fixme: picked, not measured on real builds
+const flutter = {
+	swing: 60, // studs per second of air against the face that the lift has to change by, one way and then back
+	turns: 12, // that many changes of direction within so many seconds break the wing
+	seconds: 1,
+	spinSmoothing: 0.5, // seconds to cover 63% of a new spin
+	// share of its turning that has to go one way for a body to be a rotor, whose blades meet the wind in turns
+	rotorShare: 0.5,
+} as const;
+/** Tells when a wing's lift swings back and forth violently. `lift` is in studs per second of air against its face */
+const createFlutterWatch = (): ((lift: number, spin: Vector3, dt: number) => boolean) => {
+	const turns: number[] = [];
+	let now = 0;
+	let rising = true;
+	let extreme = 0;
+	let spun = Vector3.zero;
+	let spunAnyWay = 0;
+
+	return (lift, spin, dt) => {
+		now += dt;
+		const follow = math.min(dt / flutter.spinSmoothing, 1);
+		spun = spun.Lerp(spin, follow);
+		spunAnyWay += (spin.Magnitude - spunAnyWay) * follow;
+
+		if (rising ? lift > extreme : lift < extreme) extreme = lift;
+		if (math.abs(lift - extreme) < flutter.swing) return false;
+
+		rising = !rising;
+		extreme = lift;
+		turns.push(now);
+		if (turns.size() > flutter.turns) turns.shift();
+		if (turns.size() < flutter.turns || now - turns[0] > flutter.seconds) return false;
+
+		return spun.Magnitude < spunAnyWay * flutter.rotorShare;
+	};
+};
+
 /** The aerodynamics input every wing block has */
 export const WingAerodynamicsInput = definition.input.enabled;
 
@@ -150,7 +188,14 @@ export namespace WingLift {
 		return (airDensity * factor) / (2 - factor);
 	}
 
-	export function simulate(owner: Component, wing: BasePart, block: BlockModel, airDensity: number): void {
+	/** @param breaks Whether the wing comes off once its lift swings back and forth violently */
+	export function simulate(
+		owner: Component,
+		wing: BasePart,
+		block: BlockModel,
+		airDensity: number,
+		breaks: boolean,
+	): void {
 		// Create force constraints
 		const attachment = new Instance("Attachment");
 		attachment.Parent = wing;
@@ -177,6 +222,7 @@ export namespace WingLift {
 		let lastForceEnabled: boolean | undefined;
 		let lastForce = vectorForce.Force;
 		const smoothLift = createLiftSmoothing();
+		let isFluttering = breaks ? createFlutterWatch() : undefined;
 
 		const step = (dt: number) => {
 			if (wing.Parent === undefined) {
@@ -258,7 +304,15 @@ export namespace WingLift {
 			const smoothedForce = smoothLift(scaledLiftForce);
 
 			// Step 9: Apply the air's thinning with height, and its density setting
-			const finalForce = smoothedForce.mul(airAt(wingPosition.Y, airDensity));
+			const air = airAt(wingPosition.Y, airDensity);
+			const finalForce = smoothedForce.mul(air);
+			if (
+				isFluttering?.((scaledLiftForce.Dot(faceNormal) * air) / (FORCE_MULTIPLIER * area), angularVelocity, dt)
+			) {
+				isFluttering = undefined;
+				// nothing can be sent from inside a physics step
+				task.defer(() => RemoteEvents.ImpactBreak.send([wing]));
+			}
 
 			const enabled = speed > MIN_SPEED;
 			if (lastForceEnabled !== enabled) {
@@ -297,7 +351,13 @@ class Logic extends InstanceBlockLogic<typeof definition, WingBlock> {
 			}
 			if (fluidForcesEnabled) return;
 
-			WingLift.simulate(this, this.instance.WingSurface, this.instance, physics.airDensityMultiplier);
+			WingLift.simulate(
+				this,
+				this.instance.WingSurface,
+				this.instance,
+				physics.airDensityMultiplier,
+				physics.impactDestruction.enabled,
+			);
 		});
 	}
 
