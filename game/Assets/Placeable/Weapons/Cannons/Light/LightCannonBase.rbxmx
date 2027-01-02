@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
-        <Y>48</Y>
+        <Y>35.999023</Y>
         <Z>0</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -79,7 +79,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>105.07553</X>
-            <Y>-16330.644</Y>
+            <Y>-16342.645</Y>
             <Z>140.3265</Z>
             <R00>0</R00>
             <R01>0</R01>
@@ -180,7 +180,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>103.77725</X>
-            <Y>-16331.579</Y>
+            <Y>-16343.58</Y>
             <Z>140.3265</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -281,7 +281,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>105.07553</X>
-            <Y>-16331.528</Y>
+            <Y>-16343.529</Y>
             <Z>139.38043</Z>
             <R00>0</R00>
             <R01>0</R01>
@@ -382,7 +382,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>105.07553</X>
-            <Y>-16331.528</Y>
+            <Y>-16343.529</Y>
             <Z>141.27818</Z>
             <R00>0</R00>
             <R01>0</R01>
@@ -483,7 +483,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>105.07553</X>
-            <Y>-16332.441</Y>
+            <Y>-16344.442</Y>
             <Z>140.3265</Z>
             <R00>0</R00>
             <R01>0</R01>
@@ -584,7 +584,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>105.87274</X>
-            <Y>-16331.579</Y>
+            <Y>-16343.58</Y>
             <Z>140.3265</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -707,7 +707,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>103.48169</X>
-            <Y>-16331.579</Y>
+            <Y>-16343.58</Y>
             <Z>140.3284</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -850,7 +850,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>106.03168</X>
-            <Y>-16331.579</Y>
+            <Y>-16343.58</Y>
             <Z>140.3284</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -994,7 +994,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>104.83148</X>
-          <Y>-16331.579</Y>
+          <Y>-16343.58</Y>
           <Z>140.32813</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -1119,8 +1119,56 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
+      <Item class="Sound" referent="13">
+        <Properties>
+          <string name="Name">Sound</string>
+          <bool name="AcousticSimulationEnabled">true</bool>
+          <BinaryString name="AttributesSerialize"></BinaryString>
+          <Content name="AudioContent">
+            <uri>rbxassetid://18245894636</uri>
+          </Content>
+          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+          <NumberRange name="LoopRegion">0 60000 </NumberRange>
+          <bool name="Looped">false</bool>
+          <bool name="PlayOnRemove">false</bool>
+          <NumberRange name="PlaybackRegion">0 60000 </NumberRange>
+          <bool name="PlaybackRegionsEnabled">false</bool>
+          <float name="PlaybackSpeed">1</float>
+          <bool name="Playing">false</bool>
+          <float name="xmlRead_MaxDistance_3">10000</float>
+          <float name="EmitterSize">10</float>
+          <token name="RollOffMode">3</token>
+          <bool name="DefinesCapabilities">false</bool>
+          <BinaryString name="SerializedOverrides">
+          </BinaryString>
+          <Ref name="SoundGroup">null</Ref>
+          <int64 name="SourceAssetId">-1</int64>
+          <BinaryString name="Tags"></BinaryString>
+          <double name="TimePosition">0</double>
+          <float name="Volume">0.5</float>
+        </Properties>
+        <Item class="ReverbSoundEffect" referent="14">
+          <Properties>
+            <string name="Name">ReverbSoundEffect</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+            <float name="DecayTime">0.5</float>
+            <float name="Density">0.5</float>
+            <float name="Diffusion">0.1</float>
+            <float name="DryLevel">0</float>
+            <bool name="Enabled">true</bool>
+            <int name="Priority">0</int>
+            <bool name="DefinesCapabilities">false</bool>
+            <BinaryString name="SerializedOverrides">
+            </BinaryString>
+            <int64 name="SourceAssetId">-1</int64>
+            <BinaryString name="Tags"></BinaryString>
+            <float name="WetLevel">-10</float>
+          </Properties>
+        </Item>
+      </Item>
     </Item>
-    <Item class="UnionOperation" referent="13">
+    <Item class="UnionOperation" referent="15">
       <Properties>
         <string name="Name">DO NOT PAINT</string>
         <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -1137,7 +1185,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>105.12256</X>
-          <Y>-16330.884</Y>
+          <Y>-16342.885</Y>
           <Z>140.32813</Z>
           <R00>-1</R00>
           <R01>0</R01>
@@ -1262,7 +1310,7 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="WeldConstraint" referent="14">
+      <Item class="WeldConstraint" referent="16">
         <Properties>
           <string name="Name">WeldConstraint</string>
           <BinaryString name="AttributesSerialize"></BinaryString>
@@ -1281,7 +1329,7 @@
             <R22>1</R22>
           </CoordinateFrame>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <Ref name="Part0Internal">13</Ref>
+          <Ref name="Part0Internal">15</Ref>
           <Ref name="Part1Internal">12</Ref>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
@@ -1308,7 +1356,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>104.83154</X>
-          <Y>-16331.579</Y>
+          <Y>-16343.58</Y>
           <Z>140.32845</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -1392,7 +1440,7 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="WeldConstraint" referent="15">
+      <Item class="WeldConstraint" referent="17">
         <Properties>
           <string name="Name">WeldConstraint</string>
           <BinaryString name="AttributesSerialize"></BinaryString>

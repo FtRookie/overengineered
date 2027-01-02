@@ -11,7 +11,7 @@
       <token name="LevelOfDetail">0</token>
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
-        <Y>48</Y>
+        <Y>35.999023</Y>
         <Z>-1</Z>
         <R00>1</R00>
         <R01>0</R01>
@@ -60,7 +60,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>108.57166</X>
-          <Y>-16331.111</Y>
+          <Y>-16343.112</Y>
           <Z>150.8132</Z>
           <R00>0</R00>
           <R01>0</R01>
@@ -79,7 +79,7 @@
         <bool name="CastShadow">true</bool>
         <string name="CollisionGroup">Blocks</string>
         <int name="CollisionGroupId">2</int>
-        <Color3uint8 name="Color3uint8">16316664</Color3uint8>
+        <Color3uint8 name="Color3uint8">4934475</Color3uint8>
         <PhysicalProperties name="CustomPhysicalProperties">
           <CustomPhysics>false</CustomPhysics>
         </PhysicalProperties>
@@ -109,7 +109,7 @@
         <token name="LeftSurfaceInput">0</token>
         <bool name="Locked">false</bool>
         <bool name="Massless">false</bool>
-        <token name="Material">256</token>
+        <token name="Material">1088</token>
         <string name="MaterialVariantSerialized"></string>
         <Content name="MeshContent">
           <uri>rbxassetid://95818397740483</uri>
@@ -202,7 +202,7 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>108.572</X>
-          <Y>-16331.111</Y>
+          <Y>-16343.112</Y>
           <Z>150.813</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -353,7 +353,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>108.547</X>
-            <Y>-16330.471</Y>
+            <Y>-16342.472</Y>
             <Z>152.103</Z>
             <R00>0</R00>
             <R01>0</R01>
@@ -516,7 +516,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>108.572</X>
-            <Y>-16331.111</Y>
+            <Y>-16343.112</Y>
             <Z>151.813</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -618,7 +618,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>109.37207</X>
-            <Y>-16331.41</Y>
+            <Y>-16343.411</Y>
             <Z>150.713</Z>
             <R00>0</R00>
             <R01>-1</R01>
@@ -761,7 +761,7 @@
           <token name="BottomSurfaceInput">0</token>
           <CoordinateFrame name="CFrame">
             <X>107.77207</X>
-            <Y>-16331.41</Y>
+            <Y>-16343.411</Y>
             <Z>150.713</Z>
             <R00>0</R00>
             <R01>-1</R01>
