@@ -1182,7 +1182,7 @@ abstract class AchievementBlocksPlacedPlaceholder extends Achievement<{ placedBl
 		super(player, {
 			id: "PLACED_BLOCKS_PLACEHOLDER",
 			name: "Placed Blocks Achievement Placeholder",
-			description: `Place ${info.max} blocks in total. Up to ${countedBlocksPerMinute} a minute count`,
+			description: `Place ${info.max} blocks in total.`,
 			hidden: false,
 			max: 0,
 			imageID: "80735728329955",
