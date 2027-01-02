@@ -306,6 +306,9 @@ const steepestBank = (most: number, lift: number | undefined) => {
 /** Degrees below the horizon the camera looks at which the bank begins to be let steeper, and at which it is let all the way */
 const diveFrom = 5;
 const diveAt = 15;
+/** Degrees the aim is off the heading from which a turn begins to be let steeper, and at which it is let all the way */
+const sharpFrom = 30;
+const sharpAt = 75;
 /** Kept whatever the lift, as a plane that cannot bank cannot turn */
 const leastBank = 10;
 /**
@@ -391,6 +394,7 @@ type Tuning = {
 	// angle the wings need to fly where the nose points
 	readonly pathTrimRate: number;
 	readonly maxBank: number;
+	readonly maxTurnBank: number; // the same in a sharp turn, where the wings can carry it
 	readonly maxDiveBank: number; // the same in a steep dive, which is not meant to keep its height anyway
 	// share of Max Deflection the elevators lift the nose by on the ground, and the degrees it rises before that fades
 	readonly takeoffPull: number;
@@ -406,6 +410,7 @@ const tunings: { readonly [k in "simplified" | "realistic"]: Tuning } = {
 		pitchDamping: 0.12,
 		pathTrimRate: 0,
 		maxBank: 45,
+		maxTurnBank: 70,
 		maxDiveBank: 75,
 		takeoffPull: 0.6,
 		takeoffRotate: 8,
@@ -418,6 +423,7 @@ const tunings: { readonly [k in "simplified" | "realistic"]: Tuning } = {
 		pitchDamping: dampingGain * 3,
 		pathTrimRate: 0.5,
 		maxBank: 35,
+		maxTurnBank: 35,
 		// steeper, the pull it takes stalls the wings
 		maxDiveBank: 35,
 		takeoffPull: 0.6,
@@ -727,7 +733,7 @@ class MappedSteering {
 	}
 
 	/**
-	 * The angle of each output. The errors are in degrees; `turning` and `yawing` are the pitching and the yawing,
+	 * The angle of each output. The errors are in degrees, and `large` ones are meant to be; `turning` and `yawing` are the pitching and the yawing,
 	 * in degrees per second, that the bank the plane holds takes, and `yawKeys` from -1 to 1
 	 */
 	steer(
@@ -735,7 +741,7 @@ class MappedSteering {
 		air: number,
 		windBelow: number,
 		dt: number,
-		errors: { readonly pitch: number; readonly roll: number; readonly yaw: number },
+		errors: { readonly pitch: number; readonly roll: number; readonly yaw: number; readonly large: boolean },
 		rates: FlightSample["rates"],
 		turning: number,
 		yawing: number,
@@ -747,7 +753,8 @@ class MappedSteering {
 		// without air no surface does anything
 		if (!map || air < 0.01) return;
 
-		const lost = math.abs(errors.pitch) > mapping.lostPitch || math.abs(errors.roll) > mapping.lostBank;
+		const lost =
+			!errors.large && (math.abs(errors.pitch) > mapping.lostPitch || math.abs(errors.roll) > mapping.lostBank);
 		this.lostFor = lost ? this.lostFor + dt : 0;
 		if (this.lostFor > mapping.lostSeconds) {
 			this.forget();
@@ -879,6 +886,88 @@ class ManualAxis {
 	/** The degrees off to steer by */
 	blend(automatic: number, asked: number): number {
 		return automatic * (1 - this.share) + asked * this.share;
+	}
+}
+
+/** Turning back over the top, an Immelmann: half a loop, then a roll upright */
+const overTop = {
+	// degrees the camera looks to the side of the nose and above the horizon, from which it starts
+	behind: 130,
+	up: 20,
+	// times the slowest speed held that it starts at, and under which it gives up while the nose is not past the vertical
+	startSpeed: 1.8,
+	leastSpeed: 1.1,
+	level: 15, // degrees of bank to start pulling within, and to be upright within
+	rollFrom: 25, // degrees the nose is above the horizon on its way down, from which it rolls
+	byHandFrom: 50, // degrees the nose is off the horizon from which the Pitch keys keep the wings as they are
+} as const;
+class OverTop {
+	private phase: "none" | "levelling" | "pulling" | "rolling" = "none";
+	private byHand = false;
+	private gaveUp = false;
+	private course = Vector3.zero;
+
+	/** @param keys Whether a Pitch or Roll key is held, and `speed` in times the slowest held */
+	update(
+		pivot: CFrame,
+		bank: number,
+		look: Vector3,
+		pitchKey: boolean,
+		keys: boolean,
+		ready: boolean,
+		speed: number,
+	) {
+		const nose = pivot.LookVector;
+		const raised = math.deg(math.asin(nose.Y));
+		const isUpright = pivot.UpVector.Y > 0;
+		this.byHand = pitchKey && (this.byHand || !isUpright || math.abs(raised) > overTop.byHandFrom);
+		if (keys || !ready) {
+			this.phase = "none";
+			return;
+		}
+
+		const wanted =
+			math.deg(math.asin(look.Y)) > overTop.up &&
+			math.deg(new Vector3(look.X, 0, look.Z).Angle(new Vector3(nose.X, 0, nose.Z))) > overTop.behind;
+		if (this.phase === "none") {
+			if (!wanted) this.gaveUp = false;
+			else if (!this.gaveUp && isUpright && speed > overTop.startSpeed) this.phase = "levelling";
+			return;
+		}
+
+		if (this.phase === "levelling" || (this.phase === "pulling" && isUpright)) {
+			if (speed < overTop.leastSpeed) this.gaveUp = true;
+			// near the vertical the nose has no heading to compare
+			if (this.gaveUp || (!wanted && raised < 70)) {
+				this.phase = "none";
+				return;
+			}
+		}
+		if (this.phase === "levelling" && math.abs(bank) < overTop.level) this.phase = "pulling";
+		if (this.phase === "pulling" && !isUpright && raised < overTop.rollFrom) {
+			this.phase = "rolling";
+			this.course = new Vector3(nose.X, 0, nose.Z).Unit;
+		}
+		if (this.phase === "rolling" && math.abs(bank) < overTop.level) this.phase = "none";
+	}
+
+	isActive() {
+		return this.phase !== "none";
+	}
+	isPulling() {
+		return this.phase === "pulling";
+	}
+	/** The way to fly in place of the camera's while it rolls upright */
+	aim(): Vector3 | undefined {
+		return this.phase === "rolling" ? this.course : undefined;
+	}
+	/** Whether the wings stay as they are, as past the vertical levelling them would roll the plane around */
+	keepsWings() {
+		return this.byHand || this.phase === "pulling";
+	}
+	/** Whether the nose and the wings are meant to be far off where they end up */
+	isTurningOver() {
+		return this.byHand || this.phase === "pulling" || this.phase === "rolling";
 	}
 }
 
@@ -1075,6 +1164,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			pitchDamping,
 			pathTrimRate,
 			maxBank,
+			maxTurnBank,
 			maxDiveBank,
 			takeoffPull,
 			takeoffRotate,
@@ -1094,6 +1184,8 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 		const rollKeys = this.initializeInputCache("rollInput");
 		const manualPitch = new ManualAxis();
 		const manualRoll = new ManualAxis();
+		const back = new OverTop();
+		let slowestSeen = math.huge;
 		this.unsetOutputsOnDisable();
 
 		if (!RunService.IsClient()) return;
@@ -1248,15 +1340,30 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const onGround = ground ? math.clamp(1 - (ground.Distance - (restHeight ?? 0)) / takeoffFade, 0, 1) : 0;
 			const flying = onGround === 0;
 			if (flying) takeoffSpeed ??= speed;
-			const aim = view
-				? view.Position.add(view.LookVector.mul(aimDistance)).sub(pivot.Position).Unit
-				: pivot.LookVector;
+			// positive bank is the right wing down, the same sense as the outputs
+			const bank = math.deg(math.atan2(-pivot.RightVector.Y, pivot.UpVector.Y));
+			const pitchKey = math.clamp((pitchKeys.tryGet() ?? 0) / 100, -1, 1);
+			const rollKey = math.clamp((rollKeys.tryGet() ?? 0) / 100, -1, 1);
+			back.update(
+				pivot,
+				bank,
+				view?.LookVector ?? pivot.LookVector,
+				pitchKey !== 0,
+				pitchKey !== 0 || rollKey !== 0,
+				// by the map only: without it the surfaces are held back too much to get over
+				flying && simplified && steering !== undefined && steering.share() === 1,
+				speed / slowestSeen,
+			);
+			const turningOver = back.isTurningOver();
+			const aim =
+				back.aim() ??
+				(view
+					? view.Position.add(view.LookVector.mul(aimDistance)).sub(pivot.Position).Unit
+					: pivot.LookVector);
 
 			const forward = aim.Dot(pivot.LookVector);
 			const right = aim.Dot(pivot.RightVector);
 
-			// positive bank is the right wing down, the same sense as the outputs
-			const bank = math.deg(math.atan2(-pivot.RightVector.Y, pivot.UpVector.Y));
 			const bankRate = math.deg(spin.Dot(pivot.LookVector));
 			const turnRate = math.deg(-spin.Dot(pivot.UpVector));
 
@@ -1268,7 +1375,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			const headingRate = math.deg(
 				spin.Cross(pivot.LookVector).Dot(headingRight) / math.max(heading.Dot(heading), 0.05),
 			);
-			const building = flying && speed > fullAuthoritySpeed;
+			const building = flying && !back.isActive() && !turningOver && speed > fullAuthoritySpeed;
 			const calm = math.min(1, (readyTurn * speed) / math.max(Workspace.Gravity, 1));
 			// the trim holds the bank a lopsided plane needs to fly straight; only near the aim, so a turn does not wind it up
 			if (building && math.abs(headingError) < bankTrimWithin) {
@@ -1292,6 +1399,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			}
 			const slowestHeld =
 				slowest === undefined ? (takeoffSpeed ?? 0) : math.max(slowest * speedMargin, leastSpeed);
+			slowestSeen = slowestHeld;
 			const wantsDown =
 				slowest === undefined ? throttleShare < landing.throttle : targetSpeed < slowestHeld * landing.asked;
 			const isLanding = flownFor > landing.flownSeconds && wantsDown;
@@ -1306,8 +1414,11 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			// it takes no lift to keep its height, so all of it can turn the plane
 			const spare = 1 / math.max(1 - dive, 0.01);
 			const perHeading = bankPerHeading + (diveBankPerHeading - bankPerHeading) * dive;
+			const sharp = math.clamp((math.abs(headingError) - sharpFrom) / (sharpAt - sharpFrom), 0, 1);
 			const steepest = steepestBank(
-				landingHeight !== undefined ? landing.maxBank : maxBank + (maxDiveBank - maxBank) * dive,
+				landingHeight !== undefined
+					? landing.maxBank
+					: maxBank + math.max((maxDiveBank - maxBank) * dive, (maxTurnBank - maxBank) * sharp),
 				slowest === undefined ? undefined : (speed / slowest) * spare,
 			);
 			// wings level on the ground, where banking only scrapes a wingtip
@@ -1319,9 +1430,10 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 					steepest,
 				);
 
-			const rollKey = math.clamp((rollKeys.tryGet() ?? 0) / 100, -1, 1);
 			manualRoll.update(rollKey, dt);
-			const rollError = manualRoll.blend(wantedBank - bank, rollKey * manual.roll);
+			// the short way round from upside down
+			const offBank = (((back.isActive() ? 0 : wantedBank) - bank + 540) % 360) - 180;
+			const rollError = manualRoll.blend(back.keepsWings() ? 0 : offBank, rollKey * manual.roll);
 			const rollTarget = rollPid.update(
 				rollError,
 				bankRate,
@@ -1368,13 +1480,16 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 			} else {
 				pathTrim *= math.exp(-dt / trimUnwind);
 			}
-			const pitchKey = math.clamp((pitchKeys.tryGet() ?? 0) / 100, -1, 1);
 			manualPitch.update(pitchKey, dt);
 			const pitchError = manualPitch.blend(
-				aimElevation + pathTrim - math.deg(math.asin(pivot.LookVector.Y)),
+				back.isPulling()
+					? manual.pitch
+					: // upside down, lifting the nose takes the elevators the other way
+						(aimElevation + pathTrim - math.deg(math.asin(pivot.LookVector.Y))) *
+							(back.isActive() ? math.cos(math.rad(bank)) : 1),
 				pitchKey * manual.pitch,
 			);
-			const elevationRate = math.deg(spin.Cross(pivot.LookVector).Y);
+			const elevationRate = math.deg(turningOver ? spin.Dot(pivot.RightVector) : spin.Cross(pivot.LookVector).Y);
 			// kept through dips to the ground: a nose-heavy plane needs it to climb away, and lost it on each one
 			const isLow = ground !== undefined && velocity.Y < climbingAway && pitchError > 0 && !isLanding;
 			const trimPace = onGround > standing ? 0 : isLow ? lowTrimPace : flying ? 1 : 0;
@@ -1393,7 +1508,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				takeoffPull * maxAngle * math.clamp(1 - rotated / takeoffRotate, 0, 1) - dampingGain * elevationRate;
 			const grounded = takeoffHelp * (1 - manualPitch.held());
 			const pitchTarget = clamp((1 - grounded) * pitchAim + grounded * takeoffAim);
-			const sideslip = yawSide.unwrap(math.deg(math.atan2(right, forward)));
+			const sideslip = turningOver ? 0 : yawSide.unwrap(math.deg(math.atan2(right, forward)));
 			const yawTarget = clamp(
 				((yaw.tryGet() ?? 0) / 100) * maxAngle +
 					yawPid.update(sideslip, turnRate, dt, authority * gainScale.yaw, maxAngle, undefined),
@@ -1416,7 +1531,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 				if (pushes) angles = angles.map((angle, i) => angle + pushes[i]);
 
 				const spilled = math.min(steepest + bankSpill, 80);
-				const banked = math.rad(math.clamp(bank, -spilled, spilled));
+				const banked = turningOver ? 0 : math.rad(math.clamp(bank, -spilled, spilled));
 				const share = steering.share();
 				const steered = steering.steer(
 					speed,
@@ -1427,6 +1542,7 @@ class Logic extends InstanceBlockLogic<typeof definition> {
 						pitch: pitchError,
 						roll: rollError,
 						yaw: sideslip * (1 - math.max(manualPitch.held(), manualRoll.held())),
+						large: turningOver,
 					},
 					rates,
 					math.deg(
@@ -1522,7 +1638,10 @@ const page = BlockCreation.page(
 			`Place the block with its arrow pointing to the nose. In ride mode, while you sit in the plane's driver seat, it steers the plane toward the point ${aimDistance} studs ahead of your camera, in the middle of your view.`,
 		);
 		article.addBody(
-			`To turn, it tilts the wings toward where you look, up to ${tunings.simplified.maxBank}° (${tunings.realistic.maxBank}° with realistic aerodynamics), and less when the wings have little lift to spare. In a steep dive, it is up to ${tunings.simplified.maxDiveBank}°. This tilt is called bank. The bank makes the plane turn in a wide curve, while the nose keeps the height you aim at, or up to ${aimLift}° over it, so you can look slightly down on the plane without sinking. The <b>Yaw</b> keys add rudder on top of that. If you look behind the plane, it keeps turning the way it started.`,
+			`To turn, it tilts the wings toward where you look, up to ${tunings.simplified.maxBank}° (${tunings.realistic.maxBank}° with realistic aerodynamics), and less when the wings have little lift to spare. In a sharp turn it is up to ${tunings.simplified.maxTurnBank}°. In a steep dive, it is up to ${tunings.simplified.maxDiveBank}°. This tilt is called bank. The bank makes the plane turn in a wide curve, while the nose keeps the height you aim at, or up to ${aimLift}° over it, so you can look slightly down on the plane without sinking. The <b>Yaw</b> keys add rudder on top of that. If you look behind the plane, it keeps turning the way it started.`,
+		);
+		article.addBody(
+			`Look behind the plane and more than ${overTop.up}° up, and it turns back over the top: half a loop, then it rolls upright. It needs plenty of speed, the check in the air to be done, and simplified aerodynamics. A pitch or roll key stops it.`,
 		);
 		article.addBody(
 			"<b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> output control surface angles in degrees, never past <b>Max Deflection</b>. They change smoothly. The <b>Throttle</b> output, from 0 to 100, is meant for your engines. The block sets it to hold the speed you ask for.",
@@ -1545,6 +1664,9 @@ const page = BlockCreation.page(
 		);
 		article.addBody(
 			`Once you let go, it returns to following the camera little by little, over ${manual.returnSeconds} seconds. <b>Throttle</b> is on <b>Shift</b> and <b>Ctrl</b>: keep holding <b>Shift</b> past 100% to go as fast as the plane can.`,
+		);
+		article.addBody(
+			"Holding <b>S</b> past the vertical loops the plane: the wings stay as they are until you let go, and then the camera steers again.",
 		);
 		article.addBody(
 			"With a gamepad, set <b>Throttle</b>, <b>Pitch</b>, <b>Roll</b> and <b>Yaw</b> to its buttons with the Configuring tool.",

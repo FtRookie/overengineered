@@ -21,7 +21,7 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 	return [
 		message(
 			"Welcome to Underengineered!\nThis tutorial will teach you how to build a small plane that steers itself.",
-			[`Hint: Press "next" to advance`, "Hint: You can play this tutorial again.\nLook for it in the settings."],
+			[`Hint: Press "next" to advance`, "Hint: You can play this tutorial again.\nLook for it in the Help menu."],
 		),
 		build("beam", "First, the body of the plane: one long beam.", placeHints("Block", false)),
 		build("frame", "A block in front of it, and one under its back for the wheels.", placeHints("Block", true)),
@@ -127,7 +127,8 @@ const steps = (keys?: TutorialSteps.KeyMap): readonly TutorialStep<DiffName>[] =
 			[
 				"Your plane is ready! Press the triangle button at the top of your screen.",
 				`Hold ${key("LeftShift")} to speed up and ${key("LeftControl")} to slow down. ${key("A")} and ${key("D")} steer on the ground.`,
-				`Once you are fast, look up or hold ${key("S")} to take off. The plane flies to where you look.`,
+				"The Flight Controller steers with your camera: the plane flies to where you look.",
+				`Once you are up to speed, look up or hold ${key("S")} to take off.`,
 				`In the air, ${key("A")} and ${key("D")} roll it.`,
 			].join("\n"),
 		),
