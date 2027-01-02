@@ -33,7 +33,6 @@ import type { ClientBuilding } from "client/modes/build/ClientBuilding";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { Theme, ThemeColorKey } from "client/Theme";
 import type { GroupTool } from "client/tools/GroupTool";
-import type { ToolBase } from "client/tools/ToolBase";
 import type { ToolController } from "client/tools/ToolController";
 
 const VISIBLE_ICON = "rbxassetid://13321848320";
@@ -75,6 +74,11 @@ const DROP_LINE = 4;
 const GAP_TRANSPARENCY = 0.75;
 const LIFTED_SCALE = 1.04;
 const LIFTED_ZINDEX = 100;
+// the list of the button at the top right
+const LIST_ROW_HEIGHT = 50;
+const LIST_INDENT = 22;
+const LIST_PADDING = 6;
+const LIST_ROWS_SHOWN = 8;
 
 const groupKeybinds = {
 	open: Keybinds.registerDefinition("group_open", ["Group tool", "Open hovered group"], []),
@@ -98,12 +102,18 @@ type ManagerDefinition = GuiObject & {
 	};
 };
 
+type GroupListRow = TextButton & { readonly UIPadding: UIPadding };
+type GroupListDefinition = GuiObject & {
+	readonly List: ScrollingFrame & { readonly Row: GroupListRow; readonly UIListLayout: UIListLayout };
+};
+
 /**
  * Named groups of blocks, nested by path, laid out as an outliner. Opening a group fades every block outside it, and
  * every tool then works on that group and the groups inside it alone; blocks placed meanwhile join it. Isolating hides
  * the other blocks instead of fading them. Any group can also be hidden or locked without opening it, which puts its
  * blocks out of every tool's reach; both last for the session only. The panel shows in the left column, where the
- * Blocks and Configure panels do, while the Group tool is equipped; an open group stays open after it is put away.
+ * Blocks and Configure panels do, while the Group tool is equipped; an open group stays open after it is put away. The
+ * button at the top right lists the groups instead, to open one with any tool out.
  */
 @injectable
 export class BlockGroupsController extends Component {
@@ -210,26 +220,24 @@ export class BlockGroupsController extends Component {
 		this.event.subscribeObservable(groupTool.enabledState, (v) => panel.setVisibleAndEnabled(v), true);
 		this.onDisable(() => panel.setVisibleAndEnabled(false));
 
-		// opens the panel from any tool, and goes back to that tool
-		let toolBefore: ToolBase | undefined;
+		// a list to open a group from, whatever tool is out
+		const listGui = Interface.getInterface<{ Main: { GroupList: GroupListDefinition } }>().Main.GroupList;
+		const listRow = this.asTemplate(listGui.List.Row);
+		const listRows = this.parent(new ComponentChildren<Control<GroupListRow>>().withParentInstance(listGui.List));
+		const listShown = new ObservableValue(false);
+		this.onDisable(() => listShown.set(false));
+
 		const buttonColor = new ObservableValue<ThemeColorKey>("buttonNormal");
 		const groupsButton = this.parent(mainScreen.addTopRightButton("Groups", GROUP_TOOL_ICON))
 			.subscribeVisibilityFrom({ main_enabled: this.enabledState })
 			.themeButton(theme, buttonColor)
 			.addButtonAction(() => {
-				if (toolController.selectedTool.get() === groupTool) toolController.selectedTool.set(toolBefore);
-				else if (toolController.enabledTools.isEnabled(groupTool)) toolController.selectedTool.set(groupTool);
+				if (toolController.enabledTools.isEnabled(groupTool)) listShown.toggle();
 			});
 		const showOpened = (opened: string | undefined) => {
-			buttonColor.set(opened !== undefined || groupTool.isEnabled() ? "buttonActive" : "buttonNormal");
+			buttonColor.set(opened !== undefined || listShown.get() ? "buttonActive" : "buttonNormal");
 			groupsButton.setTooltipText(opened === undefined ? "Groups" : `Groups. Open: ${opened}`);
 		};
-		this.event.subscribeRegistration(() =>
-			toolController.selectedTool.subscribePrev((tool, previous) => {
-				if (tool === groupTool) toolBefore = previous;
-			}),
-		);
-		this.event.subscribeObservable(groupTool.enabledState, () => showOpened(openBlockGroup.get()), true);
 
 		const plot = () => mode.targetPlot.get();
 		const groupOf = (block: BlockModel) => BlockManager.manager.group.get(block);
@@ -928,6 +936,41 @@ export class BlockGroupsController extends Component {
 			branches.Parent = row;
 		};
 
+		const fillList = (tree: ReadonlyMap<string, readonly string[]>, opened: string | undefined) => {
+			listRows.clear();
+			let count = 0;
+			const add = (text: string, depth: number, active: boolean, pick?: () => void) => {
+				const row = listRows.add(new Control(listRow()));
+				row.instance.Text = text;
+				row.instance.LayoutOrder = count++;
+				row.instance.UIPadding.PaddingLeft = new UDim(0, 14 + depth * LIST_INDENT);
+				row.instance.BackgroundColor3 = color(active ? "buttonActive" : "backgroundSecondary");
+				// deferred: it rebuilds the rows, this one included
+				if (pick) row.parent(new ButtonControl(row.instance, () => task.defer(pick)));
+				else row.instance.Interactable = false;
+			};
+			const addGroups = (parent: string, depth: number) => {
+				for (const path of tree.get(parent) ?? []) {
+					add(BlockGroups.nameOf(path), depth, path === opened, () => open(path));
+					addGroups(path, depth + 1);
+				}
+			};
+
+			if ((tree.get("") ?? []).isEmpty()) {
+				add("No groups yet", 0, false);
+			} else {
+				add("All blocks", 0, opened === undefined, () => open(undefined));
+				addGroups("", 0);
+			}
+
+			const gap = listGui.List.UIListLayout.Padding.Offset;
+			const rowsShown = math.min(count, LIST_ROWS_SHOWN);
+			listGui.Size = new UDim2(
+				listGui.Size.X,
+				new UDim(0, rowsShown * (LIST_ROW_HEIGHT + gap) - gap + LIST_PADDING * 2),
+			);
+		};
+
 		const refresh = () => {
 			const tree = groupTree();
 			const exists = (path: string) => (tree.get(BlockGroups.parentOf(path) ?? "") ?? []).includes(path);
@@ -944,6 +987,7 @@ export class BlockGroupsController extends Component {
 			}
 
 			showOpened(opened);
+			if (listShown.get()) fillList(tree, opened);
 			const anyHidden = hiddenBlockGroups.size() > 0;
 			hideAllLabel.label.Text = anyHidden ? "SHOW ALL" : "HIDE ALL";
 			hideAllLabel.icon.Image = anyHidden ? VISIBLE_ICON : HIDDEN_ICON;
@@ -1149,11 +1193,18 @@ export class BlockGroupsController extends Component {
 		this.event.subscribe(plot().changed, refresh);
 		this.event.subscribe(
 			BlockGroups.orderChanged(plot().instance.WaitForChild("Blocks")),
-			() => groupTool.isEnabled() && refresh(),
+			() => (groupTool.isEnabled() || listShown.get()) && refresh(),
 		);
 		// a slot load places its blocks on the server and does not fire the plot's changed
 		this.event.subscribeObservable(groupTool.enabledState, (enabled) => enabled && refresh());
 		this.event.subscribeObservable(isolated, refresh);
+		this.event.subscribeObservable(listShown, (shown) => {
+			listGui.Visible = shown;
+			refresh();
+			if (shown && InputController.inputType.get() === "Gamepad") {
+				GuiService.SelectedObject = listRows.getAll()[0]?.instance;
+			}
+		});
 		// either can change the collision or look of a block that stays faded
 		const refade = () => {
 			unfade();

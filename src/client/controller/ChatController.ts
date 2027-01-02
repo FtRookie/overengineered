@@ -28,6 +28,9 @@ export namespace ChatController {
 				if (message.Text === "") return props;
 
 				props.Text = PlayerTitles.isChatBold(player) ? `<b>${message.Text}</b>` : message.Text;
+				if (message.Translation !== "" && PlayerTitles.isChatBold(player)) {
+					props.Translation = `<b>${message.Translation}</b>`;
+				}
 
 				props.Text = props.Text.gsub("plane crazy", `<font transparency="0.6">plain lazy</font>`)[0];
 				props.Text = props.Text.gsub("mechanica ", `<font color="rgb(255,255,0)">mechanica 👑 </font>`)[0];

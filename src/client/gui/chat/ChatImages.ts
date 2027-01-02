@@ -1,6 +1,12 @@
+import { TextChatService } from "@rbxts/services";
 import { EmojiList } from "client/gui/chat/EmojiList";
 
 export type ChatPart = { readonly text: string } | { readonly image: string };
+
+/** What a message says, in the reader's language if they have translation on and Roblox translated it */
+export function chatTextOf(message: TextChatMessage): string {
+	return TextChatService.ChatTranslationEnabled && message.Translation !== "" ? message.Translation : message.Text;
+}
 
 /** The icon of the emoji a code like `:ptp:` names, if whoever wrote it may use it */
 const iconOf = (id: string, byDev: boolean): string | undefined => {

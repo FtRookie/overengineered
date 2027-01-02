@@ -294,7 +294,7 @@ declare global {
 		readonly uiScale: number;
 		readonly fpsCounter: boolean;
 		readonly chatTips: boolean;
-		// the game's own chat window in place of Roblox's; only developers can turn it on
+		// the game's own chat window and bubbles in place of Roblox's
 		readonly customChat: boolean;
 		readonly surveys: boolean;
 		readonly nametags: boolean;
@@ -482,7 +482,7 @@ export const PlayerConfigDefinition = {
 			// on by default: the counter was unconditional before this became a setting
 			fpsCounter: true as boolean,
 			chatTips: true as boolean,
-			customChat: false as boolean,
+			customChat: true as boolean,
 			surveys: true as boolean,
 			nametags: true as boolean,
 			rideKeys: true as boolean,

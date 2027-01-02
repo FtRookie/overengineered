@@ -20,6 +20,9 @@ export class PlayerSettingsInterface extends ConfigControlList {
 			this.addToggle("FPS counter")
 				.setDescription("Shows the frame rate readout. Turning it off stops the measurement too")
 				.initToObjectPart(value, ["interface", "fpsCounter"]);
+			this.addToggle("Custom chat")
+				.setDescription("The game's own chat window, with emojis, instead of Roblox's")
+				.initToObjectPart(value, ["interface", "customChat"]);
 			this.addToggle("Tips in chat")
 				.setDescription("Posts a tip in chat every 5 minutes. All tips are in the help, under Tips")
 				.initToObjectPart(value, ["interface", "chatTips"]);

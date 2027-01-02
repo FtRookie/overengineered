@@ -8,6 +8,7 @@ import {
 	ownScale,
 	scalesAbove,
 	screenEdges,
+	windowGestures,
 } from "engine/client/gui/WindowGeometry";
 import type { ComponentEvents } from "engine/shared/component/ComponentEvents";
 
@@ -145,7 +146,10 @@ export function initResizing(event: ComponentEvents, target: GuiObject, config: 
 
 	// Identity for cursor ownership; the icon is global and only one resizer may hold it at a time.
 	const token = {};
-	event.state.onDisable(() => setCursor(token, undefined));
+	event.state.onDisable(() => {
+		setCursor(token, undefined);
+		windowGestures.delete(token);
+	});
 
 	// Size has no counterpart to the position clamp otherwise: a window sized on a desktop viewport keeps that
 	// size on a smaller one, where it cannot be shrunk to fit by hand either. Shrink first, then pull back on
@@ -244,6 +248,7 @@ export function initResizing(event: ComponentEvents, target: GuiObject, config: 
 		grab = grabAt(target, input.Position.X, input.Position.Y, config);
 		if (!grab) return;
 
+		windowGestures.add(token);
 		activeInput = input;
 		cursorX = input.Position.X;
 		cursorY = input.Position.Y;
@@ -365,6 +370,7 @@ export function initResizing(event: ComponentEvents, target: GuiObject, config: 
 			// Only on a real resize, so a click near the edge doesn't report a change.
 			if (grab && target.Size !== startSize) config.onResized?.(target.Size);
 			grab = undefined;
+			windowGestures.delete(token);
 			activeInput = undefined;
 		}
 	});

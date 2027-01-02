@@ -446,14 +446,6 @@ class DeveloperSwitchesTab extends ConfigControlList {
 					.setDescription("Toggle replacing your avatar with your original account's")
 					.initToObservable(adminGui.avatarMimic);
 
-				const customChat = new ObservableValue(value.get().interface.customChat);
-				this.addToggle("Custom chat")
-					.setDescription("The game's chat window, with images, instead of Roblox's. Only for you")
-					.initToObservable(customChat);
-				this.event.subscribeObservable(customChat, (enabled) =>
-					playerData.sendPlayerConfig({ interface: { customChat: enabled } }),
-				);
-
 				const fly = di.tryResolve<FlyController>();
 				if (fly) {
 					this.addToggle("Fly / Noclip")

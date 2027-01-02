@@ -150,3 +150,9 @@ export function clampSizeToScreen(target: GuiObject, min: Vector2) {
 
 	target.Size = new UDim2(size.X.Scale, width, size.Y.Scale, height);
 }
+
+/**
+ * The windows being moved or resized right now, each by a token of its gesture. The camera holds still while there are
+ * any: the PlayerModule turns it by a finger even when a window has taken that finger
+ */
+export const windowGestures = new Set<object>();

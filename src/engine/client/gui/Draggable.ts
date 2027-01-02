@@ -6,6 +6,7 @@ import {
 	positionBounds,
 	scalesAbove,
 	screenEdges,
+	windowGestures,
 } from "engine/client/gui/WindowGeometry";
 import type { ComponentEvents } from "engine/shared/component/ComponentEvents";
 
@@ -52,6 +53,7 @@ export function initDragging(
 	// Cursor hint on the handle, declared after `dragging` so the closure captures the local rather than a nil
 	// global. Held for the whole drag, since the pointer routinely leaves the handle while the window follows it.
 	const token = {};
+	event.state.onDisable(() => windowGestures.delete(token));
 	let hovering = false;
 	const refreshCursor = () => setCursor(token, hovering || dragging ? moveCursor : undefined);
 	if (moveCursor !== undefined) {
@@ -94,6 +96,7 @@ export function initDragging(
 		}
 
 		dragging = true;
+		windowGestures.add(token);
 		activeInput = input;
 		refreshCursor();
 		cursorX = input.Position.X;
@@ -162,6 +165,7 @@ export function initDragging(
 			// Only on a real drag, so a click on the title bar doesn't rewrite the stored position.
 			if (dragging && target.Position !== start) onMoved?.(target.Position);
 			dragging = false;
+			windowGestures.delete(token);
 			activeInput = undefined;
 			refreshCursor();
 		}

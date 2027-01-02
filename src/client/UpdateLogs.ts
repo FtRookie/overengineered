@@ -47,6 +47,7 @@ const logs: PreProcess[] = [
 			- Simplified aerodynamics: planes shake less, and wings lift about 20% less
 			- TNT and Shaped Charges are twice as powerful
 			- Wheels weigh less than half as much, and are much tougher
+			- New chat window with emojis. Turn it off in Settings, Interface
 			- Groups: new button at the top right
 			- Shape Tool: edit shapes you already placed
 			- Spawn map: place your own spawn anywhere

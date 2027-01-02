@@ -1,5 +1,6 @@
 import { HttpService, Players, Workspace } from "@rbxts/services";
 import { Freecam } from "client/Freecam";
+import { windowGestures } from "engine/client/gui/WindowGeometry";
 import { Keybinds } from "engine/client/Keybinds";
 import { HostedService } from "engine/shared/di/HostedService";
 import { Objects } from "engine/shared/fixes/Objects";
@@ -33,6 +34,8 @@ export class CameraController extends HostedService {
 		const getRotation = cameraInput.getRotation;
 		cameraInput.getRotation = (disableKeyboardRotation) => {
 			const rotation = getRotation(disableKeyboardRotation);
+			if (!windowGestures.isEmpty()) return Vector2.zero;
+
 			const settings = camera();
 			if (!settings.fovSensitivity || !Workspace.CurrentCamera) return rotation;
 

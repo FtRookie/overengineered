@@ -1,7 +1,7 @@
 import { GuiService, Players, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
 import { ChatBubbles } from "client/gui/chat/ChatBubbles";
 import { ChatField } from "client/gui/chat/ChatField";
-import { fillChatFlow, splitChatText } from "client/gui/chat/ChatImages";
+import { chatTextOf, fillChatFlow, splitChatText } from "client/gui/chat/ChatImages";
 import { EmojiList, emojiMenu } from "client/gui/chat/EmojiList";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { Interface } from "engine/client/gui/Interface";
@@ -19,8 +19,6 @@ import type { FloatingWindowDefinition } from "client/gui/FloatingWindow";
 import type { WindowPositionController } from "client/gui/WindowPositions";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 
-/** Players keep Roblox's chat until this one is finished */
-const canUseCustomChat = () => PlayerRank.isDev(Players.LocalPlayer);
 /** Whether the game's chat window stands in for Roblox's right now */
 export const customChatOpen = new ObservableValue(false);
 
@@ -100,7 +98,7 @@ export class ChatWindowController extends HostedService {
 
 		const window = this.parent(new ComponentChild<ChatWindow>());
 		this.event.subscribeObservable(
-			playerData.config.createBased((c) => c.interface.customChat && canUseCustomChat()),
+			playerData.config.createBased((c) => c.interface.customChat),
 			(enabled) => window.set(enabled ? di.resolveForeignClass(ChatWindow) : undefined),
 			true,
 		);
@@ -163,6 +161,8 @@ class ChatWindow extends Component {
 			handle: gui.Header,
 			canGrab: () => gui.Grip.Visible,
 		});
+		// it covers the header, and takes every press from it
+		windowPositions.attachHandle(this.event, gui.Header.Tabs, windowKey);
 
 		const topBar = Interface.getInterface<{
 			Floating: { ChatTopBar: ChatTopBarDefinition };
@@ -312,7 +312,7 @@ class ChatWindow extends Component {
 		this.event.subscribe(input.Send.Activated, send);
 
 		// here rather than on load, or the key would be in every player's settings while the window is not
-		const focusKeybind = Keybinds.registerDefinition("chat_focus", ["Interface", "Chat"], [["Slash"]]);
+		const focusKeybind = Keybinds.registerDefinition("chat_focus", ["Chat", "Start typing"], [["Slash"]]);
 		this.event.subscribeRegistration(() =>
 			keybinds.fromDefinition(focusKeybind).onDown((key) => {
 				if (UserInputService.GetFocusedTextBox() || this.robloxWindow || !input.Visible) return "Pass";
@@ -346,7 +346,8 @@ class ChatWindow extends Component {
 		const newVariant = this.asTemplate(Variants.Template);
 
 		const pick = (id: string) => {
-			Variants.Visible = false;
+			// Shift picks several
+			if (!InputController.isShiftPressed()) Variants.Visible = false;
 			const before = box.Text;
 			box.Text = `${before}${before === "" || before.sub(-1) === " " ? "" : " "}:${id}: `;
 			// a phone would open its keyboard over the picker
@@ -677,7 +678,7 @@ class ChatWindow extends Component {
 		if (!tab) return;
 
 		const prefix = message.PrefixText === "" ? "" : `${message.PrefixText} `;
-		const text = `${prefix}${message.Text}`;
+		const text = `${prefix}${chatTextOf(message)}`;
 		if (existing) {
 			this.redraw(existing, text, sending);
 			return;
