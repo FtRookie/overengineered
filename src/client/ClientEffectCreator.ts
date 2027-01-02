@@ -16,6 +16,9 @@ class ClientEffect<T> implements EEEffect<T> {
 	}
 
 	send(ownerPart: BasePart, arg: T): void {
+		this.sendOf(undefined, arg);
+	}
+	sendOf(owner: Player | undefined, arg: T): void {
 		this._ran.Fire(arg);
 		this.event.c2s.send(arg);
 	}

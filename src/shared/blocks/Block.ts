@@ -45,6 +45,7 @@ export type BlockMarkerPositions = {
 	readonly [name in string]?: Vector3;
 };
 export type BlockWeldRegions = Model;
+/** A CORE fires, a PROCESSOR changes the shot that passes through it, a FILLER does nothing to it, an UPGRADE feeds the block it touches */
 export type WeaponBlockType = "CORE" | "PROCESSOR" | "FILLER" | "UPGRADE";
 type WeaponMarkerName = string;
 export type BlockBuilder = {
@@ -63,6 +64,9 @@ export type BlockBuilder = {
 		// What a CORE fires
 		projectile?: ProjectileKind;
 		modifier: ProjectileModifier;
+		ammo?: { readonly [k in string]: ProjectileModifier }; // of a CORE, by the value of its `ammo` input
+		staysCool?: boolean; // does not glow with the barrels after it when the gun has fired for long
+		maxStacked?: number; // how many of the block do something to one shot; unset, all of them
 		/** Shots per second (fire-rate / reload gate). Omit for no limit. */
 		fireRate?: number;
 		/**

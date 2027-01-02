@@ -3,6 +3,7 @@ import { HostedService } from "engine/shared/di/HostedService";
 import { ArgsSignal } from "engine/shared/event/Signal";
 import { t } from "engine/shared/t";
 import { BlockManager } from "shared/building/BlockManager";
+import { PlayerConfigDefinition } from "shared/config/PlayerConfig";
 import { GameDefinitions } from "shared/data/GameDefinitions";
 import { GameEnvironment } from "shared/data/GameEnvironment";
 import { CustomRemotes } from "shared/Remotes";
@@ -14,10 +15,12 @@ import {
 } from "shared/weaponProjectiles/BaseProjectileLogic";
 import { LASER_REACH } from "shared/weaponProjectiles/LaserProjectileLogic";
 import { PLASMA_BASE_SPEED } from "shared/weaponProjectiles/PlasmaProjectileLogic";
+import { gunHeatAttribute, gunJammedAttribute } from "shared/weaponProjectiles/WeaponHeat";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
 import type { BlockDamage } from "engine/shared/BlockDamageController";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
+import type { GunJamEffect } from "shared/effects/GunJamEffect";
 import type { ProjectileKind, ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 import type { ModuleCollection, WeaponOutput } from "shared/weaponProjectiles/WeaponModuleSystem";
 
@@ -33,8 +36,31 @@ const BURST = { seconds: 1, shots: 1.5 } as const;
 const BEAM_BURST = 0.5;
 /** Bounds the shots kept for one muzzle that hits nothing */
 const MAX_FLYING = 256;
-/** Damage per stud/s of the speed plasma leaves at, the firing block's own included */
-const PLASMA_KINETIC = 0.1;
+const PLASMA_DAMAGE = 250;
+
+/** How the barrels of a gun heat up, 1 being as hot as they glow */
+// fixme: picked, not taken from real guns
+const barrelHeat = {
+	// for each second between two shots, so that a gun heats as fast whatever its fire rate; a shell leaves more time
+	perSecond: { bullet: 0.12, plasma: 0.12, shell: 0.05, flame: 0 },
+	coolSeconds: 12, // to lose 63% of it
+	glowFrom: 0.35,
+	// the firing block warms up after its barrels, and glows less at its hottest
+	receiver: { glowFrom: 0.75, fullAt: 1.3, most: 0.6 },
+	interval: 0.25, // seconds between two looks at the hot guns
+	most: 1.5,
+} as const;
+/** What happens to a gun that fires on though its barrels glow in full */
+// fixme: picked, not tried
+const overheating = {
+	from: 1.1, // about 25 seconds of fire for a machine gun; no cannon fires often enough
+	chance: 0.15, // each second
+	// shares of the time that a barrel also bursts or catches fire; the rest of it the gun only jams
+	burst: 0.15,
+	fire: 0.15,
+	firesAgainAt: 0.6,
+} as const;
+const defaultPhysics = PlayerConfigDefinition.environment.config.physics;
 const PLASMA_HEAT = 0.9;
 
 const hitsType = t.array(
@@ -59,6 +85,8 @@ type Gun = {
 	readonly shots: Allowance;
 	readonly hits: Allowance;
 	readonly beam: Allowance;
+	heat: number; // as barrelHeat has it
+	jammed: boolean;
 	muzzles: number; // shares the gun's rate out: each of them fires at every shot
 };
 type Muzzle = {
@@ -86,6 +114,23 @@ type Rig = {
 	changed: boolean; // a block of it broke since the muzzles were last worked out
 };
 
+/** What a shot of the gun goes through after the firing block, and that gets hot */
+const barrelsOf = (core: WeaponModule): WeaponModule[] => {
+	const found = new Set<WeaponModule>([core]);
+	const visit = (module: WeaponModule) => {
+		for (const { occupiedWith } of module.getModuleMarkers()) {
+			const following = occupiedWith.module;
+			if (!following || found.has(following) || following.block.weaponConfig!.type === "UPGRADE") continue;
+
+			found.add(following);
+			visit(following);
+		}
+	};
+	visit(core);
+
+	return [...found].filter((module) => module !== core && !module.block.weaponConfig!.staysCool);
+};
+
 /**
  * Knows every player's guns from the build their ride began with. A client says where it fired from and what it hit;
  * whether it could, and how much that does, is worked out here.
@@ -96,11 +141,13 @@ export class ServerWeapons extends HostedService {
 	readonly refused = new ArgsSignal<[player: Player, target: Instance, past: number]>();
 
 	private readonly rigs = new Map<Player, Rig>();
+	private readonly hot = new Set<Gun>();
 
 	constructor(
 		@inject private readonly damage: ServerBlockDamageController,
 		@inject private readonly playerData: PlayerDatabase,
 		@inject private readonly blockList: BlockList,
+		@inject private readonly jamEffect: GunJamEffect,
 		@inject private readonly di: DIContainer,
 	) {
 		super();
@@ -158,7 +205,16 @@ export class ServerWeapons extends HostedService {
 			const kind = module.block.weaponConfig!.projectile;
 			if (!kind) continue;
 			const full = () => ({ left: math.huge, at: os.clock() });
-			guns.push({ core: module, kind, shots: full(), hits: full(), beam: full(), muzzles: 0 });
+			guns.push({
+				core: module,
+				kind,
+				shots: full(),
+				hits: full(),
+				beam: full(),
+				heat: 0,
+				jammed: false,
+				muzzles: 0,
+			});
 		}
 
 		const rig: Rig = {
@@ -267,13 +323,14 @@ export class ServerWeapons extends HostedService {
 				rig.beams.add(originPart);
 				return modifiers;
 			}
-			if (!this.spend(gun, gun.shots)) continue;
+			if (gun.jammed || !this.spend(gun, gun.shots)) continue;
 
 			const flying = rig.flying.getOrSet(originPart, () => []);
 			const now = os.clock();
 			while (flying.size() > 0 && now - flying[0].firedAt > flying[0].lifetime) flying.remove(0);
 			if (flying.size() >= MAX_FLYING) flying.remove(0);
 			flying.push(this.shotFrom(muzzle));
+			this.heatUp(gun, kind);
 			return modifiers;
 		}
 
@@ -281,6 +338,70 @@ export class ServerWeapons extends HostedService {
 	}
 	stopBeam(player: Player, originPart: BasePart) {
 		this.rigs.get(player)?.beams.delete(originPart);
+	}
+
+	/** Adds the heat of one shot, of which every muzzle reports its own */
+	private heatUp(gun: Gun, kind: Exclude<ProjectileKind, "laser">) {
+		const fireRate = gun.core.fireRate() ?? 0;
+		if (fireRate <= 0 || barrelHeat.perSecond[kind] <= 0) return;
+
+		gun.heat = math.min(
+			gun.heat + barrelHeat.perSecond[kind] / fireRate / math.max(gun.muzzles, 1),
+			barrelHeat.most,
+		);
+		const wasIdle = this.hot.isEmpty();
+		this.hot.add(gun);
+		if (!wasIdle) return;
+
+		task.spawn(() => {
+			while (!this.hot.isEmpty()) {
+				const dt = task.wait(barrelHeat.interval);
+				for (const gun of this.hot) this.coolDown(gun, dt);
+			}
+		});
+	}
+	private coolDown(gun: Gun, dt: number) {
+		gun.heat *= math.exp(-dt / barrelHeat.coolSeconds);
+		const { glowFrom, receiver } = barrelHeat;
+		const glow = math.clamp((gun.heat - glowFrom) / (1 - glowFrom), 0, 1);
+		for (const barrel of barrelsOf(gun.core)) this.damage.setGlow(barrel.instance, glow, true);
+		const warmth = math.clamp((gun.heat - receiver.glowFrom) / (receiver.fullAt - receiver.glowFrom), 0, 1);
+		this.damage.setGlow(gun.core.instance, warmth * receiver.most, true);
+
+		const { instance } = gun.core;
+		if (gun.jammed) {
+			if (gun.heat < overheating.firesAgainAt) this.setJammed(gun, false);
+		} else if (gun.heat >= overheating.from && math.random() < 1 - (1 - overheating.chance) ** dt) {
+			this.overheat(gun);
+		}
+		// in steps, as each goes out to every player
+		const shown = math.round(gun.heat * 20) / 20;
+		if (instance.GetAttribute(gunHeatAttribute) !== shown) instance.SetAttribute(gunHeatAttribute, shown);
+
+		// also once its ride is over and its blocks are gone
+		if (gun.heat < 0.01 || !instance.IsDescendantOf(Workspace)) this.hot.delete(gun);
+	}
+	private setJammed(gun: Gun, jammed: boolean) {
+		gun.jammed = jammed;
+		gun.core.instance.SetAttribute(gunJammedAttribute, jammed ? true : undefined);
+	}
+	private overheat(gun: Gun) {
+		this.setJammed(gun, true);
+
+		const owner = gun.core.plot.ownerId.get();
+		const part = gun.core.outputs[0]?.outputs[0]?.markerInstance ?? gun.core.instance.PrimaryPart;
+		if (part && owner !== undefined) this.jamEffect.sendOf(Players.GetPlayerByUserId(owner), { part });
+
+		const barrels = barrelsOf(gun.core);
+		const victim = barrels.isEmpty() ? gun.core : barrels[math.random(0, barrels.size() - 1)];
+		const physics = owner === undefined ? undefined : this.playerData.get(owner).settings?.environment?.physics;
+		const roll = math.random();
+		if (roll < overheating.burst) {
+			const breaks = physics?.impactDestruction?.enabled ?? defaultPhysics.impactDestruction.enabled;
+			if (breaks) this.damage.breakBlock(victim.instance);
+		} else if (roll < overheating.burst + overheating.fire) {
+			if (physics?.impactFire ?? defaultPhysics.impactFire) this.damage.ignite(victim.instance);
+		}
 	}
 
 	/** Whether the gun had one more left at its rate of fire */
@@ -297,12 +418,11 @@ export class ServerWeapons extends HostedService {
 	private shotFrom({ gun, output: { module, modifiers }, offset }: Muzzle): Shot {
 		const kind = gun.kind as Exclude<ProjectileKind, "laser">;
 		const muzzle = module.instance.GetPivot().ToWorldSpace(offset);
-		const direction = muzzle.RightVector.mul(-1);
 		const platform = module.instance.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
 
 		const baseSpeed = kind === "plasma" ? PLASMA_BASE_SPEED : 1;
 		const speed = math.min(applyModifiers(baseSpeed, modifiers, "speedModifier"), MAX_PROJECTILE_SPEED);
-		const kinetic = kind === "plasma" ? direction.mul(baseSpeed).add(platform).Magnitude * PLASMA_KINETIC : 0;
+		const impact = kind === "plasma" ? PLASMA_DAMAGE : 0;
 
 		return {
 			gun,
@@ -316,9 +436,9 @@ export class ServerWeapons extends HostedService {
 				kind === "shell"
 					? undefined
 					: {
-							projectileDamage: applyModifiers(kinetic, modifiers, "impactDamage"),
+							projectileDamage: applyModifiers(impact, modifiers, "impactDamage"),
 							heatDamage: applyModifiers(kind === "plasma" ? PLASMA_HEAT : 0, modifiers, "heatDamage"),
-							explosiveDamage: applyModifiers(kinetic, modifiers, "explosiveDamage"),
+							explosiveDamage: applyModifiers(0, modifiers, "explosiveDamage"),
 							impulseHeat: true,
 						},
 		};
@@ -370,7 +490,8 @@ export class ServerWeapons extends HostedService {
 			const muzzle = this.muzzlesOf(rig, originPart).find(({ gun }) => gun.kind === "laser");
 			const at = this.muzzleAt(player, originPart);
 			if (!muzzle || !at) return;
-			const past = position.sub(at.Position).Magnitude - LASER_REACH - slack;
+			const reach = applyModifiers(LASER_REACH, muzzle.output.modifiers, "rangeModifier");
+			const past = position.sub(at.Position).Magnitude - reach - slack;
 			if (past > 0) {
 				this.refused.Fire(player, target, past);
 				return;

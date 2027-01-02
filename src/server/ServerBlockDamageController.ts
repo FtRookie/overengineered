@@ -386,8 +386,8 @@ export class ServerBlockDamageController extends HostedService {
 		if (!this.heat.amount.has(block)) this.addHeat(block, 1e-6);
 	}
 
-	/** Makes a block that is not heated itself glow, from 0 to 1, whatever its material */
-	setGlow(block: BlockModel, intensity: number) {
+	/** Makes a block that is not heated itself glow, from 0 to 1, whatever its material. `overlay` as {@link HeatGlowEffect} has it */
+	setGlow(block: BlockModel, intensity: number, overlay?: boolean) {
 		const last = this.lastGlowIntensity.get(block) ?? 0;
 		if (intensity === last || (intensity > 0 && math.abs(intensity - last) < Radiation.glowThreshold)) return;
 
@@ -399,7 +399,10 @@ export class ServerBlockDamageController extends HostedService {
 		} else {
 			this.lastGlowIntensity.delete(block);
 		}
-		this.heatGlowEffect.send(pp, { block, intensity, fadeTime: 1, anyMaterial: true });
+		// a gun on an anchored build glows too
+		const ownerId = this.getOwnerIdOf(block);
+		const owner = ownerId === undefined ? undefined : Players.GetPlayerByUserId(ownerId);
+		this.heatGlowEffect.sendOf(owner, { block, intensity, fadeTime: 1, anyMaterial: true, overlay });
 	}
 
 	/** Drop a block from the cooling rotation. */
@@ -860,6 +863,13 @@ export class ServerBlockDamageController extends HostedService {
 
 		this.clearHeat(block);
 		this.fadeGlow(block);
+		RemoteEvents.Burn.send(this.getDamageableOf(block).ignitableParts());
+	}
+
+	/** Sets a block of a player in ride mode on fire, whatever heat it has */
+	ignite(block: BlockModel) {
+		if (!block.IsDescendantOf(Workspace) || !this.canDamage(block, undefined) || this.isSubmerged(block)) return;
+
 		RemoteEvents.Burn.send(this.getDamageableOf(block).ignitableParts());
 	}
 

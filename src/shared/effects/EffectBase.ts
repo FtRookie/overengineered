@@ -3,7 +3,10 @@ import type { BidirectionalRemoteEvent, CreatableRemoteEvents } from "engine/sha
 export interface EEEffect<T> {
 	readonly event: BidirectionalRemoteEvent<T>;
 
+	/** Does nothing on the server for an anchored part, which has no network owner */
 	send(ownerPart: BasePart, arg: T): void;
+	/** The same for an effect whose owner is known, anchored or not */
+	sendOf(owner: Player | undefined, arg: T): void;
 	/** @server Relays a client's send to the other players only if every check passes */
 	addRelayCheck(check: (sender: Player, arg: unknown) => boolean): void;
 }
@@ -25,6 +28,10 @@ export abstract class EffectBase<T> {
 
 	send(ownerPart: BasePart, arg: T) {
 		this.effect.send(ownerPart, arg);
+	}
+	/** The same for an effect whose owner is known, whether what it shows on is anchored or not */
+	sendOf(owner: Player | undefined, arg: T) {
+		this.effect.sendOf(owner, arg);
 	}
 
 	/** @server Relays a client's send to the other players only if every check passes */

@@ -5,8 +5,10 @@ import { ProjectileHitboxes } from "shared/weaponProjectiles/ProjectileHitboxes"
 import type { EffectCreator } from "shared/effects/EffectBase";
 import type { BaseWeaponProjectile, ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
-/** How far a beam hits, in studs: its five segments */
-export const LASER_REACH = 5 * 1024;
+const segmentLength = 1024; // as far as one cast reaches
+const segments = 5;
+/** How far a beam hits without lenses, in studs */
+export const LASER_REACH = segments * segmentLength;
 
 type LaserVisualsAmountConstant = 1 | 2 | 3 | 4 | 5;
 type laser = BaseWeaponProjectile & Record<`LaserProjectileVisual${LaserVisualsAmountConstant}`, BasePart>;
@@ -17,13 +19,13 @@ projectileFolder.Parent = Workspace;
 
 export class LaserProjectile extends WeaponProjectile {
 	static projectileMap = new Map<Instance, LaserProjectile>();
-	// laser damage is pure heat; beam thickness tracks it. base laser (0.125 heat) -> width 1
-	private static readonly BEAM_WIDTH_PER_HEAT = 8;
+	// laser damage is pure heat; beam thickness tracks it. a laser without lenses -> width 1
+	private static readonly BEAM_WIDTH_PER_HEAT = 0.6;
 	private static readonly MAX_BEAM_WIDTH = 6;
 
-	private detectionlessSize = this.projectilePart.Size.with(1024);
 	private laserModel: BasePart[] = [];
 	private readonly beamSize: Vector3;
+	private readonly reach: number;
 	/** Segments visible after the last tick; undefined until the first tick writes every segment */
 	private shownSegments?: number;
 	// Per-beam params (like BaseProjectile, exclude the Projectiles folder; plus this beam's own emitter).
@@ -34,7 +36,7 @@ export class LaserProjectile extends WeaponProjectile {
 		super(
 			originPart,
 			originPart.CFrame.Position,
-			"ENERGY",
+			"HEAT",
 			WeaponProjectile.LASER_PROJECTILE,
 			originPart.CFrame.RightVector.mul(-1),
 			modifiers,
@@ -51,9 +53,9 @@ export class LaserProjectile extends WeaponProjectile {
 		);
 		this.projectilePart.Size = new Vector3(1, width, width);
 		this.beamSize = this.projectilePart.Size;
-		this.detectionlessSize = new Vector3(1024, width, width);
+		this.reach = math.min(applyModifiers(LASER_REACH, modifiers, "rangeModifier"), LASER_REACH);
 		const p = this.originalProjectileModel as laser;
-		for (let i = 1; i <= 5; i++) {
+		for (let i = 1; i <= segments; i++) {
 			const pr = p[`LaserProjectileVisual${i as LaserVisualsAmountConstant}`];
 			this.laserModel.push(pr);
 			pr.Color = color;
@@ -74,7 +76,7 @@ export class LaserProjectile extends WeaponProjectile {
 		this.onDestroy(() => LaserProjectile.projectileMap.delete(this.originPart));
 	}
 
-	onTick(dt: number, percentage: number, reversePercentage: number): void {
+	onTick(dt: number, percentage: number): void {
 		// destroyProjectile is client-sent, so a leaving owner never sends it — self-destruct when the
 		// owner is gone (Parent nil once removed from Players) or the marker vanished (block broke, mode change).
 		if (this.owner.Parent === undefined || !this.originPart.IsDescendantOf(Workspace)) return this.destroy();
@@ -85,16 +87,21 @@ export class LaserProjectile extends WeaponProjectile {
 
 		let res;
 		let iter = 0;
-		const length = this.laserModel.size();
+		const length = math.ceil(this.reach / segmentLength);
 		for (iter = 0; iter < length; iter++) {
-			const posOffset = 1024 * iter;
+			const posOffset = segmentLength * iter;
+			const size = math.min(this.reach - posOffset, segmentLength);
 			// Cast from this segment's start, not the origin — else detection dies past 1023 studs.
 			this.projectilePart.PivotTo(pivo.add(forwardVector.mul(posOffset)));
-			res = Workspace.Shapecast(this.projectilePart, forwardVector.mul(1023), this.raycastParams);
+			res = Workspace.Shapecast(
+				this.projectilePart,
+				forwardVector.mul(math.min(size, segmentLength - 1)),
+				this.raycastParams,
+			);
 			this.laserModel[iter].PivotTo(this.projectilePart.CFrame);
 			if (res === undefined) {
-				this.laserModel[iter].Size = this.detectionlessSize;
-				this.laserModel[iter].Position = forwardVector.mul(512 + posOffset).add(this.startPosition);
+				this.laserModel[iter].Size = new Vector3(size, this.beamSize.Y, this.beamSize.Z);
+				this.laserModel[iter].Position = forwardVector.mul(size / 2 + posOffset).add(this.startPosition);
 				continue;
 			}
 
@@ -109,7 +116,7 @@ export class LaserProjectile extends WeaponProjectile {
 		// segment when firing into the void.
 		const shown = math.min(iter + 1, length);
 		const prevShown = this.shownSegments;
-		for (let i = 0; i < length; i++) {
+		for (let i = 0; i < segments; i++) {
 			const visible = i < shown;
 			if (prevShown !== undefined && visible === i < prevShown) continue;
 			this.laserModel[i].Transparency = visible ? 0 : 1;
@@ -119,7 +126,7 @@ export class LaserProjectile extends WeaponProjectile {
 		// Same guards every other projectile applies, minus tryHit's once-only latch — a beam is meant to
 		// keep hitting the same part.
 		if (res && this.canHit(res.Instance)) this.reportHit(res.Instance, dt);
-		super.onTick(dt, percentage, reversePercentage);
+		super.onTick(dt, percentage);
 	}
 }
 

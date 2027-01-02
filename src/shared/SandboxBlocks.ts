@@ -143,23 +143,13 @@ import { TracerBlock } from "shared/blocks/blocks/TracerBlock";
 import { ValueDeltaBlock } from "shared/blocks/blocks/ValueDeltaBlock";
 import { ValueExtenderBlock } from "shared/blocks/blocks/ValueExtenderBlock";
 import { VehicleSeatBlock } from "shared/blocks/blocks/VehicleSeatBlock";
-import { CannonBarrels } from "shared/blocks/blocks/Weaponry/Cannon/CannonBarrels";
-import { CannonBases } from "shared/blocks/blocks/Weaponry/Cannon/CannonBases";
-import { CannonBreech } from "shared/blocks/blocks/Weaponry/Cannon/CannonBreechBlock";
-import { MediumCannonBlocks } from "shared/blocks/blocks/Weaponry/Cannon/MediumCannonBlocks";
+import { CannonBlocks } from "shared/blocks/blocks/Weaponry/Cannon/CannonBreechBlock";
+import { FlamethrowerBlock } from "shared/blocks/blocks/Weaponry/Flame/FlamethrowerBlock";
 import { LaserEmitterBlock } from "shared/blocks/blocks/Weaponry/Laser/LaserEmitterBlock";
 import { LaserLensBlock } from "shared/blocks/blocks/Weaponry/Laser/LaserLensBlock";
-import { ArmoredMachineGunBarrels } from "shared/blocks/blocks/Weaponry/Machinegun/ArmoredMachineGunBarrels";
-import { HeavyMachineGunBlocks } from "shared/blocks/blocks/Weaponry/Machinegun/HeavyMachineGunBlocks";
 import { MachineGunAmmoBlocks } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunAmmoBlocks";
-import { MachineGunBarrels } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunBarrels";
-import { MachineGunLoader } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunLoaderBlock";
-import { MachineGunMuzzleBrakes } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunMuzzleBrakes";
-import { MediumMachineGunBlocks } from "shared/blocks/blocks/Weaponry/Machinegun/MediumMachineGunBlocks";
-import { PlasmaGunBarrelBlock } from "shared/blocks/blocks/Weaponry/Plasma/PlasmaGunBarrelBlock";
-import { PlasmaGunBlock } from "shared/blocks/blocks/Weaponry/Plasma/PlasmaGunBlock";
-import { PlasmaSeparatorMuzzleBlock } from "shared/blocks/blocks/Weaponry/Plasma/PlasmaSeparatorMuzzleBlock";
-import { PlasmaShotgunMuzzleBlock } from "shared/blocks/blocks/Weaponry/Plasma/PlasmaShotgunMuzzleBlock";
+import { MachineGunBlocks } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunLoaderBlock";
+import { PlasmaBlocks } from "shared/blocks/blocks/Weaponry/Plasma/PlasmaGunBlock";
 import { WorkLightBlock } from "shared/blocks/blocks/WorkLightBlock";
 import { XRayPanelBlock } from "shared/blocks/blocks/XRayPanelBlock";
 import { GameDefinitions } from "shared/data/GameDefinitions";
@@ -167,33 +157,13 @@ import type { BlockBuilder } from "shared/blocks/Block";
 
 export const CreateSandboxBlocks = (di: DIContainer): BlockList => {
 	const weapons: BlockBuilder[] = [
-		// PlasmaCoilAcceleratorUpgradeBlock, //todo: remove later
-
-		//laser stuff
 		LaserLensBlock,
 		LaserEmitterBlock,
-
-		//plasma stuff
-		PlasmaShotgunMuzzleBlock,
-		PlasmaSeparatorMuzzleBlock,
-		PlasmaGunBarrelBlock,
-		PlasmaGunBlock,
-		//PlasmaCoilAcceleratorUpgradeBlock, // No model yet?
-
-		//cannon stuff
-		CannonBreech,
-		...CannonBases,
-		...CannonBarrels,
-		...MediumCannonBlocks,
-
-		// machinegun stuff
-		MachineGunLoader,
+		FlamethrowerBlock,
+		...PlasmaBlocks,
+		...CannonBlocks,
+		...MachineGunBlocks,
 		...MachineGunAmmoBlocks,
-		...HeavyMachineGunBlocks,
-		...ArmoredMachineGunBarrels,
-		...MachineGunBarrels,
-		...MachineGunMuzzleBrakes,
-		...MediumMachineGunBlocks,
 	];
 
 	const blocksArr: BlockBuilder[] = [

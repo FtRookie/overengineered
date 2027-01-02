@@ -55,7 +55,9 @@ class ServerEffect<T> implements EEEffect<T> {
 	send(ownerPart: BasePart, arg: T): void {
 		if (!ownerPart || !ownerPart.CanSetNetworkOwnership()[0]) return;
 
-		const owner = ownerPart.GetNetworkOwner();
+		this.sendOf(ownerPart.GetNetworkOwner(), arg);
+	}
+	sendOf(owner: Player | undefined, arg: T): void {
 		this.deliver(owner, this.playersController.getPlayers(), arg);
 	}
 

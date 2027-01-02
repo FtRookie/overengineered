@@ -35,6 +35,14 @@ const splitBetween = (outputs: number): ProjectileModifier =>
 		return { speedModifier: share, lifetimeModifier: share, heatDamage: share, explosiveDamage: share };
 	});
 
+const shares = new Map<number, ProjectileModifier>();
+/** The same for muzzles of one block that a shot leaves through all at once: each is as fast, and does its part of the damage */
+const shareBetween = (outputs: number): ProjectileModifier =>
+	shares.getOrSet(outputs, () => {
+		const share = { value: 1 / outputs, isRelative: true };
+		return { impactDamage: share, heatDamage: share, explosiveDamage: share };
+	});
+
 /** Of a muzzle in build mode, by what it leads to. Red is taken: the models color the side a shot comes in by */
 const markerColors = {
 	free: Color3.fromRGB(255, 200, 60),
@@ -73,6 +81,9 @@ export class WeaponModule {
 
 	// what this block fires from, for a firing block of the local player. A new array only when something in it changed
 	outputs: readonly WeaponOutput[] = noOutputs;
+
+	/** What the ammunition chosen for a firing block does to its shots */
+	ammo?: ProjectileModifier;
 
 	pregeneratedCollection: ModuleCollection = new ModuleCollection(this);
 	parentCollection: ModuleCollection = this.pregeneratedCollection;
@@ -126,6 +137,14 @@ export class WeaponModule {
 
 		if (this.block.weaponConfig) WeaponModule.allModules.set(this.instance, this);
 		this.parentCollection.init();
+		this.readAmmo();
+	}
+
+	/** Takes the ammunition from the block's settings, which can change up to the ride */
+	readAmmo() {
+		const ammo = this.block.weaponConfig!.ammo;
+		const chosen = BlockManager.manager.config.get(this.instance)?.["ammo"]?.config;
+		this.ammo = typeIs(chosen, "string") ? ammo?.[chosen] : undefined;
 	}
 
 	/**
@@ -353,10 +372,14 @@ export class ModuleCollection {
 			visited.add(module);
 
 			const config = module.block.weaponConfig!;
-			const modifiers = [...before, config.modifier];
-			for (const upgrade of upgrades.get(module) ?? new Set<WeaponModule>()) {
-				modifiers.push(upgrade.block.weaponConfig!.modifier);
-			}
+			const modifiers = [...before];
+			const add = ({ modifier, maxStacked }: NonNullable<Block["weaponConfig"]>) => {
+				if (maxStacked !== undefined && modifiers.count((m) => m === modifier) >= maxStacked) return;
+				modifiers.push(modifier);
+			};
+			add(config);
+			if (module.ammo) modifiers.push(module.ammo);
+			for (const upgrade of upgrades.get(module) ?? new Set<WeaponModule>()) add(upgrade.block.weaponConfig!);
 
 			const connected: WeaponModule[] = [];
 			const outputs: WeaponMarker[] = [];
@@ -378,6 +401,8 @@ export class ModuleCollection {
 				// the outputs split the shot between them, when some of it also goes on into other blocks
 				if (connected.size() > 0) {
 					modifiers.push(splitBetween(outputs.size()));
+				} else if (outputs.size() > 1) {
+					modifiers.push(shareBetween(outputs.size()));
 				}
 				result.push({ module, outputs, modifiers: [...modifiers] });
 			}
@@ -514,6 +539,7 @@ export class WeaponModuleSystem extends HostedService {
 			const seen = new Set<ModuleCollection>();
 			for (const [, m] of WeaponModule.allModules) {
 				if (!isLocalModule(m)) continue;
+				m.readAmmo();
 				if (seen.has(m.parentCollection)) continue;
 
 				seen.add(m.parentCollection);

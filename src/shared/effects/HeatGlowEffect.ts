@@ -1,4 +1,4 @@
-import { RunService } from "@rbxts/services";
+import { RunService, Workspace } from "@rbxts/services";
 import { GameMaterials } from "engine/shared/data/Materials";
 import { BlockManager } from "shared/building/BlockManager";
 import { EffectBase } from "shared/effects/EffectBase";
@@ -13,6 +13,8 @@ type Args = {
 	readonly fadeTime?: number;
 	// Glows whatever its material
 	readonly anyMaterial?: boolean;
+	// Glows by neon laid over its parts, which keep their own look underneath
+	readonly overlay?: boolean;
 };
 
 /** Part's original look, restored as the block cools below full heat. */
@@ -30,6 +32,8 @@ type Glow = {
 	// Switched to Neon at full heat; gates the Material write to the threshold crossing only.
 	neon: boolean;
 	light?: PointLight;
+	// In place of coloring the block's own parts
+	readonly overlay?: readonly BasePart[];
 	target: number;
 	current?: number;
 	// current's drain rate when target = 0 (intensity units/second).
@@ -37,10 +41,54 @@ type Glow = {
 };
 
 const HOT_COLOR = new Color3(1, 0.34, 0); // a black body at 1300 K
+const WARM_COLOR = new Color3(0.6, 0.04, 0); // of an overlay as it begins to show
+const OVERLAY_TRANSPARENCY = 0.25; // at full heat
+const OVERLAY_SCALE = 1.02; // over the part, or the two flicker through each other
 const LIGHT_COLOR = new Color3(1, 0.7, 0.2);
 const CHAR_COLOR = Color3.fromRGB(25, 25, 25); // burnt-black left behind once a block catches fire
 const HEAT_RATE = 3; // intensity units per second when heating up
 const FADE_TIME = 0.5; // drain duration when a block has no recorded cooldown rate
+
+const overlayFolder = new Instance("Folder");
+overlayFolder.Name = "HeatGlow";
+
+/** Neon copies of the parts of a block that can be seen, welded over them */
+const createOverlay = (block: BlockModel): BasePart[] => {
+	if (!overlayFolder.Parent) overlayFolder.Parent = Workspace;
+
+	const copies: BasePart[] = [];
+	for (const part of block.GetDescendants()) {
+		if (!part.IsA("BasePart") || part.Transparency >= 1 || part.Parent?.Name === "moduleMarkers") continue;
+
+		const copy = part.Clone();
+		for (const child of copy.GetChildren()) {
+			if (!child.IsA("DataModelMesh")) child.Destroy();
+		}
+		for (const tag of copy.GetTags()) copy.RemoveTag(tag);
+		if (copy.IsA("MeshPart")) copy.TextureID = "";
+		if (copy.IsA("PartOperation")) copy.UsePartColor = true;
+		copy.Name = "HeatGlow";
+		copy.Material = Enum.Material.Neon;
+		copy.Transparency = 1;
+		copy.Size = part.Size.mul(OVERLAY_SCALE);
+		copy.CastShadow = false;
+		copy.CanCollide = false;
+		copy.CanTouch = false;
+		copy.CanQuery = false;
+		copy.EnableFluidForces = false;
+		copy.Massless = true;
+		copy.RootPriority = -127;
+		copy.Anchored = false;
+
+		const weld = new Instance("WeldConstraint");
+		weld.Part0 = part;
+		weld.Part1 = copy;
+		weld.Parent = copy;
+		copy.Parent = overlayFolder;
+		copies.push(copy);
+	}
+	return copies;
+};
 
 @injectable
 export class HeatGlowEffect extends EffectBase<Args> {
@@ -63,7 +111,7 @@ export class HeatGlowEffect extends EffectBase<Args> {
 		}
 	}
 
-	override justRun({ block, intensity, fadeTime, anyMaterial }: Args): void {
+	override justRun({ block, intensity, fadeTime, anyMaterial, overlay }: Args): void {
 		if (!RunService.IsClient()) return;
 		if (!block || this.burnedBlocks.has(block)) return;
 		// cooling and charring still run, so a block glowing when the setting changes gets its look back
@@ -76,11 +124,20 @@ export class HeatGlowEffect extends EffectBase<Args> {
 
 		let glow = this.glows.get(block);
 		if (!glow) {
+			// nothing to cool, as for a barrel that never got hot enough to show
+			if (overlay && intensity <= 0) return;
+
 			const appearance = new Map<BasePart, SavedAppearance>();
 			PartUtils.applyToAllDescendantsOfType("BasePart", block, (desc) =>
 				appearance.set(desc, { color: desc.Color, material: desc.Material }),
 			);
-			glow = { appearance, neonAllowed: thermal?.neonGlow ?? false, neon: false, target: 0 };
+			glow = {
+				appearance,
+				neonAllowed: thermal?.neonGlow ?? false,
+				neon: false,
+				overlay: overlay ? createOverlay(block) : undefined,
+				target: 0,
+			};
 			this.glows.set(block, glow);
 			block.Destroying.Once(() => {
 				this.burnedBlocks.delete(block);
@@ -173,6 +230,13 @@ export class HeatGlowEffect extends EffectBase<Args> {
 
 	private applyVisuals(glow: Glow, intensity: number): void {
 		if (glow.light) glow.light.Brightness = intensity * 3;
+		if (glow.overlay) {
+			for (const part of glow.overlay) {
+				part.Transparency = 1 - intensity * (1 - OVERLAY_TRANSPARENCY);
+				part.Color = WARM_COLOR.Lerp(HOT_COLOR, intensity);
+			}
+			return;
+		}
 
 		// Full saturation reads as molten: switch to Neon so the block self-illuminates; cooler restores
 		// the captured material. Material is binary, so write it only on the threshold crossing (Color
@@ -212,7 +276,9 @@ export class HeatGlowEffect extends EffectBase<Args> {
 	}
 
 	private removeBlock(block: BlockModel): void {
-		this.glows.get(block)?.light?.Destroy();
+		const glow = this.glows.get(block);
+		glow?.light?.Destroy();
+		for (const part of glow?.overlay ?? []) part.Destroy();
 		this.glows.delete(block);
 	}
 }

@@ -26,7 +26,12 @@ The `BlockBuilder` export lives at the **bottom of the block's own file** (e.g. 
   something in it changed. A core never leads into another core.
 - `PROCESSOR` (barrel, muzzle, lens) passes the shot on. `allowedBlockIds` of a marker names what may follow, and the bore
   has to line up within 5°; turning about the bore is fine.
-- `UPGRADE` (ammunition) adds its modifier to the block it touches, from whichever of the two has the marker. It never fires.
+- `FILLER` (bore evacuator) passes the shot on like a processor and does nothing to it.
+- `UPGRADE` (Plasma Upgrade) adds its modifier to the block it touches, from whichever of the two has the marker. It never fires.
+
+A part that only passes the shot on needs no logic: `WeaponConfig.passing` makes its config. The parts of a gun are listed together in the
+file of its firing block, whose logic gives `WeaponFiring` a function that sends off one shot. A machine gun's `ammo` input picks a modifier
+from its config's `ammo`; the server reads the choice from the block's settings when the ride starts.
 
 A marker with `emitsProjectiles` and nothing in front fires. Any block touching it closes it: in build mode muzzles are
 yellow when free, green when they lead on and purple when blocked; red marks the side a shot comes in by. The client agent's `weapons` command prints the graph.

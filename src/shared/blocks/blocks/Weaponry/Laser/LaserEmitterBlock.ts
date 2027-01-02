@@ -1,7 +1,8 @@
 import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
-import { WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
+import { fireTriggerInput, WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
 import { Colors } from "shared/Colors";
+import { GameDefinitions } from "shared/data/GameDefinitions";
 import { LaserProjectileSpawner } from "shared/weaponProjectiles/LaserProjectileLogic";
 import { WeaponFireSound } from "shared/weaponProjectiles/WeaponFireSound";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
@@ -14,28 +15,11 @@ const definition = {
 			displayName: "Projectile Color",
 			types: {
 				color: {
-					config: Colors.pink,
+					config: Colors.red,
 				},
 			},
 		},
-		fireTrigger: {
-			displayName: "Fire",
-			types: {
-				bool: {
-					config: false,
-					control: {
-						config: {
-							enabled: true,
-							key: "F",
-							switch: false,
-							reversed: false,
-						},
-						canBeReversed: false,
-						canBeSwitch: false,
-					},
-				},
-			},
-		},
+		fireTrigger: fireTriggerInput,
 	},
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
@@ -47,7 +31,6 @@ type LaserEmitterModel = BlockModel & {
 	readonly Lens: BasePart;
 };
 
-export type { Logic as LaserEmitterBlockLogic };
 class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 	constructor(block: InstanceBlockLogicArgs) {
 		super(definition, block);
@@ -147,6 +130,9 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 	}
 }
 
+/** Damage of a beam without lenses, for each 60th of a second: 100 a second */
+export const laserHeat = 100 / GameDefinitions.REFERENCE_FPS;
+
 export const LaserEmitterBlock = {
 	...BlockCreation.defaults,
 	id: "laseremitter",
@@ -157,16 +143,10 @@ export const LaserEmitterBlock = {
 		type: "CORE",
 		projectile: "laser",
 		modifier: {
-			speedModifier: {
-				value: 10, // Why does it need this???
-			},
-			heatDamage: { value: 0.125 },
-			impactDamage: { value: 0, isRelative: true },
+			heatDamage: { value: laserHeat },
 		},
 		markers: {
-			inputMarker: {
-				allowedBlockIds: [],
-			},
+			inputMarker: {},
 			marker1: {
 				emitsProjectiles: true,
 				allowedBlockIds: ["laserlens"],

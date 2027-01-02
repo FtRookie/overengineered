@@ -1,127 +1,31 @@
-import { InstanceBlockLogic } from "shared/blockLogic/BlockLogic";
 import { BlockCreation } from "shared/blocks/BlockCreation";
-import { MachineGunBarrels } from "shared/blocks/blocks/Weaponry/Machinegun/MachineGunBarrels";
 import { WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
-import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
-import type { BlockBuilder, WeaponBlockType } from "shared/blocks/Block";
+import type { BlockBuilder } from "shared/blocks/Block";
+import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
-const definition = {
-	input: {},
-	output: {},
-} satisfies BlockLogicFullBothDefinitions;
+/** What each choice of a machine gun's Ammo input does to its shots. Recoil goes by the damage, so it follows */
+// fixme: picked, not tried
+export const machineGunAmmo = {
+	standard: {},
+	armorPiercing: { impactDamage: { value: 1.5, isRelative: true } },
+	incendiary: { impactDamage: { value: 0.8, isRelative: true }, heatDamage: { value: 0.1 } },
+	// added, as heat spreads a shot by what multiplies its speed
+	highVelocity: { impactDamage: { value: 0.85, isRelative: true }, speedModifier: { value: 300 } },
+} as const satisfies { readonly [k in string]: ProjectileModifier };
 
-type MachineGunAmmoModel = BlockModel & {
-	readonly ColBox: BasePart;
-	readonly moduleMarkers: Folder;
-};
-
-export { Logic as MachineGunAmmoBlockLogic };
-class Logic extends InstanceBlockLogic<typeof definition, MachineGunAmmoModel> {
-	constructor(block: InstanceBlockLogicArgs) {
-		super(definition, block);
-	}
-}
-
-const wc: BlockBuilder["weaponConfig"] = {
-	type: "UPGRADE" as WeaponBlockType,
-	modifier: {},
-	markers: {},
-};
+// The Ammo input took the place of these; they stay for the builds that have them, and do nothing
+const replaced = {
+	...BlockCreation.defaults,
+	description: "",
+	hidden: true,
+	limit: WeaponConfig.limits.mgAmmo,
+	weaponConfig: { type: "FILLER", modifier: {}, markers: { upgradeMarker: {} } },
+} as const satisfies Partial<BlockBuilder>;
 
 export const MachineGunAmmoBlocks = [
-	{
-		...BlockCreation.defaults,
-		id: "apammo",
-		displayName: "Machine Gun AP Ammo Box",
-		description: "",
-		limit: WeaponConfig.limits.mgAmmo,
-
-		weaponConfig: {
-			...wc,
-			markers: {
-				...wc.markers,
-				upgradeMarker: {
-					allowedBlockIds: [`heavymachinegunreceiver`, `heavymachinegunbarrel`, `heavymachinegunmuzzle`],
-				},
-			},
-			modifier: {
-				impactDamage: {
-					value: 50,
-				},
-			},
-		},
-		logic: { definition, ctor: Logic },
-	},
-	{
-		...BlockCreation.defaults,
-		id: "ammunitionblock",
-		displayName: "Machine Gun Ammo Box",
-		description: "",
-		limit: WeaponConfig.limits.mgAmmo,
-
-		weaponConfig: {
-			...wc,
-			markers: {
-				...wc.markers,
-				upgradeMarker: {
-					allowedBlockIds: MachineGunBarrels[0].weaponConfig.markers.output1.allowedBlockIds,
-				},
-			},
-
-			modifier: {
-				speedModifier: {
-					value: 50,
-				},
-			},
-		},
-		logic: { definition, ctor: Logic },
-	},
-	{
-		...BlockCreation.defaults,
-		id: "ammobox",
-		displayName: "Medium Machine Gun Ammo Box",
-		description: "",
-		limit: WeaponConfig.limits.mgAmmo,
-
-		weaponConfig: {
-			...wc,
-			markers: {
-				...wc.markers,
-				upgradeMarker: {
-					allowedBlockIds: [`mediumreceiver`, `mediummgbarrel`, `armoredmediummgbarrel`, `mediummuzzlebrake`],
-				},
-			},
-
-			modifier: {
-				speedModifier: {
-					value: 50,
-				},
-			},
-		},
-		logic: { definition, ctor: Logic },
-	},
-	{
-		...BlockCreation.defaults,
-		id: "incendiaryammunition",
-		displayName: "Machine Gun Incendiary Ammo Box",
-		description: "",
-		limit: WeaponConfig.limits.mgAmmo,
-
-		weaponConfig: {
-			...wc,
-			markers: {
-				...wc.markers,
-				upgradeMarker: {
-					allowedBlockIds: MachineGunBarrels[0].weaponConfig.markers.output1.allowedBlockIds,
-				},
-			},
-
-			modifier: {
-				heatDamage: {
-					value: 0.1,
-				},
-			},
-		},
-		logic: { definition, ctor: Logic },
-	},
-] as const satisfies BlockBuilder[];
+	{ ...replaced, id: "ammunitionblock", displayName: "Machine Gun Ammo Box" },
+	{ ...replaced, id: "incendiaryammunition", displayName: "Machine Gun Incendiary Ammo Box" },
+	{ ...replaced, id: "apammo", displayName: "Machine Gun AP Ammo Box" },
+	{ ...replaced, id: "ammobox", displayName: "Medium Machine Gun Ammo Box" },
+	{ ...replaced, id: "heavymachinegundrum", displayName: "Heavy Machine Gun Ammo Drum" },
+] satisfies BlockBuilder[];

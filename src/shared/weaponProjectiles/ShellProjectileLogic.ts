@@ -4,11 +4,36 @@ import { WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
 import { EffectBase } from "shared/effects/EffectBase";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { projectileLifetimes, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { WeaponFireSound } from "shared/weaponProjectiles/WeaponFireSound";
+import { WeaponHeat } from "shared/weaponProjectiles/WeaponHeat";
 import type { EffectCreator } from "shared/effects/EffectBase";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
 /** Used only when the emitting block declares no blast of its own — a bare breech. */
 const FALLBACK_BLAST = { radius: 8, pressure: 1200 } as const;
+
+type Blast = { readonly radius: number; readonly pressure: number };
+
+const strongest = { radius: 0, pressure: 0 };
+for (const [, blast] of pairs(WeaponConfig.cannonBlast)) {
+	strongest.radius = math.max(strongest.radius, blast.radius);
+	strongest.pressure = math.max(strongest.pressure, blast.pressure);
+}
+
+// NaN slips past math.clamp, so it falls back instead
+const clampPart = (value: unknown, max: number, fallback: number) =>
+	typeIs(value, "number") && value === value ? math.clamp(value, 0, max) : fallback;
+
+/** A blast whose size a client chose: cut down to the strongest real calibre */
+const clampBlast = (blast: unknown, fallback: Blast): Blast => {
+	if (!typeIs(blast, "table")) return fallback;
+
+	const { radius, pressure } = blast as { readonly radius?: unknown; readonly pressure?: unknown };
+	return {
+		radius: clampPart(radius, strongest.radius, fallback.radius),
+		pressure: clampPart(pressure, strongest.pressure, fallback.pressure),
+	};
+};
 
 export class ShellProjectile extends WeaponProjectile {
 	// muzzle / baseVelocity / firingBlock / platformVelocity are all derived from the marker
@@ -20,13 +45,13 @@ export class ShellProjectile extends WeaponProjectile {
 		owner: Player,
 		platformVelocity: Vector3,
 		firingBlock: Instance | undefined,
-		private readonly blast: { readonly radius: number; readonly pressure: number } = FALLBACK_BLAST,
+		private readonly blast: Blast = FALLBACK_BLAST,
 	) {
 		const muzzle = originPart.Position;
 		super(
 			originPart,
 			muzzle.add(baseVelocity.Unit),
-			"KINETIC",
+			"EXPLOSIVE",
 			WeaponProjectile.SHELL_PROJECTILE,
 			baseVelocity,
 			modifiers,
@@ -66,16 +91,13 @@ export class ShellProjectile extends WeaponProjectile {
 
 		this.destroy();
 	}
-
-	onTick(dt: number, percentage: number, reversePercentage: number): void {
-		super.onTick(dt, percentage, reversePercentage);
-	}
 }
 type SpawnArgs = {
 	readonly originPart: BasePart;
+	readonly spread?: Vector2; // as WeaponHeat has it
 	readonly modifiers: readonly ProjectileModifier[];
 	/** Comes from the emitting block, so calibre decides the blast rather than one shared constant. */
-	readonly blast?: { readonly radius: number; readonly pressure: number };
+	readonly blast?: Blast;
 };
 
 /** See BulletProjectileSpawner — same reasoning, same server-side filtering. */
@@ -88,12 +110,13 @@ export class ShellProjectileSpawner extends EffectBase<SpawnArgs> {
 		ShellProjectileSpawner.instance = this;
 	}
 
-	override justRun({ originPart, modifiers, blast }: SpawnArgs): void {
+	override justRun({ originPart, spread, modifiers, blast }: SpawnArgs): void {
 		const owner = WeaponProjectile.resolveOwner(originPart);
 		if (!owner || !WeaponProjectile.shouldSpawnFor(owner.UserId)) return;
+		WeaponFireSound.shot(originPart);
 
 		// derive geometry from the marker (owner-exact; other clients use the replicated marker)
-		const direction = originPart.GetPivot().RightVector.mul(-1);
+		const direction = WeaponHeat.directionOf(originPart.GetPivot(), spread);
 		const firingBlock = originPart.FindFirstAncestorWhichIsA("Model");
 		const platformVelocity = firingBlock?.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
 		new ShellProjectile(
@@ -103,7 +126,7 @@ export class ShellProjectileSpawner extends EffectBase<SpawnArgs> {
 			owner,
 			platformVelocity,
 			firingBlock,
-			WeaponConfig.clampBlast(blast, FALLBACK_BLAST),
+			clampBlast(blast, FALLBACK_BLAST),
 		);
 	}
 }

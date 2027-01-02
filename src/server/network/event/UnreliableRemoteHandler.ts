@@ -17,6 +17,7 @@ import { CustomRemotes } from "shared/Remotes";
 import { MalformedRemote } from "shared/remotes/MalformedRemote";
 import { PartUtils } from "shared/utils/PartUtils";
 import { BulletProjectileSpawner } from "shared/weaponProjectiles/BulletProjectileLogic";
+import { FlameProjectileSpawner } from "shared/weaponProjectiles/FlameProjectileLogic";
 import { LaserProjectileSpawner } from "shared/weaponProjectiles/LaserProjectileLogic";
 import { PlasmaProjectileSpawner } from "shared/weaponProjectiles/PlasmaProjectileLogic";
 import { ShellProjectileSpawner } from "shared/weaponProjectiles/ShellProjectileLogic";
@@ -30,6 +31,7 @@ import type { SpreadingFireController } from "server/SpreadingFireController";
 import type { BlastCone } from "shared/BlastImpulse";
 import type { ExplosionEffect } from "shared/effects/ExplosionEffect";
 import type { FireEffect } from "shared/effects/FireEffect";
+import type { GunJamEffect } from "shared/effects/GunJamEffect";
 import type { HeatGlowEffect } from "shared/effects/HeatGlowEffect";
 import type { ImpactSoundEffect } from "shared/effects/ImpactSoundEffect";
 import type { ParticleEffect } from "shared/effects/ParticleEffect";
@@ -107,6 +109,7 @@ export class UnreliableRemoteController extends HostedService {
 		@inject sparksEffect: SparksEffect,
 		@inject sweatEffect: SweatEffect,
 		@inject heatGlowEffect: HeatGlowEffect,
+		@inject gunJamEffect: GunJamEffect,
 		@inject fireEffect: FireEffect,
 		@inject soundEffect: SoundEffect,
 		@inject particleEffect: ParticleEffect,
@@ -518,14 +521,7 @@ export class UnreliableRemoteController extends HostedService {
 			const blast = weapons.takeShell(player, position);
 			if (!blast) return;
 
-			blastAt(
-				position,
-				math.clamp(blast.radius, 0, 20),
-				math.clamp(blast.pressure, 0, 2500),
-				false,
-				undefined,
-				player,
-			);
+			blastAt(position, blast.radius, blast.pressure, false, undefined, player);
 		};
 
 		// every client simulates a relayed shot as fired by the origin's owner, so only one the sender's own gun can fire
@@ -542,6 +538,7 @@ export class UnreliableRemoteController extends HostedService {
 			};
 		BulletProjectileSpawner.instance?.addRelayCheck(recordShot("bullet"));
 		PlasmaProjectileSpawner.instance?.addRelayCheck(recordShot("plasma"));
+		FlameProjectileSpawner.instance?.addRelayCheck(recordShot("flame"));
 		ShellProjectileSpawner.instance?.addRelayCheck(recordShot("shell"));
 
 		const startBeam = recordShot("laser");
@@ -561,6 +558,7 @@ export class UnreliableRemoteController extends HostedService {
 			sweatEffect,
 			impactSoundEffect,
 			heatGlowEffect,
+			gunJamEffect,
 			fireEffect,
 		]) {
 			effect.addRelayCheck(() => false);

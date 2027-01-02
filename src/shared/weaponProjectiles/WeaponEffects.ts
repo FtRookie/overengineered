@@ -1,4 +1,5 @@
 import { BulletProjectileSpawner } from "shared/weaponProjectiles/BulletProjectileLogic";
+import { FlameProjectileSpawner } from "shared/weaponProjectiles/FlameProjectileLogic";
 import { LaserProjectileSpawner } from "shared/weaponProjectiles/LaserProjectileLogic";
 import { PlasmaProjectileSpawner } from "shared/weaponProjectiles/PlasmaProjectileLogic";
 import { ShellProjectileSpawner } from "shared/weaponProjectiles/ShellProjectileLogic";
@@ -16,6 +17,7 @@ export namespace WeaponEffects {
 		host.services.registerSingletonClass(BulletProjectileSpawner).autoInit();
 		host.services.registerSingletonClass(ShellProjectileSpawner).autoInit();
 		host.services.registerSingletonClass(PlasmaProjectileSpawner).autoInit();
+		host.services.registerSingletonClass(FlameProjectileSpawner).autoInit();
 		host.services.registerSingletonClass(LaserProjectileSpawner).autoInit();
 	}
 }

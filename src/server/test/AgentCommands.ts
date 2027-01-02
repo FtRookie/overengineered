@@ -154,6 +154,8 @@ export class AgentCommands extends HostedService {
 						speed: applyModifiers(1, modifiers, "speedModifier"),
 						impact: applyModifiers(0, modifiers, "impactDamage"),
 						heat: applyModifiers(0, modifiers, "heatDamage"),
+						recoil: applyModifiers(1, modifiers, "recoilModifier"),
+						range: applyModifiers(1, modifiers, "rangeModifier"),
 					})),
 				})),
 			// every block in ride mode: its material, health and chance to catch fire. Health is computed on a block's first

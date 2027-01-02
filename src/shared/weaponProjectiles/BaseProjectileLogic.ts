@@ -10,9 +10,9 @@ import type { BlockDamage } from "engine/shared/BlockDamageController";
 /** Muzzle speed cap for every projectile, studs/s. The server bounds a shell's claimed impact by the same number. */
 export const MAX_PROJECTILE_SPEED = 3000;
 
-export type ProjectileKind = "bullet" | "shell" | "plasma" | "laser";
+export type ProjectileKind = "bullet" | "shell" | "plasma" | "flame" | "laser";
 /** Seconds until one that hits nothing is gone, so stray ones don't leak forever. A beam lasts while its gun fires */
-export const projectileLifetimes = { bullet: 15, shell: 15, plasma: 5 } as const;
+export const projectileLifetimes = { bullet: 15, shell: 15, plasma: 5, flame: 1.5 } as const;
 
 export type ModifierValue = {
 	isRelative?: boolean;
@@ -23,6 +23,8 @@ export type ProjectileModifier = Partial<
 	Record<Exclude<keyof BlockDamage, "projectileDamage">, ModifierValue> & {
 		speedModifier: ModifierValue; //<-- velocity modifier
 		lifetimeModifier: ModifierValue; //<--- time modifier
+		recoilModifier: ModifierValue; // on the push back of each shot
+		rangeModifier: ModifierValue; // on how far a beam reaches
 	}
 >;
 
@@ -53,6 +55,7 @@ export type BaseWeaponProjectile = {
 const CANNON_SHELL = ReplicatedAssets.waitForAsset<BaseWeaponProjectile>("WeaponProjectiles", "ShellProjectile");
 const PLASMA_BALL = ReplicatedAssets.waitForAsset<BaseWeaponProjectile>("WeaponProjectiles", "PlasmaProjectile");
 const BULLET = ReplicatedAssets.waitForAsset<BaseWeaponProjectile>("WeaponProjectiles", "BulletProjectile");
+const FLAME = ReplicatedAssets.waitForAsset<BaseWeaponProjectile>("WeaponProjectiles", "FlameProjectile");
 const LASER = ReplicatedAssets.waitForAsset<BaseWeaponProjectile>("WeaponProjectiles", "LaserProjectile");
 
 const projectileFolder = Workspace.FindFirstChild("Projectiles") ?? new Instance("Folder");
@@ -70,7 +73,8 @@ refreshProjectileFilter();
 ProjectileHitboxes.changed.Connect(refreshProjectileFilter);
 ProjectileHitboxes.initialize();
 
-export type DamageType = "KINETIC" | "EXPLOSIVE" | "ENERGY";
+/** What a projectile mostly hurts by */
+export type DamageType = "IMPACT" | "EXPLOSIVE" | "HEAT";
 
 // from operators-ts RicochetRules: a ricochet keeps 70% of the speed and leaves at half the angle it struck at
 const ricochetRules = {
@@ -150,10 +154,8 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 		return WeaponProjectile.playerData?.config.get().replication.enableProjectiles ?? true;
 	}
 
-	originalLifetime: number | undefined;
-	modifiedLifetime: number | undefined;
+	private readonly lifetime: number | undefined;
 	currentLifetime: number = 0;
-	modifiedVelocity: Vector3;
 
 	protected continuousCollision = false;
 	protected ignoredRoot?: Instance;
@@ -170,6 +172,7 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 	readonly originalProjectileModel;
 	static readonly SHELL_PROJECTILE: BaseWeaponProjectile = CANNON_SHELL;
 	static readonly PLASMA_PROJECTILE: BaseWeaponProjectile = PLASMA_BALL;
+	static readonly FLAME_PROJECTILE: BaseWeaponProjectile = FLAME;
 	static readonly LASER_PROJECTILE: BaseWeaponProjectile = LASER;
 	static readonly BULLET_PROJECTILE: BaseWeaponProjectile = BULLET;
 
@@ -200,8 +203,7 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 		this.projectilePart = newModel;
 		this.lastPosition = startPosition;
 		this.originalProjectileModel = pmodel;
-		this.modifiedVelocity = baseVelocity;
-		this.originalLifetime = this.modifiedLifetime = lifetime;
+		this.lifetime = lifetime && applyModifiers(lifetime, modifiers, "lifetimeModifier");
 		this.projectilePart.PivotTo(CFrame.lookAlong(this.projectilePart.Position, baseVelocity));
 		pmodel.Parent = projectileFolder;
 
@@ -226,7 +228,6 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 		this.onDestroy(() => pmodel.Destroy());
 
 		this.enable();
-		recalculateEffects(this);
 
 		// Modifier-scaled firing speed along the aim direction, plus the platform's own velocity (full inheritance).
 		const speedMag = math.min(
@@ -256,10 +257,9 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 			if (this.isDestroyed()) return;
 		}
 
-		const percentage = this.modifiedLifetime === undefined ? 0 : this.currentLifetime / this.modifiedLifetime;
-		const reversePercentage = 1 - percentage;
+		const percentage = this.lifetime === undefined ? 0 : this.currentLifetime / this.lifetime;
 		if (percentage >= 1) return this.destroy();
-		this.onTick(dt, percentage, reversePercentage);
+		this.onTick(dt, percentage);
 	}
 
 	/**
@@ -378,23 +378,14 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 		BlockDamageController.instance?.reportHit(this.originPart, target, seconds);
 	}
 
-	onTick(dt: number, percentage: number, reversePercentage: number): void {
+	/** `percentage` is the share of its lifetime that is over, from 0 to 1 */
+	onTick(dt: number, percentage: number): void {
 		if (this.isDestroyed()) return;
 		this.currentLifetime += dt;
 		/* :thinking:
 		this.projectilePart.CFrame = this.projectilePart.CFrame.add(
 			this.modifiedVelocity.mul(new Vector3(dt, dt, dt)),
 		);*/
-	}
-}
-
-function recalculateEffects(projectile: WeaponProjectile) {
-	if (projectile.originalLifetime !== undefined) {
-		projectile.modifiedLifetime = applyModifiers(
-			projectile.originalLifetime,
-			projectile.modifiers,
-			"lifetimeModifier",
-		);
 	}
 }
 

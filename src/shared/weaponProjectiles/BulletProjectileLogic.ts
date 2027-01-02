@@ -1,5 +1,7 @@
 import { EffectBase } from "shared/effects/EffectBase";
 import { projectileLifetimes, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { WeaponFireSound } from "shared/weaponProjectiles/WeaponFireSound";
+import { WeaponHeat } from "shared/weaponProjectiles/WeaponHeat";
 import type { EffectCreator } from "shared/effects/EffectBase";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
@@ -19,7 +21,7 @@ export class BulletProjectile extends WeaponProjectile {
 		super(
 			originPart,
 			muzzle.add(baseVelocity.Unit),
-			"KINETIC",
+			"IMPACT",
 			WeaponProjectile.BULLET_PROJECTILE,
 			baseVelocity,
 			modifiers,
@@ -54,13 +56,10 @@ export class BulletProjectile extends WeaponProjectile {
 
 		super.onHit(part, point, true);
 	}
-
-	onTick(dt: number, percentage: number, reversePercentage: number): void {
-		super.onTick(dt, percentage, reversePercentage);
-	}
 }
 type SpawnArgs = {
 	readonly originPart: BasePart;
+	readonly spread?: Vector2; // as WeaponHeat has it
 	readonly modifiers: readonly ProjectileModifier[];
 	readonly color: Color3;
 };
@@ -78,12 +77,13 @@ export class BulletProjectileSpawner extends EffectBase<SpawnArgs> {
 		BulletProjectileSpawner.instance = this;
 	}
 
-	override justRun({ originPart, modifiers, color }: SpawnArgs): void {
+	override justRun({ originPart, spread, modifiers, color }: SpawnArgs): void {
 		const owner = WeaponProjectile.resolveOwner(originPart);
 		if (!owner || !WeaponProjectile.shouldSpawnFor(owner.UserId)) return;
+		WeaponFireSound.shot(originPart);
 
 		// derive geometry from the marker (owner-exact; other clients use the replicated marker)
-		const direction = originPart.GetPivot().RightVector.mul(-1);
+		const direction = WeaponHeat.directionOf(originPart.GetPivot(), spread);
 		const firingBlock = originPart.FindFirstAncestorWhichIsA("Model");
 		const platformVelocity = firingBlock?.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
 		new BulletProjectile(originPart, direction, modifiers, owner, color, platformVelocity, firingBlock);

@@ -3,10 +3,11 @@ import { Easing } from "engine/shared/component/Easing";
 import { EventHandler } from "engine/shared/event/EventHandler";
 import { EffectBase } from "shared/effects/EffectBase";
 import { projectileLifetimes, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { WeaponFireSound } from "shared/weaponProjectiles/WeaponFireSound";
 import type { EffectCreator } from "shared/effects/EffectBase";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
-/** Studs/s it leaves a bare gun at */
+/** Studs/s before the gun adds its own. The ball is drawn longer by this much only */
 export const PLASMA_BASE_SPEED = 6;
 
 type PlasmaModel = BasePart & { VectorForce: VectorForce };
@@ -27,7 +28,7 @@ export class PlasmaProjectile extends WeaponProjectile {
 		super(
 			originPart,
 			startPosition,
-			"ENERGY",
+			"HEAT",
 			WeaponProjectile.PLASMA_PROJECTILE,
 			baseVelocity,
 			modifiers,
@@ -37,7 +38,8 @@ export class PlasmaProjectile extends WeaponProjectile {
 			platformVelocity,
 		);
 
-		this.ignoredRoot = firingBlock;
+		this.continuousCollision = true;
+		this.setFiringBlock(firingBlock, originPart.Position);
 		this.projectilePart.Massless = false;
 
 		this.vectorForce = (this.projectilePart as PlasmaModel).VectorForce;
@@ -65,10 +67,8 @@ export class PlasmaProjectile extends WeaponProjectile {
 		this.projectilePart.CanCollide = false;
 		this.projectilePart.CanTouch = false;
 		this.disable();
-		this.projectilePart.Position = this.projectilePart.CFrame.PointToWorldSpace(
-			new Vector3(0, startedWithSize.Y / 2, 0),
-		);
-		//point === hit position (at least should be)
+		// the part itself is already past what it hit
+		this.projectilePart.Position = point;
 
 		// Driven off a connection rather than a task.spawn loop: the loop wrote to the part across
 		// task.wait() with nothing checking whether the projectile had been destroyed in between. The
@@ -98,8 +98,8 @@ export class PlasmaProjectile extends WeaponProjectile {
 		super.onHit(part, point);
 	}
 
-	onTick(dt: number, percentage: number, reversePercentage: number): void {
-		super.onTick(dt, percentage, reversePercentage);
+	onTick(dt: number, percentage: number): void {
+		super.onTick(dt, percentage);
 		// Fade out over the lifetime, as the damage does on the server
 		this.projectilePart.Transparency = percentage;
 	}
@@ -136,6 +136,7 @@ export class PlasmaProjectileSpawner extends EffectBase<SpawnArgs> {
 	}: SpawnArgs): void {
 		const owner = WeaponProjectile.resolveOwner(originPart);
 		if (!owner || !WeaponProjectile.shouldSpawnFor(owner.UserId)) return;
+		WeaponFireSound.shot(originPart);
 
 		new PlasmaProjectile(
 			originPart,

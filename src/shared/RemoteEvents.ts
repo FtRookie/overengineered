@@ -2,6 +2,7 @@ import { A2SRemoteEvent } from "engine/shared/event/PERemoteEvent";
 import { t } from "engine/shared/t";
 import { ExplosionEffect } from "shared/effects/ExplosionEffect";
 import { FireEffect } from "shared/effects/FireEffect";
+import { GunJamEffect } from "shared/effects/GunJamEffect";
 import { HeatGlowEffect } from "shared/effects/HeatGlowEffect";
 import { ImpactSoundEffect } from "shared/effects/ImpactSoundEffect";
 import { ParticleEffect } from "shared/effects/ParticleEffect";
@@ -66,6 +67,7 @@ export namespace RemoteEvents {
 		host.services.registerSingletonClass(ExplosionEffect).autoInit();
 		host.services.registerSingletonClass(FireEffect).autoInit();
 		host.services.registerSingletonClass(HeatGlowEffect).autoInit();
+		host.services.registerSingletonClass(GunJamEffect).autoInit();
 		host.services.registerSingletonClass(SoundEffect).autoInit();
 		host.services.registerSingletonClass(ParticleEffect).autoInit();
 		host.services.registerSingletonClass(VaporConeEffect).autoInit();
