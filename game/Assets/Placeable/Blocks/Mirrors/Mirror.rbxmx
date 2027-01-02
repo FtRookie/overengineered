@@ -12,7 +12,7 @@
       <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
         <Y>35.999023</Y>
-        <Z>0</Z>
+        <Z>3</Z>
         <R00>1</R00>
         <R01>0</R01>
         <R02>0</R02>
@@ -80,7 +80,7 @@
           <CoordinateFrame name="CFrame">
             <X>100.5</X>
             <Y>-16343.501</Y>
-            <Z>73.75</Z>
+            <Z>76.75</Z>
             <R00>0</R00>
             <R01>1</R01>
             <R02>0</R02>
@@ -182,7 +182,7 @@
         <CoordinateFrame name="CFrame">
           <X>100.5</X>
           <Y>-16343.501</Y>
-          <Z>73.75</Z>
+          <Z>76.75</Z>
           <R00>1</R00>
           <R01>0</R01>
           <R02>0</R02>
@@ -313,7 +313,7 @@
         <CoordinateFrame name="CFrame">
           <X>100.5</X>
           <Y>-16343.501</Y>
-          <Z>73.75</Z>
+          <Z>76.75</Z>
           <R00>0</R00>
           <R01>1</R01>
           <R02>0</R02>
