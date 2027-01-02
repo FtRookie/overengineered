@@ -257,6 +257,22 @@ export class ServerSlotRequestController extends Component {
 	isUnloadable(index: number): boolean {
 		return this.unloadable.has(index);
 	}
+	/**
+	 * For a player whose slots arrived after they joined: nothing was loaded for them, so the newer of Last exit and
+	 * Autosave may hold a build they have not seen. The other one still takes this session's
+	 */
+	protectUnseenBuild() {
+		const slots = this.players.get(this.playerId).slots ?? [];
+		const savedAt = (slot: SlotMeta) => slot.savedAt ?? slot.saveTime ?? 0;
+
+		let newest: SlotMeta | undefined;
+		for (const slot of slots) {
+			if (slot.index !== SlotsMeta.quitSlotIndex && slot.index !== SlotsMeta.autosaveSlotIndex) continue;
+			if (slot.blocks === 0) continue;
+			if (!newest || savedAt(slot) > savedAt(newest)) newest = slot;
+		}
+		if (newest) this.unloadable.add(newest.index);
+	}
 
 	/**
 	 * A whole index a player may name: a special slot, one under their slot cap, or a test slot they already have.

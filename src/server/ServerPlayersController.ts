@@ -110,6 +110,8 @@ export class ServerPlayersController extends HostedService {
 		this.controllers.changed.Connect(() => (this.playersCache = undefined));
 
 		this.event.subscribe(players.recovered, (userId, row) => {
+			this.controllers.get(userId)?.slotRequests.protectUnseenBuild();
+
 			const player = Players.GetPlayerByUserId(userId);
 			if (!player) return;
 
