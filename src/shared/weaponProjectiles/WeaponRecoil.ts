@@ -2,10 +2,10 @@ import { applyModifiers } from "shared/weaponProjectiles/BaseProjectileLogic";
 import type { WeaponOutput } from "shared/weaponProjectiles/WeaponModuleSystem";
 
 /** Impulse per point of impact damage: nothing has a calibre, so a round that hits harder shoves harder */
-const recoilPerDamage = 0.08;
+const recoilPerDamage = 10;
 /** The same per point of a shell's blast pressure, as it has no impact damage */
-// fixme: picked, not tried. A heavy shell takes 7 studs per second off a vehicle of 500 mass
-const recoilPerPressure = 1;
+// a heavy shell then pushes about as hard as two Small Rocket Engines at full thrust, for as long as its push lasts
+const recoilPerPressure = 10;
 /** Seconds a shot pushes for. Longer than most guns take between shots, whose pushes then run into one */
 const pushSeconds = 0.15;
 const shellPushSeconds = 0.3;
