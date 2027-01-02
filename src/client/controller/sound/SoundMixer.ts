@@ -46,7 +46,7 @@ const categoryVolume = (_source: SoundCategories.Id) => 1;
  * The `Assets.Effects` folders whose sounds load on first use. Not RagdollImpact: the server clones and plays those,
  * and a clone that arrives while nothing else holds its audio would load it again on every impact.
  */
-const deferredEffects = ["Fire", "AchievementUnlock", "Donations"];
+const deferredEffects = ["Fire", "AchievementUnlock", "Donations", "Crack"];
 
 /** Folder names are the group titles now, and "RagdollImpact" reads better split. */
 const prettyGroup = (name: string) => name.gsub("(%l)(%u)", "%1 %2")[0];

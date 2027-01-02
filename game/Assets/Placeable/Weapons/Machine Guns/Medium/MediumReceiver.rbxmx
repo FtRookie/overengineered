@@ -376,9 +376,9 @@
           <bool name="PlaybackRegionsEnabled">false</bool>
           <float name="PlaybackSpeed">1</float>
           <bool name="Playing">false</bool>
-          <float name="xmlRead_MaxDistance_3">10000</float>
-          <float name="EmitterSize">10</float>
-          <token name="RollOffMode">0</token>
+          <float name="xmlRead_MaxDistance_3">3500</float>
+          <float name="EmitterSize">25</float>
+          <token name="RollOffMode">3</token>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
           </BinaryString>
@@ -386,11 +386,28 @@
           <int64 name="SourceAssetId">2543270347</int64>
           <BinaryString name="Tags"></BinaryString>
           <double name="TimePosition">0</double>
-          <float name="Volume">0.5</float>
+          <float name="Volume">0.33</float>
         </Properties>
+        <Item class="EqualizerSoundEffect" referent="6">
+          <Properties>
+            <string name="Name">EqualizerSoundEffect</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+            <bool name="Enabled">true</bool>
+            <float name="HighGain">-1.5</float>
+            <float name="LowGain">-1.5</float>
+            <float name="MidGain">-1.5</float>
+            <int name="Priority">0</int>
+            <bool name="DefinesCapabilities">false</bool>
+            <BinaryString name="SerializedOverrides">
+            </BinaryString>
+            <int64 name="SourceAssetId">-1</int64>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
       </Item>
     </Item>
-    <Item class="Folder" referent="6">
+    <Item class="Folder" referent="7">
       <Properties>
         <string name="Name">WeldRegions</string>
         <BinaryString name="AttributesSerialize"></BinaryString>
@@ -410,7 +427,7 @@
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
       </Properties>
-      <Item class="Part" referent="7">
+      <Item class="Part" referent="8">
         <Properties>
           <string name="Name">Part</string>
           <bool name="Anchored">true</bool>
@@ -511,7 +528,7 @@
           </Vector3>
         </Properties>
       </Item>
-      <Item class="Part" referent="8">
+      <Item class="Part" referent="9">
         <Properties>
           <string name="Name">Part</string>
           <bool name="Anchored">true</bool>
@@ -612,7 +629,7 @@
           </Vector3>
         </Properties>
       </Item>
-      <Item class="Part" referent="9">
+      <Item class="Part" referent="10">
         <Properties>
           <string name="Name">Part</string>
           <bool name="Anchored">true</bool>
@@ -713,7 +730,7 @@
           </Vector3>
         </Properties>
       </Item>
-      <Item class="Part" referent="10">
+      <Item class="Part" referent="11">
         <Properties>
           <string name="Name">Part</string>
           <bool name="Anchored">true</bool>
@@ -814,7 +831,7 @@
           </Vector3>
         </Properties>
       </Item>
-      <Item class="Part" referent="11">
+      <Item class="Part" referent="12">
         <Properties>
           <string name="Name">Part</string>
           <bool name="Anchored">true</bool>
@@ -916,7 +933,7 @@
         </Properties>
       </Item>
     </Item>
-    <Item class="Folder" referent="12">
+    <Item class="Folder" referent="13">
       <Properties>
         <string name="Name">moduleMarkers</string>
         <BinaryString name="AttributesSerialize"></BinaryString>
@@ -936,7 +953,7 @@
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
       </Properties>
-      <Item class="UnionOperation" referent="13">
+      <Item class="UnionOperation" referent="14">
         <Properties>
           <string name="Name">upgradeMarker</string>
           <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -1079,7 +1096,7 @@
           </Vector3>
         </Properties>
       </Item>
-      <Item class="UnionOperation" referent="14">
+      <Item class="UnionOperation" referent="15">
         <Properties>
           <string name="Name">output1</string>
           <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>

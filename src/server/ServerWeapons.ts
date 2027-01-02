@@ -17,6 +17,7 @@ import { LASER_REACH } from "shared/weaponProjectiles/LaserProjectileLogic";
 import { PLASMA_BASE_SPEED } from "shared/weaponProjectiles/PlasmaProjectileLogic";
 import { gunHeatAttribute, gunJammedAttribute } from "shared/weaponProjectiles/WeaponHeat";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
+import { recoilPerDamage } from "shared/weaponProjectiles/WeaponRecoil";
 import type { BlockDamage } from "engine/shared/BlockDamageController";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
@@ -471,6 +472,17 @@ export class ServerWeapons extends HostedService {
 		return undefined;
 	}
 
+	/** Has the owner of a struck block push their build by what the gun was pushed back with */
+	private knock(attacker: Player, target: Instance, along: Vector3, damage: number) {
+		if (damage <= 0 || along.Magnitude <= 0) return;
+
+		const ownerId = target.Parent?.Parent?.GetAttribute("ownerid") as number | undefined;
+		const owner = ownerId !== undefined ? Players.GetPlayerByUserId(ownerId) : undefined;
+		if (!owner || !this.damage.mayHarm(attacker.UserId, owner.UserId)) return;
+
+		CustomRemotes.physics.push.send(owner, { block: target, impulse: along.Unit.mul(damage * recoilPerDamage) });
+	}
+
 	private hit(player: Player, originPart: BasePart, target: Instance, seconds: number) {
 		const rig = this.rigs.get(player);
 		if (!rig) return;
@@ -536,6 +548,7 @@ export class ServerWeapons extends HostedService {
 
 		const left = shot.fades ? math.clamp(1 - (now - shot.firedAt) / shot.lifetime, 0, 1) : 1;
 		const { projectileDamage = 0, heatDamage = 0, explosiveDamage = 0, impulseHeat } = shot.damage!;
+		this.knock(player, target, position.sub(shot.origin), projectileDamage * left);
 		this.damage.applyWeaponDamage(player, target, {
 			projectileDamage: projectileDamage * left,
 			heatDamage: heatDamage * left,

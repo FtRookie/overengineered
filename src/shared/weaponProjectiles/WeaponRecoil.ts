@@ -2,7 +2,7 @@ import { applyModifiers } from "shared/weaponProjectiles/BaseProjectileLogic";
 import type { WeaponOutput } from "shared/weaponProjectiles/WeaponModuleSystem";
 
 /** Impulse per point of impact damage: nothing has a calibre, so a round that hits harder shoves harder */
-const recoilPerDamage = 10;
+export const recoilPerDamage = 10;
 /** The same per point of a shell's blast pressure, as it has no impact damage */
 // a heavy shell then pushes about as hard as two Small Rocket Engines at full thrust, for as long as its push lasts
 const recoilPerPressure = 10;

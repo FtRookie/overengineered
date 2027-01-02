@@ -60,12 +60,13 @@ class Logic extends InstanceBlockLogic<typeof definition, MachineGunLoaderModel>
 
 		const fireTrigger = this.initializeInputCache("fireTrigger");
 		const projectileColor = this.initializeInputCache("projectileColor");
-		const firing = new WeaponFiring(module, (originPart, { modifiers }, spread) => {
+		const firing = new WeaponFiring(module, (originPart, { module, modifiers }, spread) => {
 			BulletProjectileSpawner.instance?.send(originPart, {
 				originPart,
 				spread,
 				modifiers,
 				color: projectileColor.get(),
+				caliber: module.block.weaponConfig?.caliber,
 			});
 		});
 
@@ -80,19 +81,24 @@ const logic = { definition, ctor: Logic, events: WeaponFireSound.events };
 const { limits, modifiers, passing } = WeaponConfig;
 const heat = { kind: "work", generation: 0.4, max: 0.4 } as const;
 
-const light = { fireRate: 800 / 60 };
-const medium = { fireRate: 600 / 60 };
-const heavy = { fireRate: 400 / 60 };
+const light = { fireRate: 800 / 60, caliber: 7.62 }; // M240
+const medium = { fireRate: 600 / 60, caliber: 12.7 }; // M2HB
+const heavy = { fireRate: 400 / 60, caliber: 30 }; // 2A42
 
 const lightParts = ["lightmgbarrel", "armoredlightmgbarrel", "lightmuzzlebrake"];
 const mediumParts = ["mediummgbarrel", "armoredmediummgbarrel", "mediummuzzlebrake"];
 const heavyParts = ["heavymachinegunbarrel", "heavymachinegunmuzzle"];
 
-const receiver = (damage: number, speed: number, fireRate: number, leadsTo: readonly string[]) =>
+const receiver = (
+	damage: number,
+	speed: number,
+	calibre: { readonly fireRate: number; readonly caliber: number },
+	leadsTo: readonly string[],
+) =>
 	({
 		type: "CORE",
 		projectile: "bullet",
-		fireRate,
+		...calibre,
 		modifier: { impactDamage: { value: damage }, speedModifier: { value: speed } },
 		ammo: machineGunAmmo,
 		markers: {
@@ -109,7 +115,7 @@ export const MachineGunBlocks = [
 		description: "Pew pew",
 		limit: limits.mgLoader,
 		heat,
-		weaponConfig: receiver(90, 1000, 5.3, lightParts),
+		weaponConfig: receiver(90, 1000, { ...light, fireRate: 5.3 }, lightParts),
 		logic,
 	},
 	{
@@ -146,7 +152,7 @@ export const MachineGunBlocks = [
 		description: "Pew pew",
 		limit: limits.mgLoader,
 		heat,
-		weaponConfig: receiver(150, 1150, 575 / 60, mediumParts),
+		weaponConfig: receiver(150, 1150, { ...medium, fireRate: 575 / 60 }, mediumParts),
 		logic,
 	},
 	{
@@ -183,7 +189,7 @@ export const MachineGunBlocks = [
 		description: "Pew pew",
 		limit: limits.mgLoader,
 		heat,
-		weaponConfig: receiver(300, 1300, heavy.fireRate, heavyParts),
+		weaponConfig: receiver(300, 1300, heavy, heavyParts),
 		logic,
 	},
 	{

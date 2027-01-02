@@ -1133,10 +1133,10 @@
           <bool name="PlayOnRemove">false</bool>
           <NumberRange name="PlaybackRegion">0 60000 </NumberRange>
           <bool name="PlaybackRegionsEnabled">false</bool>
-          <float name="PlaybackSpeed">1</float>
+          <float name="PlaybackSpeed">0.88</float>
           <bool name="Playing">false</bool>
-          <float name="xmlRead_MaxDistance_3">10000</float>
-          <float name="EmitterSize">10</float>
+          <float name="xmlRead_MaxDistance_3">7000</float>
+          <float name="EmitterSize">55</float>
           <token name="RollOffMode">3</token>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
@@ -1145,7 +1145,7 @@
           <int64 name="SourceAssetId">-1</int64>
           <BinaryString name="Tags"></BinaryString>
           <double name="TimePosition">0</double>
-          <float name="Volume">0.5</float>
+          <float name="Volume">0.55</float>
         </Properties>
         <Item class="ReverbSoundEffect" referent="14">
           <Properties>
@@ -1166,9 +1166,26 @@
             <float name="WetLevel">-10</float>
           </Properties>
         </Item>
+        <Item class="EqualizerSoundEffect" referent="15">
+          <Properties>
+            <string name="Name">EqualizerSoundEffect</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+            <bool name="Enabled">true</bool>
+            <float name="HighGain">-12</float>
+            <float name="LowGain">-2</float>
+            <float name="MidGain">-6</float>
+            <int name="Priority">0</int>
+            <bool name="DefinesCapabilities">false</bool>
+            <BinaryString name="SerializedOverrides">
+            </BinaryString>
+            <int64 name="SourceAssetId">-1</int64>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
       </Item>
     </Item>
-    <Item class="UnionOperation" referent="15">
+    <Item class="UnionOperation" referent="16">
       <Properties>
         <string name="Name">DO NOT PAINT</string>
         <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -1310,7 +1327,7 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="WeldConstraint" referent="16">
+      <Item class="WeldConstraint" referent="17">
         <Properties>
           <string name="Name">WeldConstraint</string>
           <BinaryString name="AttributesSerialize"></BinaryString>
@@ -1329,7 +1346,7 @@
             <R22>1</R22>
           </CoordinateFrame>
           <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-          <Ref name="Part0Internal">15</Ref>
+          <Ref name="Part0Internal">16</Ref>
           <Ref name="Part1Internal">12</Ref>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
@@ -1440,7 +1457,7 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="WeldConstraint" referent="17">
+      <Item class="WeldConstraint" referent="18">
         <Properties>
           <string name="Name">WeldConstraint</string>
           <BinaryString name="AttributesSerialize"></BinaryString>

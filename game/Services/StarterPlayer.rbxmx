@@ -25,7 +25,7 @@
       <token name="DevTouchMovementMode">0</token>
       <token name="EnableDynamicHeads">0</token>
       <bool name="EnableMouseLockOption">true</bool>
-      <token name="GameSettingsAvatar">2</token>
+      <token name="GameSettingsAvatar">1</token>
       <token name="GameSettingsR15Collision">0</token>
       <float name="HealthDisplayDistance">100</float>
       <bool name="LoadCharacterAppearance">true</bool>

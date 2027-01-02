@@ -859,10 +859,10 @@
           <bool name="PlayOnRemove">false</bool>
           <NumberRange name="PlaybackRegion">0 60000 </NumberRange>
           <bool name="PlaybackRegionsEnabled">false</bool>
-          <float name="PlaybackSpeed">0.8</float>
+          <float name="PlaybackSpeed">0.68</float>
           <bool name="Playing">false</bool>
           <float name="xmlRead_MaxDistance_3">10000</float>
-          <float name="EmitterSize">10</float>
+          <float name="EmitterSize">90</float>
           <token name="RollOffMode">3</token>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
@@ -871,7 +871,7 @@
           <int64 name="SourceAssetId">-1</int64>
           <BinaryString name="Tags"></BinaryString>
           <double name="TimePosition">0</double>
-          <float name="Volume">0.5</float>
+          <float name="Volume">0.7</float>
         </Properties>
         <Item class="EqualizerSoundEffect" referent="11">
           <Properties>
@@ -879,9 +879,9 @@
             <BinaryString name="AttributesSerialize"></BinaryString>
             <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
             <bool name="Enabled">true</bool>
-            <float name="HighGain">-5</float>
-            <float name="LowGain">20</float>
-            <float name="MidGain">10</float>
+            <float name="HighGain">-14</float>
+            <float name="LowGain">-4</float>
+            <float name="MidGain">-8</float>
             <int name="Priority">0</int>
             <bool name="DefinesCapabilities">false</bool>
             <BinaryString name="SerializedOverrides">

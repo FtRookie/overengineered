@@ -69,6 +69,7 @@ export type BlockBuilder = {
 		maxStacked?: number; // how many of the block do something to one shot; unset, all of them
 		/** Shots per second (fire-rate / reload gate). Omit for no limit. */
 		fireRate?: number;
+		caliber?: number; // mm, for how it sounds
 		/**
 		 * Blast a projectile from this block makes on impact, for weapons whose damage IS the explosion
 		 * rather than the hit. Read from the emitting module, so calibre decides it.

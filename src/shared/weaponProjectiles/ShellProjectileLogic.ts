@@ -4,8 +4,10 @@ import { WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
 import { EffectBase } from "shared/effects/EffectBase";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { projectileLifetimes, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { WeaponCrack } from "shared/weaponProjectiles/WeaponCrack";
 import { WeaponFireSound } from "shared/weaponProjectiles/WeaponFireSound";
 import { WeaponHeat } from "shared/weaponProjectiles/WeaponHeat";
+import { WeaponVisuals } from "shared/weaponProjectiles/WeaponVisuals";
 import type { EffectCreator } from "shared/effects/EffectBase";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
@@ -45,7 +47,8 @@ export class ShellProjectile extends WeaponProjectile {
 		owner: Player,
 		platformVelocity: Vector3,
 		firingBlock: Instance | undefined,
-		private readonly blast: Blast = FALLBACK_BLAST,
+		private readonly blast: Blast,
+		caliber: number,
 	) {
 		const muzzle = originPart.Position;
 		super(
@@ -65,6 +68,8 @@ export class ShellProjectile extends WeaponProjectile {
 		this.setFiringBlock(firingBlock, muzzle);
 		// operators-ts RicochetAngles: 10-16° across its solid materials
 		this.glanceBelowDegrees = 12;
+		this.caliber = caliber;
+		WeaponVisuals.enlarge(this.originalProjectileModel, caliber);
 	}
 
 	onHit(part: BasePart, point: Vector3): void {
@@ -98,6 +103,7 @@ type SpawnArgs = {
 	readonly modifiers: readonly ProjectileModifier[];
 	/** Comes from the emitting block, so calibre decides the blast rather than one shared constant. */
 	readonly blast?: Blast;
+	readonly caliber?: number;
 };
 
 /** See BulletProjectileSpawner — same reasoning, same server-side filtering. */
@@ -110,10 +116,13 @@ export class ShellProjectileSpawner extends EffectBase<SpawnArgs> {
 		ShellProjectileSpawner.instance = this;
 	}
 
-	override justRun({ originPart, spread, modifiers, blast }: SpawnArgs): void {
+	override justRun({ originPart, spread, modifiers, blast, caliber: sent }: SpawnArgs): void {
 		const owner = WeaponProjectile.resolveOwner(originPart);
 		if (!owner || !WeaponProjectile.shouldSpawnFor(owner.UserId)) return;
 		WeaponFireSound.shot(originPart);
+		const caliber = WeaponCrack.caliberOf(sent);
+		WeaponCrack.muzzle(originPart.Position, caliber);
+		WeaponVisuals.muzzle(originPart, caliber);
 
 		// derive geometry from the marker (owner-exact; other clients use the replicated marker)
 		const direction = WeaponHeat.directionOf(originPart.GetPivot(), spread);
@@ -127,6 +136,7 @@ export class ShellProjectileSpawner extends EffectBase<SpawnArgs> {
 			platformVelocity,
 			firingBlock,
 			clampBlast(blast, FALLBACK_BLAST),
+			caliber,
 		);
 	}
 }

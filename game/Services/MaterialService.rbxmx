@@ -94,7 +94,7 @@
         <float name="StudsPerTile">200</float>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TexturePackContent">
-          <uri>rbxassetid://85422099228555</uri>
+          <uri>rbxassetid://108771501029058</uri>
         </Content>
       </Properties>
     </Item>
@@ -140,7 +140,7 @@
         <float name="StudsPerTile">100</float>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TexturePackContent">
-          <uri>rbxassetid://107519339548183</uri>
+          <uri>rbxassetid://117222414698869</uri>
         </Content>
       </Properties>
     </Item>
@@ -185,7 +185,7 @@
         <float name="StudsPerTile">50</float>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TexturePackContent">
-          <uri>rbxassetid://100127647138815</uri>
+          <uri>rbxassetid://85745313940094</uri>
         </Content>
       </Properties>
     </Item>
@@ -235,7 +235,7 @@
         <float name="StudsPerTile">20</float>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TexturePackContent">
-          <uri>rbxassetid://122021855312221</uri>
+          <uri>rbxassetid://100373085700462</uri>
         </Content>
       </Properties>
     </Item>
@@ -279,7 +279,7 @@
         <float name="StudsPerTile">35</float>
         <BinaryString name="Tags"></BinaryString>
         <Content name="TexturePackContent">
-          <uri>rbxassetid://83399787830719</uri>
+          <uri>rbxassetid://128014966330302</uri>
         </Content>
       </Properties>
     </Item>

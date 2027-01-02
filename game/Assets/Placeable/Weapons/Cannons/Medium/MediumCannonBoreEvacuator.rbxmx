@@ -199,10 +199,10 @@
           <bool name="PlayOnRemove">false</bool>
           <NumberRange name="PlaybackRegion">0 60000 </NumberRange>
           <bool name="PlaybackRegionsEnabled">false</bool>
-          <float name="PlaybackSpeed">1</float>
+          <float name="PlaybackSpeed">0.82</float>
           <bool name="Playing">false</bool>
-          <float name="xmlRead_MaxDistance_3">10000</float>
-          <float name="EmitterSize">10</float>
+          <float name="xmlRead_MaxDistance_3">9000</float>
+          <float name="EmitterSize">75</float>
           <token name="RollOffMode">3</token>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
@@ -211,8 +211,25 @@
           <int64 name="SourceAssetId">-1</int64>
           <BinaryString name="Tags"></BinaryString>
           <double name="TimePosition">0</double>
-          <float name="Volume">0.5</float>
+          <float name="Volume">0.66</float>
         </Properties>
+        <Item class="EqualizerSoundEffect" referent="4">
+          <Properties>
+            <string name="Name">EqualizerSoundEffect</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+            <bool name="Enabled">true</bool>
+            <float name="HighGain">-14</float>
+            <float name="LowGain">-4</float>
+            <float name="MidGain">-8</float>
+            <int name="Priority">0</int>
+            <bool name="DefinesCapabilities">false</bool>
+            <BinaryString name="SerializedOverrides">
+            </BinaryString>
+            <int64 name="SourceAssetId">-1</int64>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
       </Item>
     </Item>
     <Item class="Part" referent="1">
@@ -315,7 +332,7 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="WeldConstraint" referent="4">
+      <Item class="WeldConstraint" referent="5">
         <Properties>
           <string name="Name">WeldConstraint</string>
           <BinaryString name="AttributesSerialize"></BinaryString>
@@ -345,7 +362,7 @@
         </Properties>
       </Item>
     </Item>
-    <Item class="Folder" referent="5">
+    <Item class="Folder" referent="6">
       <Properties>
         <string name="Name">WeldRegions</string>
         <BinaryString name="AttributesSerialize"></BinaryString>
@@ -365,7 +382,7 @@
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
       </Properties>
-      <Item class="MeshPart" referent="6">
+      <Item class="MeshPart" referent="7">
         <Properties>
           <string name="Name">Circle</string>
           <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -508,7 +525,7 @@
           <int name="VertexCount">104</int>
         </Properties>
       </Item>
-      <Item class="MeshPart" referent="7">
+      <Item class="MeshPart" referent="8">
         <Properties>
           <string name="Name">Circle</string>
           <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -652,7 +669,7 @@
         </Properties>
       </Item>
     </Item>
-    <Item class="Folder" referent="8">
+    <Item class="Folder" referent="9">
       <Properties>
         <string name="Name">moduleMarkers</string>
         <BinaryString name="AttributesSerialize"></BinaryString>
@@ -672,7 +689,7 @@
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
       </Properties>
-      <Item class="UnionOperation" referent="9">
+      <Item class="UnionOperation" referent="10">
         <Properties>
           <string name="Name">inputMarker</string>
           <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -815,7 +832,7 @@
           </Vector3>
         </Properties>
       </Item>
-      <Item class="UnionOperation" referent="10">
+      <Item class="UnionOperation" referent="11">
         <Properties>
           <string name="Name">output1</string>
           <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -959,7 +976,7 @@
         </Properties>
       </Item>
     </Item>
-    <Item class="Part" referent="11">
+    <Item class="Part" referent="12">
       <Properties>
         <string name="Name">PlacementHelper</string>
         <bool name="Anchored">true</bool>

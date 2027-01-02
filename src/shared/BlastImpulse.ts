@@ -100,6 +100,21 @@ const rememberBlast = (epicenter: Vector3, radius: number, pressure: number, con
 export type BlastHit = { readonly block: BlockModel; readonly distance: number };
 
 export namespace BlastImpulse {
+	/** Shoves the build of one of this client's blocks by it, as a shot that struck it does */
+	export function push(block: BlockModel, impulse: Vector3) {
+		if (block.Parent?.Parent?.GetAttribute("ownerid") !== Players.LocalPlayer.UserId) return;
+
+		let part = block.PrimaryPart;
+		if (!part) {
+			for (const [union, { blocks }] of BuildingManager.merged) {
+				if (blocks.includes(block)) part = union;
+			}
+		}
+		if (!part || part.AssemblyRootPart?.Anchored !== false) return;
+
+		part.ApplyImpulseAtPosition(impulse, part.Position);
+	}
+
 	// Deferred: a blast that ragdolls or kills the character swaps its joints a moment later, resetting any
 	// velocity applied first. Wait for the verdict — ragdoll, death, or a ping-timeout if it survives — then shove.
 	export function applyToCharacter(epicenter: Vector3, radius: number, pressure: number, cone?: BlastCone) {

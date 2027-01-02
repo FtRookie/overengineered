@@ -729,10 +729,10 @@
           <bool name="PlayOnRemove">false</bool>
           <NumberRange name="PlaybackRegion">0 60000 </NumberRange>
           <bool name="PlaybackRegionsEnabled">false</bool>
-          <float name="PlaybackSpeed">1</float>
+          <float name="PlaybackSpeed">0.88</float>
           <bool name="Playing">false</bool>
-          <float name="xmlRead_MaxDistance_3">10000</float>
-          <float name="EmitterSize">10</float>
+          <float name="xmlRead_MaxDistance_3">7000</float>
+          <float name="EmitterSize">55</float>
           <token name="RollOffMode">3</token>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
@@ -741,7 +741,7 @@
           <int64 name="SourceAssetId">-1</int64>
           <BinaryString name="Tags"></BinaryString>
           <double name="TimePosition">0</double>
-          <float name="Volume">0.5</float>
+          <float name="Volume">0.65</float>
         </Properties>
         <Item class="ReverbSoundEffect" referent="10">
           <Properties>
@@ -760,6 +760,23 @@
             <int64 name="SourceAssetId">-1</int64>
             <BinaryString name="Tags"></BinaryString>
             <float name="WetLevel">-10</float>
+          </Properties>
+        </Item>
+        <Item class="EqualizerSoundEffect" referent="11">
+          <Properties>
+            <string name="Name">EqualizerSoundEffect</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+            <bool name="Enabled">true</bool>
+            <float name="HighGain">-12</float>
+            <float name="LowGain">-2</float>
+            <float name="MidGain">-6</float>
+            <int name="Priority">0</int>
+            <bool name="DefinesCapabilities">false</bool>
+            <BinaryString name="SerializedOverrides">
+            </BinaryString>
+            <int64 name="SourceAssetId">-1</int64>
+            <BinaryString name="Tags"></BinaryString>
           </Properties>
         </Item>
       </Item>
@@ -864,7 +881,7 @@
           <Z>0</Z>
         </Vector3>
       </Properties>
-      <Item class="WeldConstraint" referent="11">
+      <Item class="WeldConstraint" referent="12">
         <Properties>
           <string name="Name">WeldConstraint</string>
           <BinaryString name="AttributesSerialize"></BinaryString>

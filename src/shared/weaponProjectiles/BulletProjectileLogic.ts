@@ -1,7 +1,9 @@
 import { EffectBase } from "shared/effects/EffectBase";
 import { projectileLifetimes, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
+import { WeaponCrack } from "shared/weaponProjectiles/WeaponCrack";
 import { WeaponFireSound } from "shared/weaponProjectiles/WeaponFireSound";
 import { WeaponHeat } from "shared/weaponProjectiles/WeaponHeat";
+import { WeaponVisuals } from "shared/weaponProjectiles/WeaponVisuals";
 import type { EffectCreator } from "shared/effects/EffectBase";
 import type { ProjectileModifier } from "shared/weaponProjectiles/BaseProjectileLogic";
 
@@ -16,6 +18,7 @@ export class BulletProjectile extends WeaponProjectile {
 		color: Color3,
 		platformVelocity: Vector3,
 		firingBlock: Instance | undefined,
+		caliber: number,
 	) {
 		const muzzle = originPart.Position;
 		super(
@@ -35,6 +38,8 @@ export class BulletProjectile extends WeaponProjectile {
 		this.setFiringBlock(firingBlock, muzzle);
 		// operators-ts RicochetAngles: 10-16° across its solid materials
 		this.glanceBelowDegrees = 15;
+		this.caliber = caliber;
+		WeaponVisuals.enlarge(this.originalProjectileModel, caliber);
 
 		// Tint the trail off the bullet colour: colour → black, opaque → transparent.
 		const trail = (this.projectilePart as BasePart & { Trail: Trail }).Trail;
@@ -62,6 +67,7 @@ type SpawnArgs = {
 	readonly spread?: Vector2; // as WeaponHeat has it
 	readonly modifiers: readonly ProjectileModifier[];
 	readonly color: Color3;
+	readonly caliber?: number;
 };
 
 /**
@@ -77,15 +83,18 @@ export class BulletProjectileSpawner extends EffectBase<SpawnArgs> {
 		BulletProjectileSpawner.instance = this;
 	}
 
-	override justRun({ originPart, spread, modifiers, color }: SpawnArgs): void {
+	override justRun({ originPart, spread, modifiers, color, caliber: sent }: SpawnArgs): void {
 		const owner = WeaponProjectile.resolveOwner(originPart);
 		if (!owner || !WeaponProjectile.shouldSpawnFor(owner.UserId)) return;
 		WeaponFireSound.shot(originPart);
+		const caliber = WeaponCrack.caliberOf(sent);
+		WeaponCrack.muzzle(originPart.Position, caliber);
+		WeaponVisuals.muzzle(originPart, caliber);
 
 		// derive geometry from the marker (owner-exact; other clients use the replicated marker)
 		const direction = WeaponHeat.directionOf(originPart.GetPivot(), spread);
 		const firingBlock = originPart.FindFirstAncestorWhichIsA("Model");
 		const platformVelocity = firingBlock?.PrimaryPart?.AssemblyLinearVelocity ?? Vector3.zero;
-		new BulletProjectile(originPart, direction, modifiers, owner, color, platformVelocity, firingBlock);
+		new BulletProjectile(originPart, direction, modifiers, owner, color, platformVelocity, firingBlock, caliber);
 	}
 }

@@ -1466,8 +1466,8 @@
           <bool name="PlaybackRegionsEnabled">false</bool>
           <float name="PlaybackSpeed">1.3</float>
           <bool name="Playing">false</bool>
-          <float name="xmlRead_MaxDistance_3">10000</float>
-          <float name="EmitterSize">10</float>
+          <float name="xmlRead_MaxDistance_3">1500</float>
+          <float name="EmitterSize">18</float>
           <token name="RollOffMode">3</token>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">

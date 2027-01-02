@@ -38,6 +38,7 @@ class Logic extends InstanceBlockLogic<typeof definition, CannonBreechModel> {
 				spread,
 				modifiers,
 				blast: module.block.weaponConfig?.blast,
+				caliber: module.block.weaponConfig?.caliber,
 			});
 		});
 
@@ -52,9 +53,9 @@ const logic = { definition, ctor: Logic, events: WeaponFireSound.events };
 const { limits, cannonBlast, modifiers, passing } = WeaponConfig;
 const heat = { kind: "work", generation: 0.6, max: 0.6 } as const;
 
-const light = { fireRate: 1 / 6, blast: cannonBlast.light };
-const medium = { fireRate: 1 / 8, blast: cannonBlast.medium };
-const heavy = { fireRate: 1 / 12, blast: cannonBlast.heavy };
+const light = { fireRate: 1 / 6, blast: cannonBlast.light, caliber: 75 }; // Pak 43
+const medium = { fireRate: 1 / 8, blast: cannonBlast.medium, caliber: 120 }; // L/44
+const heavy = { fireRate: 1 / 12, blast: cannonBlast.heavy, caliber: 152 }; // 2A82
 
 const lightParts = ["lightcannonbarrel", "lightcannonbase"];
 const mediumParts = ["mediumcannonbarrel", "mediumcannonboreevacuator", "mediumcannonmuzzle"];

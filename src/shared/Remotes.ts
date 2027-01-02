@@ -556,6 +556,8 @@ export const CustomRemotes = {
 		normalizeRootparts: new S2CRemoteEvent<NormalizeRootpartsRequest>("ph_normalize_rootparts"),
 		/** Server → other clients: throw your own blocks away from an explosion. */
 		blast: new S2CRemoteEvent<BlastRequest>("ph_blast"),
+		/** Server → a block's owner: a shot struck it. */
+		push: new S2CRemoteEvent<{ readonly block: Instance; readonly impulse: Vector3 }>("ph_push"),
 	},
 	gui: {
 		settings: {

@@ -74,6 +74,10 @@ export class BlockDamageController extends HostedService {
 		this.event.subscribe(CustomRemotes.physics.blast.invoked, ({ epicenter, radius, pressure, cone }) =>
 			BlastImpulse.apply(epicenter, radius, pressure, true, false, cone),
 		);
+		this.event.subscribe(CustomRemotes.physics.push.invoked, ({ block, impulse }) => {
+			// nil here if the shot destroyed it
+			if (block) BlastImpulse.push(block as BlockModel, impulse);
+		});
 	}
 
 	/** Accumulated and sent to the server next frame. Does nothing to what is not the player's own */

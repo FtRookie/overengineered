@@ -4,6 +4,8 @@ import { InstanceComponent } from "engine/shared/component/InstanceComponent";
 import { BlockManager } from "shared/building/BlockManager";
 import { ReplicatedAssets } from "shared/ReplicatedAssets";
 import { ProjectileHitboxes } from "shared/weaponProjectiles/ProjectileHitboxes";
+import { WeaponCrack } from "shared/weaponProjectiles/WeaponCrack";
+import { WeaponVisuals } from "shared/weaponProjectiles/WeaponVisuals";
 import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockDamage } from "engine/shared/BlockDamageController";
 
@@ -159,6 +161,9 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 
 	protected continuousCollision = false;
 	protected ignoredRoot?: Instance;
+	/** Of a round, in mm: it cracks as it passes and throws up sparks and dust where it lands */
+	protected caliber?: number;
+	private cracked = false;
 	/** A part of the firing block, and where it was at the last sweep */
 	private firer?: { readonly part: BasePart; at: Vector3 };
 	/** A surface struck at a shallower angle than this, in degrees from the surface, is glanced off; undefined never */
@@ -253,6 +258,14 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 
 	step(dt: number) {
 		if (this.continuousCollision) {
+			const { Position, AssemblyLinearVelocity } = this.projectilePart;
+			if (
+				!this.cracked &&
+				this.caliber !== undefined &&
+				WeaponCrack.pass(this.lastPosition, Position, AssemblyLinearVelocity.Magnitude, this.caliber)
+			) {
+				this.cracked = true;
+			}
 			this.sweepCollision();
 			if (this.isDestroyed()) return;
 		}
@@ -284,6 +297,10 @@ export class WeaponProjectile extends InstanceComponent<BasePart> {
 	private tryHit(part: BasePart, point: Vector3, normal?: Vector3) {
 		if (this.hasHit) return;
 		if (!this.canHit(part)) return;
+		if (this.caliber !== undefined) {
+			const back = this.projectilePart.AssemblyLinearVelocity.mul(-1);
+			WeaponVisuals.impact(part, point, normal ?? back, this.caliber);
+		}
 		if (normal && this.tryRicochet(part, point, normal)) return;
 
 		this.hasHit = true;

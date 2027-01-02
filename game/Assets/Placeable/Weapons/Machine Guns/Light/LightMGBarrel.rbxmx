@@ -731,9 +731,9 @@
           <bool name="PlaybackRegionsEnabled">false</bool>
           <float name="PlaybackSpeed">1</float>
           <bool name="Playing">false</bool>
-          <float name="xmlRead_MaxDistance_3">10000</float>
-          <float name="EmitterSize">10</float>
-          <token name="RollOffMode">0</token>
+          <float name="xmlRead_MaxDistance_3">2500</float>
+          <float name="EmitterSize">18</float>
+          <token name="RollOffMode">3</token>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
           </BinaryString>
@@ -741,7 +741,7 @@
           <int64 name="SourceAssetId">2543270347</int64>
           <BinaryString name="Tags"></BinaryString>
           <double name="TimePosition">0</double>
-          <float name="Volume">1</float>
+          <float name="Volume">1.5</float>
         </Properties>
         <Item class="PitchShiftSoundEffect" referent="10">
           <Properties>

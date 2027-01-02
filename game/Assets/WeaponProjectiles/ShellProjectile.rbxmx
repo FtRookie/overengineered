@@ -171,8 +171,8 @@
           <float name="Lifetime">1</float>
           <float name="LightEmission">1</float>
           <float name="LightInfluence">0</float>
-          <float name="MaxLength">2.3333335</float>
-          <float name="MinLength">0.23333335</float>
+          <float name="MaxLength">3</float>
+          <float name="MinLength">0.5</float>
           <bool name="DefinesCapabilities">false</bool>
           <BinaryString name="SerializedOverrides">
           </BinaryString>
@@ -182,10 +182,10 @@
             <null>
             </null>
           </Content>
-          <float name="TextureLength">0.23333335</float>
+          <float name="TextureLength">1</float>
           <token name="TextureMode">2</token>
           <NumberSequence name="Transparency">0 0.35 0 1 0.35 0 </NumberSequence>
-          <NumberSequence name="WidthScale">0 0.4666667 0 1 0.4666667 0 </NumberSequence>
+          <NumberSequence name="WidthScale">0 1 0 1 1 0 </NumberSequence>
         </Properties>
       </Item>
       <Item class="Attachment" referent="3">
