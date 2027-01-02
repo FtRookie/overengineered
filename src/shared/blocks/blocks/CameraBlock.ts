@@ -12,8 +12,9 @@ import type { PlayerInfo } from "engine/shared/PlayerInfo";
 import type { BlockLogicFullBothDefinitions, InstanceBlockLogicArgs } from "shared/blockLogic/BlockLogic";
 import type { BlockBuilder } from "shared/blocks/Block";
 
-const definition = {
-	inputOrder: ["enabled", "controllable", "fov", "saturation", "brightness", "contrast", "tint"],
+/** What every block that looks through a camera has */
+const sharedDefinition = {
+	inputOrder: ["enabled", "fov", "saturation", "brightness", "contrast", "tint"],
 	input: {
 		enabled: {
 			displayName: "Enabled",
@@ -32,11 +33,6 @@ const definition = {
 					},
 				},
 			},
-		},
-		controllable: {
-			displayName: "Controllable",
-			connectorHidden: true,
-			types: { bool: { config: false } },
 		},
 		fov: {
 			displayName: "Field Of View",
@@ -102,6 +98,19 @@ const definition = {
 	output: {},
 } satisfies BlockLogicFullBothDefinitions;
 
+const definition = {
+	inputOrder: ["enabled", "controllable", "fov", "saturation", "brightness", "contrast", "tint"],
+	input: {
+		...sharedDefinition.input,
+		controllable: {
+			displayName: "Controllable",
+			connectorHidden: true,
+			types: { bool: { config: false } },
+		},
+	},
+	output: {},
+} satisfies BlockLogicFullBothDefinitions;
+
 const defaultCamera = PerspectiveService.camera();
 if (RunService.IsClient() && defaultCamera) {
 	// Upon setting the Workspace.CurrentCamera, all cameras that are children of Workspace get deleted, so we create a nested folder for the camera
@@ -122,8 +131,8 @@ const showLatest = (restore: () => void) => {
 	else restore();
 };
 
-export type CameraDefinition = typeof definition;
-export { definition as cameraDefinition };
+export type CameraDefinition = typeof sharedDefinition;
+export { sharedDefinition as cameraDefinition };
 
 /** The Camera block's logic, for blocks that look through a camera with more inputs than it has */
 export abstract class CameraLogicBase<TDef extends CameraDefinition> extends InstanceBlockLogic<TDef> {
@@ -231,7 +240,10 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 		this.onDescendantDestroyed(() => hider.destroy());
 
 		const fovCache = cameraLogic.initializeInputCache("fov");
-		const controllableCache = cameraLogic.initializeConfigCache("controllable");
+		const controllableCache =
+			"controllable" in def.input
+				? (this as unknown as CameraLogicBase<typeof definition>).initializeConfigCache("controllable")
+				: undefined;
 		// a controllable camera steers the default camera, so it is seen only while no other camera block has the view
 		let controlling = false;
 
@@ -330,7 +342,7 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 		cameraLogic.onk(["enabled"], ({ enabled }) => {
 			disable();
 			if (enabled) {
-				view = controllableCache.tryGet() ? controllableView : fixedView;
+				view = controllableCache?.tryGet() ? controllableView : fixedView;
 				enabledViews.push(view);
 				showLatest(restoreDefault);
 			}
@@ -353,7 +365,7 @@ export abstract class CameraLogicBase<TDef extends CameraDefinition> extends Ins
 
 export type { Logic as CameraBlockLogic };
 @injectable
-class Logic extends CameraLogicBase<CameraDefinition> {
+class Logic extends CameraLogicBase<typeof definition> {
 	constructor(block: InstanceBlockLogicArgs, @inject playerData: PlayerDataStorage, @inject PlayerInfo: PlayerInfo) {
 		super(definition, block, playerData, PlayerInfo);
 	}

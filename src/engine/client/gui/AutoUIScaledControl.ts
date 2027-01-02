@@ -29,8 +29,6 @@ export class AutoUIScaledControl extends InstanceComponent<GuiObject | ScreenGui
 
 export class AutoUIScaledComponent extends Component {
 	private readonly uiscale: UIScale;
-	private readonly update: () => void;
-	private readable?: { readonly scale: number; readonly fit: () => Vector2 };
 
 	constructor(parent: InstanceComponent<GuiObject | ScreenGui>) {
 		super();
@@ -53,19 +51,12 @@ export class AutoUIScaledComponent extends Component {
 		};
 		const screen = findScreen(instance);
 
-		const update = (this.update = () => {
+		const update = () => {
 			const asize = screen.AbsoluteSize;
 			const mult = globalScale.get();
-			const scale = math.min((asize.Y / 1080) * mult, 9999999);
-			if (!this.readable) {
-				uiscale.Scale = scale;
-				return;
-			}
 
-			const fit = this.readable.fit();
-			const most = math.min(asize.X / math.max(fit.X, 1), asize.Y / math.max(fit.Y, 1));
-			uiscale.Scale = math.min(math.max(scale, this.readable.scale * math.min(mult, 1)), most);
-		});
+			uiscale.Scale = math.min((asize.Y / 1080) * mult, 9999999);
+		};
 
 		this.event.subscribeObservable(this.event.readonlyObservableFromInstanceParam(screen, "AbsoluteSize"), update);
 		this.event.subscribeObservable(globalScale, update);
@@ -74,11 +65,5 @@ export class AutoUIScaledComponent extends Component {
 
 	getScale() {
 		return this.uiscale.Scale;
-	}
-
-	/** Keeps the scale from going under `scale` on a small screen, and what is `fit` large at scale 1 on the screen */
-	keepReadable(scale: number, fit: () => Vector2) {
-		this.readable = { scale, fit };
-		this.update();
 	}
 }

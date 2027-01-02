@@ -51,6 +51,8 @@ const logs: PreProcess[] = [
 			- New setting: Wing heating. Rough materials now heat up more
 			- A destroyed seat throws out whoever sits in it
 			- Fixed merged parts coming apart wrongly when TNT hits them
+			- UI Scale changes the Settings menu on phones again
+			- Thermal Camera: removed Controllable
 		`,
 	},
 	{
