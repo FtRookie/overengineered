@@ -24,9 +24,8 @@ export namespace BuildingManager {
 		{
 			readonly blocks: readonly BlockModel[];
 			readonly weight: BasePart;
-			readonly hub: BasePart;
-			// Where each of `blocks` stands, from the hub
-			readonly offsets: readonly CFrame[];
+			readonly hub: BasePart; // a block that stayed, which holds this part to the build
+			readonly release: () => void; // puts the blocks back at once, for the rest of the ride
 		}
 	>();
 

@@ -37,7 +37,11 @@ export class PlayerSettingsPhysics extends ConfigControlList {
 				.initToObjectPart(value, ["environment", "physics", "mergeParts"]);
 			this.event.subscribeObservable(
 				value,
-				(config) => merge.setInteractable(!config.environment.physics.impactDestruction.enabled),
+				({ environment: { physics } }) => {
+					const allowed = !physics.impactDestruction.enabled;
+					merge.setInteractable(allowed);
+					merge.setValues({ _: allowed && physics.mergeParts });
+				},
 				true,
 			);
 		}
@@ -75,6 +79,10 @@ export class PlayerSettingsPhysics extends ConfigControlList {
 			})
 				.setDescription("Scales air density: drag, lift, jet thrust and helium. 0 is vacuum")
 				.initToObjectPart(value, ["environment", "physics", "airDensityMultiplier"], "value");
+
+			this.addToggle("Wing heating")
+				.setDescription("Extreme speed heats wings until they burn. Smooth materials heat less")
+				.initToObjectPart(value, ["environment", "physics", "airHeating"]);
 
 			const aerov = this.event.addObservable(
 				Observables.createObservableSwitchFromObject(value, {

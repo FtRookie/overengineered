@@ -67,6 +67,20 @@ const recentBlasts: RecentBlast[] = [];
 // parts this client already broke loose and pushed, so a later server break does not push them twice
 const pushedLoose = new Set<BasePart>();
 
+/** Puts the real blocks back if the blast reaches any merged ones, or the block that holds them, as it may loosen those */
+const releaseMerged = (parts: readonly BasePart[]): boolean => {
+	if (BuildingManager.merged.isEmpty()) return false;
+
+	const reached = new Set(parts);
+	for (const [union, { hub, release }] of BuildingManager.merged) {
+		if (!reached.has(union) && !reached.has(hub)) continue;
+
+		release();
+		return true;
+	}
+	return false;
+};
+
 const blastVelocity = (offset: Vector3, distance: number, radius: number, pressure: number) => {
 	const falloff = 1 - distance / radius;
 	return offset.Unit.mul(pressure * PRESSURE_TO_VELOCITY * falloff * falloff);
@@ -204,34 +218,9 @@ export namespace BlastImpulse {
 
 		const seen = new Set<BlockModel>();
 		const byAssembly = new Map<BasePart, Push[]>();
-		for (const part of Workspace.GetPartBoundsInRadius(epicenter, radius)) {
-			const merged = BuildingManager.merged.get(part);
-			if (merged) {
-				merged.blocks.forEach((block, i) => {
-					const position = merged.hub.CFrame.mul(merged.offsets[i]).Position;
-					const offset = position.sub(epicenter);
-					const distance = offset.Magnitude;
-					if (distance >= radius || distance < 0.01) return;
-					if (!isInBlastCone(cone, offset)) return;
-
-					if (!seen.has(block)) {
-						seen.add(block);
-						affected.push({ block, distance });
-					}
-
-					// breaking puts the real parts back, and pushBroken then pushes those
-					if (!withPush || breakWelds) return;
-					if (Workspace.Raycast(epicenter, offset, params)?.Instance !== part) return;
-
-					const root = part.AssemblyRootPart;
-					if (!root) return;
-
-					byAssembly
-						.getOrSet(root, () => [])
-						.push({ part, position, velocity: blastVelocity(offset, distance, radius, pressure) });
-				});
-				continue;
-			}
+		let parts = Workspace.GetPartBoundsInRadius(epicenter, radius);
+		if (releaseMerged(parts)) parts = Workspace.GetPartBoundsInRadius(epicenter, radius);
+		for (const part of parts) {
 			if (!BlockManager.isActiveBlockPart(part)) continue;
 
 			const model = BlockManager.tryGetBlockModelByPart(part);

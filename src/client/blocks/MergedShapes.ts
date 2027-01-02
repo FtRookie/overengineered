@@ -64,12 +64,15 @@ const lookOf = (part: BasePart) => {
 @injectable
 export class MergedShapes extends Component {
 	private static current?: MergedShapes;
-	/** Puts the real blocks back if `part` stands for some, for what acts on a block by touching it */
+	/** Puts the real blocks back if `part` stands for some or holds them, for what acts on a block by touching it */
 	static release(part: BasePart): boolean {
-		if (!BuildingManager.merged.has(part)) return false;
+		for (const [union, { hub }] of BuildingManager.merged) {
+			if (part !== union && part !== hub) continue;
 
-		this.current?.finish();
-		return true;
+			this.current?.finish();
+			return true;
+		}
+		return false;
 	}
 	static currentFolder(): Folder | undefined {
 		return this.current?.folder;
@@ -113,6 +116,12 @@ export class MergedShapes extends Component {
 
 		this.finished = true;
 		this.putBack();
+	}
+	/** The same in one go, however long the frame gets, for what acts on the blocks right after */
+	private finishAtOnce() {
+		this.finished = true;
+		this.cancel();
+		this.restore();
 	}
 
 	private cancel() {
@@ -414,7 +423,7 @@ export class MergedShapes extends Component {
 				blocks: members.map((m) => m.block),
 				weight,
 				hub: lump.hub,
-				offsets: members.map((m) => m.offset),
+				release: () => this.finishAtOnce(),
 			});
 		}
 		for (const [root, [linear, angular]] of speeds) {
@@ -423,7 +432,7 @@ export class MergedShapes extends Component {
 		}
 	}
 
-	private restore(waitFor: (seconds?: number) => void) {
+	private restore(waitFor?: (seconds?: number) => void) {
 		const merged = new Set<BasePart>();
 		const lumps = new Set<Lump>();
 		for (const { lump, members } of this.pieces) {
@@ -447,7 +456,7 @@ export class MergedShapes extends Component {
 				part.AssemblyLinearVelocity = root.AssemblyLinearVelocity;
 				part.Parent = block;
 				block.PrimaryPart = part;
-				if (back.size() % restoredPerFrame === 0) waitFor();
+				if (back.size() % restoredPerFrame === 0) waitFor?.();
 			}
 		}
 		for (const part of back) part.Massless = false;

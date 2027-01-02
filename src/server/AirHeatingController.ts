@@ -1,4 +1,5 @@
 import { Players, Workspace } from "@rbxts/services";
+import { GameMaterials } from "engine/shared/data/Materials";
 import { HostedService } from "engine/shared/di/HostedService";
 import { AblatorServerLogic } from "server/blocks/logic/AblatorServerLogic";
 import { BlockManager } from "shared/building/BlockManager";
@@ -98,6 +99,7 @@ export class AirHeatingController extends HostedService {
 
 		if (excess > 0) ride.hot.add(block);
 		else ride.hot.delete(block);
-		this.damage.setAirHeat(block, excess * AirHeating.gain);
+		const { friction } = GameMaterials.get(BlockManager.manager.material.get(block)).physics;
+		this.damage.setAirHeat(block, excess * AirHeating.gain * AirHeating.roughnessOf(friction));
 	}
 }

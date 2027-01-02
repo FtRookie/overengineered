@@ -215,6 +215,7 @@ declare global {
 			readonly frequency: number; // about how many gusts a minute
 		};
 		readonly impactFire: boolean;
+		readonly airHeating: boolean; // wings heat up at hypersonic speed
 		readonly impactDestruction: ImpactDestructionConfiguration;
 		// the plain blocks of one's own ride are merged into a few parts, on this client only
 		readonly mergeParts: boolean;
@@ -588,6 +589,7 @@ export const PlayerConfigDefinition = {
 					frequency: 6 as number,
 				},
 				impactFire: true as boolean,
+				airHeating: true as boolean,
 				impactDestruction: {
 					enabled: true as boolean,
 					blockHealthModifier: 2000 as number,
