@@ -60,8 +60,8 @@ export const FlamethrowerBlock = {
 		projectile: "flame",
 		fireRate: 12,
 		modifier: {
-			speedModifier: { value: 130 },
-			heatDamage: { value: 25 },
+			speedModifier: { value: 200 },
+			heatDamage: { value: 50 },
 		},
 		markers: {
 			output1: { emitsProjectiles: true },

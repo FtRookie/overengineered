@@ -20,7 +20,7 @@ projectileFolder.Parent = Workspace;
 export class LaserProjectile extends WeaponProjectile {
 	static projectileMap = new Map<Instance, LaserProjectile>();
 	// laser damage is pure heat; beam thickness tracks it. a laser without lenses -> width 1
-	private static readonly BEAM_WIDTH_PER_HEAT = 0.6;
+	private static readonly BEAM_WIDTH_PER_HEAT = 0.12;
 	private static readonly MAX_BEAM_WIDTH = 6;
 
 	private laserModel: BasePart[] = [];

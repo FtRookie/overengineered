@@ -46,13 +46,13 @@ export namespace WeaponConfig {
 	};
 
 	/**
-	 * Cannon blast per calibre. A shell's damage is entirely its explosion — the impact itself is never
-	 * scored — so these are the whole of a cannon's output.
+	 * Cannon blast per calibre, and the damage a shell does to the block it strikes. A heavy one goes through a
+	 * block of metal, which weapons do about 4 times as much to as to plastic.
 	 */
 	export const cannonBlast = {
-		light: { radius: 6, pressure: 1500 },
-		medium: { radius: 10, pressure: 2500 },
-		heavy: { radius: 15, pressure: 4000 },
+		light: { radius: 6, pressure: 1500, direct: 2000 },
+		medium: { radius: 10, pressure: 2500, direct: 3500 },
+		heavy: { radius: 15, pressure: 4000, direct: 6000 },
 	} as const;
 
 	/** What the parts of a machine gun or cannon do to a shot, each of them once more */

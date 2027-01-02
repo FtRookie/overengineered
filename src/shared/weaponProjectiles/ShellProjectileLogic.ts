@@ -1,6 +1,7 @@
 import { Players } from "@rbxts/services";
 import { BlastImpulse } from "shared/BlastImpulse";
 import { WeaponConfig } from "shared/blocks/blocks/Weaponry/WeaponConfig";
+import { BlockManager } from "shared/building/BlockManager";
 import { EffectBase } from "shared/effects/EffectBase";
 import { RemoteEvents } from "shared/RemoteEvents";
 import { projectileLifetimes, WeaponProjectile } from "shared/weaponProjectiles/BaseProjectileLogic";
@@ -91,7 +92,8 @@ export class ShellProjectile extends WeaponProjectile {
 			// if it pushes them here
 			BlastImpulse.apply(point, this.blast.radius, this.blast.pressure);
 
-			RemoteEvents.ExplodeAt.send({ position: point });
+			const target = part.Anchored ? undefined : (BlockManager.tryGetBlockModelByPart(part) ?? part);
+			RemoteEvents.ExplodeAt.send({ position: point, target });
 		}
 
 		this.destroy();

@@ -84,7 +84,7 @@ export const PlasmaBlocks = [
 			projectile: "plasma",
 			fireRate: 2.5,
 			modifier: {
-				speedModifier: { value: 494 }, // 500 with the speed it starts at
+				speedModifier: { value: 1194 }, // 1200 with the speed it starts at
 			},
 			markers: {
 				output1: { emitsProjectiles: true, allowedBlockIds: parts },

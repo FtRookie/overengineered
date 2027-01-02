@@ -51,6 +51,7 @@ export const explodeType = t.strictInterface({
 
 /** Only where. Size comes from the shot the server recorded when it relayed the spawn. */
 export type ExplodeAtArgs = {
+	readonly target?: Instance; // what the shell struck
 	readonly position: Vector3;
 };
 

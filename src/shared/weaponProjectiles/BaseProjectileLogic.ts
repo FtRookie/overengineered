@@ -10,7 +10,7 @@ import type { PlayerDataStorage } from "client/PlayerDataStorage";
 import type { BlockDamage } from "engine/shared/BlockDamageController";
 
 /** Muzzle speed cap for every projectile, studs/s. The server bounds a shell's claimed impact by the same number. */
-export const MAX_PROJECTILE_SPEED = 3000;
+export const MAX_PROJECTILE_SPEED = 5000;
 
 export type ProjectileKind = "bullet" | "shell" | "plasma" | "flame" | "laser";
 /** Seconds until one that hits nothing is gone, so stray ones don't leak forever. A beam lasts while its gun fires */

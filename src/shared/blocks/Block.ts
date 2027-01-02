@@ -74,7 +74,11 @@ export type BlockBuilder = {
 		 * Blast a projectile from this block makes on impact, for weapons whose damage IS the explosion
 		 * rather than the hit. Read from the emitting module, so calibre decides it.
 		 */
-		blast?: { readonly radius: number; readonly pressure: number };
+		blast?: {
+			readonly radius: number;
+			readonly pressure: number;
+			readonly direct?: number; // damage to what the round itself strikes
+		};
 		markers: Record<
 			WeaponMarkerName,
 			{

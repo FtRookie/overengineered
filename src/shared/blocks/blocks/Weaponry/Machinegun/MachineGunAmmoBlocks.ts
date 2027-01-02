@@ -10,7 +10,7 @@ export const machineGunAmmo = {
 	armorPiercing: { impactDamage: { value: 1.5, isRelative: true } },
 	incendiary: { impactDamage: { value: 0.8, isRelative: true }, heatDamage: { value: 0.1 } },
 	// added, as heat spreads a shot by what multiplies its speed
-	highVelocity: { impactDamage: { value: 0.85, isRelative: true }, speedModifier: { value: 300 } },
+	highVelocity: { impactDamage: { value: 0.85, isRelative: true }, speedModifier: { value: 600 } },
 } as const satisfies { readonly [k in string]: ProjectileModifier };
 
 // The Ammo input took the place of these; they stay for the builds that have them, and do nothing

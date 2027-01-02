@@ -15,7 +15,7 @@ import { TerrainDataInfo } from "shared/TerrainDataInfo";
 import { PartUtils } from "shared/utils/PartUtils";
 import { TagUtils } from "shared/utils/TagUtils";
 import type { BlockDamage } from "engine/shared/BlockDamageController";
-import type { GameMaterialId } from "engine/shared/data/Materials";
+import type { GameMaterial, GameMaterialId } from "engine/shared/data/Materials";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { PlayModeController } from "server/modes/PlayModeController";
 import type { BlastCone } from "shared/BlastImpulse";
@@ -40,6 +40,7 @@ type BlockStats = {
 	impactHeatStrength?: number;
 	hasHeatGlow?: boolean;
 	thermalResilience?: number;
+	weaponScale?: number; // times the damage a weapon does; unset, as it is
 };
 
 // Fallbacks when the owner's settings can't be read (match PlayerConfigDefinition defaults).
@@ -74,6 +75,12 @@ const isDamageAmount = (amount: number) => amount >= 0 && amount < math.huge;
 const settingInRange = (value: unknown, bounds: { readonly min: number; readonly max: number }, fallback: number) =>
 	typeIs(value, "number") && value === value ? math.clamp(value, bounds.min, bounds.max) : fallback;
 
+/** Health for each point of block strength and of the block's size */
+const toughnessOf = (material: GameMaterial) => {
+	const { density, elasticity, elasticityWeight } = material.physics;
+	return material.strength * density * (1 - elasticity) * elasticityWeight;
+};
+
 const testYourLuck = (chance: number): boolean => math.random() < chance;
 
 const defaultThermal = Materials.Properties.Default.thermalProperties!;
@@ -84,6 +91,9 @@ const Impact = {
 	minSpeed: 500, // stud/s
 	heatConversion: 0.0005, // multiplied by impact damage as heat
 } as const;
+
+/** How tough a material is beside plastic, to this power, is how much tougher it is to a weapon; crashes see all of it */
+const weaponToughnessPower = 0.5; // Metal has 17 times the health of plastic, so it lasts 4 times as long
 
 const Fire = {
 	dps: 7, // BlockHP/s
@@ -791,19 +801,18 @@ export class ServerBlockDamageController extends HostedService {
 
 		const material = GameMaterials.get(this.getDamageableOf(block).material());
 		const properties = GameMaterials.physicalProperties(material);
-		const stats: BlockStats = { materialProperties: properties };
+		const toughness = toughnessOf(material);
+		const beside = toughness / toughnessOf(GameMaterials.get(GameMaterials.plastic));
+		const stats: BlockStats = {
+			materialProperties: properties,
+			weaponScale: beside ** (1 - weaponToughnessPower),
+		};
 		this.stats.set(block, stats);
 
 		// Smallest axis (floored at 0.7) so giant sheets aren't absurdly tough nor tiny parts fragile.
 		const sizeModifier = math.max(pp.Size.findMin(), 0.7);
 
-		let blockHealth =
-			blockStrength *
-			material.strength *
-			properties.Density *
-			(1 - properties.Elasticity) *
-			properties.ElasticityWeight *
-			sizeModifier;
+		let blockHealth = blockStrength * toughness * sizeModifier;
 
 		if (pp.HasTag(TagUtils.allTags.IMPACT_STRONG)) blockHealth *= 2;
 
@@ -915,7 +924,14 @@ export class ServerBlockDamageController extends HostedService {
 
 	/** For what the player's own shot did, as worked out by {@link ServerWeapons} */
 	applyWeaponDamage(player: Player, target: Instance, damage: BlockDamage) {
-		if (this.isDamageable(target)) this.applyDamage(target, damage, player.UserId);
+		if (!this.isDamageable(target) || !this.canDamage(target, player.UserId)) return;
+
+		if (!this.health.has(target)) this.initHealth(target);
+		const scale = this.stats.get(target)?.weaponScale ?? 1;
+		const { projectileDamage = 0, heatDamage = 0 } = damage;
+		// what is added for a tough material only hurts it: as heat it would set metal alight that much sooner
+		const added = heatDamage * math.max(scale - 1, 0);
+		this.applyDamage(target, { ...damage, projectileDamage: projectileDamage * scale + added }, player.UserId);
 	}
 
 	/** applyDamage's checks, early: getOwnerIdOf registers whatever it is handed */
@@ -956,14 +972,15 @@ export class ServerBlockDamageController extends HostedService {
 			}
 			impactDamage = 0;
 		}
+		const crashDamage = impactDamage; // a round heats what it hits by its heatDamage alone
 		impactDamage += projectileDamage;
 
 		stats = this.stats.get(block); // re-read: the sparks send above runs other code
 		const properties = stats?.materialProperties;
-		const converted = impactDamage * Impact.heatConversion;
+		const converted = crashDamage * Impact.heatConversion;
 		const heatStrength = stats?.impactHeatStrength ?? 1;
 		const impactHeat =
-			impactDamage >= Impact.minSpeed && properties
+			crashDamage >= Impact.minSpeed && properties
 				? (converted / math.max(0.5, properties.Density / 3.5)) * heatStrength
 				: 0;
 

@@ -1,8 +1,8 @@
 import { applyModifiers } from "shared/weaponProjectiles/BaseProjectileLogic";
 import type { WeaponOutput } from "shared/weaponProjectiles/WeaponModuleSystem";
 
-/** Impulse per point of impact damage: nothing has a calibre, so a round that hits harder shoves harder */
-export const recoilPerDamage = 10;
+/** Impulse for each point of damage that is not heat: on the gun as its recoil, and on what the round strikes */
+export const impulsePerDamage = 4;
 /** The same per point of a shell's blast pressure, as it has no impact damage */
 // a heavy shell then pushes about as hard as two Small Rocket Engines at full thrust, for as long as its push lasts
 const recoilPerPressure = 10;
@@ -27,7 +27,7 @@ export class WeaponRecoil {
 		const blast = module.block.weaponConfig?.blast;
 		const punch = blast
 			? blast.pressure * recoilPerPressure
-			: applyModifiers(0, modifiers, "impactDamage") * recoilPerDamage;
+			: applyModifiers(0, modifiers, "impactDamage") * impulsePerDamage;
 		if (!body || punch === 0) return;
 		const kick = applyModifiers(punch, modifiers, "recoilModifier");
 

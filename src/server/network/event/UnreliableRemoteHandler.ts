@@ -78,7 +78,7 @@ const MAX_BLAST_AGE = 1;
  */
 const MAX_BROKEN_DETONATION_DELAY = 1;
 
-const explodeAtType = t.strictInterface({ position: t.vector3 });
+const explodeAtType = t.strictInterface({ position: t.vector3, target: t.anyInstance.orUndefined() });
 const burnType = t.array(t.instance("BasePart"));
 const extinguishType = t.strictInterface({ part: t.instance("BasePart"), radius: t.number });
 const weaponOriginType = t.interface({ originPart: t.instance("BasePart") });
@@ -514,13 +514,15 @@ export class UnreliableRemoteController extends HostedService {
 
 		// position-based blast (projectiles): the projectile lives client-side, so the shot recorded when the
 		// server relayed the spawn is the only thing that can say whether a claimed impact is real
-		const explodeAt = (player: Player | undefined, { position }: ExplodeAtArgs) => {
+		const explodeAt = (player: Player | undefined, { position, target }: ExplodeAtArgs) => {
 			if (!player) return;
 			if (!PlacementValidation.finiteVector(position)) return;
 
-			const blast = weapons.takeShell(player, position);
-			if (!blast) return;
+			const shell = weapons.takeShell(player, position);
+			if (!shell?.blast) return;
 
+			const { blast } = shell;
+			if (target) weapons.strike(player, shell, target, position);
 			blastAt(position, blast.radius, blast.pressure, false, undefined, player);
 		};
 

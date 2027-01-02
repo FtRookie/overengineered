@@ -28,7 +28,7 @@ const fullWithin = { least: 18, most: 90 } as const;
 const goneAt = { least: 2500, most: 10000 } as const;
 const pitchVariation = 0.04;
 /** How many times slower the guns here fire than the real ones they stand for, all of which are supersonic */
-const slowedBy = 3;
+const slowedBy = 1.5;
 const leastCaliber = 7.62;
 const mostCaliber = 152;
 const shellCaliber = 40; // from here on a gun booms rather than snaps

@@ -17,7 +17,7 @@ import { LASER_REACH } from "shared/weaponProjectiles/LaserProjectileLogic";
 import { PLASMA_BASE_SPEED } from "shared/weaponProjectiles/PlasmaProjectileLogic";
 import { gunHeatAttribute, gunJammedAttribute } from "shared/weaponProjectiles/WeaponHeat";
 import { WeaponModule } from "shared/weaponProjectiles/WeaponModuleSystem";
-import { recoilPerDamage } from "shared/weaponProjectiles/WeaponRecoil";
+import { impulsePerDamage } from "shared/weaponProjectiles/WeaponRecoil";
 import type { BlockDamage } from "engine/shared/BlockDamageController";
 import type { PlayerDatabase } from "server/database/PlayerDatabase";
 import type { ServerBlockDamageController } from "server/ServerBlockDamageController";
@@ -37,7 +37,7 @@ const BURST = { seconds: 1, shots: 1.5 } as const;
 const BEAM_BURST = 0.5;
 /** Bounds the shots kept for one muzzle that hits nothing */
 const MAX_FLYING = 256;
-const PLASMA_DAMAGE = 250;
+const PLASMA_DAMAGE = 625;
 
 /** How the barrels of a gun heat up, 1 being as hot as they glow */
 // fixme: picked, not taken from real guns
@@ -103,7 +103,7 @@ type Shot = {
 	readonly lifetime: number;
 	readonly damage?: BlockDamage; // undefined for a shell, which only explodes
 	readonly fades: boolean; // the damage falls to nothing over the lifetime
-	readonly blast?: { readonly radius: number; readonly pressure: number };
+	readonly blast?: NonNullable<Block["weaponConfig"]>["blast"];
 };
 type Rig = {
 	readonly modules: Set<WeaponModule>;
@@ -114,6 +114,10 @@ type Rig = {
 	readonly beams: Set<BasePart>;
 	changed: boolean; // a block of it broke since the muzzles were last worked out
 };
+
+/** How far from its center a target may be hit, as the server's copy of it lags */
+const slackOf = (part: BasePart, size: Vector3) =>
+	POSITION_TOLERANCE + size.Magnitude / 2 + part.AssemblyLinearVelocity.Magnitude * (part.ReceiveAge + TARGET_LAG);
 
 /** What a shot of the gun goes through after the firing block, and that gets hot */
 const barrelsOf = (core: WeaponModule): WeaponModule[] => {
@@ -456,7 +460,7 @@ export class ServerWeapons extends HostedService {
 	}
 
 	/** Takes the shell that a claimed explosion is of */
-	takeShell(player: Player, position: Vector3): Shot["blast"] {
+	takeShell(player: Player, position: Vector3): Shot | undefined {
 		const rig = this.rigs.get(player);
 		if (!rig) return undefined;
 
@@ -467,12 +471,28 @@ export class ServerWeapons extends HostedService {
 					os.clock() - shot.firedAt <= shot.lifetime &&
 					this.studsPast(player, shot, position, POSITION_TOLERANCE) <= 0,
 			);
-			if (index !== -1) return flying.remove(index)?.blast;
+			if (index !== -1) return flying.remove(index);
 		}
 		return undefined;
 	}
 
-	/** Has the owner of a struck block push their build by what the gun was pushed back with */
+	/** What a shell does to the block it struck, if that is where it exploded */
+	strike(player: Player, { origin, blast }: Shot, target: Instance, position: Vector3) {
+		const damage = blast?.direct ?? 0;
+		const part = target.IsA("BasePart") ? target : target.IsA("Model") ? target.PrimaryPart : undefined;
+		if (!part || damage <= 0) return;
+
+		const size = target.IsA("Model") ? target.GetExtentsSize() : part.Size;
+		if (position.sub(part.Position).Magnitude > slackOf(part, size)) return;
+
+		this.deal(player, target, position.sub(origin), { projectileDamage: damage });
+	}
+
+	/** Does the damage of a hit, whose kinetic and explosive parts also push the build of the block away; heat does not */
+	private deal(attacker: Player, target: Instance, along: Vector3, damage: BlockDamage) {
+		this.knock(attacker, target, along, (damage.projectileDamage ?? 0) + (damage.explosiveDamage ?? 0));
+		this.damage.applyWeaponDamage(attacker, target, damage);
+	}
 	private knock(attacker: Player, target: Instance, along: Vector3, damage: number) {
 		if (damage <= 0 || along.Magnitude <= 0) return;
 
@@ -480,7 +500,7 @@ export class ServerWeapons extends HostedService {
 		const owner = ownerId !== undefined ? Players.GetPlayerByUserId(ownerId) : undefined;
 		if (!owner || !this.damage.mayHarm(attacker.UserId, owner.UserId)) return;
 
-		CustomRemotes.physics.push.send(owner, { block: target, impulse: along.Unit.mul(damage * recoilPerDamage) });
+		CustomRemotes.physics.push.send(owner, { block: target, impulse: along.Unit.mul(damage * impulsePerDamage) });
 	}
 
 	private hit(player: Player, originPart: BasePart, target: Instance, seconds: number) {
@@ -493,10 +513,7 @@ export class ServerWeapons extends HostedService {
 		if (!part) return;
 		const position = target.IsA("Model") ? target.GetPivot().Position : part.Position;
 		const size = target.IsA("Model") ? target.GetExtentsSize() : part.Size;
-		const slack =
-			POSITION_TOLERANCE +
-			size.Magnitude / 2 +
-			part.AssemblyLinearVelocity.Magnitude * (part.ReceiveAge + TARGET_LAG);
+		const slack = slackOf(part, size);
 
 		if (rig.beams.has(originPart)) {
 			const muzzle = this.muzzlesOf(rig, originPart).find(({ gun }) => gun.kind === "laser");
@@ -548,8 +565,7 @@ export class ServerWeapons extends HostedService {
 
 		const left = shot.fades ? math.clamp(1 - (now - shot.firedAt) / shot.lifetime, 0, 1) : 1;
 		const { projectileDamage = 0, heatDamage = 0, explosiveDamage = 0, impulseHeat } = shot.damage!;
-		this.knock(player, target, position.sub(shot.origin), projectileDamage * left);
-		this.damage.applyWeaponDamage(player, target, {
+		this.deal(player, target, position.sub(shot.origin), {
 			projectileDamage: projectileDamage * left,
 			heatDamage: heatDamage * left,
 			explosiveDamage: explosiveDamage * left,

@@ -115,7 +115,7 @@ export const MachineGunBlocks = [
 		description: "Pew pew",
 		limit: limits.mgLoader,
 		heat,
-		weaponConfig: receiver(90, 1000, { ...light, fireRate: 5.3 }, lightParts),
+		weaponConfig: receiver(225, 2000, { ...light, fireRate: 5.3 }, lightParts),
 		logic,
 	},
 	{
@@ -152,7 +152,7 @@ export const MachineGunBlocks = [
 		description: "Pew pew",
 		limit: limits.mgLoader,
 		heat,
-		weaponConfig: receiver(150, 1150, { ...medium, fireRate: 575 / 60 }, mediumParts),
+		weaponConfig: receiver(375, 2200, { ...medium, fireRate: 575 / 60 }, mediumParts),
 		logic,
 	},
 	{
@@ -189,7 +189,7 @@ export const MachineGunBlocks = [
 		description: "Pew pew",
 		limit: limits.mgLoader,
 		heat,
-		weaponConfig: receiver(300, 1300, heavy, heavyParts),
+		weaponConfig: receiver(750, 2500, heavy, heavyParts),
 		logic,
 	},
 	{

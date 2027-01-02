@@ -130,8 +130,8 @@ class Logic extends InstanceBlockLogic<typeof definition, LaserEmitterModel> {
 	}
 }
 
-/** Damage of a beam without lenses, for each 60th of a second: 100 a second */
-export const laserHeat = 100 / GameDefinitions.REFERENCE_FPS;
+/** Damage of a beam without lenses, for each 60th of a second: 500 a second */
+export const laserHeat = 500 / GameDefinitions.REFERENCE_FPS;
 
 export const LaserEmitterBlock = {
 	...BlockCreation.defaults,

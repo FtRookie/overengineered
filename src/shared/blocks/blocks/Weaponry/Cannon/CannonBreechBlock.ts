@@ -62,7 +62,7 @@ const mediumParts = ["mediumcannonbarrel", "mediumcannonboreevacuator", "mediumc
 const heavyParts = ["heavycannonbarrel", "heavycannonbase"];
 
 const base = { maxStacked: 1, staysCool: true };
-const baseModifier = { speedModifier: { value: 1000 } };
+const speedOf = (value: number) => ({ speedModifier: { value } });
 
 export const CannonBlocks = [
 	{
@@ -89,7 +89,7 @@ export const CannonBlocks = [
 		displayName: "Light Cannon Base",
 		description: "Smol boom",
 		limit: limits.cannon,
-		weaponConfig: passing(baseModifier, lightParts, { ...light, ...base }),
+		weaponConfig: passing(speedOf(2200), lightParts, { ...light, ...base }),
 	},
 	{
 		...BlockCreation.defaults,
@@ -106,7 +106,7 @@ export const CannonBlocks = [
 		displayName: "Heavy Cannon Base",
 		description: "Big boom",
 		limit: limits.cannon,
-		weaponConfig: passing(baseModifier, heavyParts, { ...heavy, ...base }),
+		weaponConfig: passing(speedOf(2900), heavyParts, { ...heavy, ...base }),
 	},
 	{
 		...BlockCreation.defaults,
@@ -124,7 +124,7 @@ export const CannonBlocks = [
 		description: "Medium boom",
 		limit: limits.cannon,
 		heat,
-		weaponConfig: passing(baseModifier, mediumParts, { ...medium, type: "CORE", projectile: "shell" }),
+		weaponConfig: passing(speedOf(2600), mediumParts, { ...medium, type: "CORE", projectile: "shell" }),
 		logic,
 	},
 	{
