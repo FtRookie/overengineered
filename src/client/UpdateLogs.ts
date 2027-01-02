@@ -34,6 +34,26 @@ const logs: PreProcess[] = [
 	// 	`,
 	// },
 	{
+		Header: "Race Day Fixes",
+		Date: "2027-01-02",
+		Content: `
+			- Fixed chat bubbles disappearing after you respawn
+			- You can build through chat bubbles again
+			- Roblox emoji names like :heart: work in the new chat
+			- Click a name in chat to whisper to that player
+			- Shape Tool: right click only moves the camera
+			- ^^^^ To carry on from your last shape, Shift + click its last point
+			- Flight Controller: turns much harder when you look far to the side
+			- Flight Controller: look behind and up at speed to loop back around
+			- Tooltips no longer go off the screen
+			- With Impact destruction: destroyed jet and rocket engines explode
+			- With Impact destruction: wings that shake violently break off
+			- New setting: Wing heating. Rough materials now heat up more
+			- A destroyed seat throws out whoever sits in it
+			- Fixed merged parts coming apart wrongly when TNT hits them
+		`,
+	},
+	{
 		Header: "Race Day",
 		Date: "2027-01-01",
 		Content: `

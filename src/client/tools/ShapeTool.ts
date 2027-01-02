@@ -105,9 +105,6 @@ const fromModelBB = (block: Model, additionalRotation?: CFrame): BB => {
 	).withCenter((c) => c.mul(additionalRotation ?? CFrame.identity));
 };
 
-/** Seconds within which a right button let go again was a click */
-const rightClickTime = 0.25;
-
 // GapFill's vertex snap distance: depth from the camera / 80
 const cornerSnapDepthRatio = 1 / 80;
 /** Studs within which the corners of touching blocks are one corner */
@@ -548,21 +545,10 @@ namespace PlaceController {
 			this.event.subInput((ih) => {
 				ih.onMouse1Up(() => {
 					if (Interface.isCursorOnVisibleGui()) return;
-					this.tool.addPoint(this.tool.targetPointPosition);
+					this.tool.addPoint(this.tool.targetPointPosition, InputController.isShiftPressed());
 				}, false);
 
 				ih.onMouse3Down(() => this.pick(), false);
-
-				let rightDownAt: number | undefined;
-				ih.onMouse2Down(() => (rightDownAt = os.clock()), false);
-				ih.onMouse2Up(() => {
-					// held, it turned the camera
-					const clicked = rightDownAt !== undefined && os.clock() - rightDownAt < rightClickTime;
-					rightDownAt = undefined;
-					if (!clicked || this.tool.editing.get() || Interface.isCursorOnVisibleGui()) return;
-
-					this.tool.addPoint(this.tool.targetPointPosition, true);
-				}, false);
 			});
 			const keybinds = di.resolve<Keybinds>();
 			const on = (definition: KeybindDefinition, func: () => void) =>

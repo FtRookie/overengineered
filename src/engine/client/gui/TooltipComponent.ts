@@ -85,8 +85,13 @@ class Tooltip extends InstanceComponent<TooltipDefinition> {
 		}
 
 		const getMousePosition = () => {
-			const mousePos = UserInputService.GetMouseLocation();
-			return new UDim2(0, mousePos.X + 10, 0, mousePos.Y - 20);
+			const mouse = UserInputService.GetMouseLocation();
+			const size = this.instance.AbsoluteSize;
+
+			// from its bottom left corner: above and right of the cursor, or on the other side where that leaves the screen
+			const x = mouse.X + 10 + size.X > screen.AbsoluteSize.X ? mouse.X - 10 - size.X : mouse.X + 10;
+			const y = mouse.Y - 20 - size.Y < 0 ? mouse.Y + 20 + size.Y : mouse.Y - 20;
+			return UDim2.fromOffset(math.max(x, 0), y);
 		};
 		const moveToMouse = (props?: TransformProps) => {
 			Transforms.create() //

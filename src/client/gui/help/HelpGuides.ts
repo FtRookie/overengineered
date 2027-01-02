@@ -494,9 +494,13 @@ export class HelpShapeTool extends HelpArticle {
 			this.addBody(
 				"Points snap to block corners, to the middle of faces and edges, and to the middle of a cylinder's end.",
 			);
-			this.addBody(
-				"A triangle is placed as soon as its third point is down. A line is placed on its second point.",
-			);
+			const placed =
+				"A triangle is placed as soon as its third point is down. A line is placed on its second point.";
+			this.addBody({
+				Desktop: `${placed} Hold Shift while you click that point to start the next shape from there.`,
+				Touch: placed,
+				Gamepad: placed,
+			});
 			this.addBody(
 				"A blue preview can be placed. A red one cannot, often because part of it is outside your plot. A point placed outside the plot clears all the points.",
 			);
