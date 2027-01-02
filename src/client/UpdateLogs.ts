@@ -36,7 +36,6 @@ const logs: PreProcess[] = [
 	{
 		Header: "Race Day",
 		Date: "2027-01-01",
-		Icon: "131377567787587",
 		Content: `
 			- New blocks: Propeller and Ablator
 			- Races: new achievements, and top 10 times are announced in chat
