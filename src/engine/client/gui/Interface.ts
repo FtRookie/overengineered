@@ -31,8 +31,16 @@ export namespace Interface {
 		return unscaled as T;
 	}
 
+	/** On a ScreenGui or BillboardGui that is only looked at: tools work through it */
+	export const clickThroughTag = "ClickThrough";
+
 	export function isCursorOnVisibleGui(): boolean {
 		const objects = playergui.GetGuiObjectsAtPosition(mouse.X, mouse.Y);
-		return objects.some((value) => value.Visible && value.BackgroundTransparency < 1);
+		return objects.some(
+			(value) =>
+				value.Visible &&
+				value.BackgroundTransparency < 1 &&
+				!value.FindFirstAncestorWhichIsA("LayerCollector")?.HasTag(clickThroughTag),
+		);
 	}
 }

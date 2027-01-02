@@ -1,7 +1,7 @@
 import { GuiService, Players, StarterGui, TextChatService, UserInputService, Workspace } from "@rbxts/services";
 import { ChatBubbles } from "client/gui/chat/ChatBubbles";
 import { ChatField } from "client/gui/chat/ChatField";
-import { chatTextOf, fillChatFlow, splitChatText } from "client/gui/chat/ChatImages";
+import { chatTextOf, cutChatText, fillChatFlow, splitChatText } from "client/gui/chat/ChatImages";
 import { EmojiList, emojiMenu } from "client/gui/chat/EmojiList";
 import { FloatingWindow } from "client/gui/FloatingWindow";
 import { Interface } from "engine/client/gui/Interface";
@@ -52,6 +52,7 @@ type ChatWindowDefinition = FloatingWindowDefinition & {
 		readonly Messages: ScrollingFrame & {
 			readonly TextTemplate: TextLabel;
 			readonly FlowTemplate: ChatFlowDefinition;
+			readonly NameTemplate: TextButton; // laid over the name in a message
 		};
 		readonly Newest: TextButton;
 		readonly ImagePicker: ScrollingFrame & {
@@ -87,8 +88,11 @@ type Row = {
 	readonly tab: Tab;
 	readonly order: number;
 	readonly byDev: boolean;
+	readonly sender?: Player; // another player
+	prefix: string;
 	text: string;
 	gui?: GuiObject;
+	names: readonly TextButton[];
 };
 
 @injectable
@@ -111,6 +115,7 @@ class ChatWindow extends Component {
 	private readonly newText: () => TextLabel;
 	private readonly newFlow: () => ChatFlowDefinition;
 	private readonly newTab: () => TextButton;
+	private readonly newName: () => TextButton;
 
 	private readonly touch = InputController.inputType.get() === "Touch";
 	private readonly shown = new ObservableValue(true);
@@ -119,9 +124,11 @@ class ChatWindow extends Component {
 	private readonly tabs = new Map<TextChannel, Tab>();
 	private readonly rows: Row[] = [];
 	private tab?: Tab;
+	private whisperTo?: number; // whose channel was asked for and opens once it exists
 	private nextOrder = 0;
 	private atNewest = true; // the list follows new messages, until scrolled up
 	private readonly bubbles: ChatBubbles;
+	private readonly field: ChatField;
 	private robloxWindow?: TextChannelWindow;
 
 	private awake = true;
@@ -140,6 +147,7 @@ class ChatWindow extends Component {
 		this.newText = this.asTemplate(Messages.TextTemplate);
 		this.newFlow = this.asTemplate(Messages.FlowTemplate);
 		this.newTab = this.asTemplate(gui.Header.Tabs.Template);
+		this.newName = this.asTemplate(Messages.NameTemplate);
 
 		const viewport = Workspace.CurrentCamera?.ViewportSize;
 		if (this.touch) this.fitTouch();
@@ -202,6 +210,9 @@ class ChatWindow extends Component {
 		});
 
 		this.initializeList(Messages, Newest);
+		this.field = this.parent(
+			new ChatField(Input.Field, PlayerRank.isDev(Players.LocalPlayer), maxLength, this.touch),
+		);
 		this.initializeInput(Input, keybinds);
 		this.initializePicker();
 		this.bubbles = this.parent(new ChatBubbles());
@@ -289,9 +300,7 @@ class ChatWindow extends Component {
 	}
 
 	private initializeInput(input: ChatWindowDefinition["Body"]["Input"], keybinds: Keybinds) {
-		const field = this.parent(
-			new ChatField(input.Field, PlayerRank.isDev(Players.LocalPlayer), maxLength, this.touch),
-		);
+		const { field } = this;
 		const { box } = field;
 
 		const send = () => {
@@ -512,6 +521,7 @@ class ChatWindow extends Component {
 		if (this.touch) {
 			// touches on the faded window go to the thumbstick and the camera
 			Body.Messages.ScrollingEnabled = awake;
+			for (const { names } of this.rows) for (const name of names) name.Visible = awake;
 			Body.Input.Field.Visible = awake;
 		}
 		Transforms.create()
@@ -603,7 +613,9 @@ class ChatWindow extends Component {
 		button.Activated.Connect(() => this.openTab(tab));
 		this.tabs.set(channel, tab);
 
-		if (!this.tab || channel.Name === "RBXGeneral") this.openTab(tab);
+		const asked = this.whisperTo !== undefined && this.isWhisperWith(channel, this.whisperTo);
+		if (asked) this.whisperTo = undefined;
+		if (asked || !this.tab || channel.Name === "RBXGeneral") this.openTab(tab);
 		else this.refreshTab(tab);
 		return tab;
 	}
@@ -619,6 +631,35 @@ class ChatWindow extends Component {
 			if (player) return player.DisplayName;
 		}
 		return channel.Name;
+	}
+	private isWhisperWith(channel: TextChannel, userId: number): boolean {
+		if (channel.Name.sub(1, 10) !== "RBXWhisper") return false;
+
+		for (const [id] of channel.Name.gmatch("-?%d+")) {
+			if (tonumber(id) === userId) return true;
+		}
+		return false;
+	}
+	/** Opens the whispers with the player, which Roblox makes a channel for the first time */
+	private whisper(player: Player) {
+		if (player.Parent !== Players) return;
+
+		const { box } = this.field;
+		if (!this.touch) box.CaptureFocus();
+
+		for (const [channel, tab] of this.tabs) {
+			if (!this.isWhisperWith(channel, player.UserId)) continue;
+
+			this.openTab(tab);
+			return;
+		}
+
+		const general = this.tabs.findKey((channel) => channel.Name === "RBXGeneral");
+		if (!general) return;
+
+		this.whisperTo = player.UserId;
+		// never returns for a command
+		task.spawn(() => general.SendAsync(`/w @${player.Name}`));
 	}
 	private openTab(tab: Tab) {
 		this.tab = tab;
@@ -670,7 +711,10 @@ class ChatWindow extends Component {
 		if (message.TextSource && message.Text === "") {
 			// a refused message comes back without its text, next to a line from Roblox that says why
 			if (message.Status === Enum.TextChatMessageStatus.Success) this.letRobloxDraw();
-			else if (existing) this.redraw(existing, `${existing.text} <font color="#FF6B6B">(not sent)</font>`, false);
+			else if (existing) {
+				existing.text += ` <font color="#FF6B6B">(not sent)</font>`;
+				this.redraw(existing, false);
+			}
 			return;
 		}
 
@@ -678,15 +722,28 @@ class ChatWindow extends Component {
 		if (!tab) return;
 
 		const prefix = message.PrefixText === "" ? "" : `${message.PrefixText} `;
-		const text = `${prefix}${chatTextOf(message)}`;
+		const text = chatTextOf(message);
 		if (existing) {
-			this.redraw(existing, text, sending);
+			existing.prefix = prefix;
+			existing.text = text;
+			this.redraw(existing, sending);
 			return;
 		}
 
-		const byDev = message.TextSource !== undefined && PlayerRank.isDevById(message.TextSource.UserId);
-		const row: Row = { id: message.MessageId, tab, order: this.nextOrder++, byDev, text };
-		this.redraw(row, text, sending);
+		const source = message.TextSource;
+		const author = source && Players.GetPlayerByUserId(source.UserId);
+		const row: Row = {
+			id: message.MessageId,
+			tab,
+			order: this.nextOrder++,
+			// without a player it is the game's own line, or one that staff sent from Discord
+			byDev: !source || PlayerRank.isDevById(source.UserId),
+			sender: author === Players.LocalPlayer ? undefined : author,
+			prefix,
+			text,
+			names: [],
+		};
+		this.redraw(row, sending);
 		this.rows.push(row);
 		if (this.rows.size() > maxRows) this.rows.remove(0)?.gui?.Destroy();
 
@@ -701,28 +758,51 @@ class ChatWindow extends Component {
 		this.refreshTab(tab);
 		this.unread.set(true);
 	}
-	private redraw(row: Row, text: string, sending: boolean) {
+	private redraw(row: Row, sending: boolean) {
 		row.gui?.Destroy();
-		row.text = text;
 
-		const gui = (row.gui = this.draw(text, row.byDev, sending));
+		const gui = (row.gui = this.draw(row, sending));
 		gui.LayoutOrder = row.order;
 		gui.Visible = row.tab === this.tab;
 		gui.Parent = this.gui.Body.Messages;
 	}
-	private draw(text: string, byDev: boolean, sending: boolean): GuiObject {
+	private draw(row: Row, sending: boolean): GuiObject {
+		const { prefix, text, byDev, sender } = row;
 		const transparency = sending ? 0.5 : 0;
 		const parts = splitChatText(text, byDev);
 		if (!parts) {
 			const label = this.newText();
-			label.Text = text;
+			label.Text = `${prefix}${text}`;
 			label.TextTransparency = transparency;
+			if (sender) {
+				// its own text, unseen, makes it as large as the name
+				const name = this.nameButton(sender, label);
+				name.Text = prefix;
+				row.names = [name];
+			}
 			return label;
 		}
 
 		const flow = this.newFlow();
-		fillChatFlow(flow, parts, transparency);
+		const name = cutChatText(prefix, false);
+		const drawn = fillChatFlow(flow, [...name, ...parts], transparency);
+		if (sender) {
+			row.names = name.map((_, i) => {
+				const button = this.nameButton(sender, drawn[i]);
+				button.AutomaticSize = Enum.AutomaticSize.None;
+				button.Size = UDim2.fromScale(1, 1);
+				return button;
+			});
+		}
 		return flow;
+	}
+	private nameButton(sender: Player, parent: GuiObject): TextButton {
+		const button = this.newName();
+		// a touch on the faded window goes to the thumbstick
+		button.Visible = this.awake || !this.touch;
+		button.Parent = parent;
+		button.Activated.Connect(() => this.whisper(sender));
+		return button;
 	}
 
 	private letRobloxDraw() {

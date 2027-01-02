@@ -186,7 +186,9 @@ export class AnnouncementController extends HostedService {
 	 * on this server; like an announcement, the bot screens it for blocked words. Returns the line as shown.
 	 */
 	relay(name: string, text: string): string {
-		const line = `[${cutCharacters(name, MAX_RELAY_NAME)}]: ${cutCharacters(text, MAX_RELAY_TEXT)}`;
+		// Discord sends its own emojis as <:name:id>, or <a:name:id>; the chat draws the ones it has from :name:
+		const message = text.gsub("<a?(:[%w_]+:)%d+>", "%1")[0];
+		const line = `[${cutCharacters(name, MAX_RELAY_NAME)}]: ${cutCharacters(message, MAX_RELAY_TEXT)}`;
 		CustomRemotes.chat.systemMessage.send("everyone", Strings.sanitizeRichText(line));
 		return line;
 	}

@@ -1,4 +1,10 @@
-import { codesToGlyphs, glyphIcon, glyphPattern, glyphsToCodes } from "client/gui/chat/ChatImages";
+import {
+	codesToGlyphs,
+	glyphIcon,
+	glyphPattern,
+	glyphsToCodes,
+	standardCodesToEmojis,
+} from "client/gui/chat/ChatImages";
 import { Component } from "engine/shared/component/Component";
 
 export type ChatFieldDefinition = Frame & {
@@ -39,7 +45,11 @@ export class ChatField extends Component {
 		// a phone shows its own box while typing, which would show the characters without their images
 		const asCodes = () => touch && box.IsFocused();
 		const convert = () => {
-			const text = this.cut(asCodes() ? glyphsToCodes(box.Text) : codesToGlyphs(box.Text, this.byDev));
+			const text = this.cut(
+				asCodes()
+					? standardCodesToEmojis(glyphsToCodes(box.Text), this.byDev)
+					: codesToGlyphs(box.Text, this.byDev),
+			);
 			if (text === box.Text) return;
 
 			const cursor = box.CursorPosition;

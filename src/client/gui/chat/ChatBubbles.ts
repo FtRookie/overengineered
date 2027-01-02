@@ -57,7 +57,8 @@ export class ChatBubbles extends Component {
 		this.newFlow = this.asTemplate(template.FlowTemplate);
 		this.newGui = this.asTemplate(template);
 
-		const folder = Element.create("Folder", { Name: "ChatBubbles", Parent: Interface.getPlayerGui() });
+		// a Folder here is deleted with everything in it when the player respawns
+		const folder = Element.create("ScreenGui", { Name: "ChatBubbles", Parent: Interface.getPlayerGui() });
 		ServiceIntegrityChecker.whitelistInstance(folder);
 		this.onDestroy(() => folder.Destroy());
 		this.onDestroy(() => this.following?.Disconnect());
@@ -114,7 +115,7 @@ export class ChatBubbles extends Component {
 		this.following = undefined;
 	}
 
-	private show(player: Player, text: string, folder: Folder) {
+	private show(player: Player, text: string, folder: ScreenGui) {
 		const root = PerspectiveService.rootOf(player);
 		if (!root) return;
 
@@ -122,6 +123,7 @@ export class ChatBubbles extends Component {
 		if (!shown) {
 			const gui = this.newGui();
 			gui.Enabled = FloatingWindow.interfaceVisible.get();
+			gui.AddTag(Interface.clickThroughTag);
 			gui.Parent = folder;
 			shown = { gui, bubbles: [], goal: 0 };
 			this.guis.set(player, shown);
