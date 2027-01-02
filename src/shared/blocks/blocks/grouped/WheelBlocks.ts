@@ -71,7 +71,7 @@ export { Logic as WheelBlockLogic };
 
 const logic: BlockLogicInfo = { definition, ctor: Logic };
 const physics = {
-	impactDamageStrength: 7.5,
+	impactDamageStrength: 20,
 	forcedDamageThreshold: 0.15,
 	rolls: true,
 	impactHeatStrength: 0.1,
